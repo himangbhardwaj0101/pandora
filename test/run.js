@@ -1,0 +1,243 @@
+// Plain-node tests for the library and link fetcher (no Electron needed).
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { Library, suggestCollection } = require('../lib/library');
+const { resolveLink, normalizeUrl, parseHtml, pinterestCandidates, cleanTitle } = require('../lib/fetcher');
+const { analyzeBitmap, nameOf } = require('../lib/analyze');
+
+let pass = 0;
+async function t(name, fn) { try { await fn(); pass++; console.log('  ✓', name); } catch (e) { console.error('  ✗', name, '\n   ', e.stack); process.exitCode = 1; } }
+
+const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
+
+function mockFetch(routes) {
+  return async (url) => {
+    const r = routes[url];
+    if (!r) return { ok: false, status: 404, url, headers: new Map([['content-type', 'text/html']]), text: async () => '', arrayBuffer: async () => new ArrayBuffer(0), json: async () => ({}) };
+    const headers = new Map([['content-type', r.type]]);
+    return {
+      ok: true, status: 200, url: r.finalUrl || url, headers: { get: (k) => headers.get(k) },
+      text: async () => r.body, json: async () => JSON.parse(r.body),
+      arrayBuffer: async () => { const b = Buffer.isBuffer(r.body) ? r.body : Buffer.from(r.body); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }
+    };
+  };
+}
+
+(async () => {
+  console.log('library');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-'));
+  await t('starts with default collections', () => {
+    const lib = new Library(dir);
+    assert.deepStrictEqual(lib.data.collections, ['UI', 'Branding', 'Typography', 'Illustration', 'Artwork']);
+  });
+  await t('adds an item with image and persists it', () => {
+    const lib = new Library(dir);
+    const it = lib.addItem({ kind: 'link', url: 'https://pin.it/x', site: 'pinterest.com', title: 'Dash', collection: 'UI', ext: 'png' }, PNG);
+    assert.ok(fs.existsSync(path.join(dir, 'images', it.image)));
+    const again = new Library(dir);
+    assert.strictEqual(again.data.items[0].title, 'Dash');
+    assert.deepStrictEqual(again.data.items[0].collections, ['UI']);
+    assert.strictEqual(again.data.lastCollection, 'UI');
+  });
+  await t('unknown collection on save is created', () => {
+    const lib = new Library(dir);
+    const it = lib.addItem({ kind: 'image', title: 'x', collections: ['Motion'] }, PNG);
+    assert.deepStrictEqual(it.collections, ['Motion']);
+    assert.ok(lib.data.collections.includes('Motion'));
+  });
+  await t('a save with no collection is Unsorted and remembered as such', () => {
+    const lib = new Library(dir);
+    const it = lib.addItem({ kind: 'image', title: 'loose', collections: [] }, PNG);
+    assert.deepStrictEqual(it.collections, []);
+    assert.strictEqual(lib.data.lastCollection, '');
+    assert.throws(() => lib.addCollection('unsorted'));
+  });
+  await t('a save can sit in several collections', () => {
+    const lib = new Library(dir);
+    const it = lib.data.items.find((i) => i.title === 'Dash');
+    lib.setInCollection(it.id, 'Branding', true);
+    assert.deepStrictEqual(new Library(dir).data.items.find((i) => i.id === it.id).collections, ['UI', 'Branding']);
+    lib.setInCollection(it.id, 'Branding', false);
+    assert.deepStrictEqual(lib.data.items.find((i) => i.id === it.id).collections, ['UI']);
+  });
+  await t('rename moves items; delete leaves saves in Unsorted, and can be undone', () => {
+    const lib = new Library(dir);
+    lib.renameCollection('UI', 'Interfaces');
+    const ids = lib.data.items.filter((i) => i.collections.includes('Interfaces')).map((i) => i.id);
+    assert.ok(ids.length);
+    const { moved } = lib.deleteCollection('Interfaces');
+    assert.ok(!lib.data.collections.includes('Interfaces'));
+    assert.strictEqual(moved, ids.length);
+    assert.ok(lib.data.items.every((i) => !i.collections.includes('Interfaces')));
+    lib.restoreCollection('Interfaces', ids, 0, true);
+    assert.strictEqual(lib.data.collections[0], 'Interfaces');
+    assert.ok(ids.every((id) => lib.data.items.find((i) => i.id === id).collections.includes('Interfaces')));
+  });
+  await t('collections can be hidden from the widget', () => {
+    const lib = new Library(dir);
+    lib.setCollectionInWidget('Branding', false);
+    assert.ok(new Library(dir).data.widgetHidden.includes('Branding'));
+    lib.setCollectionInWidget('Branding', true);
+    assert.ok(!lib.data.widgetHidden.includes('Branding'));
+  });
+  await t('comments are kept in order', () => {
+    const lib = new Library(dir);
+    const it = lib.data.items[0];
+    lib.addComment(it.id, 'first'); lib.addComment(it.id, '  ');
+    lib.addComment(it.id, 'second');
+    assert.deepStrictEqual(new Library(dir).data.items[0].comments.map((c) => c.text), ['first', 'second']);
+  });
+  await t('finds an existing save by link, ignoring www, query and trailing slash', () => {
+    const lib = new Library(dir);
+    const it = lib.addItem({ kind: 'link', url: 'https://www.dribbble.com/shots/42/', title: 'Shot' }, null);
+    assert.strictEqual(lib.findByUrl('https://dribbble.com/shots/42?ref=x').id, it.id);
+    assert.strictEqual(lib.findByUrl('https://dribbble.com/shots/43'), null);
+  });
+  await t('migrates a v1 library: single collection, note, and Other → Unsorted', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-v1-'));
+    fs.writeFileSync(path.join(d, 'pandora.json'), JSON.stringify({ collections: ['UI', 'Other', 'Posters'], lastCollection: 'Other', items: [
+      { id: 'a', kind: 'image', title: 'A', note: 'why I kept it', collection: 'Posters', createdAt: '2026-11-01T00:00:00Z' },
+      { id: 'b', kind: 'link', title: 'B', note: '', collection: 'Other', createdAt: '2026-11-02T00:00:00Z' }
+    ] }));
+    const lib = new Library(d);
+    assert.deepStrictEqual(lib.data.collections, ['UI', 'Posters']);
+    assert.strictEqual(lib.data.lastCollection, '');
+    assert.deepStrictEqual(lib.data.items[0].collections, ['Posters']);
+    assert.strictEqual(lib.data.items[0].comments[0].text, 'why I kept it');
+    assert.deepStrictEqual(lib.data.items[1].collections, []);
+    assert.strictEqual(lib.data.items[1].collection, undefined);
+  });
+  await t('duplicate collection names are rejected case-insensitively', () => {
+    const lib = new Library(dir);
+    assert.strictEqual(lib.addCollection('branding'), 'Branding');
+    assert.throws(() => lib.renameCollection('Artwork', 'BRANDING'));
+  });
+  await t('delete removes the image file', () => {
+    const lib = new Library(dir);
+    const it = lib.data.items.find((i) => i.image);
+    lib.deleteItem(it.id);
+    assert.ok(!fs.existsSync(path.join(dir, 'images', it.image)));
+  });
+  await t('imagePath cannot escape the images folder', () => {
+    const lib = new Library(dir);
+    assert.strictEqual(path.dirname(lib.imagePath('../../etc/passwd')), lib.imgDir);
+  });
+  await t('suggests collections from titles', () => {
+    const cols = ['UI', 'Artwork', 'Branding', 'Typography', 'Illustration'];
+    assert.strictEqual(suggestCollection('Fintech dashboard dark mode', cols), 'UI');
+    assert.strictEqual(suggestCollection('Coffee roaster logo and packaging', cols), 'Branding');
+    assert.strictEqual(suggestCollection('Grotesk type specimen', cols), 'Typography');
+    assert.strictEqual(suggestCollection('random thing', cols), null);
+  });
+  await t('suggests the user\'s own collections by name', () => {
+    const cols = ['Dashboards I love', 'Pricing pages', 'Type crushes'];
+    assert.strictEqual(suggestCollection('SaaS pricing page with toggle', cols), 'Pricing pages');
+    assert.strictEqual(suggestCollection('Fintech dashboard', cols), 'Dashboards I love');
+  });
+
+  console.log('analyze');
+  const px = (rgb, n) => { const b = Buffer.alloc(n * 4); for (let k = 0; k < n; k++) { b[k * 4] = rgb[2]; b[k * 4 + 1] = rgb[1]; b[k * 4 + 2] = rgb[0]; b[k * 4 + 3] = 255; } return b; };
+  await t('a mostly blue image is Blue, with a blue first in the palette', () => {
+    const r = analyzeBitmap(Buffer.concat([px([51, 92, 255], 70), px([255, 255, 255], 30)]), 10, 10);
+    assert.strictEqual(r.color, 'Blue');
+    assert.strictEqual(r.palette[0], '#335CFF');
+    assert.strictEqual(r.palette.length, 2);
+  });
+  await t('tone follows brightness', () => {
+    assert.strictEqual(analyzeBitmap(px([15, 15, 15], 100), 10, 10).tone, 'dark');
+    assert.strictEqual(analyzeBitmap(px([247, 247, 247], 100), 10, 10).tone, 'light');
+  });
+  await t('a colour wins over a white page when it covers a fair share', () => {
+    assert.strictEqual(analyzeBitmap(Buffer.concat([px([255, 255, 255], 70), px([255, 107, 44], 30)]), 10, 10).color, 'Orange');
+  });
+  await t('names colour families', () => {
+    assert.strictEqual(nameOf(232, 201, 160), 'Sand');
+    assert.strictEqual(nameOf(30, 43, 110), 'Navy');
+    assert.strictEqual(nameOf(31, 193, 107), 'Green');
+    assert.strictEqual(nameOf(255, 79, 163), 'Pink');
+    assert.strictEqual(nameOf(140, 140, 140), 'Grey');
+  });
+
+  console.log('reading text');
+  const { cleanText, normalizeForText, readText, stop: stopOcr } = require('../lib/ocr');
+  await t('keeps real words, drops icon noise', () => {
+    assert.strictEqual(cleanText('Start free trial\n|| ~\nIi\n$24 / month\n—'), 'Start free trial\n$24 / month');
+  });
+  await t('light text on a dark block comes out dark on light', () => {
+    const w = 60, h = 60, b = Buffer.alloc(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4, text = x > 26 && x < 34 && y > 20 && y < 40;
+      b[o] = text ? 255 : 255; b[o + 1] = text ? 255 : 92; b[o + 2] = text ? 255 : 51; b[o + 3] = 255; // white bar on #335CFF
+    }
+    const out = normalizeForText(b, w, h);
+    const at = (x, y) => out[(y * w + x) * 4];
+    assert.ok(at(30, 30) < 120, 'text should be dark: ' + at(30, 30));
+    assert.ok(at(3, 3) > 200, 'background should be light: ' + at(3, 3));
+  });
+  await t('reads the words on a pricing card', async () => {
+    const txt = await readText(fs.readFileSync(path.join(__dirname, 'fixture-pricing.png')));
+    assert.ok(/Unlimited projects/.test(txt) && /month/.test(txt), txt);
+    await stopOcr();
+  });
+
+  console.log('fetcher');
+  await t('normalizes links', () => {
+    assert.strictEqual(normalizeUrl('pin.it/abc'), 'https://pin.it/abc');
+    assert.strictEqual(normalizeUrl('www.dribbble.com/shots/1'), 'https://www.dribbble.com/shots/1');
+    assert.strictEqual(normalizeUrl('hello world'), null);
+    assert.strictEqual(normalizeUrl('javascript:alert(1)'), null);
+  });
+  await t('parses og tags in either attribute order', () => {
+    const r = parseHtml('<meta content="https://cdn.x/a.jpg" property="og:image"><meta property="og:title" content="Nice &amp; clean | Dribbble">', 'https://dribbble.com/s/1');
+    assert.strictEqual(r.imageUrl, 'https://cdn.x/a.jpg');
+    assert.strictEqual(r.title, 'Nice & clean');
+  });
+  await t('pinterest image upgrades to originals first', () => {
+    const c = pinterestCandidates('https://i.pinimg.com/236x/ab/cd/ef.jpg');
+    assert.deepStrictEqual(c.slice(0, 2), ['https://i.pinimg.com/originals/ab/cd/ef.jpg', 'https://i.pinimg.com/736x/ab/cd/ef.jpg']);
+  });
+  await t('cleans pinterest titles', () => assert.strictEqual(cleanTitle('Pin on Dashboard UI'), 'Dashboard UI'));
+
+  await t('resolves a pinterest short link via redirect + og:image, falling back from originals to 736x', async () => {
+    const f = mockFetch({
+      'https://pin.it/3xYz': { type: 'text/html', finalUrl: 'https://www.pinterest.com/pin/123/', body: '<meta property="og:image" content="https://i.pinimg.com/736x/aa/bb/cc.jpg"><meta property="og:title" content="Fintech dashboard">' },
+      'https://i.pinimg.com/736x/aa/bb/cc.jpg': { type: 'image/jpeg', body: PNG }
+    });
+    const r = await resolveLink('pin.it/3xYz', f);
+    assert.strictEqual(r.site, 'pinterest.com');
+    assert.strictEqual(r.title, 'Fintech dashboard');
+    assert.ok(r.image && r.image.ext === 'jpg' && r.image.buffer.length === PNG.length);
+  });
+  await t('pinterest oEmbed fallback when the page has no og:image', async () => {
+    const pin = 'https://www.pinterest.com/pin/999/';
+    const f = mockFetch({
+      [pin]: { type: 'text/html', body: '<html><title>Pinterest</title></html>' },
+      [`https://www.pinterest.com/oembed.json?url=${encodeURIComponent(pin)}`]: { type: 'application/json', body: JSON.stringify({ title: 'Brand board', thumbnail_url: 'https://i.pinimg.com/236x/11/22/33.png' }) },
+      'https://i.pinimg.com/originals/11/22/33.png': { type: 'image/png', body: PNG }
+    });
+    const r = await resolveLink(pin, f);
+    assert.ok(r.image);
+    assert.strictEqual(r.image.ext, 'png');
+  });
+  await t('direct image URL is downloaded as-is', async () => {
+    const f = mockFetch({ 'https://example.com/shots/hero-banner.webp': { type: 'image/webp', body: PNG } });
+    const r = await resolveLink('https://example.com/shots/hero-banner.webp', f);
+    assert.strictEqual(r.image.ext, 'webp');
+    assert.strictEqual(r.title, 'hero banner');
+  });
+  await t('page without image saves link only with a warning', async () => {
+    const f = mockFetch({ 'https://blog.example.com/post': { type: 'text/html', body: '<title>A post</title>' } });
+    const r = await resolveLink('https://blog.example.com/post', f);
+    assert.strictEqual(r.image, null);
+    assert.ok(r.warning);
+    assert.strictEqual(r.title, 'A post');
+  });
+  await t('unreachable page still returns the link', async () => {
+    const r = await resolveLink('https://down.example.com/x', async () => { throw new Error('ENOTFOUND'); });
+    assert.ok(r.warning && !r.image);
+  });
+
+  console.log(`\n${pass} passed${process.exitCode ? ', some failed' : ''}`);
+})();

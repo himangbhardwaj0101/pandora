@@ -1,0 +1,95 @@
+{
+  "name": "pandora",
+  "productName": "Pandora",
+  "version": "1.2.1",
+  "description": "A private Pinterest for your desktop — paste a link or screenshot, it's saved.",
+  "main": "main.js",
+  "author": "Himang",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build:ui": "vite build --config renderer/vite.config.ts",
+    "dev:ui": "vite build --watch --config renderer/vite.config.ts",
+    "start": "npm run build:ui && electron .",
+    "test": "node test/run.js",
+    "dist": "npm run build:ui && electron-builder --win nsis portable --publish never"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "tesseract.js": "^5.1.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@radix-ui/react-dialog": "^1.3.1",
+    "@radix-ui/react-dropdown-menu": "^2.2.1",
+    "@radix-ui/react-label": "^2.1.17",
+    "@radix-ui/react-scroll-area": "^1.4.0",
+    "@radix-ui/react-select": "^2.4.1",
+    "@radix-ui/react-slot": "^1.5.0",
+    "@radix-ui/react-switch": "^1.4.1",
+    "@radix-ui/react-tabs": "^1.2.1",
+    "@radix-ui/react-toast": "^1.3.1",
+    "@radix-ui/react-tooltip": "^1.4.1",
+    "@remixicon/react": "^4.9.0",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "autoprefixer": "^10.6.2",
+    "clsx": "^2.1.1",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "merge-refs": "^2.0.1",
+    "postcss": "^8.5.33",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "resedit": "^2.0.3",
+    "tailwind-merge": "^2.6.1",
+    "tailwind-variants": "^0.2.1",
+    "tailwindcss": "^3.4.19",
+    "tailwindcss-animate": "^1.0.7",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21"
+  },
+  "build": {
+    "appId": "com.himang.pandora",
+    "productName": "Pandora",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "dist-renderer/**",
+      "assets/**",
+      "package.json",
+      "!scripts/**",
+      "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+      "!test/**"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Pandora",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "runAfterFinish": true
+    },
+    "portable": {
+      "artifactName": "Pandora-Portable-${version}.exe"
+    },
+    "afterPack": "scripts/after-pack.js",
+    "publish": null,
+    "asarUnpack": [
+      "node_modules/**"
+    ]
+  }
+}
