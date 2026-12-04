@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, type Variants } from 'motion/react';
 import { spring, soft, quick, slide } from './motion';
 import './styles.css';
 
@@ -219,7 +219,7 @@ function Gallery() {
 
   return (
     <div
-      className='relative flex min-h-screen flex-wrap bg-background text-foreground'
+      className='pd-window-in relative flex min-h-screen flex-wrap bg-background text-foreground'
       onDragOver={(e) => { if (!dragId && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setFileOver(true); } }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setFileOver(false); }}
       onDrop={onWindowDrop}
@@ -498,7 +498,7 @@ function SideRow({ on, label, count, icon, onClick }: { on: boolean; label: stri
   return (
     <button type='button' onClick={onClick}
       className={`flex h-8 items-center gap-2.5 rounded-xl px-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}>
-      {icon}<span className='flex-1 truncate text-left'>{label}</span><span className='text-xs tabular-nums text-muted-foreground'>{count}</span>
+      {icon}<span className='flex-1 truncate text-left'>{label}</span><span key={count} className='pd-tick text-xs tabular-nums text-muted-foreground'>{count}</span>
     </button>
   );
 }
@@ -539,16 +539,20 @@ function Card({ it, index, fresh, dragging, collections, onOpen, onCopy, onToggl
   const chip = 'h-9 rounded-full border-0 bg-background/80 px-3 text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
   return (
     <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} style={{ '--d': `${Math.min(index, 14) * 28}ms`, aspectRatio: ratio, maxHeight: 420 } as React.CSSProperties}
-      className={`pd-card pd-card-img group relative overflow-hidden rounded-2xl bg-card ring-1 ${fresh ? 'ring-0 pd-heat-ring' : 'ring-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
+      className={`pd-card pd-card-img ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card ring-1 ${fresh ? 'ring-0 pd-heat-ring' : 'ring-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
       <button type='button' onClick={onOpen} aria-label={`Open ${it.title || 'save'}`} title={named ? it.title : undefined}
         className='absolute inset-0 block size-full cursor-zoom-in outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/60'>
         <motion.div layoutId={`img-${it.id}`} transition={spring} className='size-full overflow-hidden'><Thumb it={it} /></motion.div>
       </button>
+      <AnimatePresence>
       {it.text === null && (
+        <motion.span key='analysing' exit={{ opacity: 0, y: 6, filter: 'blur(4px)', transition: { duration: 0.3 } }} className='contents'>
         <Badge variant='secondary' className={`pointer-events-none absolute bottom-2.5 left-2.5 h-7 gap-1.5 bg-background/80 pl-2 pr-2.5 backdrop-blur-md transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>
           <Spinner className='size-3 text-highlight' />Analysing…
         </Badge>
+        </motion.span>
       )}
+      </AnimatePresence>
       {fresh && <Badge className={`pd-badge pointer-events-none absolute right-2.5 top-2.5 transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>New</Badge>}
       {/* scrim so white controls read on any image */}
       <div aria-hidden className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/10 to-black/60 transition-opacity duration-200 ${show}`} />
@@ -596,6 +600,12 @@ function searchable(i: Item) {
 
 // Masonry that fills left-to-right, newest first, by always adding to the
 // shortest column (estimated from each image's shape).
+const cardOut = (id: string): Variants => ({
+  gone: (ids: Set<string> | undefined) => ids?.has(id)
+    ? { opacity: 0, transition: { duration: 0 } }
+    : { opacity: 0, scale: 0.86, filter: 'blur(6px)', transition: { duration: 0.22, ease: [0.4, 0, 1, 1] } },
+});
+
 function Masonry<T extends Item>({ items, render, lead }: { items: T[]; render: (it: T, index: number) => React.ReactNode; lead?: React.ReactNode[] }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(1100);
@@ -614,12 +624,15 @@ function Masonry<T extends Item>({ items, render, lead }: { items: T[]; render: 
   (lead || []).forEach((node) => put(node, 250));
   items.forEach((it, k) => {
     const ratio = it.width && it.height ? it.height / it.width : 0.75;
-    put(<motion.div key={it.id} layoutId={`c-${it.id}`} layout='position' transition={spring}>{render(it, k)}</motion.div>, Math.min(colW * ratio, 420));
+    put(<motion.div key={it.id} layoutId={`c-${it.id}`} layout='position' transition={spring} variants={cardOut(it.id)} exit='gone'>{render(it, k)}</motion.div>, Math.min(colW * ratio, 420));
   });
+  // A card that only moved to another column just hands over to its twin;
+  // a card that left the list (deleted, filtered out) shrinks away.
+  const ids = new Set(items.map((i) => i.id));
   return (
     <div ref={ref} className='flex items-start gap-4'>
       <LayoutGroup>
-        {cols.map((c, k) => <div key={k} className='flex min-w-0 flex-1 flex-col gap-4'><AnimatePresence mode='popLayout' initial={false}>{c}</AnimatePresence></div>)}
+        {cols.map((c, k) => <div key={k} className='flex min-w-0 flex-1 flex-col gap-4'><AnimatePresence mode='popLayout' initial={false} custom={ids}>{c}</AnimatePresence></div>)}
       </LayoutGroup>
     </div>
   );
