@@ -18,10 +18,13 @@ import './styles.css';
 // idle: just the icon · open: waiting for a paste · drag: image held over it
 // fetching: link resolving · preview: ready to save · failed: link had no image
 // saved / savefail: the pill shown after Save
-type Step = 'idle' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail';
+// quick: the star is saving what was copied · dupe: that was saved before
+// empty: nothing copied · move: picking another collection for what was just saved
+type Step = 'idle' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dupe' | 'empty' | 'move';
 
 const SIZES: Record<Step, [number, number]> = {
   idle: [56, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [360, 56], savefail: [360, 56],
+  quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300],
 };
 
 function hostOf(url?: string | null) {
@@ -40,7 +43,9 @@ function Widget() {
   const [naming, setNaming] = React.useState(false);
   const [newName, setNewName] = React.useState('');
   const [sourceLink, setSourceLink] = React.useState('');
-  const [saved, setSaved] = React.useState<{ id: string; to: string } | null>(null);
+  type Saved = { id: string; to: string; thumb: string | null; kind: 'image' | 'link'; note: string };
+  const [saved, setSaved] = React.useState<Saved | null>(null);
+  const [quickNote, setQuickNote] = React.useState('');
   const [saveError, setSaveError] = React.useState('');
   const [leaving, setLeaving] = React.useState(false);
   const [grabbing, setGrabbing] = React.useState(false); // star is reading the clipboard
@@ -55,8 +60,8 @@ function Widget() {
   React.useEffect(() => {
     api.onLibrary(setLib);
     api.getLibrary().then(setLib);
-    api.onWidgetOpen(() => { if (stepRef.current === 'idle' || stepRef.current === 'saved' || stepRef.current === 'savefail') setStep('open'); });
-    api.onWidgetBlur(() => { if (stepRef.current === 'open') { setMenu(false); resetRef.current(); } });
+    api.onWidgetOpen(() => { if (['idle', 'saved', 'savefail', 'dupe', 'empty'].includes(stepRef.current)) setStep('open'); });
+    api.onWidgetBlur(() => { if (stepRef.current === 'open' || stepRef.current === 'move' || stepRef.current === 'empty') { setMenu(false); resetRef.current(); } });
   }, []);
 
   React.useLayoutEffect(() => { const [w, h] = SIZES[step]; api.sizeWidget(w, h); }, [step]);
@@ -108,20 +113,53 @@ function Widget() {
       show(await api.pasteImage(bytes, fileExt(file.type), name));
     } catch (e) { setFailText(errText(e)); setStep('failed'); }
   };
-  // Clicking the star pastes straight away: whatever is on the clipboard opens
-  // ready to save. Only if there's nothing to paste does the empty card show.
+  // Clicking the star saves what you copied straight away, into the suggested
+  // (or last used) collection, and shows a small pill. No card opens: the pill
+  // lets you change the collection or open it. A repeat asks first.
+  const autoColl = (p: Pending) => {
+    const sug = p.suggested && lib.collections.includes(p.suggested) ? p.suggested : null;
+    const last = lib.lastCollection && widgetColls.includes(lib.lastCollection) ? lib.lastCollection : '';
+    return sug || last;
+  };
+  const commit = async (p: Pending, to: string) => {
+    try {
+      const { item } = await api.save(p.token, to ? [to] : [], p.title || '');
+      setPending(null);
+      setSaved({
+        id: item.id, to: to || UNSORTED, thumb: p.preview, kind: p.kind,
+        note: p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || hostOf(p.url)) : 'Link only · no picture found',
+      });
+      setStep('saved');
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => { if (stepRef.current === 'saved') reset(); }, 3200);
+    } catch (e) { setSaveError(errText(e)); setStep('savefail'); }
+  };
   const pasteFromStar = async () => {
     if (grabbing) return;
     setGrabbing(true);
     try {
-      const r = await api.pasteClipboard();
-      setClipEmpty(false);
-      if (r.needsLink) { takeLink(r.needsLink); return; }
-      discard(); show(r);
-    } catch {
-      setClipEmpty(true);
-      setStep('open');
+      let r: Pending & { needsLink?: string };
+      try { r = await api.pasteClipboard(); } catch { setStep('empty'); return; }
+      discard();
+      if (r.needsLink) {
+        setQuickNote(`Getting the picture from ${hostOf(/^https?:/i.test(r.needsLink) ? r.needsLink : `https://${r.needsLink}`)}…`);
+        setStep('quick');
+        try { r = await api.pasteLink(r.needsLink); } catch (e) { setSaveError(errText(e)); setPending(null); setStep('savefail'); return; }
+      }
+      setPending(r);
+      const to = autoColl(r); setColl(to);
+      if (r.duplicate) { setStep('dupe'); return; }
+      setQuickNote('Saving…'); setStep('quick');
+      await commit(r, to);
     } finally { setGrabbing(false); }
+  };
+  const moveTo = async (c: string) => {
+    if (!saved) return;
+    try { await api.updateItem(saved.id, { collections: c ? [c] : [] }); setSaved({ ...saved, to: c || UNSORTED }); }
+    catch (e) { setSaveError(errText(e)); }
+    setStep('saved');
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => { if (stepRef.current === 'saved') reset(); }, 2200);
   };
 
   const fromClipboard = async () => {
@@ -144,7 +182,7 @@ function Widget() {
       const { item } = await api.save(p.token, coll ? [coll] : [], p.title || '');
       if (p.kind === 'image' && sourceLink.trim()) await api.updateItem(item.id, { url: sourceLink.trim() });
       setPending(null); setSourceLink('');
-      setSaved({ id: item.id, to: coll || UNSORTED });
+      setSaved({ id: item.id, to: coll || UNSORTED, thumb: p.preview, kind: p.kind, note: p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || hostOf(p.url)) : 'Link only · no picture found' });
       setStep('saved');
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => { if (stepRef.current === 'saved') reset(); }, 2200);
@@ -225,16 +263,79 @@ function Widget() {
     );
   }
 
+  const pill = (tone: string, role: 'status' | 'alert', children: React.ReactNode) => (
+    <div role={role} className={`${leaving ? 'pd-shrink' : 'pd-grow-r'} flex h-14 items-center gap-2.5 rounded-full border bg-card pl-2 pr-2 text-card-foreground ${tone}`}>{children}</div>
+  );
+
+  if (step === 'quick') {
+    return pill('border-border', 'status', <>
+      <span className='flex size-10 flex-none items-center justify-center rounded-full bg-primary text-primary-foreground'><Spinner className='size-[18px]' /></span>
+      <span className='min-w-0 flex-1 truncate text-sm font-medium'>{quickNote}</span>
+    </>);
+  }
+
+  if (step === 'empty') {
+    return pill('border-border', 'status', <>
+      <span className='flex size-10 flex-none items-center justify-center rounded-full bg-secondary'><UploadIcon className='size-[18px]' /></span>
+      <span className='flex min-w-0 flex-1 flex-col'>
+        <span className='text-sm font-semibold'>Nothing copied yet</span>
+        <span className='truncate text-xs text-muted-foreground'>Copy a link or snip with Win Shift S</span>
+      </span>
+      <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Close' onClick={reset}><CloseIcon /></Button>
+    </>);
+  }
+
+  const thumb = (src: string | null, kind: 'image' | 'link', badge: React.ReactNode) => (
+    <span className='relative size-10 flex-none'>
+      <span className='flex size-10 items-center justify-center overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10'>
+        {src ? <img src={src} alt='' className='pd-pop-in size-full object-cover' /> : kind === 'link' ? <LinkIcon className='size-4 text-muted-foreground' /> : <ImageIcon className='size-4 text-muted-foreground' />}
+      </span>
+      {badge}
+    </span>
+  );
+
+  if (step === 'dupe' && pending?.duplicate) {
+    const d = pending.duplicate;
+    return pill('border-border', 'status', <>
+      {thumb(pending.preview, pending.kind, <span className='pd-badge absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card'><CopyIcon className='size-2.5' /></span>)}
+      <span className='flex min-w-0 flex-1 flex-col'>
+        <span className='text-sm font-semibold'>Already saved</span>
+        <span className='truncate text-xs text-muted-foreground'>{shortDate(d.createdAt)}{d.collections.length ? ` · ${d.collections[0]}` : ''}</span>
+      </span>
+      <Button size='lg' className='rounded-full' onClick={() => { setQuickNote('Saving…'); setStep('quick'); commit(pending, coll); }}>Save again</Button>
+      <Button variant='secondary' size='icon-lg' className='rounded-full' aria-label='View the saved one' onClick={() => { api.openGallery(d.id); reset(); }}><ArrowUpRightIcon /></Button>
+    </>);
+  }
+
   if (step === 'saved' && saved) {
-    return (
-      <div role='status' className={`${leaving ? 'pd-shrink' : 'pd-grow-r'} flex h-14 items-center gap-2.5 rounded-full border border-success/35 bg-card pl-2.5 pr-2 text-card-foreground`}>
-        <span className='pd-badge flex size-9 flex-none items-center justify-center rounded-full bg-success text-success-foreground'>
-          <svg className='pd-draw' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='3' strokeLinecap='round' strokeLinejoin='round' aria-hidden><path d='M5 12.5l4.5 4.5L19 7.5' /></svg>
+    return pill('border-success/35', 'status', <>
+      {thumb(saved.thumb, saved.kind, (
+        <span className='pd-badge absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full bg-success text-success-foreground ring-2 ring-card'>
+          <svg className='pd-draw' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='3.5' strokeLinecap='round' strokeLinejoin='round' aria-hidden><path d='M5 12.5l4.5 4.5L19 7.5' /></svg>
         </span>
-        <span className='min-w-0 flex-1 truncate text-sm font-semibold'>Saved to {saved.to}</span>
-        <Button variant='secondary' size='lg' className='rounded-full' onClick={() => { api.openGallery(saved.id); reset(); }}>
-          View<ArrowUpRightIcon data-icon='inline-end' />
-        </Button>
+      ))}
+      <span className='flex min-w-0 flex-1 flex-col'>
+        <span className='truncate text-sm font-semibold'>Saved to {saved.to}</span>
+        <span className='truncate text-xs text-muted-foreground'>{saved.note}</span>
+      </span>
+      <Button variant='ghost' size='lg' className='rounded-full' onClick={() => { window.clearTimeout(timer.current); setStep('move'); }}>Change</Button>
+      <Button variant='secondary' size='icon-lg' className='rounded-full' aria-label='View in Pandora' onClick={() => { api.openGallery(saved.id); reset(); }}><ArrowUpRightIcon /></Button>
+    </>);
+  }
+
+  if (step === 'move' && saved) {
+    const cur = saved.to === UNSORTED ? '' : saved.to;
+    return (
+      <div role='listbox' aria-label='Move to collection' className={`${leaving ? 'pd-shrink' : 'pd-grow'} flex h-[300px] flex-col overflow-hidden rounded-3xl border border-border bg-popover text-popover-foreground`}>
+        <div className='flex flex-none items-center gap-2.5 border-b border-border p-2 pl-3'>
+          {thumb(saved.thumb, saved.kind, null)}
+          <span className='min-w-0 flex-1 font-heading text-sm font-semibold'>Move to…</span>
+          <Button variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground' aria-label='Done' onClick={() => setStep('saved')}><CloseIcon /></Button>
+        </div>
+        <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1'>
+          {widgetColls.map((c) => <Row key={c} name={c} on={cur === c} onPick={() => moveTo(c)} />)}
+          <Row name={UNSORTED} on={cur === ''} hint='no collection' onPick={() => moveTo('')} />
+        </div>
       </div>
     );
   }
@@ -247,7 +348,7 @@ function Widget() {
           <span className='text-sm font-semibold'>Couldn't save</span>
           <span className='truncate text-xs text-muted-foreground' title={saveError}>{saveError || 'Something went wrong'}</span>
         </span>
-        <Button variant='secondary' size='lg' className='rounded-full' onClick={save}>Retry</Button>
+        <Button variant='secondary' size='lg' className='rounded-full' onClick={() => { const p = pendingRef.current; if (p) commit(p, coll); else { setStep('idle'); pasteFromStar(); } }}>Retry</Button>
         <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Dismiss' onClick={reset}><CloseIcon /></Button>
       </div>
     );
