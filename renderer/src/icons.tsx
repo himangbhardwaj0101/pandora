@@ -5,6 +5,7 @@ import {
   Delete02Icon, Download04Icon, FilterHorizontalIcon, LinkSquare02Icon, Copy01Icon, Folder01Icon, GridViewIcon,
   Link01Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, SentIcon, Upload04Icon, PaintBoardIcon,
   ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon, TextIcon, ChartIncreaseIcon, Globe02Icon, Layers01Icon, Settings02Icon, PowerIcon, PuzzleIcon, LockIcon, CropIcon,
+  KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -50,3 +51,12 @@ export const PowerOnIcon = make(PowerIcon);
 export const ExtensionsIcon = make(PuzzleIcon);
 export const PadlockIcon = make(LockIcon);
 export const CropAreaIcon = make(CropIcon);
+export const KeyboardIcon = make(KbIcon);
+export const ZipIcon = make(FileZipIcon);
+export const OfflineIcon = make(WifiOff01Icon);
+export const LocateIcon = make(FolderSearchIcon);
+export const FolderOpenIcon2 = make(FolderOpenIcon);
+export const RestartIcon = make(RotateClockwiseIcon);
+export const InfoIcon = make(InformationCircleIcon);
+export const NewFolderIcon = make(FolderAddIcon);
+export const SelectIcon = make(CheckListIcon);

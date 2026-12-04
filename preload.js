@@ -42,5 +42,19 @@ contextBridge.exposeInMainWorld('pandora', {
   getOnTop: () => ipcRenderer.invoke('widget:ontop:get'),
   setOnTop: (v) => ipcRenderer.send('widget:ontop:set', v),
   openGallery: (focusId) => ipcRenderer.send('gallery:open', focusId),
-  info: () => ipcRenderer.invoke('app:info')
+  info: () => ipcRenderer.invoke('app:info'),
+
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  setSetting: (key, value) => ipcRenderer.invoke('settings:set', key, value),
+  resetWidgetPosition: () => ipcRenderer.invoke('widget:resetPosition'),
+  openLibraryFolder: () => ipcRenderer.invoke('library:open'),
+  locateLibrary: () => ipcRenderer.invoke('library:locate'),
+  startNewLibrary: () => ipcRenderer.invoke('library:startNew'),
+  changeLibrary: () => ipcRenderer.invoke('library:change'),
+  downloadItems: (ids) => ipcRenderer.invoke('items:download', ids),
+  exportCollection: (name, as) => ipcRenderer.invoke('collection:export', name, as),
+  revealPath: (p) => ipcRenderer.invoke('path:reveal', p),
+  findDuplicateImage: (bytes) => ipcRenderer.invoke('image:duplicate', bytes),
+  onUpdate: (fn) => ipcRenderer.on('app:update', (_e, info) => fn(info)),
+  restartToUpdate: () => ipcRenderer.send('app:restartToUpdate')
 });

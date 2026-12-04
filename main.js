@@ -7,6 +7,8 @@ const { Library, suggestCollection } = require('./lib/library');
 const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
 const { resolveLink, normalizeUrl } = require('./lib/fetcher');
+const { writeZip } = require('./lib/zip');
+const crypto = require('crypto');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 app.setAppUserModelId('com.himang.pandora');
@@ -16,7 +18,8 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standar
 let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false };
+let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false };
+let libraryMissing = null; // the folder Pandora expected but couldn't find
 let widgetSize = { w: 56, h: 56 };
 let moveStart = null;
 
@@ -30,6 +33,7 @@ function saveSettings() {
 const ICON = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 
 function broadcast() {
+  if (!settings.hadLibrary && fs.existsSync(lib.file)) { settings.hadLibrary = true; saveSettings(); }
   const snap = lib.snapshot();
   for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('library:changed', snap);
 }
@@ -334,11 +338,118 @@ function registerIpc() {
   ipcMain.on('widget:ontop:set', (_e, on) => setOnTop(on));
   ipcMain.on('gallery:open', (_e, focusId) => openGallery(focusId));
   ipcMain.handle('app:info', () => ({ shortcut: settings.shortcut.replace('CommandOrControl', 'Ctrl'), libraryPath: lib.root }));
+
+  // ---- settings screen ----
+  const settingsSnap = () => ({
+    libraryPath: lib.root, shortcut: settings.shortcut.replace('CommandOrControl', 'Ctrl'), alwaysOnTop: settings.alwaysOnTop,
+    openAtLogin: app.getLoginItemSettings().openAtLogin, version: app.getVersion(), libraryMissing,
+  });
+  ipcMain.handle('settings:get', () => settingsSnap());
+  ipcMain.handle('settings:set', (_e, key, value) => {
+    if (key === 'alwaysOnTop') setOnTop(!!value);
+    else if (key === 'openAtLogin') { app.setLoginItemSettings({ openAtLogin: !!value, args: ['--hidden'] }); refreshTray(); }
+    else if (key === 'shortcut') {
+      const acc = String(value || '').replace(/^Ctrl\b/, 'CommandOrControl');
+      if (!/^(CommandOrControl|Alt|Shift)(\+(CommandOrControl|Alt|Shift))*\+[A-Z0-9]$/.test(acc)) throw new Error('Use Ctrl, Alt or Shift plus a letter or number');
+      globalShortcut.unregister(settings.shortcut);
+      if (!globalShortcut.register(acc, toggleWidget)) { globalShortcut.register(settings.shortcut, toggleWidget); throw new Error('Another app already uses that shortcut'); }
+      settings.shortcut = acc; saveSettings(); refreshTray();
+    }
+    return settingsSnap();
+  });
+  ipcMain.handle('widget:resetPosition', () => { settings.widgetAnchor = null; saveSettings(); sizeWidget(widgetSize.w, widgetSize.h); showWidget(false); });
+  ipcMain.handle('library:open', () => shell.openPath(lib.root));
+
+  // ---- library folder: change, locate a moved one, or start fresh ----
+  const pickFolder = async (title) => {
+    const r = await dialog.showOpenDialog(gallery && !gallery.isDestroyed() ? gallery : undefined, { title, properties: ['openDirectory', 'createDirectory'], defaultPath: app.getPath('documents') });
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+  };
+  const useLibrary = (root) => {
+    lib = new Library(root); libraryMissing = null;
+    settings.libraryPath = root; settings.hadLibrary = fs.existsSync(lib.file); saveSettings();
+    broadcast(); setTimeout(analyzeOldSaves, 500);
+    return settingsSnap();
+  };
+  ipcMain.handle('library:locate', async () => {
+    const dir = await pickFolder('Find your Pandora folder');
+    if (!dir) return null;
+    if (!fs.existsSync(path.join(dir, 'pandora.json'))) throw new Error('That folder has no pandora.json in it. Pick the folder that holds pandora.json and images.');
+    return useLibrary(dir);
+  });
+  ipcMain.handle('library:startNew', () => { libraryMissing = null; settings.hadLibrary = false; saveSettings(); return settingsSnap(); });
+  ipcMain.handle('library:change', async () => {
+    const dir = await pickFolder('Choose where Pandora keeps your saves');
+    if (!dir || path.resolve(dir) === path.resolve(lib.root)) return null;
+    if (!fs.existsSync(path.join(dir, 'pandora.json'))) {
+      // copy the current library across so nothing is left behind; the old folder stays as a backup
+      fs.mkdirSync(path.join(dir, 'images', 'thumbs'), { recursive: true });
+      for (const sub of ['images', path.join('images', 'thumbs')]) {
+        const from = path.join(lib.root, sub);
+        if (fs.existsSync(from)) for (const f of fs.readdirSync(from)) { const src = path.join(from, f); if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(dir, sub, f)); }
+      }
+      if (fs.existsSync(lib.file)) fs.copyFileSync(lib.file, path.join(dir, 'pandora.json'));
+    }
+    return useLibrary(dir);
+  });
+
+  // ---- several at once, and export ----
+  const safe = (t) => (t || 'pandora').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'pandora';
+  const imageEntries = (ids) => {
+    const used = new Set(); const out = [];
+    for (const id of ids) {
+      const it = lib.data.items.find((i) => i.id === id);
+      if (!it || !it.image || !fs.existsSync(lib.imagePath(it.image))) continue;
+      const ext = path.extname(it.image); let base = safe(it.title); let n = 2;
+      while (used.has((base + ext).toLowerCase())) base = `${safe(it.title)} (${n++})`;
+      used.add((base + ext).toLowerCase()); out.push({ name: base + ext, file: lib.imagePath(it.image) });
+    }
+    return out;
+  };
+  ipcMain.handle('items:download', async (_e, ids) => {
+    const files = imageEntries(ids || []); if (!files.length) return 0;
+    const dir = await pickFolder('Download images to…'); if (!dir) return 0;
+    files.forEach((f) => fs.copyFileSync(f.file, path.join(dir, f.name)));
+    return files.length;
+  });
+  ipcMain.handle('collection:export', async (_e, name, as) => {
+    const ids = lib.data.items.filter((i) => (name === 'Unsorted' ? i.collections.length === 0 : i.collections.includes(name))).map((i) => i.id);
+    const files = imageEntries(ids); if (!files.length) return { count: 0 };
+    const owner = gallery && !gallery.isDestroyed() ? gallery : undefined;
+    if (as === 'zip') {
+      const r = await dialog.showSaveDialog(owner, { defaultPath: path.join(app.getPath('downloads'), safe(name) + '.zip'), filters: [{ name: 'Zip', extensions: ['zip'] }] });
+      if (r.canceled || !r.filePath) return { count: 0 };
+      writeZip(r.filePath, files.map((f) => ({ name: f.name, data: fs.readFileSync(f.file) })));
+      return { count: files.length, path: r.filePath };
+    }
+    const parent = await pickFolder(`Export ${name} to…`); if (!parent) return { count: 0 };
+    let dir = path.join(parent, safe(name)); let n = 2;
+    while (fs.existsSync(dir)) dir = path.join(parent, `${safe(name)} (${n++})`);
+    fs.mkdirSync(dir, { recursive: true });
+    files.forEach((f) => fs.copyFileSync(f.file, path.join(dir, f.name)));
+    return { count: files.length, path: dir };
+  });
+  ipcMain.handle('path:reveal', (_e, p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); });
+
+  // ---- duplicates when dropping image files: same bytes as a save already in the library ----
+  ipcMain.handle('image:duplicate', (_e, bytes) => {
+    const h = crypto.createHash('sha1').update(Buffer.from(bytes)).digest('hex');
+    for (const it of lib.data.items) {
+      if (!it.image) continue;
+      if (!it._hash) { try { Object.defineProperty(it, '_hash', { value: crypto.createHash('sha1').update(fs.readFileSync(lib.imagePath(it.image))).digest('hex'), enumerable: false, writable: true }); } catch { continue; } }
+      if (it._hash === h) return { id: it.id, title: it.title, collections: it.collections, createdAt: it.createdAt };
+    }
+    return null;
+  });
 }
 
 app.whenReady().then(() => {
   loadSettings();
-  lib = new Library(path.join(app.getPath('documents'), 'Pandora'));
+  const libRoot = settings.libraryPath || path.join(app.getPath('documents'), 'Pandora');
+  // A library that used to exist but is gone (deleted or moved) gets a
+  // recovery screen in the gallery instead of silently starting empty.
+  if (settings.hadLibrary && !fs.existsSync(path.join(libRoot, 'pandora.json'))) libraryMissing = libRoot;
+  lib = new Library(libRoot);
   ocr.setCacheDir(path.join(app.getPath('userData'), 'ocr'));
 
   // pandora://img/<file> serves saved images to the gallery

@@ -58,7 +58,7 @@ function Widget() {
   const [naming, setNaming] = React.useState(false);
   const [newName, setNewName] = React.useState('');
   const [sourceLink, setSourceLink] = React.useState('');
-  type Saved = { id: string; to: string; thumb: string | null; kind: 'image' | 'link'; note: string };
+  type Saved = { id: string; to: string; thumb: string | null; kind: 'image' | 'link'; note: string; count?: number };
   const [saved, setSaved] = React.useState<Saved | null>(null);
   const [quickNote, setQuickNote] = React.useState('');
   const [saveError, setSaveError] = React.useState('');
@@ -200,6 +200,44 @@ function Widget() {
       await commit(r, to);
     } finally { setGrabbing(false); }
   };
+  // Files or a link dropped straight onto the resting star save at once,
+  // like clicking it: no card opens. Several images → "Saved 4 to UI".
+  const dropOnStar = async (e: React.DragEvent) => {
+    e.preventDefault(); setHot(false);
+    const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
+    const html = e.dataTransfer.getData('text/html');
+    const imgUrl = /<img[^>]+src=["'](https?:[^"']+)["']/i.exec(html)?.[1];
+    const url = imgUrl || (e.dataTransfer.getData('text/uri-list') || '').split('\n').find((l) => l && !l.startsWith('#'))?.trim() || '';
+    if (!files.length && !url) { setStep(e.dataTransfer.files.length ? 'savefail' : 'empty'); if (e.dataTransfer.files.length) setSaveError('Pandora saves images only'); return; }
+    if (grabbing) return;
+    setGrabbing(true);
+    const orb = orbOnRef.current; if (orb) setOrbFx('thinking');
+    try {
+      if (!files.length) {
+        if (!orb) { setQuickNote(`Getting the picture from ${hostOf(url)}…`); setStep('quick'); }
+        const r = await api.pasteLink(url); setPending(r);
+        const to = autoColl(r); setColl(to);
+        if (r.duplicate) { setOrbFx(null); setStep('dupe'); return; }
+        await commit(r, to); return;
+      }
+      let first: { id: string; preview: string | null } | null = null; let n = 0; let skipped = 0; let to: string | null = null;
+      for (const f of files) {
+        if (!orb) { setQuickNote(files.length > 1 ? `Saving ${n + skipped + 1} of ${files.length}…` : 'Saving…'); setStep('quick'); }
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        if (await api.findDuplicateImage(bytes)) { skipped++; continue; }
+        const p = await api.pasteImage(bytes, fileExt(f.type), f.name && !/^image\.\w+$/.test(f.name) ? f.name : null);
+        if (to === null) to = autoColl(p);
+        const { item } = await api.save(p.token, to ? [to] : [], p.title || '');
+        if (!first) first = { id: item.id, preview: p.preview };
+        n++;
+      }
+      if (!first) { setSaveError(skipped > 1 ? `All ${skipped} were already saved` : 'That image is already saved'); finish('savefail'); return; }
+      setSaved({ id: first.id, to: to || UNSORTED, thumb: first.preview, kind: 'image', count: n,
+        note: n > 1 ? `${n} images${skipped ? ` · ${skipped} already saved, skipped` : ''}` : skipped ? `${skipped} already saved, skipped` : 'Screenshot' });
+      finish('saved', () => armSaved(3200));
+    } catch (err) { setSaveError(errText(err)); finish('savefail'); }
+    finally { setGrabbing(false); }
+  };
   const moveTo = async (c: string) => {
     if (!saved) return;
     try { await api.updateItem(saved.id, { collections: c ? [c] : [] }); setSaved({ ...saved, to: c || UNSORTED }); }
@@ -300,12 +338,10 @@ function Widget() {
           const d = drag.current; drag.current = null;
           if (d?.moved) api.moveEnd(); else pasteFromStar();
         }}
-        onDragEnter={(e) => {
-          // swell and glow first, then open the card to drop into
-          e.preventDefault(); if (hot) return; setHot(true);
-          window.setTimeout(() => { setHot(false); if (stepRef.current === 'idle') setStep('drag'); }, 260);
-        }}
-        onDragOver={(e) => e.preventDefault()}
+        onDragEnter={(e) => { e.preventDefault(); setHot(true); }}
+        onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
+        onDragLeave={() => setHot(false)}
+        onDrop={dropOnStar}
         onContextMenu={(e) => { e.preventDefault(); drag.current = null; setStep('menu'); }}
       >
         {orbFx ? (
@@ -411,7 +447,7 @@ function Widget() {
         </span>
       ))}
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='truncate text-sm font-semibold'>In the box · {saved.to}</span>
+        <span className='truncate text-sm font-semibold'>{saved.count && saved.count > 1 ? `Saved ${saved.count} to ${saved.to}` : `In the box · ${saved.to}`}</span>
         <span className='truncate text-xs text-muted-foreground'>{saved.note}</span>
       </span>
       <Button variant='ghost' size='lg' className='rounded-full' onClick={() => { window.clearTimeout(timer.current); setStep('move'); }}>Change</Button>
@@ -495,7 +531,7 @@ function Widget() {
           <div className='pd-fade-in pd-heat-field pd-heat-dash absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-2xl'>
             <span className='pd-heat pd-ring flex size-11 items-center justify-center rounded-full'><DropIcon className='size-5' /></span>
             <span className='font-heading text-sm font-semibold'>Drop it in the box</span>
-            <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · one image at a time</span>
+            <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · drop several on the star to save them all</span>
           </div>
         )}
 

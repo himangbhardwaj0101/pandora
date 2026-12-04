@@ -50,7 +50,22 @@ type Api = {
   setOnTop(v: boolean): void;
   openGallery(focusId?: string | null): void;
   info(): Promise<{ shortcut: string; libraryPath: string }>;
+
+  getSettings(): Promise<Settings>;
+  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut', value: boolean | string): Promise<Settings>;
+  resetWidgetPosition(): Promise<void>;
+  openLibraryFolder(): Promise<void>;
+  locateLibrary(): Promise<Settings | null>;
+  startNewLibrary(): Promise<Settings>;
+  changeLibrary(): Promise<Settings | null>;
+  downloadItems(ids: string[]): Promise<number>;
+  exportCollection(name: string, as: 'folder' | 'zip'): Promise<{ count: number; path?: string }>;
+  revealPath(p: string): Promise<void>;
+  findDuplicateImage(bytes: Uint8Array): Promise<Duplicate | null>;
+  onUpdate(fn: (info: { version: string }) => void): void;
+  restartToUpdate(): void;
 };
+export type Settings = { libraryPath: string; shortcut: string; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null };
 
 declare global { interface Window { pandora: Api } }
 export const api = window.pandora;
