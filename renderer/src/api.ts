@@ -52,12 +52,14 @@ type Api = {
   info(): Promise<{ shortcut: string; libraryPath: string }>;
 
   getSettings(): Promise<Settings>;
-  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut', value: boolean | string): Promise<Settings>;
+  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup', value: boolean | string): Promise<Settings>;
   resetWidgetPosition(): Promise<void>;
   openLibraryFolder(): Promise<void>;
   locateLibrary(): Promise<Settings | null>;
   startNewLibrary(): Promise<Settings>;
   changeLibrary(): Promise<Settings | null>;
+  backupLibrary(): Promise<{ path: string; count: number; bytes: number } | null>;
+  restoreLibrary(): Promise<{ count: number; keptAt: string | null } | null>;
   downloadItems(ids: string[]): Promise<number>;
   exportCollection(name: string, as: 'folder' | 'zip'): Promise<{ count: number; path?: string }>;
   revealPath(p: string): Promise<void>;
@@ -65,7 +67,7 @@ type Api = {
   onUpdate(fn: (info: { version: string }) => void): void;
   restartToUpdate(): void;
 };
-export type Settings = { libraryPath: string; shortcut: string; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null };
+export type Settings = { libraryPath: string; shortcut: string; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string };
 
 declare global { interface Window { pandora: Api } }
 export const api = window.pandora;

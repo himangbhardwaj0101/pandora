@@ -7,7 +7,7 @@ const { Library, suggestCollection } = require('./lib/library');
 const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
 const { resolveLink, normalizeUrl } = require('./lib/fetcher');
-const { writeZip } = require('./lib/zip');
+const { writeZip, readZip } = require('./lib/zip');
 const crypto = require('crypto');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
@@ -18,7 +18,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standar
 let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false };
+let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null };
 let libraryMissing = null; // the folder Pandora expected but couldn't find
 let widgetSize = { w: 56, h: 56 };
 let moveStart = null;
@@ -164,6 +164,46 @@ function makeThumb(it) {
     fs.writeFileSync(lib.thumbPath(file), small.toJPEG(82));
     lib.setMeta(it.id, { thumb: file });
   } catch {}
+}
+
+// ---------- backups: the whole library (pandora.json + images + thumbnails) in one .zip ----------
+const backupDir = () => path.join(app.getPath('documents'), 'Pandora backups');
+const stamp = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+function libraryFiles(root) {
+  const out = [];
+  const walk = (dir, rel) => {
+    if (!fs.existsSync(dir)) return;
+    for (const f of fs.readdirSync(dir)) {
+      const full = path.join(dir, f); const r = rel ? rel + '/' + f : f;
+      const st = fs.statSync(full);
+      if (st.isDirectory()) walk(full, r); else out.push({ name: r, file: full });
+    }
+  };
+  walk(path.join(root, 'images'), 'images');
+  return out;
+}
+function writeBackup(file) {
+  if (!fs.existsSync(lib.file)) throw new Error('There\'s nothing saved yet to back up');
+  const info = { app: 'Pandora', version: app.getVersion(), createdAt: new Date().toISOString(), items: lib.data.items.length, collections: lib.data.collections.length };
+  const entries = [{ name: 'pandora-backup.json', data: Buffer.from(JSON.stringify(info, null, 2)) }, { name: 'pandora.json', file: lib.file }, ...libraryFiles(lib.root)];
+  const tmp = file + '.part';
+  try { writeZip(tmp, entries); fs.renameSync(tmp, file); } catch (e) { try { fs.unlinkSync(tmp); } catch {} throw e; }
+  settings.lastBackup = info.createdAt; saveSettings();
+  return { path: file, count: info.items, bytes: fs.statSync(file).size };
+}
+// Weekly, when switched on: into Documents\Pandora backups, keeping the newest 4.
+let autoTimer = null;
+function autoBackupSoon(ms) { clearTimeout(autoTimer); autoTimer = setTimeout(runAutoBackup, ms); }
+function runAutoBackup() {
+  autoBackupSoon(6 * 3600 * 1000);
+  if (!settings.autoBackup || libraryMissing || !fs.existsSync(lib.file)) return;
+  if (settings.lastBackup && Date.now() - Date.parse(settings.lastBackup) < 7 * 24 * 3600 * 1000) return;
+  try {
+    fs.mkdirSync(backupDir(), { recursive: true });
+    writeBackup(path.join(backupDir(), `Pandora backup ${stamp()}.zip`));
+    const old = fs.readdirSync(backupDir()).filter((f) => /^Pandora backup .*\.zip$/.test(f)).sort().reverse().slice(4);
+    for (const f of old) { try { fs.unlinkSync(path.join(backupDir(), f)); } catch {} }
+  } catch (e) { console.error('auto backup failed', e && e.message); }
 }
 
 const textQueue = [];
@@ -343,10 +383,12 @@ function registerIpc() {
   const settingsSnap = () => ({
     libraryPath: lib.root, shortcut: settings.shortcut.replace('CommandOrControl', 'Ctrl'), alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: app.getLoginItemSettings().openAtLogin, version: app.getVersion(), libraryMissing,
+    autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
   });
   ipcMain.handle('settings:get', () => settingsSnap());
   ipcMain.handle('settings:set', (_e, key, value) => {
     if (key === 'alwaysOnTop') setOnTop(!!value);
+    else if (key === 'autoBackup') { settings.autoBackup = !!value; saveSettings(); if (value) autoBackupSoon(5000); }
     else if (key === 'openAtLogin') { app.setLoginItemSettings({ openAtLogin: !!value, args: ['--hidden'] }); refreshTray(); }
     else if (key === 'shortcut') {
       const acc = String(value || '').replace(/^Ctrl\b/, 'CommandOrControl');
@@ -391,6 +433,47 @@ function registerIpc() {
       if (fs.existsSync(lib.file)) fs.copyFileSync(lib.file, path.join(dir, 'pandora.json'));
     }
     return useLibrary(dir);
+  });
+
+  // ---- backup and restore ----
+  ipcMain.handle('library:backup', async () => {
+    const owner = gallery && !gallery.isDestroyed() ? gallery : undefined;
+    fs.mkdirSync(backupDir(), { recursive: true });
+    const r = await dialog.showSaveDialog(owner, { title: 'Back up your library', defaultPath: path.join(backupDir(), `Pandora backup ${stamp()}.zip`), filters: [{ name: 'Zip', extensions: ['zip'] }] });
+    if (r.canceled || !r.filePath) return null;
+    return writeBackup(r.filePath);
+  });
+  ipcMain.handle('library:restore', async () => {
+    const owner = gallery && !gallery.isDestroyed() ? gallery : undefined;
+    const r = await dialog.showOpenDialog(owner, { title: 'Restore from a backup', defaultPath: backupDir(), properties: ['openFile'], filters: [{ name: 'Pandora backup', extensions: ['zip'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const files = readZip(r.filePaths[0]);
+    const json = files.find((f) => f.name === 'pandora.json');
+    if (!json) throw new Error('That zip isn\'t a Pandora backup (no pandora.json inside)');
+    let data; try { data = JSON.parse(json.data.toString('utf8')); } catch { throw new Error('The backup\'s pandora.json is damaged'); }
+    if (!Array.isArray(data.items)) throw new Error('The backup\'s pandora.json is damaged');
+    for (const f of files) if (f.name !== 'pandora.json' && f.name !== 'pandora-backup.json' && (!/^images(\/[^/\\]+)+$/.test(f.name) || f.name.split('/').includes('..'))) throw new Error('The backup has an unexpected file in it: ' + f.name);
+    const info = files.find((f) => f.name === 'pandora-backup.json');
+    let when = ''; try { when = info ? new Date(JSON.parse(info.data.toString('utf8')).createdAt).toLocaleString() : ''; } catch {}
+    const now = lib.data.items.length;
+    const ok = await dialog.showMessageBox(owner, {
+      type: 'question', buttons: ['Restore', 'Cancel'], defaultId: 0, cancelId: 1, noLink: true,
+      message: `Restore ${data.items.length} saves${when ? ' from ' + when : ''}?`,
+      detail: `Your current library${now ? ` (${now} saves)` : ''} is kept in a folder next to it, so nothing is lost.`,
+    });
+    if (ok.response !== 0) return null;
+    const root = lib.root; let keptAt = null;
+    if (fs.existsSync(root) && fs.readdirSync(root).length) {
+      keptAt = `${root} (before restore ${stamp()})`;
+      try { fs.renameSync(root, keptAt); } catch { fs.cpSync(root, keptAt, { recursive: true }); fs.rmSync(path.join(root, 'images'), { recursive: true, force: true }); try { fs.unlinkSync(path.join(root, 'pandora.json')); } catch {} }
+    }
+    for (const f of files) {
+      if (f.name === 'pandora-backup.json') continue;
+      const dest = path.join(root, ...f.name.split('/'));
+      fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, f.data);
+    }
+    useLibrary(root);
+    return { count: data.items.length, keptAt };
   });
 
   // ---- several at once, and export ----
@@ -472,6 +555,7 @@ app.whenReady().then(() => {
   registerIpc();
   createWidget();
   setTimeout(analyzeOldSaves, 1500);
+  autoBackupSoon(60 * 1000);
   if (!settings.welcomed) { settings.welcomed = true; saveSettings(); if (!lib.data.items.length) setTimeout(() => openGallery(), 800); }
 
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png')));
