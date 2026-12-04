@@ -355,6 +355,11 @@ function Page({ mode, view }: { mode: Mode; view: View }) {
 
 function App() {
   const screen = q.get('screen') || 'popup';
+  if (screen === 'logo') return (
+    <div className="grid size-[240px] place-items-center rounded-3xl bg-background">
+      <HeatLogo size={160} />
+    </div>
+  );
   if (screen === 'tray') return <Tray />;
   if (screen === 'page') return <Page mode={(q.get('mode') as Mode) || 'hover'} view={(q.get('view') as View) || 'page'} />;
   return <Popup initial={(q.get('view') as View) || 'page'} />;
