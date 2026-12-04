@@ -724,7 +724,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
         )}
 
         <div className='flex min-h-0 flex-1 pl-6 pt-1.5'>
-          <nav aria-label='Search sections' className='flex w-[216px] flex-none flex-col gap-0.5 pt-1.5'>
+          <nav aria-label='Search sections' className='flex w-[216px] flex-none flex-col gap-0.5 border-r border-border pb-4 pr-3 pt-1.5'>
             {navs.map(([k, label, Icon]) => (
               <Button key={k} variant='ghost' size='lg' aria-pressed={!query && sec === k} onClick={() => { setSec(k); setHover(0); setQ(''); }}
                 className='h-10 justify-start gap-3 rounded-xl px-3 text-sm text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground'>
