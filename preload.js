@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld('pandora', {
   locateLibrary: () => ipcRenderer.invoke('library:locate'),
   startNewLibrary: () => ipcRenderer.invoke('library:startNew'),
   changeLibrary: () => ipcRenderer.invoke('library:change'),
+  backupLibrary: () => ipcRenderer.invoke('library:backup'),
+  restoreLibrary: () => ipcRenderer.invoke('library:restore'),
   downloadItems: (ids) => ipcRenderer.invoke('items:download', ids),
   exportCollection: (name, as) => ipcRenderer.invoke('collection:export', name, as),
   revealPath: (p) => ipcRenderer.invoke('path:reveal', p),

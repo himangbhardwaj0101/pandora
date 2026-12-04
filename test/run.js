@@ -254,5 +254,22 @@ function mockFetch(routes) {
     assert.strictEqual(crc32(Buffer.from('123456789')), 0xCBF43926);
   });
 
+  await t('backup zip: files on disk round-trip, damage is caught', () => {
+    const { writeZip, readZip } = require('../lib/zip');
+    const os = require('os'); const fsx = require('fs'); const p = require('path');
+    const dir = fsx.mkdtempSync(p.join(os.tmpdir(), 'pd-bk-'));
+    const img = p.join(dir, 'a.png'); fsx.writeFileSync(img, Buffer.alloc(3000, 9));
+    const lib = Buffer.from(JSON.stringify({ items: [{ id: 'a' }], collections: ['UI'] }));
+    const file = p.join(dir, 'backup.zip');
+    writeZip(file, [{ name: 'pandora.json', data: lib }, { name: 'images/a.png', file: img }, { name: 'images/thumbs/a.jpg', data: Buffer.from('t') }]);
+    const back = readZip(file);
+    assert.deepStrictEqual(back.map((e) => e.name), ['pandora.json', 'images/a.png', 'images/thumbs/a.jpg']);
+    assert.ok(back[0].data.equals(lib) && back[1].data.equals(fsx.readFileSync(img)));
+    const z = fsx.readFileSync(file); z[30 + 'pandora.json'.length + 2] ^= 0xff; fsx.writeFileSync(file, z);
+    assert.throws(() => readZip(file), /damaged/);
+    fsx.writeFileSync(file, 'not a zip'); assert.throws(() => readZip(file), /isn't a zip/);
+    fsx.rmSync(dir, { recursive: true, force: true });
+  });
+
   console.log(`\n${pass} passed${process.exitCode ? ', some failed' : ''}`);
 })();

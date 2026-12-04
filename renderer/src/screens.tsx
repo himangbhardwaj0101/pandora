@@ -5,9 +5,9 @@ import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
-  LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, SelectIcon, FolderOpenIcon2, InfoIcon,
+  LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
 } from './icons';
-import { api, collArt, errText, UNSORTED, type Item, type Settings } from './api';
+import { api, collArt, errText, relTime, UNSORTED, type Item, type Settings } from './api';
 import { HeatLogo } from './HeatLogo';
 import { Mark } from './Mark';
 import { Button } from '@/components/ui/button';
@@ -34,7 +34,8 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
   const [orbOn, setOrbOn] = React.useState(() => { try { return localStorage.getItem('pd-orb') === '1'; } catch { return false; } });
   React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); } }, [open]);
 
-  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut', v: boolean | string) => {
+  const [busy, setBusy] = React.useState<'' | 'backup' | 'restore'>('');
+  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup', v: boolean | string) => {
     try { setS(await api.setSetting(key, v)); setKeyErr(''); return true; }
     catch (e) { setKeyErr(errText(e)); return false; }
   };
@@ -86,6 +87,28 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
               }}>Change…</Button>
             </div>
             <p className='m-0 -mt-1 pb-1 pl-14 text-xs leading-[18px] text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> plus an <span className='text-foreground'>images</span> folder. Put it in OneDrive or Dropbox to back it up.</p>
+            <div className={row}>
+              <span className='flex size-10 flex-none items-center justify-center rounded-xl bg-muted'><ZipIcon className='size-[18px]' /></span>
+              {label('Backup', s.lastBackup ? <>Last backup {relTime(s.lastBackup)}. One .zip with every save, collection, note and detected text.</> : 'One .zip with every save, collection, note and detected text.')}
+            </div>
+            <div className='-mt-1 flex flex-wrap gap-2 pb-2 pl-14'>
+              <Button variant='secondary' className='rounded-full' disabled={!!busy} onClick={async () => {
+                setBusy('backup');
+                try { const r = await api.backupLibrary(); if (r) { setS(await api.getSettings()); showToast({ kind: 'ok', text: `Backed up ${r.count} ${r.count === 1 ? 'save' : 'saves'}`, sub: `${(r.bytes / 1048576).toFixed(1)} MB, one .zip file`, action: 'Show', act: () => api.revealPath(r.path), ms: 6000 }); } }
+                catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t back up', sub: errText(e) }); }
+                setBusy('');
+              }}>{busy === 'backup' ? <span className='pd-pulse'>Backing up…</span> : 'Back up now…'}</Button>
+              <Button variant='outline' className='rounded-full' disabled={!!busy} onClick={async () => {
+                setBusy('restore');
+                try { const r = await api.restoreLibrary(); if (r) { setS(await api.getSettings()); showToast({ kind: 'ok', text: `Restored ${r.count} ${r.count === 1 ? 'save' : 'saves'}`, sub: r.keptAt ? 'Your previous library is kept next to it.' : undefined, action: r.keptAt ? 'Show' : undefined, act: r.keptAt ? () => api.revealPath(r.keptAt!) : undefined, ms: 7000 }); } }
+                catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t restore that backup', sub: errText(e) }); }
+                setBusy('');
+              }}>{busy === 'restore' ? <span className='pd-pulse'>Restoring…</span> : 'Restore from backup…'}</Button>
+            </div>
+            <div className={row}>
+              {label('Back up every week', <>Keeps the newest 4 in <span className='font-mono text-xs'>{s.backupDir}</span>.</>, 'st-backup')}
+              <Switch id='st-backup' checked={s.autoBackup} onCheckedChange={(v) => set('autoBackup', v)} />
+            </div>
             <Separator className='mt-2' />
 
             {head('Widget')}
