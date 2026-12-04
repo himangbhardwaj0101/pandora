@@ -16,6 +16,7 @@ import { Separator } from '@/components/ui/separator';
 import { api, collArt, errText, fileExt, shortDate, UNSORTED, type Library, type Pending } from './api';
 import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
+import { PandoraOrb } from './PandoraOrb';
 import { HeatTick, HeatCross } from './HeatIcons';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { spring, soft, quick, swap, inner } from './motion';
@@ -67,6 +68,17 @@ function Widget() {
   const [bar, setBar] = React.useState({ ms: 0, at: 0 }); // the saved pill's countdown line
   const [clipEmpty, setClipEmpty] = React.useState(false); // clicked with nothing to paste
   const [onTop, setOnTop] = React.useState(true);
+  // Option: the star stays the heat logo at rest, but saving shows the glass
+  // orb thinking, then its success tick or error cross, before the pill opens.
+  const [orbOn, setOrbOn] = React.useState(() => { try { return localStorage.getItem('pd-orb') === '1'; } catch { return false; } });
+  const [orbFx, setOrbFx] = React.useState<null | 'thinking' | 'success' | 'error'>(null);
+  const orbRef = React.useRef(orbFx); orbRef.current = orbFx;
+  const orbOnRef = React.useRef(orbOn); orbOnRef.current = orbOn;
+  const finish = (next: 'saved' | 'savefail', then?: () => void) => {
+    if (orbRef.current !== 'thinking') { setStep(next); then?.(); return; }
+    setOrbFx(next === 'saved' ? 'success' : 'error');
+    window.setTimeout(() => { setOrbFx(null); setStep(next); then?.(); }, 1400);
+  };
   const [shortcut, setShortcut] = React.useState('Ctrl Shift P');
   const stepRef = React.useRef(step); stepRef.current = step;
   const resetRef = React.useRef<() => void>(() => {});
@@ -165,25 +177,26 @@ function Widget() {
         id: item.id, to: to || UNSORTED, thumb: p.preview, kind: p.kind,
         note: p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || hostOf(p.url)) : 'Link only · no picture found',
       });
-      setStep('saved'); armSaved(3200);
-    } catch (e) { setSaveError(errText(e)); setStep('savefail'); }
+      finish('saved', () => armSaved(3200));
+    } catch (e) { setSaveError(errText(e)); finish('savefail'); }
   };
   const pasteFromStar = async () => {
     if (grabbing) return;
     setGrabbing(true);
+    const orb = orbOnRef.current; if (orb) setOrbFx('thinking');
     try {
       let r: Pending & { needsLink?: string };
-      try { r = await api.pasteClipboard(); } catch { setStep('empty'); return; }
+      try { r = await api.pasteClipboard(); } catch { setOrbFx(null); setStep('empty'); return; }
       discard();
       if (r.needsLink) {
         setQuickNote(`Getting the picture from ${hostOf(/^https?:/i.test(r.needsLink) ? r.needsLink : `https://${r.needsLink}`)}…`);
-        setStep('quick');
-        try { r = await api.pasteLink(r.needsLink); } catch (e) { setSaveError(errText(e)); setPending(null); setStep('savefail'); return; }
+        if (!orb) setStep('quick');
+        try { r = await api.pasteLink(r.needsLink); } catch (e) { setSaveError(errText(e)); setPending(null); finish('savefail'); return; }
       }
       setPending(r);
       const to = autoColl(r); setColl(to);
-      if (r.duplicate) { setStep('dupe'); return; }
-      setQuickNote('Saving…'); setStep('quick');
+      if (r.duplicate) { setOrbFx(null); setStep('dupe'); return; }
+      if (!orb) { setQuickNote('Saving…'); setStep('quick'); }
       await commit(r, to);
     } finally { setGrabbing(false); }
   };
@@ -295,7 +308,9 @@ function Widget() {
         onDragOver={(e) => e.preventDefault()}
         onContextMenu={(e) => { e.preventDefault(); drag.current = null; setStep('menu'); }}
       >
-        {grabbing ? (
+        {orbFx ? (
+          <span className='flex size-14 items-center justify-center'><PandoraOrb size={56} state={orbFx} audioLevel={0} grain={0.08} /></span>
+        ) : grabbing ? (
           <span className='pd-heat-spinner flex size-10 items-center justify-center rounded-full'><HeatLogo size={34} /></span>
         ) : (
           <span className='flex transition-[transform,filter] duration-300 [transition-timing-function:var(--pd-spring)] group-hover:scale-110 group-hover:brightness-125'><HeatLogo size={40} /></span>
@@ -330,6 +345,10 @@ function Widget() {
         <label className={`${item} cursor-pointer`}>
           <PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Keep on top</span>
           <Switch checked={onTop} onCheckedChange={(v) => { setOnTop(v); api.setOnTop(v); }} />
+        </label>
+        <label className={`${item} cursor-pointer`}>
+          <span className='pd-heat size-4 rounded-full' /><span className='flex-1'>Glass orb animations</span>
+          <Switch checked={orbOn} onCheckedChange={(v) => { setOrbOn(v); try { localStorage.setItem('pd-orb', v ? '1' : '0'); } catch { /* ignore */ } }} />
         </label>
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.hideWidget(); }}>
           <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span>
