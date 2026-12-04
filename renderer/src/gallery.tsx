@@ -19,6 +19,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '
 import { Badge } from '@/components/ui/badge';
 import { Kbd } from '@/components/ui/kbd';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -538,6 +539,11 @@ function Card({ it, index, fresh, dragging, collections, onOpen, onCopy, onToggl
         className='absolute inset-0 block size-full cursor-zoom-in outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/60'>
         <Thumb it={it} />
       </button>
+      {it.text === null && (
+        <Badge variant='secondary' className={`pointer-events-none absolute bottom-2.5 left-2.5 h-7 gap-1.5 bg-background/80 pl-2 pr-2.5 backdrop-blur-md transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>
+          <Spinner className='size-3 text-highlight' />Analysing…
+        </Badge>
+      )}
       {fresh && <Badge className={`pd-badge pointer-events-none absolute right-2.5 top-2.5 transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>New</Badge>}
       {/* scrim so white controls read on any image */}
       <div aria-hidden className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/10 to-black/60 transition-opacity duration-200 ${show}`} />

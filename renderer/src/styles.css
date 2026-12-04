@@ -101,6 +101,8 @@ body.pd-widget ::-webkit-scrollbar { width: 6px; }
   --pd-quick: 140ms; --pd-med: 240ms; --pd-slow: 380ms;
 }
 @keyframes pd-spin { to { transform: rotate(360deg); } }
+@keyframes pd-shimmer { from { background-position: -240px 0; } to { background-position: 240px 0; } }
+.pd-shimmer { background-image: linear-gradient(90deg, transparent 0, color-mix(in oklch, var(--foreground) 8%, transparent) 50%, transparent 100%); background-size: 480px 100%; background-repeat: no-repeat; animation: pd-shimmer 1.4s linear infinite; }
 @keyframes pd-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pd-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes pd-pop-in { from { opacity: 0; transform: scale(.96) translateY(4px); } to { opacity: 1; transform: none; } }
