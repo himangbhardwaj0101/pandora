@@ -9,11 +9,13 @@ import {
 } from './icons';
 import { api, collArt, errText, relTime, UNSORTED, type Item, type Settings } from './api';
 import { HeatLogo } from './HeatLogo';
+import { TimerPicker } from './trash';
 import { Mark } from './Mark';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
+import { THEMES, getTheme, applyTheme, type ThemeName } from './theme';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuCheckboxItem, DropdownMenuTrigger,
@@ -35,6 +37,9 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
   React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); } }, [open]);
 
   const [busy, setBusy] = React.useState<'' | 'backup' | 'restore'>('');
+  const [trashDays, setTrashDays] = React.useState(30); // DESIGN PREVIEW
+  const [trashOpen, setTrashOpen] = React.useState(new URLSearchParams(location.search).get('tstate') === 'settings-timer');
+  const [theme, setTheme] = React.useState<ThemeName>(getTheme());
   const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup', v: boolean | string) => {
     try { setS(await api.setSetting(key, v)); setKeyErr(''); return true; }
     catch (e) { setKeyErr(errText(e)); return false; }
@@ -109,6 +114,10 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
               {label('Back up every week', <>Keeps the newest 4 in <span className='font-mono text-xs'>{s.backupDir}</span>.</>, 'st-backup')}
               <Switch id='st-backup' checked={s.autoBackup} onCheckedChange={(v) => set('autoBackup', v)} />
             </div>
+            <div className={row}>
+              {label('Empty Trash automatically', 'Deleted saves wait in Trash this long, then they\'re deleted for good.')}
+              <TimerPicker compact days={trashDays} onPick={(d) => { setTrashDays(d); showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 }); }} open={trashOpen} onOpenChange={setTrashOpen} />
+            </div>
             <Separator className='mt-2' />
 
             {head('Widget')}
@@ -131,9 +140,24 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
 
             {head('Windows')}
             <div className={row}>{label('Start with Windows', 'Pandora opens quietly in the tray when you sign in.', 'st-login')}<Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} /></div>
-            <div className={row}>
-              {label('Theme', 'Pandora is dark only, so the colours in your saves read true. A light theme may come later.')}
-              <span className='flex gap-1.5' aria-hidden><span className='size-5 rounded-full bg-background ring-2 ring-foreground' /><span className='size-5 rounded-full bg-[#f4f4f5] opacity-40 ring-1 ring-foreground/20' /></span>
+            <div className='flex flex-col gap-3'>
+              {label('Theme', 'Changes the greys and buttons. Your saves and the heat colours stay the same.')}
+              <div role='radiogroup' aria-label='Theme' className='grid grid-cols-2 gap-3'>
+                {THEMES.map((t) => (
+                  <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
+                    className={`flex flex-col gap-2.5 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
+                    <span className='flex h-14 overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+                      <span className='w-1/3' style={{ background: t.swatch[1] }} />
+                      <span className='flex flex-1 items-end justify-end p-2'><span className='h-4 w-10 rounded-full' style={{ background: t.swatch[2] }} /></span>
+                    </span>
+                    <span className='flex items-center gap-2'>
+                      <span className='text-sm font-semibold'>{t.name}</span>
+                      {theme === t.id && <CheckIcon className='size-4 text-foreground' />}
+                    </span>
+                    <span className='-mt-1.5 text-xs leading-4 text-muted-foreground'>{t.note}</span>
+                  </button>
+                ))}
+              </div>
             </div>
             <Separator className='mt-1' />
 

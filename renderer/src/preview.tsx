@@ -2,6 +2,7 @@
 // Windows tray menu and the 2.0 browser extension. Built from the same shadcn
 // components and tokens as the app so they can be lifted straight in later.
 // Open with ?screen=tray | page&mode=hover|menu|popup|snip|toast | popup&view=...
+import './theme';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {

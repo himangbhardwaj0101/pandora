@@ -1,3 +1,4 @@
+import './theme';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -12,6 +13,7 @@ import {
 } from './api';
 import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
+import { WindowBar } from './titlebar';
 import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { ChromaticButton } from './components/chromatic-button';
@@ -31,6 +33,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuTrigger, DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu';
+import { TrashView, sampleTrash } from './trash';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, type Variants } from 'motion/react';
@@ -63,7 +66,7 @@ function memberOf(i: Item, coll: string) { return coll === UNSORTED ? i.collecti
 function Gallery() {
   const [lib, setLib] = React.useState<Library>({ collections: [], widgetHidden: [], items: [], lastCollection: '' });
   const [loaded, setLoaded] = React.useState(false);
-  const [view, setView] = React.useState<'gallery' | 'collections'>('gallery');
+  const [view, setView] = React.useState<'gallery' | 'collections' | 'trash'>(new URLSearchParams(location.search).get('view') === 'trash' ? 'trash' : 'gallery');
   const [f, setF] = React.useState<Filters>(NO_FILTERS);
   const [q, setQ] = React.useState('');
   const [sort, setSort] = React.useState<Sort>('recent');
@@ -146,6 +149,7 @@ function Gallery() {
   const closeSearch = () => { setSearchLeaving(true); window.setTimeout(() => { setSearchOpen(false); setSearchLeaving(false); }, 150); };
 
   const all = React.useMemo(() => lib.items.filter((i) => !hidden.includes(i.id)), [lib.items, hidden]);
+  const trash = React.useMemo(() => sampleTrash(all.slice().reverse()), [all.length]); // DESIGN PREVIEW
   const nameQ = q.trim().toLowerCase();
 
   const matches = (i: Item, skip?: keyof Filters | 'q') =>
@@ -170,7 +174,7 @@ function Gallery() {
     setHidden((h) => [...h, it.id]);
     if (openId === it.id) setOpenId(null);
     deleteTimers.current[it.id] = window.setTimeout(() => { api.deleteItem(it.id); delete deleteTimers.current[it.id]; }, 5200);
-    showToast({ kind: 'info', text: `Deleted “${it.title || 'Untitled'}”`, sub: 'Removed from your library and Documents\\Pandora', action: 'Undo',
+    showToast({ kind: 'info', text: `Deleted “${it.title || 'Untitled'}”`, sub: 'Moved to Trash. It stays there for 30 days.', action: 'Undo',
       act: () => { window.clearTimeout(deleteTimers.current[it.id]); delete deleteTimers.current[it.id]; setHidden((h) => h.filter((x) => x !== it.id)); } });
   };
   const deleteMany = (ids: string[]) => {
@@ -178,7 +182,7 @@ function Gallery() {
     setHidden((h) => [...h, ...ids]); setSelected([]);
     const key = ids.join(',');
     deleteTimers.current[key] = window.setTimeout(() => { ids.forEach((id) => api.deleteItem(id)); delete deleteTimers.current[key]; }, 5200);
-    showToast({ kind: 'info', text: `Deleted ${ids.length} saves`, sub: 'Removed from your library and Documents\\Pandora', action: 'Undo',
+    showToast({ kind: 'info', text: `Deleted ${ids.length} saves`, sub: 'Moved to Trash. It stays there for 30 days.', action: 'Undo',
       act: () => { window.clearTimeout(deleteTimers.current[key]); delete deleteTimers.current[key]; setHidden((h) => h.filter((x) => !ids.includes(x))); } });
   };
   const toggleSel = (id: string, range: boolean) => {
@@ -362,7 +366,7 @@ function Gallery() {
 
   return (
     <div
-      className='pd-window-in relative flex min-h-screen flex-wrap bg-background text-foreground'
+      className='pd-window-in relative flex min-h-screen flex-wrap bg-background pt-11 text-foreground'
       onDragOver={(e) => {
         if (dragId) return;
         const types = [...e.dataTransfer.types];
@@ -372,19 +376,15 @@ function Gallery() {
       onDrop={onWindowDrop}
     >
       {/* ---------------- sidebar ---------------- */}
-      <nav aria-label='Library' className='pd-thin sticky top-0 flex h-screen w-[240px] max-w-full flex-none flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar px-3 pb-4 pt-5 text-sidebar-foreground'>
-        <div className='flex items-center gap-2.5 pl-2'>
-          <HeatLogo size={28} />
-          <span className='flex-1 font-heading text-base font-semibold tracking-tight'>Pandora</span>
-          <Button variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground' aria-label='Settings' title='Settings (Ctrl ,)' onClick={() => setSettingsOpen(true)}><SettingsIcon /></Button>
-        </div>
-
+      <WindowBar onSettings={() => setSettingsOpen(true)} />
+      <nav aria-label='Library' className='pd-thin sticky top-11 flex h-[calc(100vh-2.75rem)] w-[240px] max-w-full flex-none flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar px-3 pb-4 pt-3 text-sidebar-foreground'>
         <Section id='browse' title='Browse' collapsed={collapsed} setCollapsed={setCollapsed}>
           {([['all', 'Everything'], ['images', 'Screenshots'], ['links', 'Links']] as [Browse, string][]).map(([k, label]) => (
             <SideRow key={k} on={view === 'gallery' && f.browse === k} label={label}
               count={count((i) => k === 'all' || (k === 'images' ? i.kind === 'image' : i.kind === 'link'), 'browse')}
               onClick={() => { setF({ ...f, browse: k }); setView('gallery'); }} />
           ))}
+          <SideRow on={view === 'trash'} label='Trash' count={trash.length} icon={<DeleteIcon className='size-4 text-muted-foreground' />} onClick={() => setView('trash')} />
         </Section>
 
         <Section id='colls' title='Collections' collapsed={collapsed} setCollapsed={setCollapsed}
@@ -486,6 +486,8 @@ function Gallery() {
         </AnimatePresence>
         {missing ? (
           <LibraryMissing path={missing} onResolved={() => { setMissing(null); api.getLibrary().then(setLib); }} />
+        ) : view === 'trash' ? (
+          <TrashView key={trash.length} items={trash} showToast={showToast} />
         ) : view === 'collections' ? (
           <CollectionsView lib={lib} all={all} onOpen={(name) => { setF({ ...NO_FILTERS, coll: name }); setView('gallery'); }} showToast={showToast} />
         ) : (
