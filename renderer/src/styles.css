@@ -8,6 +8,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-heat: var(--heat-2);
   --font-heading: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
   --font-sans: 'Geist Variable', 'Geist', system-ui, 'Segoe UI', sans-serif;
   --color-ring: var(--ring);
@@ -69,10 +70,16 @@
   --ring: oklch(0.56 0.021 213.5);
   --sidebar: oklch(0.183 0.006 226);
   --sidebar-foreground: oklch(0.987 0.002 197.1);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary: oklch(0.62 0.25 300);
   --sidebar-accent: oklch(0.275 0.011 216.9);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --highlight: oklch(0.78 0.12 264.4);
+  --highlight: oklch(0.8 0.13 312);
+  /* Pandora's signature: the heat from the logo. Used only for key moments
+     (the star, saved, suggested, drops), never for ordinary buttons. */
+  --heat-1: #7735FF;
+  --heat-2: #D44DFF;
+  --heat-3: #F1CBFF;
+  --heat: linear-gradient(135deg, var(--heat-1), var(--heat-2) 62%, var(--heat-3));
   --success: oklch(0.72 0.17 152);
   --success-foreground: oklch(0.2 0.04 152);
 }
@@ -152,3 +159,26 @@ body.pd-widget ::-webkit-scrollbar { width: 6px; }
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   .pd-card:hover, .pd-card:hover .pd-card-img img { transform: none; }
 }
+
+/* ---- heat material ---- */
+@keyframes pd-heat-drift { 0% { background-position: 0% 50%, 100% 50%, 50% 0%; } 50% { background-position: 100% 60%, 0% 40%, 50% 100%; } 100% { background-position: 0% 50%, 100% 50%, 50% 0%; } }
+@keyframes pd-heat-spin { to { transform: rotate(360deg); } }
+.pd-heat { background: var(--heat); color: #fff; }
+.pd-heat-text { background: var(--heat); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pd-heat-ring { box-shadow: 0 0 0 1px color-mix(in oklch, var(--heat-2) 55%, transparent), 0 0 22px -4px color-mix(in oklch, var(--heat-1) 70%, transparent); }
+/* A living field of the logo's colours: drop zones, the first-run glow. */
+.pd-heat-field { position: relative; isolation: isolate; }
+.pd-heat-field::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: .55;
+  background: radial-gradient(60% 80% at 30% 40%, color-mix(in oklch, var(--heat-1) 70%, transparent), transparent 70%),
+              radial-gradient(50% 70% at 75% 60%, color-mix(in oklch, var(--heat-2) 60%, transparent), transparent 70%),
+              radial-gradient(40% 50% at 50% 100%, color-mix(in oklch, var(--heat-3) 35%, transparent), transparent 70%);
+  background-size: 160% 160%; filter: blur(18px); animation: pd-heat-drift 9s ease-in-out infinite; }
+.pd-heat-dash { background-image: linear-gradient(var(--card), var(--card)), var(--heat); background-origin: border-box; background-clip: padding-box, border-box; border: 2px dashed transparent; }
+/* saving: a heat arc that spins around the star */
+.pd-heat-spinner { position: relative; }
+.pd-heat-spinner::after { content: ''; position: absolute; inset: -3px; border-radius: 9999px; padding: 2px;
+  background: conic-gradient(from 0deg, transparent 0 35%, var(--heat-1), var(--heat-2), var(--heat-3));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: pd-heat-spin .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .pd-heat-field::before, .pd-heat-spinner::after { animation: none; } }
+path.pd-draw { stroke-dasharray: 26; animation: pd-draw 420ms 120ms var(--pd-ease) backwards; }

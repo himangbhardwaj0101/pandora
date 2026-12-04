@@ -12,6 +12,7 @@ import {
 } from './api';
 import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
+import { HeatTick, HeatCross } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -330,7 +331,7 @@ function Gallery() {
             <div className='flex flex-wrap items-center gap-3'>
               <div className='mr-auto flex min-w-0 items-baseline gap-3'>
                 <h1 className='m-0 text-xl font-semibold tracking-tight'>{heading}</h1>
-                <span className='text-sm text-muted-foreground'>{f.coll ? `${all.filter((i) => memberOf(i, f.coll!)).length} saves` : 'Everything you pasted into Pandora'}</span>
+                <span className='text-sm text-muted-foreground'>{f.coll ? `${all.filter((i) => memberOf(i, f.coll!)).length} saves` : 'Everything in your box'}</span>
               </div>
               <InputGroup className='h-10 w-[420px] max-w-full'>
                 <InputGroupAddon><SearchIcon /></InputGroupAddon>
@@ -391,7 +392,7 @@ function Gallery() {
             {(visible.length > 0 || saving > 0) && (
               <Masonry
                 lead={Array.from({ length: saving }).map((_, k) => (
-                  <article key={`s${k}`} className='pd-card overflow-hidden rounded-2xl bg-card ring-2 ring-sidebar-primary/60'>
+                  <article key={`s${k}`} className='pd-card pd-heat-ring overflow-hidden rounded-2xl bg-card'>
                     <Skeleton className='h-[180px] rounded-none' />
                     <div className='flex flex-col gap-1.5 px-3 pb-3 pt-2.5'>
                       <span className='flex items-center gap-1.5 text-xs text-highlight'><Mark size={10} />Pandora is fetching it…</span>
@@ -460,8 +461,8 @@ function Gallery() {
       )}
 
       {fileOver && (
-        <div className='pd-fade-in pointer-events-none fixed inset-3 z-[70] flex items-center justify-center rounded-3xl border-2 border-dashed border-sidebar-primary bg-primary/10'>
-          <div className='flex items-center gap-3 rounded-full bg-popover px-5 py-3 font-heading text-base font-semibold shadow-lg ring-1 ring-foreground/10'><UploadIcon className='size-5' />Drop to save{intoColl ? ` into ${intoColl}` : ''}</div>
+        <div className='pd-fade-in pd-heat-field pointer-events-none fixed inset-3 z-[70] flex items-center justify-center rounded-3xl border-2 border-dashed border-[color:var(--heat-2)] bg-background/40'>
+          <div className='flex items-center gap-3 rounded-full bg-popover px-5 py-3 font-heading text-base font-semibold shadow-lg ring-1 ring-foreground/10'><span className='pd-heat flex size-8 items-center justify-center rounded-full'><UploadIcon className='size-4' /></span>Drop it in the box{intoColl ? ` into ${intoColl}` : ''}</div>
         </div>
       )}
 
@@ -536,7 +537,7 @@ function Card({ it, index, fresh, dragging, collections, onOpen, onCopy, onToggl
   const chip = 'h-9 rounded-full border-0 bg-background/80 px-3 text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
   return (
     <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} style={{ '--d': `${Math.min(index, 14) * 28}ms`, aspectRatio: ratio, maxHeight: 420 } as React.CSSProperties}
-      className={`pd-card pd-card-img group relative overflow-hidden rounded-2xl bg-card ring-1 ${fresh ? 'ring-2 ring-sidebar-primary/70' : 'ring-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
+      className={`pd-card pd-card-img group relative overflow-hidden rounded-2xl bg-card ring-1 ${fresh ? 'ring-0 pd-heat-ring' : 'ring-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
       <button type='button' onClick={onOpen} aria-label={`Open ${it.title || 'save'}`} title={named ? it.title : undefined}
         className='absolute inset-0 block size-full cursor-zoom-in outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/60'>
         <motion.div layoutId={`img-${it.id}`} transition={spring} className='size-full overflow-hidden'><Thumb it={it} /></motion.div>
@@ -864,8 +865,8 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
 function ToastView({ t, leaving, onClose }: { t: Toast; leaving: boolean; onClose: () => void }) {
   return (
     <div role='status' className={`${leaving ? 'pd-toast-out' : 'pd-toast'} fixed bottom-7 left-1/2 z-[80] flex max-w-[calc(100%-48px)] -translate-x-1/2 items-center gap-3 rounded-full bg-popover py-2 pl-3 pr-2 text-popover-foreground shadow-lg ring-1 ${t.kind === 'bad' ? 'ring-destructive/45' : 'ring-foreground/10'}`}>
-      <span className={`flex size-7 flex-none items-center justify-center rounded-full ${t.kind === 'bad' ? 'bg-destructive text-background' : t.kind === 'info' ? 'bg-muted' : 'bg-success text-success-foreground'}`}>
-        {t.kind === 'ok' ? <CheckIcon className='size-3.5' /> : t.kind === 'bad' ? <span className='text-xs font-bold'>!</span> : <DeleteIcon className='size-3.5' />}
+      <span className={`flex size-7 flex-none items-center justify-center rounded-full ${t.kind === 'bad' ? 'bg-destructive/15' : t.kind === 'info' ? 'bg-muted' : 'pd-heat'}`}>
+        {t.kind === 'ok' ? <HeatTick size={14} on /> : t.kind === 'bad' ? <HeatCross size={14} /> : <DeleteIcon className='size-3.5' />}
       </span>
       <span className='flex min-w-0 flex-col'>
         <span className='truncate text-sm font-semibold'>{t.text}</span>
@@ -886,8 +887,8 @@ function FirstRun() {
   return (
     <section aria-label='Get started' className='pd-rise flex flex-col items-center gap-6 px-6 pb-10 pt-[72px] text-center'>
       <div className='flex flex-col items-center gap-3'>
-        <HeatLogo size={72} />
-        <h2 className='m-0 mt-2 text-3xl font-semibold tracking-tight'>Your inspiration bank is empty</h2>
+        <span className='pd-heat-field grid size-40 place-items-center rounded-full'><HeatLogo size={88} /></span>
+        <h2 className='m-0 mt-2 text-3xl font-semibold tracking-tight'>Your box is empty, for now</h2>
         <p className='m-0 max-w-[460px] text-sm leading-[22px] text-muted-foreground'>Save the first thing that catches your eye. It lands here, with its colours picked out, ready to search.</p>
       </div>
       <ol className='m-0 grid w-full max-w-[860px] list-none grid-cols-3 gap-4 p-0 text-left'>

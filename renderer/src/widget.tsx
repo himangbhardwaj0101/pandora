@@ -16,6 +16,7 @@ import { Separator } from '@/components/ui/separator';
 import { api, collArt, errText, fileExt, shortDate, UNSORTED, type Library, type Pending } from './api';
 import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
+import { HeatTick, HeatCross } from './HeatIcons';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { spring, swap } from './motion';
 import './styles.css';
@@ -285,7 +286,7 @@ function Widget() {
         onContextMenu={(e) => { e.preventDefault(); drag.current = null; setStep('menu'); }}
       >
         {grabbing ? (
-          <span className='pd-ring flex size-10 scale-90 items-center justify-center rounded-full bg-primary text-primary-foreground'><Spinner className='size-[18px]' /></span>
+          <span className='pd-heat-spinner flex size-10 items-center justify-center rounded-full'><HeatLogo size={34} /></span>
         ) : (
           <span className='flex transition-transform duration-300 [transition-timing-function:var(--pd-spring)] group-hover:scale-110'><HeatLogo size={40} /></span>
         )}
@@ -333,7 +334,7 @@ function Widget() {
 
   if (step === 'quick') {
     return pill('border-border', 'status', <>
-      <span className='flex size-10 flex-none items-center justify-center rounded-full bg-primary text-primary-foreground'><Spinner className='size-[18px]' /></span>
+      <span className='pd-heat-spinner flex size-10 flex-none items-center justify-center rounded-full bg-muted'><HeatLogo size={28} /></span>
       <span className='min-w-0 flex-1 truncate text-sm font-medium'>{quickNote}</span>
     </>);
   }
@@ -342,7 +343,7 @@ function Widget() {
     return pill('border-border', 'status', <>
       <span className='flex size-10 flex-none items-center justify-center rounded-full bg-secondary'><UploadIcon className='size-[18px]' /></span>
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='text-sm font-semibold'>Nothing copied yet</span>
+        <span className='text-sm font-semibold'>The box is waiting</span>
         <span className='truncate text-xs text-muted-foreground'>Copy a link or snip with Win Shift S</span>
       </span>
       <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Close' onClick={reset}><CloseIcon /></Button>
@@ -374,12 +375,12 @@ function Widget() {
   if (step === 'saved' && saved) {
     return pill('border-success/35', 'status', <>
       {thumb(saved.thumb, saved.kind, (
-        <span className='pd-badge absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full bg-success text-success-foreground ring-2 ring-card'>
-          <svg className='pd-draw' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='3.5' strokeLinecap='round' strokeLinejoin='round' aria-hidden><path d='M5 12.5l4.5 4.5L19 7.5' /></svg>
+        <span className='pd-badge pd-heat absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full ring-2 ring-card'>
+          <HeatTick size={12} on />
         </span>
       ))}
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='truncate text-sm font-semibold'>Saved to {saved.to}</span>
+        <span className='truncate text-sm font-semibold'>In the box · {saved.to}</span>
         <span className='truncate text-xs text-muted-foreground'>{saved.note}</span>
       </span>
       <Button variant='ghost' size='lg' className='rounded-full' onClick={() => { window.clearTimeout(timer.current); setStep('move'); }}>Change</Button>
@@ -407,7 +408,7 @@ function Widget() {
   if (step === 'savefail') {
     return (
       <div role='alert' className='flex h-14 w-[360px] items-center gap-2.5 pl-2 pr-2'>
-        <span className='flex size-10 flex-none items-center justify-center rounded-full bg-destructive text-base font-bold text-background'>!</span>
+        <span className='flex size-10 flex-none items-center justify-center rounded-full bg-destructive/15'><HeatCross size={18} /></span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>Couldn't save</span>
           <span className='truncate text-xs text-muted-foreground' title={saveError}>{saveError || 'Something went wrong'}</span>
@@ -442,7 +443,7 @@ function Widget() {
           <>
             <button type='button' onClick={fromClipboard} className='pd-fade-in absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-input bg-muted/40 outline-none focus-visible:border-ring'>
               <span className='flex size-10 items-center justify-center rounded-full bg-secondary'><UploadIcon className='size-[18px]' /></span>
-              <span className='font-heading text-sm font-semibold'>{clipEmpty ? 'Nothing copied yet' : 'Paste a link or screenshot'}</span>
+              <span className='font-heading text-sm font-semibold'>{clipEmpty ? 'The box is waiting' : 'Paste or drop it in the box'}</span>
               {clipEmpty ? (
                 <span className='px-8 text-center text-xs leading-[17px] text-muted-foreground'>Snip with <b className='font-medium text-foreground'>Win Shift S</b> or copy an image or link, then click here, or just drop an image.</span>
               ) : (
@@ -454,8 +455,8 @@ function Widget() {
         )}
 
         {step === 'drag' && (
-          <div className='pd-fade-in absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-sidebar-primary bg-primary/15'>
-            <span className='pd-ring flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground'><DropIcon className='size-5' /></span>
+          <div className='pd-fade-in pd-heat-field pd-heat-dash absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-2xl'>
+            <span className='pd-heat pd-ring flex size-11 items-center justify-center rounded-full'><DropIcon className='size-5' /></span>
             <span className='font-heading text-sm font-semibold'>Drop to add to Pandora</span>
             <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · one image at a time</span>
           </div>
@@ -586,7 +587,7 @@ function Widget() {
   })();
 
   const [w, h] = SIZES[step];
-  const tone = step === 'saved' ? 'ring-success/35' : step === 'savefail' ? 'ring-destructive/45'
+  const tone = step === 'saved' ? 'ring-transparent pd-heat-ring' : step === 'savefail' ? 'ring-destructive/45'
     : step === 'idle' ? 'ring-border hover:ring-ring' : 'ring-border';
   const glass = step === 'menu' || step === 'move' ? 'bg-popover/95 text-popover-foreground backdrop-blur-xl' : 'bg-card text-card-foreground';
   return (
