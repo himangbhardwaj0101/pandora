@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld('pandora', {
   moveBy: (dx, dy) => ipcRenderer.send('widget:moveBy', dx, dy),
   moveEnd: () => ipcRenderer.send('widget:moveEnd'),
   widgetMenu: () => ipcRenderer.send('widget:menu'),
+  quit: () => ipcRenderer.send('app:quit'),
   getOnTop: () => ipcRenderer.invoke('widget:ontop:get'),
   setOnTop: (v) => ipcRenderer.send('widget:ontop:set', v),
   openGallery: (focusId) => ipcRenderer.send('gallery:open', focusId),

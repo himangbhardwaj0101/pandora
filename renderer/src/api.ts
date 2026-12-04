@@ -45,6 +45,7 @@ type Api = {
   moveBy(dx: number, dy: number): void;
   moveEnd(): void;
   widgetMenu(): void;
+  quit(): void;
   getOnTop(): Promise<boolean>;
   setOnTop(v: boolean): void;
   openGallery(focusId?: string | null): void;

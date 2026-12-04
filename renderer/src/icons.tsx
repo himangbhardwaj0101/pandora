@@ -4,7 +4,7 @@ import {
   Add01Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUpRight01Icon, Tick02Icon, Cancel01Icon,
   Delete02Icon, Download04Icon, FilterHorizontalIcon, LinkSquare02Icon, Copy01Icon, Folder01Icon, GridViewIcon,
   Link01Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, SentIcon, Upload04Icon, PaintBoardIcon,
-  ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon,
+  ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon,
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -38,3 +38,6 @@ export const ImageIcon = make(Image01Icon);
 export const SpinnerIcon = make(Loading03Icon);
 export const RetryIcon = make(RefreshIcon);
 export const SnipIcon = make(Scissor01Icon);
+export const PinTopIcon = make(PinIcon);
+export const HideIcon = make(ViewOffSlashIcon);
+export const QuitIcon = make(Logout03Icon);

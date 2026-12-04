@@ -2,7 +2,7 @@ import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, FolderIcon,
-  ImageIcon, LinkIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon,
+  ImageIcon, LinkIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, QuitIcon,
 } from './icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,8 @@ import { Kbd } from '@/components/ui/kbd';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { Switch } from '@/components/ui/switch';
+import { Separator } from '@/components/ui/separator';
 import { api, collArt, errText, fileExt, shortDate, UNSORTED, type Library, type Pending } from './api';
 import { Mark } from './Mark';
 import './styles.css';
@@ -20,11 +22,12 @@ import './styles.css';
 // saved / savefail: the pill shown after Save
 // quick: the star is saving what was copied · dupe: that was saved before
 // empty: nothing copied · move: picking another collection for what was just saved
-type Step = 'idle' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dupe' | 'empty' | 'move';
+// menu: right-click on the resting star
+type Step = 'idle' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dupe' | 'empty' | 'move' | 'menu';
 
 const SIZES: Record<Step, [number, number]> = {
   idle: [56, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [360, 56], savefail: [360, 56],
-  quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300],
+  quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300], menu: [248, 212],
 };
 
 function hostOf(url?: string | null) {
@@ -50,6 +53,8 @@ function Widget() {
   const [leaving, setLeaving] = React.useState(false);
   const [grabbing, setGrabbing] = React.useState(false); // star is reading the clipboard
   const [clipEmpty, setClipEmpty] = React.useState(false); // clicked with nothing to paste
+  const [onTop, setOnTop] = React.useState(true);
+  const [shortcut, setShortcut] = React.useState('Ctrl Shift P');
   const stepRef = React.useRef(step); stepRef.current = step;
   const resetRef = React.useRef<() => void>(() => {});
   const pendingRef = React.useRef(pending); pendingRef.current = pending;
@@ -60,8 +65,10 @@ function Widget() {
   React.useEffect(() => {
     api.onLibrary(setLib);
     api.getLibrary().then(setLib);
+    api.getOnTop().then(setOnTop);
+    api.info().then((i) => setShortcut(i.shortcut.replace(/\+/g, ' ')));
     api.onWidgetOpen(() => { if (['idle', 'saved', 'savefail', 'dupe', 'empty'].includes(stepRef.current)) setStep('open'); });
-    api.onWidgetBlur(() => { if (stepRef.current === 'open' || stepRef.current === 'move' || stepRef.current === 'empty') { setMenu(false); resetRef.current(); } });
+    api.onWidgetBlur(() => { if (['open', 'move', 'empty', 'menu'].includes(stepRef.current)) { setMenu(false); resetRef.current(); } });
   }, []);
 
   React.useLayoutEffect(() => { const [w, h] = SIZES[step]; api.sizeWidget(w, h); }, [step]);
@@ -254,7 +261,7 @@ function Widget() {
           if (d?.moved) api.moveEnd(); else pasteFromStar();
         }}
         onDragEnter={(e) => { e.preventDefault(); setStep('drag'); }}
-        onContextMenu={(e) => { e.preventDefault(); drag.current = null; api.widgetMenu(); }}
+        onContextMenu={(e) => { e.preventDefault(); drag.current = null; setStep('menu'); }}
       >
         <span className={`flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-300 [transition-timing-function:var(--pd-spring)] ${grabbing ? 'pd-ring scale-90' : 'group-hover:rotate-45 group-hover:scale-105'}`}>
           {grabbing ? <Spinner className='size-[18px]' /> : <Mark size={18} />}
@@ -266,6 +273,32 @@ function Widget() {
   const pill = (tone: string, role: 'status' | 'alert', children: React.ReactNode) => (
     <div role={role} className={`${leaving ? 'pd-shrink' : 'pd-grow-r'} flex h-14 items-center gap-2.5 rounded-full border bg-card pl-2 pr-2 text-card-foreground ${tone}`}>{children}</div>
   );
+
+  if (step === 'menu') {
+    const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
+    return (
+      <div role='menu' aria-label='Pandora' className={`${leaving ? 'pd-shrink' : 'pd-grow'} flex h-[212px] flex-col rounded-3xl border border-border bg-popover/95 p-1.5 text-popover-foreground backdrop-blur-xl`}>
+        <button type='button' role='menuitem' autoFocus className={item} onClick={() => setStep('open')}>
+          <PaletteIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open popover</span><Kbd>{shortcut}</Kbd>
+        </button>
+        <button type='button' role='menuitem' className={item} onClick={() => { api.openGallery(); reset(); }}>
+          <GridIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open gallery</span>
+        </button>
+        <Separator className='my-1' />
+        <label className={`${item} cursor-pointer`}>
+          <PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Keep on top</span>
+          <Switch checked={onTop} onCheckedChange={(v) => { setOnTop(v); api.setOnTop(v); }} />
+        </label>
+        <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.hideWidget(); }}>
+          <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span>
+        </button>
+        <Separator className='my-1' />
+        <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={() => api.quit()}>
+          <QuitIcon className='size-4' /><span className='flex-1 text-left'>Quit Pandora</span>
+        </button>
+      </div>
+    );
+  }
 
   if (step === 'quick') {
     return pill('border-border', 'status', <>
