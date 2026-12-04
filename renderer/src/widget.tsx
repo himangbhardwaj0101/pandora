@@ -391,12 +391,12 @@ function Widget() {
     const cur = saved.to === UNSORTED ? '' : saved.to;
     return (
       <div role='listbox' aria-label='Move to collection' className='flex h-[300px] w-[360px] flex-col'>
-        <div className='flex flex-none items-center gap-2.5 border-b border-border p-2 pl-3'>
+        <div className='flex flex-none items-center gap-2.5 border-b border-border p-2'>
           {thumb(saved.thumb, saved.kind, null)}
           <span className='min-w-0 flex-1 font-heading text-sm font-semibold'>Move to…</span>
           <Button variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground' aria-label='Done' onClick={() => setStep('saved')}><CloseIcon /></Button>
         </div>
-        <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1'>
+        <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1.5'>
           {widgetColls.map((c) => <Row key={c} name={c} on={cur === c} onPick={() => moveTo(c)} />)}
           <Row name={UNSORTED} on={cur === ''} hint='no collection' onPick={() => moveTo('')} />
         </div>
@@ -406,8 +406,8 @@ function Widget() {
 
   if (step === 'savefail') {
     return (
-      <div role='alert' className='flex h-14 w-[360px] items-center gap-2.5 pl-2.5 pr-2'>
-        <span className='flex size-9 flex-none items-center justify-center rounded-full bg-destructive text-base font-bold text-background'>!</span>
+      <div role='alert' className='flex h-14 w-[360px] items-center gap-2.5 pl-2 pr-2'>
+        <span className='flex size-10 flex-none items-center justify-center rounded-full bg-destructive text-base font-bold text-background'>!</span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>Couldn't save</span>
           <span className='truncate text-xs text-muted-foreground' title={saveError}>{saveError || 'Something went wrong'}</span>
@@ -612,7 +612,7 @@ function Widget() {
 function Row({ name, on, hint, onPick }: { name: string; on: boolean; hint?: string; onPick: () => void }) {
   return (
     <button type='button' role='option' aria-selected={on} onClick={onPick}
-      className={`flex h-9 w-full items-center gap-2.5 rounded-xl px-2 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10 ${on ? 'bg-foreground/10 font-medium' : ''}`}>
+      className={`flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10 ${on ? 'bg-foreground/10 font-medium' : ''}`}>
       <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(name) }} />
       <span className='min-w-0 flex-1 truncate text-left'>{name}</span>
       {hint && <span className='flex-none text-xs text-muted-foreground'>{hint}</span>}
