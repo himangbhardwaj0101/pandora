@@ -887,7 +887,7 @@ function FirstRun() {
   return (
     <section aria-label='Get started' className='pd-rise flex flex-col items-center gap-6 px-6 pb-10 pt-[72px] text-center'>
       <div className='flex flex-col items-center gap-3'>
-        <span className='pd-heat-field grid size-40 place-items-center rounded-full'><HeatLogo size={88} /></span>
+        <span className='pd-heat-field relative grid size-40 place-items-center rounded-full'><HeatLogo size={88} /></span>
         <h2 className='m-0 mt-2 text-3xl font-semibold tracking-tight'>Your box is empty, for now</h2>
         <p className='m-0 max-w-[460px] text-sm leading-[22px] text-muted-foreground'>Save the first thing that catches your eye. It lands here, with its colours picked out, ready to search.</p>
       </div>

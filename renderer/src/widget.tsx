@@ -457,7 +457,7 @@ function Widget() {
         {step === 'drag' && (
           <div className='pd-fade-in pd-heat-field pd-heat-dash absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-2xl'>
             <span className='pd-heat pd-ring flex size-11 items-center justify-center rounded-full'><DropIcon className='size-5' /></span>
-            <span className='font-heading text-sm font-semibold'>Drop to add to Pandora</span>
+            <span className='font-heading text-sm font-semibold'>Drop it in the box</span>
             <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · one image at a time</span>
           </div>
         )}

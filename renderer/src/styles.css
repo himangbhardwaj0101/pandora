@@ -167,7 +167,7 @@ body.pd-widget ::-webkit-scrollbar { width: 6px; }
 .pd-heat-text { background: var(--heat); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pd-heat-ring { box-shadow: 0 0 0 1px color-mix(in oklch, var(--heat-2) 55%, transparent), 0 0 22px -4px color-mix(in oklch, var(--heat-1) 70%, transparent); }
 /* A living field of the logo's colours: drop zones, the first-run glow. */
-.pd-heat-field { position: relative; isolation: isolate; }
+.pd-heat-field { isolation: isolate; }
 .pd-heat-field::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: .55;
   background: radial-gradient(60% 80% at 30% 40%, color-mix(in oklch, var(--heat-1) 70%, transparent), transparent 70%),
               radial-gradient(50% 70% at 75% 60%, color-mix(in oklch, var(--heat-2) 60%, transparent), transparent 70%),
