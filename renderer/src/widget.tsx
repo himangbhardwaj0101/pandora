@@ -287,7 +287,7 @@ function Widget() {
         {grabbing ? (
           <span className='pd-ring flex size-10 scale-90 items-center justify-center rounded-full bg-primary text-primary-foreground'><Spinner className='size-[18px]' /></span>
         ) : (
-          <span className='transition-transform duration-300 [transition-timing-function:var(--pd-spring)] group-hover:scale-110'><HeatLogo size={40} /></span>
+          <span className='flex transition-transform duration-300 [transition-timing-function:var(--pd-spring)] group-hover:scale-110'><HeatLogo size={40} /></span>
         )}
       </button>
     );
@@ -351,7 +351,7 @@ function Widget() {
 
   const thumb = (src: string | null, kind: 'image' | 'link', badge: React.ReactNode) => (
     <span className='relative size-10 flex-none'>
-      <span className='flex size-10 items-center justify-center overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10'>
+      <span className='flex size-10 items-center justify-center overflow-hidden rounded-full bg-muted ring-1 ring-foreground/10'>
         {src ? <img src={src} alt='' className='pd-pop-in size-full object-cover' /> : kind === 'link' ? <LinkIcon className='size-4 text-muted-foreground' /> : <ImageIcon className='size-4 text-muted-foreground' />}
       </span>
       {badge}
