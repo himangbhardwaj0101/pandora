@@ -1,11 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   root: __dirname,
   base: './',
-  plugins: [react(), { name: 'strip-crossorigin', transformIndexHtml: (html) => html.replace(/ crossorigin/g, '') }],
+  plugins: [react(), tailwindcss(), { name: 'strip-crossorigin', transformIndexHtml: (html) => html.replace(/ crossorigin/g, '') }],
   resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
   build: {
     outDir: path.resolve(__dirname, '../dist-renderer'),

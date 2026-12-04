@@ -1,0 +1,40 @@
+// Hugeicons (the preset's icon library), wrapped so each icon is one component.
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  Add01Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUpRight01Icon, Tick02Icon, Cancel01Icon,
+  Delete02Icon, Download04Icon, FilterHorizontalIcon, LinkSquare02Icon, Copy01Icon, Folder01Icon, GridViewIcon,
+  Link01Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, SentIcon, Upload04Icon, PaintBoardIcon,
+  ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon,
+} from '@hugeicons/core-free-icons';
+
+type P = { className?: string; style?: React.CSSProperties };
+const make = (icon: typeof Add01Icon) => (p: P) => <HugeiconsIcon icon={icon} strokeWidth={2} aria-hidden {...p} />;
+
+export const AddIcon = make(Add01Icon);
+export const ChevronDownIcon = make(ArrowDown01Icon);
+export const ChevronLeftIcon = make(ArrowLeft01Icon);
+export const ChevronRightIcon = make(ArrowRight01Icon);
+export const ArrowUpRightIcon = make(ArrowUpRight01Icon);
+export const CheckIcon = make(Tick02Icon);
+export const CloseIcon = make(Cancel01Icon);
+export const DeleteIcon = make(Delete02Icon);
+export const DownloadIcon = make(Download04Icon);
+export const DropIcon = make(Download01Icon);
+export const FiltersIcon = make(FilterHorizontalIcon);
+export const ExternalIcon = make(LinkSquare02Icon);
+export const CopyIcon = make(Copy01Icon);
+export const FolderIcon = make(Folder01Icon);
+export const GridIcon = make(GridViewIcon);
+export const LinkIcon = make(Link01Icon);
+export const MoreIcon = make(MoreHorizontalIcon);
+export const EditIcon = make(PencilEdit02Icon);
+export const SearchIcon = make(Search01Icon);
+export const SendIcon = make(SentIcon);
+export const UploadIcon = make(Upload04Icon);
+export const PaletteIcon = make(PaintBoardIcon);
+export const ThemeIcon = make(ContrastIcon);
+export const AppsIcon = make(DashboardSquare01Icon);
+export const ImageIcon = make(Image01Icon);
+export const SpinnerIcon = make(Loading03Icon);
+export const RetryIcon = make(RefreshIcon);
+export const SnipIcon = make(Scissor01Icon);

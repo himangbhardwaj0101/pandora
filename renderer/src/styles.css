@@ -1,43 +1,106 @@
-@import '@fontsource-variable/inter';
-@import './globals.css';
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/manrope";
 
-:root { --font-sans: 'Inter Variable', 'Inter', system-ui, 'Segoe UI', sans-serif; }
-html, body { font-family: var(--font-sans); font-feature-settings: "ss11" 1, "calt" 0, "liga" 0; -webkit-font-smoothing: antialiased; }
+/* shadcn preset b6AoSo9Tta (base-rhea · mist · hugeicons · Geist + Manrope) */
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
+  --font-sans: 'Geist Variable', 'Geist', system-ui, 'Segoe UI', sans-serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  /* Pandora extras, in the preset's hues */
+  --color-highlight: var(--highlight);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Pandora is dark-only, so these are the preset's .dark values. */
+:root {
+  --radius: 0.625rem;
+  --background: oklch(0.148 0.004 228.8);
+  --foreground: oklch(0.987 0.002 197.1);
+  --card: oklch(0.218 0.008 223.9);
+  --card-foreground: oklch(0.987 0.002 197.1);
+  --popover: oklch(0.218 0.008 223.9);
+  --popover-foreground: oklch(0.987 0.002 197.1);
+  --primary: oklch(0.438 0.218 303.724);
+  --primary-foreground: oklch(0.977 0.014 308.299);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.275 0.011 216.9);
+  --muted-foreground: oklch(0.723 0.014 214.4);
+  --accent: oklch(0.275 0.011 216.9);
+  --accent-foreground: oklch(0.987 0.002 197.1);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.56 0.021 213.5);
+  --sidebar: oklch(0.183 0.006 226);
+  --sidebar-foreground: oklch(0.987 0.002 197.1);
+  --sidebar-primary: oklch(0.627 0.265 303.9);
+  --sidebar-accent: oklch(0.275 0.011 216.9);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --highlight: oklch(0.78 0.13 303.9);
+  --success: oklch(0.72 0.17 152);
+  --success-foreground: oklch(0.2 0.04 152);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { @apply font-sans; color-scheme: dark; }
+  body { @apply bg-background text-foreground antialiased; margin: 0; }
+  h1, h2, h3 { @apply font-heading; }
+}
+
 .drag { -webkit-app-region: drag; }
 .no-drag { -webkit-app-region: no-drag; }
+body.pd-widget { background: transparent; overflow: hidden; }
+.pd-dots { background-image: radial-gradient(color-mix(in oklch, var(--foreground) 12%, transparent) 1px, transparent 1px); background-size: 12px 12px; }
+.pd-thin { scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--bg-soft-200); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
-@keyframes pd-spin { to { transform: rotate(360deg); } }
-.pd-spin { animation: pd-spin .8s linear infinite; }
-
-/* ---- Pandora dark redesign ---- */
-html, body { margin: 0; }
-body.pd-gallery { background: #0F0F0F; color: #FFFFFF; }
-body.pd-widget, body.pd-widget html { background: transparent; overflow: hidden; color: #FFFFFF; }
-.pd-dots { background-image: radial-gradient(#2E2E2E 1px, transparent 1px); background-size: 12px 12px; }
-@keyframes pd-shimmer { 0% { background-position: -240px 0; } 100% { background-position: 240px 0; } }
-.pd-shimmer { background: linear-gradient(90deg, #262626 0, #3A3A3A 50%, #262626 100%); background-size: 480px 100%; animation: pd-shimmer 1.4s linear infinite; }
-.pd-thin { scrollbar-width: thin; scrollbar-color: #4A4A4A transparent; }
-body.pd-gallery ::-webkit-scrollbar-thumb { background: #333333; border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
 body.pd-widget ::-webkit-scrollbar { width: 6px; }
-body.pd-widget ::-webkit-scrollbar-thumb { background: #4A4A4A; border-radius: 6px; border: 0; }
-@keyframes pd-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
-.pd-toast { animation: pd-in .18s ease-out; }
-.pd-masonry { columns: 5 220px; column-gap: 14px; }
-.pd-masonry > * { break-inside: avoid; margin-bottom: 14px; }
 .pd-clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-input::placeholder, textarea::placeholder { color: #8C8C8C; }
-*:focus:not(:focus-visible) { outline: none; }
-*:focus-visible { outline: 2px solid #97BAFF; outline-offset: 2px; }
-.pd-side { scrollbar-width: thin; scrollbar-color: #262626 transparent; }
-input:focus-visible, textarea:focus-visible { outline: none; }
 
-/* ---- motion ---- */
+/* ---- motion (unchanged from 1.2) ---- */
 :root {
-  --pd-ease: cubic-bezier(.2, .8, .2, 1);          /* settles softly */
-  --pd-spring: cubic-bezier(.34, 1.4, .64, 1);     /* a touch of overshoot */
+  --pd-ease: cubic-bezier(.2, .8, .2, 1);
+  --pd-spring: cubic-bezier(.34, 1.4, .64, 1);
   --pd-quick: 140ms; --pd-med: 240ms; --pd-slow: 380ms;
 }
+@keyframes pd-spin { to { transform: rotate(360deg); } }
 @keyframes pd-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pd-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes pd-pop-in { from { opacity: 0; transform: scale(.96) translateY(4px); } to { opacity: 1; transform: none; } }
@@ -48,10 +111,12 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 @keyframes pd-grow { from { opacity: 0; transform: scale(.62); } to { opacity: 1; transform: none; } }
 @keyframes pd-shrink { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.62); } }
 @keyframes pd-draw { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } }
-@keyframes pd-ring { 0% { box-shadow: 0 0 0 0 rgba(51, 92, 255, .5); } 100% { box-shadow: 0 0 0 16px rgba(51, 92, 255, 0); } }
+@keyframes pd-ring { 0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--sidebar-primary) 50%, transparent); } 100% { box-shadow: 0 0 0 16px transparent; } }
 @keyframes pd-badge { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes pd-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes pd-toast-out { to { opacity: 0; transform: translate(-50%, 10px); } }
 
+.pd-spin { animation: pd-spin .8s linear infinite; }
 .pd-fade-in { animation: pd-fade-in var(--pd-med) var(--pd-ease) backwards; }
 .pd-fade-out { animation: pd-fade-out var(--pd-quick) ease-in both; }
 .pd-pop-in { animation: pd-pop-in var(--pd-med) var(--pd-spring) backwards; }
@@ -64,16 +129,12 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 .pd-draw path { stroke-dasharray: 26; animation: pd-draw 360ms 120ms var(--pd-ease) backwards; }
 .pd-ring { animation: pd-ring 1.1s var(--pd-ease) infinite; }
 .pd-badge { animation: pd-badge 420ms var(--pd-spring) backwards; }
+.pd-toast { animation: pd-in .18s ease-out; }
 .pd-toast-out { animation: pd-toast-out var(--pd-quick) ease-in both; }
-
 .pd-rise { animation: pd-rise var(--pd-slow) var(--pd-ease) backwards; }
 
-/* anything you press gives a little */
-.pd-press { transition: transform var(--pd-quick) var(--pd-ease), background-color var(--pd-quick) ease, border-color var(--pd-quick) ease, color var(--pd-quick) ease, opacity var(--pd-quick) ease; }
 .pd-press:active:not(:disabled) { transform: scale(.96); }
-body.pd-gallery button, body.pd-widget button { transition: background-color var(--pd-quick) ease, border-color var(--pd-quick) ease, color var(--pd-quick) ease, box-shadow var(--pd-quick) ease, opacity var(--pd-quick) ease, transform var(--pd-quick) var(--pd-ease); }
 
-/* gallery cards rise in one after another, and lift on hover */
 .pd-card { animation: pd-rise var(--pd-slow) var(--pd-ease) backwards; animation-delay: var(--d, 0ms); transition: transform var(--pd-med) var(--pd-ease), box-shadow var(--pd-med) var(--pd-ease), border-color var(--pd-quick) ease, opacity var(--pd-quick) ease; }
 .pd-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(0, 0, 0, .45); }
 .pd-card .pd-card-img img { transition: transform 600ms var(--pd-ease), opacity 300ms ease; }
@@ -81,13 +142,9 @@ body.pd-gallery button, body.pd-widget button { transition: background-color var
 .pd-img-load { opacity: 0; }
 .pd-img-load.pd-loaded { opacity: 1; }
 
-/* collapsible sidebar sections */
 .pd-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--pd-med) var(--pd-ease), opacity var(--pd-med) ease; }
 .pd-collapse > div { min-height: 0; overflow: hidden; }
 .pd-collapse.pd-closed { grid-template-rows: 0fr; opacity: 0; }
-
-/* switches slide */
-.pd-knob { transition: transform var(--pd-med) var(--pd-spring); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }

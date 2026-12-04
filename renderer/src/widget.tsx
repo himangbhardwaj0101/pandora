@@ -1,9 +1,16 @@
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  RiAddLine, RiArrowDownSLine, RiArrowRightUpLine, RiCheckLine, RiCloseLine, RiFileCopyLine, RiFolder3Line,
-  RiImageLine, RiLink, RiLoader4Line, RiRefreshLine, RiScissorsCutLine, RiUploadLine, RiDownload2Line,
-} from '@remixicon/react';
+  AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, FolderIcon,
+  ImageIcon, LinkIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon,
+} from './icons';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
+import { Kbd } from '@/components/ui/kbd';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
 import { api, collArt, errText, fileExt, shortDate, UNSORTED, type Library, type Pending } from './api';
 import { Mark } from './Mark';
 import './styles.css';
@@ -41,7 +48,7 @@ function Widget() {
   const stepRef = React.useRef(step); stepRef.current = step;
   const resetRef = React.useRef<() => void>(() => {});
   const pendingRef = React.useRef(pending); pendingRef.current = pending;
-  const timer = React.useRef<number>();
+  const timer = React.useRef<number | undefined>(undefined);
   const drag = React.useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const saveBtn = React.useRef<HTMLButtonElement>(null);
 
@@ -196,7 +203,7 @@ function Widget() {
         aria-label='Paste into Pandora'
         aria-busy={grabbing}
         title='Click to paste what you copied · drag to move · right-click for options'
-        className='pd-pop-in group flex size-14 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#171717] outline-none hover:border-[#4A4A4A] focus-visible:ring-2 focus-visible:ring-[#335CFF] active:scale-95'
+        className='pd-pop-in group flex size-14 items-center justify-center rounded-full border border-border bg-card outline-none transition-colors hover:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 active:scale-95'
         onPointerDown={(e) => { if (e.button !== 0) return; try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* synthetic events */ } drag.current = { x: e.screenX, y: e.screenY, moved: false }; api.moveStart(); }}
         onPointerMove={(e) => {
           const d = drag.current; if (!d) return;
@@ -211,8 +218,8 @@ function Widget() {
         onDragEnter={(e) => { e.preventDefault(); setStep('drag'); }}
         onContextMenu={(e) => { e.preventDefault(); drag.current = null; api.widgetMenu(); }}
       >
-        <span className={`flex size-10 items-center justify-center rounded-full bg-white transition-transform duration-300 [transition-timing-function:var(--pd-spring)] ${grabbing ? 'pd-ring scale-90' : 'group-hover:rotate-45 group-hover:scale-105'}`}>
-          {grabbing ? <RiLoader4Line className='pd-spin size-[18px] text-[#0F0F0F]' /> : <Mark size={18} color='#0F0F0F' />}
+        <span className={`flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-300 [transition-timing-function:var(--pd-spring)] ${grabbing ? 'pd-ring scale-90' : 'group-hover:rotate-45 group-hover:scale-105'}`}>
+          {grabbing ? <Spinner className='size-[18px]' /> : <Mark size={18} />}
         </span>
       </button>
     );
@@ -220,28 +227,28 @@ function Widget() {
 
   if (step === 'saved' && saved) {
     return (
-      <div role='status' className={`${leaving ? 'pd-shrink' : 'pd-grow-r'} flex h-14 items-center gap-2.5 rounded-full border border-[rgba(31,193,107,0.35)] bg-[#171717] pl-2.5 pr-2 text-white`}>
-        <span className='pd-badge flex size-9 flex-none items-center justify-center rounded-full bg-[#1FC16B]'>
-          <svg className='pd-draw' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='#0F0F0F' strokeWidth='3' strokeLinecap='round' strokeLinejoin='round' aria-hidden><path d='M5 12.5l4.5 4.5L19 7.5' /></svg>
+      <div role='status' className={`${leaving ? 'pd-shrink' : 'pd-grow-r'} flex h-14 items-center gap-2.5 rounded-full border border-success/35 bg-card pl-2.5 pr-2 text-card-foreground`}>
+        <span className='pd-badge flex size-9 flex-none items-center justify-center rounded-full bg-success text-success-foreground'>
+          <svg className='pd-draw' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='3' strokeLinecap='round' strokeLinejoin='round' aria-hidden><path d='M5 12.5l4.5 4.5L19 7.5' /></svg>
         </span>
-        <span className='min-w-0 flex-1 truncate text-[14px] font-semibold'>Saved to {saved.to}</span>
-        <button type='button' onClick={() => { api.openGallery(saved.id); reset(); }} className='flex h-9 flex-none items-center gap-1 rounded-full bg-[#262626] px-3.5 text-[13px] font-medium hover:bg-[#333333]'>
-          View<RiArrowRightUpLine className='size-3.5' />
-        </button>
+        <span className='min-w-0 flex-1 truncate text-sm font-semibold'>Saved to {saved.to}</span>
+        <Button variant='secondary' size='lg' className='rounded-full' onClick={() => { api.openGallery(saved.id); reset(); }}>
+          View<ArrowUpRightIcon data-icon='inline-end' />
+        </Button>
       </div>
     );
   }
 
   if (step === 'savefail') {
     return (
-      <div role='alert' className={`${leaving ? 'pd-shrink' : 'pd-grow-r'} flex h-14 items-center gap-2.5 rounded-full border border-[rgba(251,55,72,0.45)] bg-[#171717] pl-2.5 pr-2 text-white`}>
-        <span className='flex size-9 flex-none items-center justify-center rounded-full bg-[#FB3748] text-[16px] font-bold'>!</span>
+      <div role='alert' className={`${leaving ? 'pd-shrink' : 'pd-grow-r'} flex h-14 items-center gap-2.5 rounded-full border border-destructive/45 bg-card pl-2.5 pr-2 text-card-foreground`}>
+        <span className='flex size-9 flex-none items-center justify-center rounded-full bg-destructive text-base font-bold text-background'>!</span>
         <span className='flex min-w-0 flex-1 flex-col'>
-          <span className='text-[14px] font-semibold'>Couldn't save</span>
-          <span className='truncate text-[12px] text-[#A3A3A3]' title={saveError}>{saveError || 'Something went wrong'}</span>
+          <span className='text-sm font-semibold'>Couldn't save</span>
+          <span className='truncate text-xs text-muted-foreground' title={saveError}>{saveError || 'Something went wrong'}</span>
         </span>
-        <button type='button' onClick={save} className='flex h-9 flex-none items-center rounded-full bg-[#262626] px-3.5 text-[13px] font-medium hover:bg-[#333333]'>Retry</button>
-        <button type='button' aria-label='Dismiss' onClick={reset} className='flex size-9 flex-none items-center justify-center rounded-full hover:bg-[#262626]'><RiCloseLine className='size-4 text-[#A3A3A3]' /></button>
+        <Button variant='secondary' size='lg' className='rounded-full' onClick={save}>Retry</Button>
+        <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Dismiss' onClick={reset}><CloseIcon /></Button>
       </div>
     );
   }
@@ -252,121 +259,124 @@ function Widget() {
   const pillDisabled = step === 'open' || step === 'drag';
   const others = [...widgetColls.filter((c) => c !== suggestion), ...(coll && !widgetColls.includes(coll) && coll !== suggestion ? [coll] : [])];
   const dup = step === 'preview' ? pending?.duplicate : null;
+  const withLink = step === 'open' || step === 'drag' || (step === 'preview' && isShot);
+  const closeBtn = (label: string, onTop = false) => (
+    <Button variant='secondary' size='icon-sm' aria-label={label} onClick={reset}
+      className={`absolute right-2 top-2 rounded-full ${onTop ? 'z-[1] bg-background/75 backdrop-blur-sm' : ''}`}><CloseIcon /></Button>
+  );
 
   return (
-    <div className={`${leaving ? 'pd-shrink' : 'pd-grow'} flex h-[326px] flex-col gap-2.5 rounded-[22px] border border-[#262626] bg-[#171717] p-2.5 text-white`}>
+    <div className={`${leaving ? 'pd-shrink' : 'pd-grow'} flex h-[326px] flex-col gap-2.5 rounded-3xl border border-border bg-card p-2.5 text-card-foreground`}>
       <div
-        className={`relative flex h-[200px] flex-none items-center justify-center overflow-hidden rounded-[14px] ${step === 'preview' && !isShot ? 'bg-[#1C2433]' : step === 'failed' ? 'bg-[#1C1C1C]' : 'pd-dots bg-[#232323]'}`}
+        className={`relative flex h-[200px] flex-none items-center justify-center overflow-hidden rounded-2xl ${step === 'preview' && !isShot ? 'bg-primary/15' : step === 'failed' ? 'bg-muted/60' : 'pd-dots bg-muted/60'}`}
         onDragOver={(e) => { e.preventDefault(); if (stepRef.current === 'open') setStep('drag'); }}
         onDragLeave={() => { if (stepRef.current === 'drag') setStep('open'); }}
         onDrop={onDrop}
       >
         {step === 'open' && (
           <>
-            <button type='button' onClick={fromClipboard} className='pd-fade-in absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-[14px] border border-dashed border-[#3D3D3D] bg-[#1C1C1C] outline-none focus-visible:border-[#335CFF]'>
-              <span className='flex size-10 items-center justify-center rounded-full bg-[#262626]'><RiUploadLine className='size-[18px]' /></span>
-              <span className='text-[14px] font-semibold'>{clipEmpty ? 'Nothing copied yet' : 'Paste a link or screenshot'}</span>
+            <button type='button' onClick={fromClipboard} className='pd-fade-in absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-input bg-muted/40 outline-none focus-visible:border-ring'>
+              <span className='flex size-10 items-center justify-center rounded-full bg-secondary'><UploadIcon className='size-[18px]' /></span>
+              <span className='font-heading text-sm font-semibold'>{clipEmpty ? 'Nothing copied yet' : 'Paste a link or screenshot'}</span>
               {clipEmpty ? (
-                <span className='px-8 text-center text-[12px] leading-[17px] text-[#A3A3A3]'>Snip with <b className='font-medium text-white'>Win Shift S</b> or copy an image or link, then click here, or just drop an image.</span>
+                <span className='px-8 text-center text-xs leading-[17px] text-muted-foreground'>Snip with <b className='font-medium text-foreground'>Win Shift S</b> or copy an image or link, then click here, or just drop an image.</span>
               ) : (
-                <span className='flex items-center gap-1.5 text-[12px] text-[#8C8C8C]'>
-                  <span className='flex h-[22px] items-center rounded-full bg-[#262626] px-2 font-medium text-[#D1D1D1]'>Ctrl V</span>or drop an image
-                </span>
+                <span className='flex items-center gap-1.5 text-xs text-muted-foreground'><Kbd>Ctrl V</Kbd>or drop an image</span>
               )}
             </button>
-            <button type='button' onClick={reset} aria-label='Close' className='absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-[#262626] hover:bg-[#333333]'><RiCloseLine className='size-3.5' /></button>
+            {closeBtn('Close')}
           </>
         )}
 
         {step === 'drag' && (
-          <div className='pd-fade-in absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-[14px] border-2 border-dashed border-[#335CFF] bg-[rgba(51,92,255,0.12)]'>
-            <span className='pd-ring flex size-11 items-center justify-center rounded-full bg-[#335CFF]'><RiDownload2Line className='size-5' /></span>
-            <span className='text-[14px] font-semibold'>Drop to add to Pandora</span>
-            <span className='text-[12px] text-[#97BAFF]'>PNG, JPG, GIF or WebP · one image at a time</span>
+          <div className='pd-fade-in absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-sidebar-primary bg-primary/15'>
+            <span className='pd-ring flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground'><DropIcon className='size-5' /></span>
+            <span className='font-heading text-sm font-semibold'>Drop to add to Pandora</span>
+            <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · one image at a time</span>
           </div>
         )}
 
         {step === 'fetching' && (
           <>
-            <div aria-hidden className='pd-fade-in flex h-[70%] w-[76%] flex-col gap-2 rounded-[10px] bg-[#1F1F1F] p-3'>
-              <div className='pd-shimmer h-[9px] w-[38%] rounded-[3px]' />
-              <div className='flex flex-1 gap-1.5'><div className='pd-shimmer flex-1 rounded-md' /><div className='pd-shimmer flex-1 rounded-md' /><div className='pd-shimmer flex-1 rounded-md' /></div>
-              <div className='pd-shimmer h-11 rounded-md' />
+            <div aria-hidden className='pd-fade-in flex h-[70%] w-[76%] flex-col gap-2 rounded-xl bg-card p-3'>
+              <Skeleton className='h-[9px] w-[38%] rounded-sm' />
+              <div className='flex flex-1 gap-1.5'><Skeleton className='flex-1 rounded-md' /><Skeleton className='flex-1 rounded-md' /><Skeleton className='flex-1 rounded-md' /></div>
+              <Skeleton className='h-11 rounded-md' />
             </div>
-            <span role='status' className='absolute bottom-2 left-2 flex h-[26px] max-w-[calc(100%-16px)] items-center gap-2 rounded-full bg-[rgba(15,15,15,0.86)] pl-2 pr-2.5 text-[12px] font-medium'>
-              <RiLoader4Line className='pd-spin size-3 flex-none text-[#97BAFF]' />
+            <Badge role='status' variant='secondary' className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-2 bg-background/85 pl-2 pr-2.5 backdrop-blur-sm'>
+              <Spinner className='size-3 text-highlight' />
               <span className='truncate'>Getting the full-size image from {fetchHost}…</span>
-            </span>
-            <button type='button' onClick={reset} aria-label='Cancel' className='absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-[rgba(15,15,15,0.72)]'><RiCloseLine className='size-3.5' /></button>
+            </Badge>
+            {closeBtn('Cancel', true)}
           </>
         )}
 
         {step === 'preview' && pending?.preview && (
           <>
             <img key={pending.token} src={pending.preview} alt='' className='pd-pop-in absolute inset-0 size-full object-contain' />
-            <span title={pending.url || undefined} className='absolute bottom-2 left-2 flex h-[26px] max-w-[calc(100%-16px)] items-center gap-1.5 rounded-full bg-[rgba(15,15,15,0.78)] pl-1.5 pr-2.5 text-[12px] font-medium'>
-              <span className={`flex size-4 flex-none items-center justify-center rounded-full ${isShot ? 'bg-[#16804A]' : 'bg-[#335CFF]'}`}>
-                {isShot ? <RiScissorsCutLine className='size-2.5' /> : <RiLink className='size-2.5' />}
+            <Badge variant='secondary' title={pending.url || undefined} className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-1.5 bg-background/80 pl-1.5 pr-2.5 backdrop-blur-sm'>
+              <span className={`flex size-4 flex-none items-center justify-center rounded-full ${isShot ? 'bg-success text-success-foreground' : 'bg-primary text-primary-foreground'}`}>
+                {isShot ? <SnipIcon className='size-2.5' /> : <LinkIcon className='size-2.5' />}
               </span>
               <span className='truncate'>{isShot ? 'Screenshot' : pending.site}{pending.width ? ` · ${pending.width} × ${pending.height}` : ''}</span>
-            </span>
+            </Badge>
             {dup && (
-              <div className='pd-drop absolute inset-x-2 top-2 flex items-center gap-2 rounded-xl bg-[rgba(15,15,15,0.88)] px-2.5 py-2 pr-10 text-[12px] font-medium leading-4' style={{ animationDelay: '180ms' }}>
-                <span className='flex size-5 flex-none items-center justify-center rounded-full bg-[#335CFF]'><RiFileCopyLine className='size-3' /></span>
+              <div className='pd-drop absolute inset-x-2 top-2 flex items-center gap-2 rounded-xl bg-background/90 px-2.5 py-2 pr-10 text-xs font-medium leading-4 backdrop-blur-sm' style={{ animationDelay: '180ms' }}>
+                <span className='flex size-5 flex-none items-center justify-center rounded-full bg-primary text-primary-foreground'><CopyIcon className='size-3' /></span>
                 <span className='min-w-0 flex-1'>Already saved on {shortDate(dup.createdAt)}{dup.collections.length ? <>, in <b className='font-semibold'>{dup.collections[0]}</b></> : ''}</span>
               </div>
             )}
-            <button type='button' onClick={reset} aria-label='Discard' className='absolute right-2 top-2 z-[1] flex size-7 items-center justify-center rounded-full bg-[rgba(15,15,15,0.72)]'><RiCloseLine className='size-3.5' /></button>
+            {closeBtn('Discard', true)}
           </>
         )}
 
         {step === 'failed' && (
           <>
             <div className='pd-pop-in flex flex-col items-center gap-2 px-6 text-center'>
-              <span className='flex size-10 items-center justify-center rounded-full bg-[rgba(255,132,71,0.16)]'><RiImageLine className='size-[18px] text-[#FF8447]' /></span>
-              <span className='text-[14px] font-semibold'>{pending ? 'Couldn\'t get an image' : 'Couldn\'t read that'}</span>
-              <span className='text-[12px] leading-[17px] text-[#A3A3A3]'>
-                {failText}{pending ? <> Save the link anyway, or snip it with <b className='font-medium text-white'>Win Shift S</b>.</> : ''}
+              <span className='flex size-10 items-center justify-center rounded-full bg-destructive/15'><ImageIcon className='size-[18px] text-destructive' /></span>
+              <span className='font-heading text-sm font-semibold'>{pending ? 'Couldn\'t get an image' : 'Couldn\'t read that'}</span>
+              <span className='text-xs leading-[17px] text-muted-foreground'>
+                {failText}{pending ? <> Save the link anyway, or snip it with <b className='font-medium text-foreground'>Win Shift S</b>.</> : ''}
               </span>
               {linkText && (
-                <button type='button' onClick={() => takeLink(linkText)} className='mt-0.5 flex h-7 items-center gap-1.5 rounded-full bg-[#262626] px-3 text-[12px] font-medium hover:bg-[#333333]'>
-                  <RiRefreshLine className='size-3' />Try again
-                </button>
+                <Button variant='secondary' size='sm' className='mt-0.5 rounded-full' onClick={() => takeLink(linkText)}>
+                  <RetryIcon data-icon='inline-start' />Try again
+                </Button>
               )}
             </div>
-            <button type='button' onClick={reset} aria-label='Close' className='absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-[#262626]'><RiCloseLine className='size-3.5' /></button>
+            {closeBtn('Close')}
           </>
         )}
 
         {menu && (
-          <div role='listbox' aria-label='Save to collection' className='pd-pop-in absolute inset-0 z-[3] flex flex-col overflow-hidden rounded-[14px] bg-[#262626] shadow-[0_12px_32px_rgba(0,0,0,0.5)]'>
-            <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1.5'>
+          <div role='listbox' aria-label='Save to collection' className='pd-pop-in absolute inset-0 z-[3] flex flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10'>
+            <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1'>
               {suggestion && (
                 <>
-                  <div className='flex h-[22px] items-center gap-1.5 px-2.5 text-[11px] font-medium text-[#A3A3A3]'><Mark size={10} color='#97BAFF' />Suggested</div>
+                  <div className='flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground'><Mark size={10} color='var(--highlight)' />Suggested</div>
                   <Row name={suggestion} on={coll === suggestion} onPick={() => { setColl(suggestion); setMenu(false); }} />
                 </>
               )}
-              <div className='flex h-[22px] items-center px-2.5 pt-1 text-[11px] font-medium text-[#A3A3A3]'>Your collections</div>
+              <div className='px-2 py-1 text-xs text-muted-foreground'>Your collections</div>
               {others.map((c) => <Row key={c} name={c} on={coll === c} onPick={() => { setColl(c); setMenu(false); }} />)}
               <Row name={UNSORTED} on={coll === ''} hint='no collection' onPick={() => { setColl(''); setMenu(false); }} />
             </div>
-            <div className='flex-none border-t border-[#333333] p-1.5'>
+            <div className='flex-none border-t border-border p-1'>
               {naming ? (
                 <div className='flex items-center gap-1.5'>
                   <label htmlFor='pw-new' className='sr-only'>New collection name</label>
-                  <input
+                  <Input
                     id='pw-new' autoFocus value={newName} maxLength={40} placeholder='Name it, e.g. Empty states'
                     onChange={(e) => setNewName(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); createColl(); } }}
-                    className='h-9 min-w-0 flex-1 rounded-[10px] border border-[#335CFF] bg-[#1C1C1C] px-3 text-[13px] font-medium outline-none placeholder:text-[#8C8C8C]'
+                    className='h-9 min-w-0 flex-1'
                   />
-                  <button type='button' onClick={createColl} disabled={!newName.trim()} className='h-9 flex-none rounded-[10px] bg-white px-3.5 text-[13px] font-semibold text-[#0F0F0F] disabled:bg-[#333333] disabled:text-[#7B7B7B]'>Create</button>
+                  <Button size='lg' onClick={createColl} disabled={!newName.trim()}>Create</Button>
                 </div>
               ) : (
-                <button type='button' onClick={() => { setNaming(true); setNewName(''); }} className='flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium hover:bg-[#333333]'>
-                  <RiAddLine className='size-4' />New collection…
-                </button>
+                <Button variant='ghost' size='lg' className='w-full justify-start' onClick={() => { setNaming(true); setNewName(''); }}>
+                  <AddIcon data-icon='inline-start' />New collection…
+                </Button>
               )}
             </div>
           </div>
@@ -374,42 +384,37 @@ function Widget() {
       </div>
 
       <div className='flex flex-none gap-2'>
-        {(step === 'open' || step === 'drag' || (step === 'preview' && isShot)) && (
-          <div className='flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-[#2E2E2E] bg-[#1C1C1C] pl-3.5 pr-3'>
-            <RiLink className='size-3.5 flex-none text-[#A3A3A3]' />
+        {withLink && (
+          <InputGroup className='h-10 min-w-0 flex-1 rounded-full'>
+            <InputGroupAddon><LinkIcon className='size-3.5' /></InputGroupAddon>
             <label htmlFor='w-link' className='sr-only'>Where it's from (optional)</label>
-            <input id='w-link' value={sourceLink} onChange={(e) => setSourceLink(e.target.value)} placeholder='Link (optional)' className='min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-[#8C8C8C]' />
-          </div>
+            <InputGroupInput id='w-link' value={sourceLink} onChange={(e) => setSourceLink(e.target.value)} placeholder='Link (optional)' />
+          </InputGroup>
         )}
-        <button
-          type='button' disabled={pillDisabled} onClick={() => { setMenu(!menu); setNaming(false); }}
+        <Button
+          variant='outline' disabled={pillDisabled} onClick={() => { setMenu(!menu); setNaming(false); }}
           aria-haspopup='listbox' aria-expanded={menu}
           title={isSuggested ? 'Suggested by Pandora — click to change' : pillDisabled ? 'Last used collection' : 'Collection'}
-          className={`flex h-10 items-center gap-2 rounded-full border pl-3.5 pr-3 text-[14px] font-medium disabled:opacity-50 ${
-            (step === 'open' || step === 'drag' || (step === 'preview' && isShot)) ? 'w-[168px] flex-none' : 'min-w-0 flex-1'
-          } ${menu ? 'border-[#4A4A4A] bg-[#262626]' : isSuggested ? 'border-[rgba(151,186,255,0.35)] bg-[#1C1C1C]' : 'border-[#2E2E2E] bg-[#1C1C1C]'}`}
+          className={`h-10 justify-start rounded-full pl-3.5 pr-3 ${withLink ? 'w-[168px] flex-none' : 'min-w-0 flex-1'} ${isSuggested ? 'border-highlight/40' : ''}`}
         >
-          {isSuggested ? <Mark size={14} color='#97BAFF' /> : <RiFolder3Line className='size-3.5 flex-none text-[#A3A3A3]' />}
+          {isSuggested ? <Mark size={14} color='var(--highlight)' /> : <FolderIcon className='size-3.5 text-muted-foreground' />}
           <span className='min-w-0 flex-1 truncate text-left'>{coll || UNSORTED}</span>
-          <RiArrowDownSLine className={`size-3.5 flex-none text-[#A3A3A3] transition-transform ${menu ? 'rotate-180' : ''}`} />
-        </button>
+          <ChevronDownIcon className={`size-3.5 text-muted-foreground transition-transform ${menu ? 'rotate-180' : ''}`} />
+        </Button>
       </div>
 
       {dup ? (
         <div className='flex flex-none gap-2'>
-          <button type='button' onClick={() => { api.openGallery(dup.id); reset(); }} className='flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full border border-[#3D3D3D] text-[14px] font-semibold hover:bg-[#1F1F1F]'>
-            View existing<RiArrowRightUpLine className='size-3.5' />
-          </button>
-          <button type='button' ref={saveBtn} onClick={save} className='flex h-11 flex-1 items-center justify-center rounded-full bg-[#16804A] text-[14px] font-semibold hover:bg-[#13703F]'>Save again</button>
+          <Button variant='outline' className='h-11 flex-1 rounded-full' onClick={() => { api.openGallery(dup.id); reset(); }}>
+            View existing<ArrowUpRightIcon data-icon='inline-end' />
+          </Button>
+          <Button ref={saveBtn} className='h-11 flex-1 rounded-full' onClick={save}>Save again</Button>
         </div>
       ) : (
-        <button
-          type='button' ref={saveBtn} onClick={save} disabled={!ready}
-          className='pd-press flex h-11 flex-none items-center justify-center gap-2 rounded-full bg-[#16804A] text-[14px] font-semibold text-white hover:bg-[#13703F] disabled:cursor-not-allowed disabled:bg-[#262626] disabled:text-[#7B7B7B]'
-        >
+        <Button ref={saveBtn} onClick={save} disabled={!ready} className='pd-press h-11 flex-none gap-2 rounded-full font-semibold'>
           {step === 'fetching' ? 'Fetching…' : step === 'failed' && pending ? 'Save link only' : 'Save'}
-          <span className='flex h-5 items-center rounded-full bg-white/[0.18] px-1.5 text-[11px] font-medium'>Enter</span>
-        </button>
+          <Kbd className='bg-primary-foreground/15 text-primary-foreground'>Enter</Kbd>
+        </Button>
       )}
     </div>
   );
@@ -418,11 +423,11 @@ function Widget() {
 function Row({ name, on, hint, onPick }: { name: string; on: boolean; hint?: string; onPick: () => void }) {
   return (
     <button type='button' role='option' aria-selected={on} onClick={onPick}
-      className={`flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] hover:bg-[#333333] ${on ? 'bg-[#333333] font-semibold' : 'font-medium'}`}>
-      <span aria-hidden className='size-4 flex-none rounded' style={{ background: collArt(name) }} />
+      className={`flex h-9 w-full items-center gap-2.5 rounded-xl px-2 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10 ${on ? 'bg-foreground/10 font-medium' : ''}`}>
+      <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(name) }} />
       <span className='min-w-0 flex-1 truncate text-left'>{name}</span>
-      {hint && <span className='flex-none text-[12px] font-normal text-[#8C8C8C]'>{hint}</span>}
-      {on && <RiCheckLine className='size-3.5 flex-none' />}
+      {hint && <span className='flex-none text-xs text-muted-foreground'>{hint}</span>}
+      {on && <CheckIcon className='size-3.5 flex-none' />}
     </button>
   );
 }
