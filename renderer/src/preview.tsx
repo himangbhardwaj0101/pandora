@@ -18,7 +18,7 @@ import { HeatLogo } from './HeatLogo';
 import { Mark } from './Mark';
 import { type LiquidGlassOrbState } from './components/liquid-glass-orb';
 import { PandoraOrb } from './PandoraOrb';
-import { HeatTick } from './HeatIcons';
+import { HeatTick, HeatCross, HeatSpinner, HeatPlus, HeatArrow, HeatDownload, HeatEmpty } from './HeatIcons';
 import { AnimatePresence, motion } from 'motion/react';
 import { spring, soft, quick } from './motion';
 import './styles.css';
@@ -426,6 +426,14 @@ function App() {
   );
   // ?screen=orb&state=idle|listening|thinking|... · the Liquid Glass Orb with Himang's settings
   if (screen === 'orb') return <div className='grid size-[400px] place-items-center'><PandoraOrb state={(q.get('state') as LiquidGlassOrbState) || 'listening'} {...(q.get('o') ? JSON.parse(q.get('o')!) : {})} /></div>;
+  if (screen === 'icons') {
+    const set: [string, React.ReactNode][] = [['Saved', <HeatTick size={40} />], ['Failed', <HeatCross size={40} />], ['Saving', <HeatSpinner size={40} />], ['New collection', <HeatPlus size={40} />], ['Open', <HeatArrow size={40} />], ['Download', <HeatDownload size={40} />], ['Empty', <HeatEmpty size={56} />]];
+    return (
+      <div key={q.get('k') || ''} className='grid w-[880px] grid-cols-7 gap-3 bg-background p-6'>
+        {set.map(([n, el]) => <div key={n} className='flex flex-col items-center gap-3 rounded-3xl bg-card px-2 pb-4 pt-6 ring-1 ring-foreground/10'><span className='grid size-16 place-items-center'>{el}</span><span className='text-xs text-muted-foreground'>{n}</span></div>)}
+      </div>
+    );
+  }
   if (screen === 'tray') return <Tray />;
   if (screen === 'page') return <Page mode={(q.get('mode') as Mode) || 'hover'} view={(q.get('view') as View) || 'page'} />;
   return <Popup initial={(q.get('view') as View) || 'page'} />;

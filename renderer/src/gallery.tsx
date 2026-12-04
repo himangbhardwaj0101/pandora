@@ -1027,7 +1027,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                 {rows.length === 0 && <p className='m-0 px-3 py-6 text-sm text-muted-foreground'>Nothing here yet.</p>}
                 {rows.map((r, k) => (
                   <button key={r.label} type='button' onClick={r.pick} onMouseEnter={() => setHover(k)} onFocus={() => setHover(k)}
-                    className='relative flex h-10 flex-none items-center gap-3 rounded-xl px-3 text-left text-sm outline-none'>
+                    className='relative isolate flex h-10 flex-none items-center gap-3 rounded-xl px-3 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
                     {hover === k && <motion.span layoutId='pd-search-row' transition={spring} aria-hidden className='absolute inset-0 -z-10 rounded-xl bg-muted' />}
                     {r.hex && <span className='size-4 flex-none rounded-full ring-1 ring-foreground/15' style={{ background: r.hex }} />}
                     <span className='min-w-0 flex-1 truncate'>{r.label}</span>
