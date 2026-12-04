@@ -18,6 +18,9 @@ import { HeatLogo } from './HeatLogo';
 import { Mark } from './Mark';
 import { type LiquidGlassOrbState } from './components/liquid-glass-orb';
 import { PandoraOrb } from './PandoraOrb';
+import { HeatTick } from './HeatIcons';
+import { AnimatePresence, motion } from 'motion/react';
+import { spring, soft, quick } from './motion';
 import './styles.css';
 
 const q = new URLSearchParams(location.search);
@@ -49,30 +52,56 @@ const TILES: [string, number][] = [
 const DASH = TILES[6][0];
 
 // ---------------- tray menu ----------------
+// The menu fades and slides up out of the taskbar icon, rows following a
+// beat behind; clicking the icon again (or away) sends it back down.
+const trayItem = { hidden: { opacity: 0, y: 6 }, show: { opacity: 1, y: 0, transition: soft } };
+const trayMenu = {
+  hidden: { opacity: 0, y: 18, scale: 0.97 },
+  show: { opacity: 1, y: 0, scale: 1, transition: { ...spring, staggerChildren: 0.025, delayChildren: 0.05 } },
+  exit: { opacity: 0, y: 14, scale: 0.98, transition: quick },
+};
 function Tray() {
   const [top, setTop] = React.useState(true);
   const [start, setStart] = React.useState(true);
+  const [open, setOpen] = React.useState(q.get('play') ? false : true);
+  const [press, setPress] = React.useState(0);
+  React.useEffect(() => {
+    if (!q.get('play')) return;
+    // demo loop for the recording: click, open, wait, close
+    const seq = () => { setPress((n) => n + 1); setOpen(true); window.setTimeout(() => setOpen(false), 2600); };
+    const a = window.setTimeout(seq, 500); const b = window.setInterval(seq, 4000);
+    return () => { window.clearTimeout(a); window.clearInterval(b); };
+  }, []);
   const item = 'flex h-10 w-full items-center gap-3 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
   return (
     <div className='relative h-[520px] w-[400px] overflow-hidden bg-background'>
-      <div role='menu' aria-label='Pandora' className='pd-pop-in absolute bottom-[60px] right-4 flex w-[300px] flex-col rounded-3xl bg-popover/95 p-1.5 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl'>
-        <div className='flex items-center gap-2.5 px-2.5 pb-2.5 pt-2'>
+      <AnimatePresence>
+      {open && (
+      <motion.div role='menu' aria-label='Pandora' key='tray'
+        variants={trayMenu} initial='hidden' animate='show' exit='exit'
+        style={{ transformOrigin: '85% 100%' }}
+        className='absolute bottom-[60px] right-4 flex w-[300px] flex-col rounded-3xl bg-popover/95 p-1.5 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl [&>*]:will-change-transform'>
+        <motion.div variants={trayItem} className='flex items-center gap-2.5 px-2.5 pb-2.5 pt-2'>
           <HeatLogo size={32} />
           <span className='flex min-w-0 flex-col'><span className='font-heading text-sm font-semibold'>Pandora</span><span className='truncate text-xs text-muted-foreground'>312 saves · Documents\Pandora</span></span>
-        </div>
+        </motion.div>
         <Separator className='mb-1' />
-        <button type='button' role='menuitem' className={item}><GridIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open gallery</span><span className='text-xs text-muted-foreground'>Double-click</span></button>
-        <button type='button' role='menuitem' className={item}><HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span><Kbd>Ctrl Shift P</Kbd></button>
+        <motion.button variants={trayItem} type='button' role='menuitem' className={item}><GridIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open gallery</span><span className='text-xs text-muted-foreground'>Double-click</span></motion.button>
+        <motion.button variants={trayItem} type='button' role='menuitem' className={item}><HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span><Kbd>Ctrl Shift P</Kbd></motion.button>
         <Separator className='my-1' />
-        <label className={`${item} cursor-pointer`}><PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Keep widget on top</span><Switch checked={top} onCheckedChange={setTop} /></label>
-        <label className={`${item} cursor-pointer`}><PowerOnIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Start with Windows</span><Switch checked={start} onCheckedChange={setStart} /></label>
+        <motion.label variants={trayItem} className={`${item} cursor-pointer`}><PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Keep widget on top</span><Switch checked={top} onCheckedChange={setTop} /></motion.label>
+        <motion.label variants={trayItem} className={`${item} cursor-pointer`}><PowerOnIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Start with Windows</span><Switch checked={start} onCheckedChange={setStart} /></motion.label>
         <Separator className='my-1' />
-        <button type='button' role='menuitem' className={item}><FolderIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open library folder</span></button>
-        <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15`}><QuitIcon className='size-4' /><span className='flex-1 text-left'>Quit Pandora</span></button>
-      </div>
-      <div aria-hidden className='absolute inset-x-0 bottom-0 flex h-12 items-center justify-end gap-1 border-t border-border bg-card px-3'>
+        <motion.button variants={trayItem} type='button' role='menuitem' className={item}><FolderIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open library folder</span></motion.button>
+        <motion.button variants={trayItem} type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15`}><QuitIcon className='size-4' /><span className='flex-1 text-left'>Quit Pandora</span></motion.button>
+      </motion.div>
+      )}
+      </AnimatePresence>
+      <div className='pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-center justify-end gap-1 border-t border-border bg-card px-3'>
         <span className='flex size-8 items-center justify-center text-muted-foreground'><ChevronDownIcon className='size-4 rotate-180' /></span>
-        <span className='flex size-8 items-center justify-center rounded-md bg-muted'><HeatLogo size={20} /></span>
+        <motion.button type='button' key={press} aria-label='Pandora in the tray' onClick={() => { setPress((n) => n + 1); setOpen(!open); }}
+          initial={{ scale: 0.82 }} animate={{ scale: 1 }} transition={spring}
+          className={`pointer-events-auto flex size-8 items-center justify-center rounded-md transition-colors ${open ? 'bg-foreground/15' : 'bg-muted'}`}><HeatLogo size={20} /></motion.button>
         <span className='flex flex-col items-end px-1.5 text-[11px] leading-[15px] text-muted-foreground'><span>14:28</span><span>04-12-2026</span></span>
       </div>
     </div>
@@ -248,9 +277,20 @@ function Popup({ initial = 'page' as View }) {
 }
 
 // ---------------- a web page with the extension ----------------
-type Mode = 'hover' | 'menu' | 'popup' | 'snip' | 'toast';
+type Mode = 'play' | 'hover' | 'menu' | 'popup' | 'snip' | 'toast';
 function Page({ mode, view }: { mode: Mode; view: View }) {
   const hot = 6;
+  // mode=play loops the save flow for the recording: hover → Save → Saved + toast
+  const [phase, setPhase] = React.useState<'rest' | 'hover' | 'saving' | 'saved'>('rest');
+  React.useEffect(() => {
+    if (mode !== 'play') return;
+    const steps: [typeof phase, number][] = [['rest', 700], ['hover', 1300], ['saving', 700], ['saved', 2600]];
+    let k = 0; let t: number;
+    const go = () => { setPhase(steps[k][0]); t = window.setTimeout(go, steps[k][1]); k = (k + 1) % steps.length; };
+    go(); return () => window.clearTimeout(t);
+  }, [mode]);
+  const hovering = mode === 'hover' || mode === 'menu' || (mode === 'play' && (phase === 'hover' || phase === 'saving'));
+  const toasting = mode === 'toast' || (mode === 'play' && phase === 'saved');
   const cols = [0, 1, 2, 3, 4].map((c) => TILES.map((t, k) => ({ t, k })).filter(({ k }) => k % 5 === c));
   return (
     <div className='relative h-[800px] w-[1280px] overflow-hidden rounded-xl bg-[#F2F2F2] font-sans text-[#171717]'>
@@ -278,20 +318,33 @@ function Page({ mode, view }: { mode: Mode; view: View }) {
           {cols.map((col, c) => (
             <div key={c} className='flex flex-1 flex-col gap-4'>
               {col.map(({ t: [bg, h], k }) => {
-                const active = (mode === 'hover' || mode === 'menu') && k === hot;
-                const saved = mode === 'toast' && k === hot;
+                const active = hovering && k === hot;
+                const saved = toasting && k === hot;
                 return (
                   <div key={k} className='relative overflow-hidden rounded-2xl' style={{ background: bg, height: h }}>
-                    {active && (
-                      <>
-                        <span className='absolute inset-0 bg-black/30' />
-                        <div className='dark absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2 text-foreground'>
-                          <Button variant='ghost' className='h-9 min-w-0 shrink rounded-full bg-background/80 px-3 backdrop-blur-md'><span className='truncate'>Dashboards I love</span><ChevronDownIcon className='size-3.5 opacity-70' /></Button>
-                          <Button className='h-9 flex-none rounded-full px-3 font-semibold'>Save</Button>
-                        </div>
-                      </>
-                    )}
-                    {saved && <span className='dark absolute right-2.5 top-2.5'><Badge className='h-7 gap-1 bg-success px-2.5 text-success-foreground'><CheckIcon className='size-3.5' />Saved</Badge></span>}
+                    {/* the Save button fades in over the image on hover */}
+                    <AnimatePresence>
+                      {active && (
+                        <motion.div key='hover' className='absolute inset-0' initial={{ opacity: 0 }} animate={{ opacity: 1, transition: quick }} exit={{ opacity: 0, transition: quick }}>
+                          <span className='absolute inset-0 bg-black/30' />
+                          <motion.div className='dark absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2 text-foreground' initial={{ y: -6 }} animate={{ y: 0, transition: soft }}>
+                            <Button variant='ghost' className='h-9 min-w-0 shrink rounded-full bg-background/80 px-3 backdrop-blur-md'><span className='truncate'>Dashboards I love</span><ChevronDownIcon className='size-3.5 opacity-70' /></Button>
+                            <motion.span layout transition={spring}>
+                              <Button className={`h-9 flex-none rounded-full px-3 font-semibold ${mode === 'play' && phase === 'saving' ? 'scale-95' : ''}`}>
+                                {mode === 'play' && phase === 'saving' ? <span className='pd-heat-spinner size-4 rounded-full' /> : 'Save'}
+                              </Button>
+                            </motion.span>
+                          </motion.div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                    <AnimatePresence>
+                      {saved && (
+                        <motion.span key='saved' className='dark absolute right-2.5 top-2.5' initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1, transition: spring }} exit={{ opacity: 0, scale: 0.9, transition: quick }}>
+                          <Badge className='pd-heat h-7 gap-1 px-2.5 text-white'><HeatTick size={13} on />Saved</Badge>
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
                   </div>
                 );
               })}
@@ -320,28 +373,36 @@ function Page({ mode, view }: { mode: Mode; view: View }) {
 
       {mode === 'snip' && (
         <div className='absolute inset-x-0 bottom-0 top-[84px] overflow-hidden'>
-          <div className='absolute left-[300px] top-[150px] h-[388px] w-[612px] rounded-sm shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] outline-2 outline-dashed outline-white'>
+          {/* the area draws out from where you started dragging, with a marching outline */}
+          <motion.div className='absolute left-[300px] top-[150px] rounded-sm shadow-[0_0_0_9999px_rgba(0,0,0,0.5)]'
+            initial={{ width: 0, height: 0 }} animate={{ width: 612, height: 388 }} transition={{ duration: 0.9, ease: [0.3, 0, 0.2, 1], delay: 0.3 }}>
+            <svg aria-hidden className='absolute inset-0 size-full overflow-visible'>
+              <rect x='0' y='0' width='100%' height='100%' fill='none' stroke='#fff' strokeWidth='2' strokeDasharray='8 6' className='pd-march' />
+              <rect x='0' y='0' width='100%' height='100%' fill='none' stroke='#7735FF' strokeWidth='2' strokeDasharray='8 6' strokeDashoffset='7' className='pd-march' opacity='.6' />
+            </svg>
             {['-left-1.5 -top-1.5', '-right-1.5 -top-1.5', '-left-1.5 -bottom-1.5', '-right-1.5 -bottom-1.5'].map((p) => <span key={p} className={`absolute size-3 rounded-full bg-white ring-2 ring-[#7735FF] ${p}`} />)}
             <Badge className='dark absolute -top-8 left-0 h-6 bg-background/90 text-foreground'>612 × 388</Badge>
-          </div>
-          <div className='dark absolute bottom-8 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full bg-popover/95 py-1.5 pl-4 pr-1.5 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl'>
+          </motion.div>
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0, transition: { ...soft, delay: 1.1 } }} style={{ x: '-50%' }} className='dark absolute bottom-8 left-1/2 flex items-center gap-2.5 rounded-full bg-popover/95 py-1.5 pl-4 pr-1.5 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl'>
             <CropAreaIcon className='size-4 text-muted-foreground' />
             <span className='text-sm text-muted-foreground'>Drag to adjust · <Kbd>Esc</Kbd> to cancel</span>
             <Separator orientation='vertical' className='mx-1 h-5' />
             <Button variant='outline' size='lg' className='rounded-full pl-1.5'><span className='size-6 rounded-full' style={{ background: art('Dashboards I love') }} />Dashboards I love<ChevronDownIcon className='size-3.5 text-muted-foreground' /></Button>
             <Button size='lg' className='gap-2 rounded-full font-semibold'>Save<Kbd className='bg-primary-foreground/15 text-primary-foreground'>Enter</Kbd></Button>
             <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label='Cancel snip'><CloseIcon /></Button>
-          </div>
+          </motion.div>
         </div>
       )}
 
       {mode === 'popup' && <div className='dark absolute right-[52px] top-[90px] shadow-2xl'><Popup initial={view} /></div>}
 
-      {mode === 'toast' && (
-        <div role='status' className='dark pd-rise absolute bottom-6 right-6 flex w-[400px] items-center gap-3 rounded-2xl bg-popover/95 p-2.5 pr-3 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl'>
+      <AnimatePresence>
+      {toasting && (
+        <motion.div key='toast' role='status' initial={{ opacity: 0, x: 48, scale: 0.96 }} animate={{ opacity: 1, x: 0, scale: 1, transition: spring }} exit={{ opacity: 0, x: 32, transition: quick }}
+          className='dark absolute bottom-6 right-6 flex w-[400px] items-center gap-3 rounded-2xl bg-popover/95 p-2.5 pr-3 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl'>
           <span className='relative size-12 flex-none'>
             <span className='block size-12 overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: DASH }} />
-            <span className='pd-badge absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full bg-success text-success-foreground ring-2 ring-popover'><CheckIcon className='size-3' /></span>
+            <span className='pd-badge pd-heat absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full ring-2 ring-popover'><HeatTick size={12} on /></span>
           </span>
           <span className='flex min-w-0 flex-1 flex-col'>
             <span className='truncate text-sm font-semibold'>Saved to Dashboards I love</span>
@@ -349,8 +410,9 @@ function Page({ mode, view }: { mode: Mode; view: View }) {
           </span>
           <Button variant='ghost' size='sm' className='rounded-full'>Change</Button>
           <Button variant='secondary' size='icon-sm' className='rounded-full' aria-label='View'><ArrowUpRightIcon /></Button>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

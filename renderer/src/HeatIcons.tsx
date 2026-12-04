@@ -33,3 +33,33 @@ export function HeatTick({ size = 16, on = false }: { size?: number; on?: boolea
 export function HeatCross({ size = 16 }: { size?: number }) {
   return <Heat size={size} warm>{(s) => <><path className='pd-draw' d='M7 7l10 10' stroke={s} strokeWidth='3' strokeLinecap='round' /><path className='pd-draw' style={{ animationDelay: '120ms' }} d='M17 7L7 17' stroke={s} strokeWidth='3' strokeLinecap='round' /></>}</Heat>;
 }
+
+// Spinner: a heat arc chasing round (saving, fetching). Rests as a ring when
+// animations are reduced.
+export function HeatSpinner({ size = 16 }: { size?: number }) {
+  return <Heat size={size}>{(s) => <>
+    <circle cx='12' cy='12' r='8.5' stroke='currentColor' strokeOpacity='.15' strokeWidth='3' />
+    <path className='pd-spin' d='M12 3.5a8.5 8.5 0 0 1 8.5 8.5' stroke={s} strokeWidth='3' strokeLinecap='round' />
+  </>}</Heat>;
+}
+
+export function HeatPlus({ size = 16 }: { size?: number }) {
+  return <Heat size={size}>{(s) => <><path className='pd-draw' d='M12 5v14' stroke={s} strokeWidth='3' strokeLinecap='round' /><path className='pd-draw' style={{ animationDelay: '120ms' }} d='M5 12h14' stroke={s} strokeWidth='3' strokeLinecap='round' /></>}</Heat>;
+}
+
+export function HeatArrow({ size = 16 }: { size?: number }) {
+  return <Heat size={size}>{(s) => <><path className='pd-draw' d='M7 17L17 7' stroke={s} strokeWidth='3' strokeLinecap='round' /><path className='pd-draw' style={{ animationDelay: '140ms' }} d='M9 7h8v8' stroke={s} strokeWidth='3' strokeLinecap='round' strokeLinejoin='round' /></>}</Heat>;
+}
+
+export function HeatDownload({ size = 16 }: { size?: number }) {
+  return <Heat size={size}>{(s) => <><path className='pd-draw' d='M12 4v11' stroke={s} strokeWidth='3' strokeLinecap='round' /><path className='pd-draw' style={{ animationDelay: '120ms' }} d='M7.5 11l4.5 4.5 4.5-4.5' stroke={s} strokeWidth='3' strokeLinecap='round' strokeLinejoin='round' /><path className='pd-draw' style={{ animationDelay: '240ms' }} d='M5 20h14' stroke={s} strokeWidth='3' strokeLinecap='round' /></>}</Heat>;
+}
+
+// Empty-state mark: an open box, drawn on once in heat.
+export function HeatEmpty({ size = 48 }: { size?: number }) {
+  return <Heat size={size}>{(s) => <>
+    <path pathLength={26} className='pd-draw' d='M4 10.5l8 4 8-4V18l-8 3.5L4 18z' stroke={s} strokeWidth='1.6' strokeLinejoin='round' />
+    <path pathLength={26} className='pd-draw' style={{ animationDelay: '160ms' }} d='M12 14.5v7' stroke={s} strokeWidth='1.6' />
+    <path pathLength={26} className='pd-draw' style={{ animationDelay: '280ms' }} d='M4 10.5l2.5-4.5 8 3.5L12 14.5zM20 10.5l-2.5-4.5-3 3.5' stroke={s} strokeWidth='1.6' strokeLinejoin='round' />
+  </>}</Heat>;
+}

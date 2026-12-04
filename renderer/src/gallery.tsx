@@ -12,7 +12,7 @@ import {
 } from './api';
 import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
-import { HeatTick, HeatCross } from './HeatIcons';
+import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { ChromaticButton } from './components/chromatic-button';
 import { SettingsDialog, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, UploadCard, FolderAsk, type Upload } from './screens';
@@ -40,7 +40,7 @@ import './styles.css';
 type Browse = 'all' | 'images' | 'links';
 type Sort = 'recent' | 'oldest' | 'az' | 'colour';
 type Filters = { browse: Browse; coll: string | null; bg: 'any' | 'light' | 'dark'; color: string | null; source: string | null };
-type Toast = { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number };
+type Toast = { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number; icon?: 'download' };
 type LiveToast = Toast & { id: number; ms: number };
 let toastSeq = 0;
 
@@ -559,7 +559,7 @@ function Gallery() {
                   <article key={`s${k}`} className='pd-card pd-heat-ring overflow-hidden rounded-2xl bg-card'>
                     <Skeleton className='h-[180px] rounded-none' />
                     <div className='flex flex-col gap-1.5 px-3 pb-3 pt-2.5'>
-                      <span className='flex items-center gap-1.5 text-xs text-highlight'><Mark size={10} />Pandora is fetching it…</span>
+                      <span className='flex items-center gap-1.5 text-xs text-highlight'><HeatSpinner size={12} />Pandora is fetching it…</span>
                       <div className='flex gap-1.5'><Skeleton className='h-4 w-[42px]' /><Skeleton className='h-4 w-16' /></div>
                     </div>
                   </article>
@@ -595,7 +595,7 @@ function Gallery() {
             {noMatch && (
               <Empty className='pd-rise border border-border py-20'>
                 <EmptyHeader>
-                  <EmptyMedia variant='icon'><SearchIcon /></EmptyMedia>
+                  <EmptyMedia><HeatEmpty size={56} /></EmptyMedia>
                   <EmptyTitle>Nothing matches these filters</EmptyTitle>
                   <EmptyDescription>Try removing one of them, or clear everything to see all {all.length} saves.</EmptyDescription>
                 </EmptyHeader>
@@ -648,7 +648,7 @@ function Gallery() {
         {ctx && (() => { const it = all.find((i) => i.id === ctx.id); return it ? (
           <CardMenu key={ctx.id + ctx.x} it={it} x={ctx.x} y={ctx.y} collections={lib.collections} onClose={() => setCtx(null)}
             onOpen={() => setOpenId(it.id)} onCopy={() => copyOne(it.id)} onToggleColl={(n, on) => api.setInCollection(it.id, n, on)}
-            onDownload={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200 }); }}
+            onDownload={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}
             onSelect={() => toggleSel(it.id, false)} onDelete={() => deleteItem(it)} />
         ) : null; })()}
       </AnimatePresence>
@@ -658,7 +658,7 @@ function Gallery() {
           <SelectionBar key='sel' count={selected.length} total={visible.length} collections={lib.collections}
             onAll={() => setSelected(visible.map((i) => i.id))} onClear={() => setSelected([])}
             onMove={async (c) => { for (const id of selected) { if (c === UNSORTED) await api.updateItem(id, { collections: [] }); else await api.setInCollection(id, c, true); } showToast({ kind: 'ok', text: `Added ${selected.length} to ${c}`, ms: 3000 }); setSelected([]); }}
-            onDownload={async () => { const n = await api.downloadItems(selected); if (n) showToast({ kind: 'ok', text: `Downloaded ${n} ${n === 1 ? 'image' : 'images'}`, ms: 3000 }); }}
+            onDownload={async () => { const n = await api.downloadItems(selected); if (n) showToast({ kind: 'ok', text: `Downloaded ${n} ${n === 1 ? 'image' : 'images'}`, ms: 3000, icon: 'download' }); }}
             onDelete={() => deleteMany(selected)} />
         )}
         {upload && <UploadCard key='upload' u={upload} onCancel={() => { cancelUpload.current = true; }} />}
@@ -996,7 +996,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                   {head(hits.length ? `${hits.length} ${hits.length === 1 ? 'save' : 'saves'}` : 'No saves match', hits.length > 6 ? <Button variant='link' size='xs' className='text-highlight' onClick={go}>Show all in gallery</Button> : undefined)}
                   {hits.length === 0 ? (
                     <div className='pd-rise flex flex-col items-center gap-3 py-10 text-center'>
-                      <span className='flex size-12 items-center justify-center rounded-full bg-muted'><SearchIcon className='size-5 text-muted-foreground' /></span>
+                      <HeatEmpty size={52} />
                       <div className='font-heading text-base font-semibold'>Nothing for “{q.trim()}” yet</div>
                       <p className='m-0 max-w-[380px] text-sm leading-5 text-muted-foreground'>Pandora looked in titles, the text inside your screenshots, collections, sites and comments.{type !== 'all' ? ' You are only searching ' + (type === 'images' ? 'screenshots' : 'links') + '.' : ''}</p>
                       <div className='flex flex-wrap justify-center gap-2'>
@@ -1140,8 +1140,8 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
       exit={{ opacity: 0, scale: 0.9, filter: 'blur(4px)', transition: quick }}
       className={`pointer-events-auto relative flex max-w-full items-center gap-3 overflow-hidden rounded-full bg-popover py-2 pl-3 pr-2 text-popover-foreground shadow-lg ring-1 ${t.kind === 'bad' ? 'ring-destructive/45' : 'ring-foreground/10'}`}>
       {t.action && <span aria-hidden className='pd-timer absolute inset-x-6 bottom-0 h-0.5 origin-left rounded-full bg-[linear-gradient(90deg,var(--heat-1),var(--heat-2))]' style={{ animationDuration: `${t.ms}ms` }} />}
-      <span className={`flex size-7 flex-none items-center justify-center rounded-full ${t.kind === 'bad' ? 'bg-destructive/15' : t.kind === 'info' ? 'bg-muted' : 'pd-heat'}`}>
-        {t.kind === 'ok' ? <HeatTick size={14} on /> : t.kind === 'bad' ? <HeatCross size={14} /> : <DeleteIcon className='size-3.5' />}
+      <span className={`flex size-7 flex-none items-center justify-center rounded-full ${t.kind === 'bad' ? 'bg-destructive/15' : t.kind === 'info' || t.icon ? 'bg-muted' : 'pd-heat'}`}>
+        {t.icon === 'download' ? <HeatDownload size={16} /> : t.kind === 'ok' ? <HeatTick size={14} on /> : t.kind === 'bad' ? <HeatCross size={14} /> : <DeleteIcon className='size-3.5' />}
       </span>
       <span className='flex min-w-0 flex-col'>
         <span className='truncate text-sm font-semibold'>{t.text}</span>
@@ -1333,7 +1333,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
               {it.collections.length ? <>Found in <Badge variant='secondary' className='h-7 rounded-full px-2.5 text-sm text-foreground'>{it.collections[0]}</Badge>{it.collections.length > 1 && <span>+{it.collections.length - 1}</span>}</> : <span>Unsorted</span>}
             </div>
             <div className='flex items-center gap-2'>
-              {it.image && <Button size='lg' className='h-10 rounded-full px-4' onClick={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200 }); }}>Download<DownloadIcon data-icon='inline-end' /></Button>}
+              {it.image && <Button size='lg' className='h-10 rounded-full px-4' onClick={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}>Download<DownloadIcon data-icon='inline-end' /></Button>}
               <Button variant='secondary' size='lg' className='h-10 rounded-full px-4' disabled={!link} onClick={() => link && api.openExternal(link)} title={link || 'Add where it is from to open it in the browser'}>Open in browser<ExternalIcon data-icon='inline-end' /></Button>
             </div>
             <div className='flex min-w-0 flex-1 flex-col items-end gap-0.5 text-sm'>
@@ -1570,7 +1570,7 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
   const exportAs = async (c: string, as: 'folder' | 'zip') => {
     try {
       const r = await api.exportCollection(c, as);
-      if (r.count) showToast({ kind: 'ok', text: `Exported ${r.count} ${r.count === 1 ? 'image' : 'images'} from ${c}`, sub: as === 'zip' ? 'As one .zip file' : 'As a folder of images', action: 'Show', act: () => r.path && api.revealPath(r.path), ms: 6000 });
+      if (r.count) showToast({ kind: 'ok', text: `Exported ${r.count} ${r.count === 1 ? 'image' : 'images'} from ${c}`, sub: as === 'zip' ? 'As one .zip file' : 'As a folder of images', icon: 'download', action: 'Show', act: () => r.path && api.revealPath(r.path), ms: 6000 });
     } catch (e) { showToast({ kind: 'bad', text: `Couldn't export ${c}`, sub: errText(e) }); }
   };
   const confirmInfo = confirm ? (() => {

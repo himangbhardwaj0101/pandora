@@ -238,3 +238,13 @@ path.pd-draw { stroke-dasharray: 26; animation: pd-draw 420ms 120ms var(--pd-eas
 @keyframes pd-pulse { 50% { opacity: .55; } }
 .pd-pulse { animation: pd-pulse 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .pd-shake, .pd-stack > span, .pd-pulse { animation: none; } }
+
+/* heat icon family: spinner turns, the empty box lid lifts once */
+@keyframes pd-spin { to { transform: rotate(360deg); } }
+.pd-spin { transform-origin: 12px 12px; animation: pd-spin .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .pd-spin { animation: none; } }
+
+/* extension snip: the selection outline marches */
+@keyframes pd-march { to { stroke-dashoffset: -28; } }
+.pd-march { animation: pd-march .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .pd-march { animation: none; } }
