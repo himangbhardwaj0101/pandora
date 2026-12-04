@@ -22,7 +22,7 @@ import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
-  DropdownMenuRadioItem, DropdownMenuTrigger,
+  DropdownMenuRadioItem, DropdownMenuTrigger, DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -397,7 +397,10 @@ function Gallery() {
                 items={visible}
                 render={(it, k) => (
                   <Card key={it.id} it={it} index={k} fresh={fresh.includes(it.id)} dragging={dragId === it.id}
+                    collections={lib.collections}
                     onOpen={() => setOpenId(it.id)}
+                    onCopy={async () => { const r = await api.copyItem(it.id); showToast({ kind: 'ok', text: r === 'image' ? 'Image copied' : r === 'link' ? 'Link copied' : 'Nothing to copy', sub: r === 'image' ? 'Paste it into Figma, Slack or anywhere' : undefined, ms: 2600 }); }}
+                    onToggleColl={(name, on) => { api.setInCollection(it.id, name, on); }}
                     onDragStart={(e) => { e.dataTransfer.setData('text/plain', it.title); e.dataTransfer.effectAllowed = 'copy'; setDragId(it.id); }}
                     onDragEnd={() => { setDragId(null); setDropTarget(null); }} />
                 )}
@@ -509,26 +512,66 @@ function Thumb({ it, className = '', full = false }: { it: Item; className?: str
   );
 }
 
-function Card({ it, index, fresh, dragging, onOpen, onDragStart, onDragEnd }: {
-  it: Item; index: number; fresh: boolean; dragging: boolean; onOpen: () => void; onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
+// A save is just its picture. Hovering (or tabbing onto) it shows the
+// actions on top, Pinterest style: collection top-left, Copy top-right,
+// where it came from bottom-left, download bottom-right.
+const genericTitle = (t?: string | null) => !t || /^(screenshot|image|untitled|pasted)\b/i.test(t.trim());
+
+function Card({ it, index, fresh, dragging, collections, onOpen, onCopy, onToggleColl, onDragStart, onDragEnd }: {
+  it: Item; index: number; fresh: boolean; dragging: boolean; collections: string[];
+  onOpen: () => void; onCopy: () => void; onToggleColl: (name: string, on: boolean) => void;
+  onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
 }) {
   const ratio = it.width && it.height ? `${it.width} / ${it.height}` : '4 / 3';
+  const [menu, setMenu] = React.useState(false);
+  const link = it.url || null;
+  const host = (() => { try { return link ? new URL(link).hostname.replace(/^www\./, '') : it.site || ''; } catch { return it.site || ''; } })();
+  const named = !genericTitle(it.title);
+  const show = menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
+  const chip = 'h-9 rounded-full border-0 bg-background/80 px-3 text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
   return (
-    <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} style={{ '--d': `${Math.min(index, 14) * 28}ms` } as React.CSSProperties}
-      className={`pd-card group cursor-pointer overflow-hidden rounded-2xl bg-card text-card-foreground ring-1 ${fresh ? 'ring-2 ring-sidebar-primary/70' : 'ring-foreground/10 hover:ring-foreground/20'} ${dragging ? 'opacity-35' : ''}`}>
-      <button type='button' onClick={onOpen} aria-label={`Open ${it.title || 'save'}`} className='pd-card-img relative block w-full overflow-hidden text-left outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/60' style={{ aspectRatio: ratio, maxHeight: 420 }}>
+    <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} style={{ '--d': `${Math.min(index, 14) * 28}ms`, aspectRatio: ratio, maxHeight: 420 } as React.CSSProperties}
+      className={`pd-card pd-card-img group relative overflow-hidden rounded-2xl bg-card ring-1 ${fresh ? 'ring-2 ring-sidebar-primary/70' : 'ring-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
+      <button type='button' onClick={onOpen} aria-label={`Open ${it.title || 'save'}`} title={named ? it.title : undefined}
+        className='absolute inset-0 block size-full cursor-zoom-in outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/60'>
         <Thumb it={it} />
-        {fresh && <Badge className='pd-badge absolute right-2.5 top-2.5'>New</Badge>}
-        {it.kind === 'link' && imgSrc(it) && <span className='absolute left-2.5 top-2.5 flex size-[22px] items-center justify-center rounded-md bg-background/60 backdrop-blur-sm'><LinkIcon className='size-3' /></span>}
-        <span className='absolute bottom-2.5 right-2.5 flex size-8 translate-y-1 items-center justify-center rounded-full bg-background/75 opacity-0 backdrop-blur-sm transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100'><ArrowUpRightIcon className='size-3.5' /></span>
       </button>
-      <div className='flex flex-col gap-1.5 px-3 pb-3 pt-2.5'>
-        <div className='truncate text-sm font-medium leading-5'>{it.title || 'Untitled'}</div>
-        <div className='flex min-w-0 items-center gap-1.5'>
-          <TypePill it={it} />
-          {it.palette.slice(0, 3).map((h) => <span key={h} aria-hidden className='size-2.5 flex-none rounded-full ring-1 ring-foreground/15' style={{ background: h }} />)}
-          <span className='min-w-0 truncate text-xs leading-4 text-muted-foreground'>{it.collections.length ? it.collections.join(' · ') : it.site || ''}</span>
-        </div>
+      {fresh && <Badge className={`pd-badge pointer-events-none absolute right-2.5 top-2.5 transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>New</Badge>}
+      {/* scrim so white controls read on any image */}
+      <div aria-hidden className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/10 to-black/60 transition-opacity duration-200 ${show}`} />
+
+      <div className={`pointer-events-none absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2 transition-all duration-200 ${show} ${menu ? '' : '-translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0'}`}>
+        <DropdownMenu open={menu} onOpenChange={setMenu}>
+          <DropdownMenuTrigger render={<Button variant='ghost' className={`pointer-events-auto min-w-0 max-w-[60%] justify-start gap-1 ${chip}`} />}>
+            <span className='truncate'>{it.collections[0] || UNSORTED}{it.collections.length > 1 ? ` +${it.collections.length - 1}` : ''}</span>
+            <ChevronDownIcon className='size-3.5 flex-none opacity-70' />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='start' className='w-52'>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Collections</DropdownMenuLabel>
+              {collections.map((c) => (
+                <DropdownMenuCheckboxItem key={c} checked={it.collections.includes(c)} onCheckedChange={(v) => onToggleColl(c, !!v)}>
+                  <span aria-hidden className='size-3.5 flex-none rounded-[5px]' style={{ background: collArt(c) }} />{c}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button className='pointer-events-auto h-9 rounded-full px-3.5 font-semibold' onClick={onCopy}>Copy</Button>
+      </div>
+
+      <div className={`pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-end justify-between gap-2 transition-all duration-200 ${show} ${menu ? '' : 'translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0'}`}>
+        {link ? (
+          <Button variant='ghost' className={`pointer-events-auto min-w-0 justify-start gap-1.5 ${chip}`} onClick={() => api.openExternal(link)} title={link}>
+            <ArrowUpRightIcon className='size-3.5 flex-none' /><span className='truncate'>{host || 'Visit site'}</span>
+          </Button>
+        ) : named ? (
+          <span className='min-w-0 truncate pb-1 pl-1 text-sm font-medium text-white [text-shadow:0_1px_2px_rgb(0_0_0/60%)]'>{it.title}</span>
+        ) : <span />}
+        {it.image && (
+          <Button variant='ghost' size='icon' aria-label='Download' className={`pointer-events-auto size-9 flex-none ${chip} px-0`}
+            onClick={async () => { await api.downloadItem(it.id); }}><DownloadIcon className='size-4' /></Button>
+        )}
       </div>
     </article>
   );
@@ -558,7 +601,7 @@ function Masonry<T extends Item>({ items, render, lead }: { items: T[]; render: 
   (lead || []).forEach((node) => put(node, 250));
   items.forEach((it, k) => {
     const ratio = it.width && it.height ? it.height / it.width : 0.75;
-    put(render(it, k), Math.min(colW * ratio, 420) + 74);
+    put(render(it, k), Math.min(colW * ratio, 420));
   });
   return (
     <div ref={ref} className='flex items-start gap-4'>
