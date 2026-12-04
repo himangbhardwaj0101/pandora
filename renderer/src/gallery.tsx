@@ -1103,14 +1103,20 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
               <div className='flex flex-col gap-2.5'>
                 <div className='flex items-center gap-1.5'>
                   <span className='text-highlight'><Mark size={12} /></span><span className='flex-1 text-xs text-muted-foreground'>Text in image</span>
-                  {!!it.text && <Button variant='ghost' size='xs' className='text-highlight' onClick={() => { copyText(it.text || ''); showToast({ kind: 'ok', text: 'Text copied', ms: 2000 }); }}>Copy text</Button>}
+                  {!!it.text && <Button variant='ghost' size='xs' className='text-highlight' onClick={() => { copyText(it.text || ''); showToast({ kind: 'ok', text: 'Text copied', ms: 2000 }); }}>Copy all</Button>}
                 </div>
                 {it.text === null ? (
                   <div className='flex flex-col gap-1.5'><span className='text-xs text-muted-foreground'>Reading the text…</span><div className='flex gap-1.5'><Skeleton className='h-6 w-20 rounded-md' /><Skeleton className='h-6 w-28 rounded-md' /><Skeleton className='h-6 w-14 rounded-md' /></div></div>
                 ) : it.text ? (
                   <div className='flex flex-wrap gap-1.5'>
                     {it.text.split('\n').slice(0, 14).map((line, k) => (
-                      <Badge key={k} variant='secondary' title={line} className='h-6 max-w-full justify-start rounded-md font-normal text-secondary-foreground/85'><span className='truncate'>{line}</span></Badge>
+                      <button key={k} type='button' title={`Copy “${line}”`} aria-label={`Copy ${line}`} onClick={() => { copyText(line); flash(`t${k}`); }}
+                        className='group/kw flex h-6 max-w-full items-center gap-1 rounded-md bg-secondary px-2 text-xs text-secondary-foreground/85 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'>
+                        <span className='truncate'>{line}</span>
+                        {copied === `t${k}`
+                          ? <CheckIcon className='size-3 flex-none text-success' />
+                          : <CopyIcon className='-mr-0.5 w-0 flex-none overflow-hidden opacity-0 transition-all group-hover/kw:size-3 group-hover/kw:opacity-100 group-focus-visible/kw:size-3 group-focus-visible/kw:opacity-100' />}
+                      </button>
                     ))}
                   </div>
                 ) : <span className='text-xs text-muted-foreground'>No text found</span>}
