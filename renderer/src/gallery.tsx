@@ -31,7 +31,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react';
-import { spring } from './motion';
+import { spring, soft, quick, slide } from './motion';
 import './styles.css';
 
 type Browse = 'all' | 'images' | 'links';
@@ -382,10 +382,12 @@ function Gallery() {
                   </DropdownMenu>
                 </div>
 
+                <AnimatePresence initial={false}>
                 {filtersOpen && (
-                  <FiltersPanel group={fGroup} setGroup={setFGroup} f={f} setF={setF} lib={lib} all={all} matches={matches}
+                  <FiltersPanel key='filters' group={fGroup} setGroup={setFGroup} f={f} setF={setF} lib={lib} all={all} matches={matches}
                     summary={activeCount ? `${activeCount} ${activeCount === 1 ? 'filter' : 'filters'} on` : 'No filters on'} onClear={clearAll} onDone={() => setFiltersOpen(false)} />
                 )}
+                </AnimatePresence>
               </>
             )}
 
@@ -466,7 +468,7 @@ function Gallery() {
         </div>
       )}
 
-      {toast && <ToastView t={toast} leaving={toastLeaving} onClose={hideToast} />}
+      {toast && <ToastView key={`${toast.kind}:${toast.text}`} t={toast} leaving={toastLeaving} onClose={hideToast} />}
     </div>
   );
 }
@@ -631,6 +633,13 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
 }) {
   const [q, setQ] = React.useState(initial);
   const [type, setType] = React.useState<Browse>(browse);
+  // The dialog grows out of the search bar it was opened from.
+  const dlg = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const bar = document.querySelector('[aria-label="Search saves"]')?.getBoundingClientRect();
+    const box = dlg.current?.getBoundingClientRect();
+    if (bar && box && dlg.current) dlg.current.style.transformOrigin = `${bar.left + bar.width / 2 - box.left}px ${bar.top - box.top}px`;
+  }, []);
   const [recent, setRecent] = React.useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('pd-recent') || '[]'); } catch { return []; } });
   const remember = (text: string) => {
     const t = text.trim(); if (!t) return;
@@ -705,7 +714,9 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
     <div className='fixed inset-0 z-40 flex items-start justify-center px-6 pb-6 pt-[100px]'>
       <button type='button' aria-label='Close search' onClick={onClose} className={`${leaving ? 'pd-fade-out' : 'pd-fade-in'} absolute inset-0 cursor-default bg-black/45 backdrop-blur-md`} />
       <div className='relative'>
-      <div role='dialog' aria-label='Search Pandora' className={`${leaving ? 'pd-lift-out' : 'pd-drop'} relative flex h-[min(700px,calc(100vh-124px))] w-[800px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10`}>
+      <motion.div ref={dlg} role='dialog' aria-label='Search Pandora'
+        initial={{ opacity: 0, scale: 0.9, y: -12 }} animate={leaving ? { opacity: 0, scale: 0.96, y: -8, transition: quick } : { opacity: 1, scale: 1, y: 0, transition: soft }}
+        className={`relative flex h-[min(700px,calc(100vh-124px))] w-[800px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10`}>
         <div className='flex flex-none items-center gap-2 pb-1.5 pl-6 pr-5 pt-4'>
           <label htmlFor='sq' className='sr-only'>Search your saves</label>
           <input id='sq' autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }}
@@ -734,7 +745,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
             ))}
           </nav>
 
-          <div className='pd-thin flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pb-6'>
+          <div key={query ? 'q' : sec} className='pd-section-in pd-thin flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pb-6'>
             {query ? (
               <>
                 {(collHits.length > 0 || colourHits.length > 0) && (
@@ -848,7 +859,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
             <Button size='lg' className={chip} onClick={go}>Show {hits.length} in gallery</Button>
           </div>
         )}
-      </div>
+      </motion.div>
       {!query && sec !== 'all' && cur && curPics.length > 0 && (
         <div aria-hidden className='pd-fade-in pointer-events-none absolute left-[calc(100%+8px)] flex w-[300px] flex-col gap-3 rounded-3xl bg-popover p-3 shadow-xl ring-1 ring-foreground/10' style={{ top: 118 + (recent.length ? 56 : 0) + hover * 42 }}>
           <div className='grid grid-cols-2 gap-2.5'>
@@ -864,7 +875,9 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
 
 function ToastView({ t, leaving, onClose }: { t: Toast; leaving: boolean; onClose: () => void }) {
   return (
-    <div role='status' className={`${leaving ? 'pd-toast-out' : 'pd-toast'} fixed bottom-7 left-1/2 z-[80] flex max-w-[calc(100%-48px)] -translate-x-1/2 items-center gap-3 rounded-full bg-popover py-2 pl-3 pr-2 text-popover-foreground shadow-lg ring-1 ${t.kind === 'bad' ? 'ring-destructive/45' : 'ring-foreground/10'}`}>
+    <motion.div role='status' layout style={{ x: '-50%' }}
+      initial={{ opacity: 0, y: 24, scale: 0.94 }} animate={leaving ? { opacity: 0, y: 12, scale: 0.97, transition: quick } : { opacity: 1, y: 0, scale: 1, transition: spring }}
+      className={`fixed bottom-7 left-1/2 z-[80] flex max-w-[calc(100%-48px)] items-center gap-3 rounded-full bg-popover py-2 pl-3 pr-2 text-popover-foreground shadow-lg ring-1 ${t.kind === 'bad' ? 'ring-destructive/45' : 'ring-foreground/10'}`}>
       <span className={`flex size-7 flex-none items-center justify-center rounded-full ${t.kind === 'bad' ? 'bg-destructive/15' : t.kind === 'info' ? 'bg-muted' : 'pd-heat'}`}>
         {t.kind === 'ok' ? <HeatTick size={14} on /> : t.kind === 'bad' ? <HeatCross size={14} /> : <DeleteIcon className='size-3.5' />}
       </span>
@@ -874,7 +887,7 @@ function ToastView({ t, leaving, onClose }: { t: Toast; leaving: boolean; onClos
       </span>
       {t.action && <Button className='rounded-full' onClick={t.act}>{t.action}</Button>}
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' onClick={onClose} aria-label='Dismiss'><CloseIcon /></Button>
-    </div>
+    </motion.div>
   );
 }
 
@@ -916,7 +929,9 @@ function FiltersPanel({ group, setGroup, f, setF, lib, all, matches, summary, on
   ];
   const cnt = (on: boolean) => `text-xs ${on ? 'text-primary-foreground/70' : 'text-muted-foreground'}`;
   return (
-    <section aria-label='Filters' className='pd-drop flex flex-col overflow-hidden rounded-3xl bg-card ring-1 ring-foreground/10'>
+    <motion.section aria-label='Filters' style={{ transformOrigin: '100% 0%' }}
+      initial={{ opacity: 0, scale: 0.97, y: -10 }} animate={{ opacity: 1, scale: 1, y: 0, transition: soft }} exit={{ opacity: 0, scale: 0.98, y: -6, transition: quick }}
+      className='flex flex-col overflow-hidden rounded-3xl bg-card ring-1 ring-foreground/10'>
       <div className='flex min-h-[200px]'>
         <nav aria-label='Filter groups' className='flex w-[200px] flex-none flex-col gap-0.5 border-r border-border p-2'>
           {groups.map(([k, label, Icon, on]) => (
@@ -927,7 +942,7 @@ function FiltersPanel({ group, setGroup, f, setF, lib, all, matches, summary, on
         </nav>
         <div className='flex min-w-0 flex-1 flex-col gap-3 px-5 py-4'>
           <div className='text-xs font-medium text-muted-foreground'>{{ source: 'Where you saved it from', coll: 'Collection', color: 'Dominant colour', bg: 'Theme of the image' }[group]}</div>
-          <div className='flex flex-wrap gap-2'>
+          <div key={group} className='pd-chips-in flex flex-wrap gap-2'>
             {group === 'source' && SOURCES.map((s) => {
               const on = f.source === s;
               return (
@@ -960,7 +975,7 @@ function FiltersPanel({ group, setGroup, f, setF, lib, all, matches, summary, on
         <Button variant='ghost' size='lg' className='rounded-full' onClick={onClear}>Clear all</Button>
         <Button size='lg' className='rounded-full' onClick={onDone}>Show {all.filter((i) => matches(i)).length} saves</Button>
       </div>
-    </section>
+    </motion.section>
   );
 }
 
@@ -979,6 +994,9 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
   const copiedTimer = React.useRef<number | undefined>(undefined);
   const listEnd = React.useRef<HTMLDivElement>(null);
   const asideRef = React.useRef<HTMLDivElement>(null);
+  // Stepping slides the picture in from the side you asked for.
+  const [dir, setDir] = React.useState(1);
+  const step = (d: number) => { setDir(d); onStep(d); };
   // Moving to another save keeps the panel open and resets what was being edited.
   React.useEffect(() => {
     setEditing(false); setTitleDraft(it.title); setPop(false); setPopQ(''); setNote(''); setSrc(it.url || ''); setCopied(null);
@@ -990,8 +1008,8 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
       const el = document.activeElement as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
       if (e.key === 'Escape') { if (pop) setPop(false); else onClose(); }
-      if (e.key === 'ArrowLeft') onStep(-1);
-      if (e.key === 'ArrowRight') onStep(1);
+      if (e.key === 'ArrowLeft') step(-1);
+      if (e.key === 'ArrowRight') step(1);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -1033,10 +1051,14 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
             <Button variant='secondary' size='icon-lg' className='rounded-full' onClick={onClose} aria-label='Close'><CloseIcon /></Button>
           </div>
           <div className='relative flex flex-1 items-center justify-center px-4 pb-4 pt-3'>
-            <Button variant='secondary' size='icon-lg' onClick={() => onStep(-1)} aria-label='Previous save' className='absolute left-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronLeftIcon className='size-5' /></Button>
-            <Button variant='secondary' size='icon-lg' onClick={() => onStep(1)} aria-label='Next save' className='absolute right-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronRightIcon className='size-5' /></Button>
-            <motion.div layoutId={it.id === zoomId.current ? `img-${it.id}` : undefined} transition={spring} className='relative max-w-full overflow-hidden rounded-2xl bg-background' style={{ height: 'min(560px, calc(100vh - 220px))', aspectRatio: ratio }}>
-              {it.image ? <img key={it.id} src={imgSrc(it)!} alt={it.title} className='size-full object-contain' /> : <Thumb key={it.id} it={it} full />}
+            <Button variant='secondary' size='icon-lg' onClick={() => step(-1)} aria-label='Previous save' className='absolute left-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronLeftIcon className='size-5' /></Button>
+            <Button variant='secondary' size='icon-lg' onClick={() => step(1)} aria-label='Next save' className='absolute right-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronRightIcon className='size-5' /></Button>
+            <motion.div layout layoutId={it.id === zoomId.current ? `img-${it.id}` : undefined} transition={spring} className='relative max-w-full overflow-hidden rounded-2xl bg-background' style={{ height: 'min(560px, calc(100vh - 220px))', aspectRatio: ratio }}>
+              <AnimatePresence initial={false} custom={dir} mode='popLayout'>
+                <motion.div key={it.id} custom={dir} variants={slide} initial='initial' animate='animate' exit='exit' className='absolute inset-0'>
+                  {it.image ? <img src={imgSrc(it)!} alt={it.title} className='size-full object-contain' /> : <Thumb it={it} full />}
+                </motion.div>
+              </AnimatePresence>
             </motion.div>
           </div>
           <div className='flex items-center gap-3 px-4 pb-4'>
@@ -1056,7 +1078,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
 
         {/* details */}
         <aside aria-label='Details' className='relative w-[320px] flex-none overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10'>
-          <div ref={asideRef} className='pd-thin absolute inset-0 flex flex-col gap-6 overflow-y-auto px-5 pb-0 pt-5'>
+          <div key={it.id} ref={asideRef} className='pd-section-in pd-thin absolute inset-0 flex flex-col gap-6 overflow-y-auto px-5 pb-0 pt-5'>
             <div className='flex min-h-9 items-center gap-2'>
               <span className='font-heading text-base font-semibold'>Details</span><span className='flex-1' /><TypePill it={it} />
             </div>

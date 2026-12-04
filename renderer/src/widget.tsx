@@ -18,7 +18,7 @@ import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
 import { HeatTick, HeatCross } from './HeatIcons';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { spring, swap } from './motion';
+import { spring, swap, inner } from './motion';
 import './styles.css';
 
 // idle: just the icon · open: waiting for a paste · drag: image held over it
@@ -434,11 +434,13 @@ function Widget() {
   return (
     <div className='flex h-[326px] w-[360px] flex-col gap-2.5 p-2.5'>
       <div
-        className={`relative flex h-[200px] flex-none items-center justify-center overflow-hidden rounded-2xl ${step === 'preview' && !isShot ? 'bg-primary/15' : step === 'failed' ? 'bg-muted/60' : 'pd-dots bg-muted/60'}`}
+        className={`relative flex h-[200px] flex-none items-center justify-center overflow-hidden rounded-2xl transition-colors duration-300 ${step === 'preview' && !isShot ? 'bg-primary/15' : step === 'failed' ? 'bg-muted/60' : 'pd-dots bg-muted/60'}`}
         onDragOver={(e) => { e.preventDefault(); if (stepRef.current === 'open') setStep('drag'); }}
         onDragLeave={() => { if (stepRef.current === 'drag') setStep('open'); }}
         onDrop={onDrop}
       >
+        <AnimatePresence initial={false} mode='popLayout'>
+        <motion.div key={step} variants={inner} initial='initial' animate='animate' exit='exit' className='absolute inset-0 flex items-center justify-center'>
         {step === 'open' && (
           <>
             <button type='button' onClick={fromClipboard} className='pd-fade-in absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-input bg-muted/40 outline-none focus-visible:border-ring'>
@@ -513,6 +515,8 @@ function Widget() {
             {closeBtn('Close')}
           </>
         )}
+        </motion.div>
+        </AnimatePresence>
 
         {menu && (
           <div role='listbox' aria-label='Save to collection' className='pd-pop-in absolute inset-0 z-[3] flex flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10'>

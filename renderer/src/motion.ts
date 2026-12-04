@@ -22,3 +22,17 @@ export const pop: Variants = {
   animate: { opacity: 1, scale: 1, y: 0, transition: soft },
   exit: { opacity: 0, scale: 0.97, y: -2, transition: quick },
 };
+
+// steps that swap inside a shape that stays put (the widget card's drop area)
+export const inner: Variants = {
+  initial: { opacity: 0, scale: 0.98 },
+  animate: { opacity: 1, scale: 1, transition: base },
+  exit: { opacity: 0, scale: 1.01, transition: quick },
+};
+
+// details stepping: the next save slides in from the side you asked for
+export const slide: Variants = {
+  initial: (d: number) => ({ opacity: 0, x: d * 48 }),
+  animate: { opacity: 1, x: 0, transition: soft },
+  exit: (d: number) => ({ opacity: 0, x: d * -48, transition: quick }),
+};

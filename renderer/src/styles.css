@@ -182,3 +182,22 @@ body.pd-widget ::-webkit-scrollbar { width: 6px; }
   animation: pd-heat-spin .9s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .pd-heat-field::before, .pd-heat-spinner::after { animation: none; } }
 path.pd-draw { stroke-dasharray: 26; animation: pd-draw 420ms 120ms var(--pd-ease) backwards; }
+
+/* content that swaps in place: search sections, details panel, filter groups */
+@keyframes pd-section-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.pd-section-in { animation: pd-section-in .26s cubic-bezier(.22,1,.36,1) backwards; }
+@keyframes pd-chip-in { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
+.pd-chips-in > * { animation: pd-chip-in .24s cubic-bezier(.22,1,.36,1) backwards; }
+.pd-chips-in > :nth-child(2) { animation-delay: 18ms; }
+.pd-chips-in > :nth-child(3) { animation-delay: 36ms; }
+.pd-chips-in > :nth-child(4) { animation-delay: 54ms; }
+.pd-chips-in > :nth-child(5) { animation-delay: 72ms; }
+.pd-chips-in > :nth-child(6) { animation-delay: 90ms; }
+.pd-chips-in > :nth-child(7) { animation-delay: 108ms; }
+.pd-chips-in > :nth-child(8) { animation-delay: 126ms; }
+.pd-chips-in > :nth-child(9) { animation-delay: 144ms; }
+.pd-chips-in > :nth-child(10) { animation-delay: 162ms; }
+.pd-chips-in > :nth-child(11) { animation-delay: 180ms; }
+.pd-chips-in > :nth-child(12) { animation-delay: 198ms; }
+
+@media (prefers-reduced-motion: reduce) { .pd-section-in, .pd-chips-in > * { animation: none; } }
