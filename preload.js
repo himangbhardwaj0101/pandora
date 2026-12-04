@@ -57,6 +57,13 @@ contextBridge.exposeInMainWorld('pandora', {
   exportCollection: (name, as) => ipcRenderer.invoke('collection:export', name, as),
   revealPath: (p) => ipcRenderer.invoke('path:reveal', p),
   findDuplicateImage: (bytes) => ipcRenderer.invoke('image:duplicate', bytes),
+  restoreFromTrash: (ids) => ipcRenderer.invoke('trash:restore', ids),
+  deleteForever: (ids) => ipcRenderer.invoke('trash:purge', ids),
+  win: (action) => ipcRenderer.send('win', action),
+  isMaximized: () => ipcRenderer.invoke('win:isMax'),
+  onMaximized: (fn) => ipcRenderer.on('win:max', (_e, v) => fn(v)),
+  onNav: (fn) => ipcRenderer.on('nav', (_e, dir) => fn(dir)),
+  onTheme: (fn) => ipcRenderer.on('theme', (_e, t) => fn(t)),
   onUpdate: (fn) => ipcRenderer.on('app:update', (_e, info) => fn(info)),
   restartToUpdate: () => ipcRenderer.send('app:restartToUpdate')
 });

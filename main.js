@@ -1,5 +1,5 @@
 // Pandora — main process
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, clipboard, shell, screen, globalShortcut, protocol, net, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, clipboard, shell, screen, globalShortcut, protocol, net, dialog, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -11,14 +11,17 @@ const { writeZip, readZip } = require('./lib/zip');
 const crypto = require('crypto');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+// The glass orb draws with WebGL. On PCs where the GPU is blocked, let Chromium fall back to software so it still shows.
+app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 app.setAppUserModelId('com.himang.pandora');
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null };
+let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', tourDone: undefined, widgetLocked: false };
+let shortcutTaken = false; // another app owned the shortcut when Pandora started
 let libraryMissing = null; // the folder Pandora expected but couldn't find
 let widgetSize = { w: 56, h: 56 };
 let moveStart = null;
@@ -84,7 +87,7 @@ function openGallery(focusId) {
   const gbOk = gb && screen.getAllDisplays().some((d) => gb.x < d.workArea.x + d.workArea.width - 80 && gb.x + gb.width > d.workArea.x + 80 && gb.y >= d.workArea.y - 10 && gb.y < d.workArea.y + d.workArea.height - 80);
   gallery = new BrowserWindow({
     ...(gbOk ? { x: gb.x, y: gb.y, width: gb.width, height: gb.height } : { width: 1360, height: 880 }),
-    minWidth: 760, minHeight: 540,
+    minWidth: 760, minHeight: 540, frame: false, // Pandora draws its own title bar (renderer/src/titlebar.tsx)
     backgroundColor: '#0F0F0F', icon: ICON, title: 'Pandora', autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
@@ -96,7 +99,11 @@ function openGallery(focusId) {
     if (!gallery.isMaximized() && !gallery.isMinimized()) settings.galleryBounds = gallery.getBounds();
     saveSettings();
   };
+  const sendMax = () => { if (gallery && !gallery.isDestroyed()) gallery.webContents.send('win:max', gallery.isMaximized()); };
   gallery.on('resized', keep); gallery.on('moved', keep); gallery.on('maximize', keep); gallery.on('unmaximize', keep);
+  gallery.on('maximize', sendMax); gallery.on('unmaximize', sendMax);
+  // Mouse back/forward buttons and touchpad swipes (Windows sends these as app commands)
+  gallery.on('app-command', (_e, cmd) => { if (cmd === 'browser-backward' || cmd === 'browser-forward') gallery.webContents.send('nav', cmd === 'browser-backward' ? 'back' : 'forward'); });
   gallery.on('close', keep);
   gallery.on('closed', () => { gallery = null; });
 }
@@ -207,6 +214,7 @@ function runAutoBackup() {
 }
 
 const textQueue = [];
+const rereads = new Set(); // older saves read again with the better text cleaner
 let reading = false;
 function queueText(id) { if (!textQueue.includes(id)) textQueue.push(id); pumpText(); }
 async function pumpText() {
@@ -215,7 +223,7 @@ async function pumpText() {
   while (textQueue.length) {
     const id = textQueue.shift();
     const it = lib.data.items.find((i) => i.id === id);
-    if (!it || !it.image || typeof it.text === 'string') continue;
+    if (!it || !it.image || (typeof it.text === 'string' && !rereads.has(id))) continue;
     let text = '';
     try {
       let img = nativeImage.createFromPath(lib.imagePath(it.image));
@@ -228,6 +236,7 @@ async function pumpText() {
       }
     } catch (e) { console.error('read text failed', e && e.message); }
     lib.setMeta(id, { text });
+    if (rereads.delete(id) && !rereads.size) { settings.textVersion = 2; saveSettings(); }
     broadcastSoon();
     await new Promise((r) => setTimeout(r, 150)); // stay gentle on the CPU
   }
@@ -263,8 +272,8 @@ function registerIpc() {
     const token = newToken();
     let width, height, analysis = {};
     if (r.image) { const s = nativeImage.createFromBuffer(r.image.buffer); if (!s.isEmpty()) ({ width, height } = s.getSize()); analysis = analyzeImage(s); }
-    const meta = { kind: 'link', url: r.url, site: r.site, title: r.title || r.site, width, height, ext: r.image ? r.image.ext : null, ...analysis };
-    pending.set(token, { buffer: r.image ? r.image.buffer : null, ext: meta.ext, meta });
+    const meta = { kind: 'link', url: r.url, site: r.site, title: r.title || r.site, width, height, ext: r.image ? r.image.ext : null, isVideo: r.isVideo, ...analysis };
+    pending.set(token, { buffer: r.image ? r.image.buffer : null, ext: meta.ext, meta, video: r.video });
     const snap = lib.snapshot();
     return {
       token, ...meta, warning: r.warning,
@@ -298,7 +307,7 @@ function registerIpc() {
   ipcMain.handle('save', (_e, token, collections, title) => {
     const p = pending.get(token);
     if (!p) throw new Error('Nothing to save — paste again');
-    const item = lib.addItem({ ...p.meta, collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, ext: p.ext }, p.buffer);
+    const item = lib.addItem({ ...p.meta, collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, ext: p.ext }, p.buffer, p.video);
     pending.delete(token);
     afterSave(item);
     return { item, total: lib.data.items.length };
@@ -318,7 +327,7 @@ function registerIpc() {
     let width, height, analysis = {};
     if (r.image) { const s = nativeImage.createFromBuffer(r.image.buffer); if (!s.isEmpty()) ({ width, height } = s.getSize()); analysis = analyzeImage(s); }
     const target = collection || suggestCollection(`${r.title} ${r.url}`, lib.data.collections) || null;
-    const item = lib.addItem({ kind: 'link', url: r.url, site: r.site, title: r.title || r.site, width, height, ext: r.image && r.image.ext, collections: target ? [target] : [], ...analysis }, r.image && r.image.buffer);
+    const item = lib.addItem({ kind: 'link', url: r.url, site: r.site, title: r.title || r.site, width, height, ext: r.image && r.image.ext, isVideo: r.isVideo, collections: target ? [target] : [], ...analysis }, r.image && r.image.buffer, r.video);
     afterSave(item);
     return { item, warning: r.warning };
   });
@@ -326,6 +335,18 @@ function registerIpc() {
   ipcMain.handle('discard', (_e, token) => { pending.delete(token); });
   ipcMain.handle('item:update', (_e, id, patch) => { const r = lib.updateItem(id, patch); broadcast(); return r; });
   ipcMain.handle('item:delete', (_e, id) => { lib.deleteItem(id); broadcast(); });
+  ipcMain.handle('trash:restore', (_e, ids) => { const n = lib.restoreItems(ids); broadcast(); return n; });
+  ipcMain.handle('trash:purge', (_e, ids) => { const n = lib.purgeItems(ids); broadcast(); return n; });
+
+  // ---- the gallery's own title bar ----
+  ipcMain.on('win', (e, action) => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (!w || w !== gallery) return;
+    if (action === 'min') w.minimize();
+    else if (action === 'toggle-max') { if (w.isMaximized()) w.unmaximize(); else w.maximize(); }
+    else if (action === 'close') w.close();
+  });
+  ipcMain.handle('win:isMax', (e) => { const w = BrowserWindow.fromWebContents(e.sender); return !!(w && w.isMaximized()); });
   ipcMain.handle('item:copy', (_e, id) => {
     const it = lib.data.items.find((i) => i.id === id);
     if (it && it.image) { const img = nativeImage.createFromPath(lib.imagePath(it.image)); if (!img.isEmpty()) { clipboard.writeImage(img); return 'image'; } }
@@ -384,18 +405,23 @@ function registerIpc() {
     libraryPath: lib.root, shortcut: settings.shortcut.replace('CommandOrControl', 'Ctrl'), alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: app.getLoginItemSettings().openAtLogin, version: app.getVersion(), libraryMissing,
     autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
+    trashDays: settings.trashDays, theme: settings.theme, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, shortcutTaken,
   });
   ipcMain.handle('settings:get', () => settingsSnap());
   ipcMain.handle('settings:set', (_e, key, value) => {
     if (key === 'alwaysOnTop') setOnTop(!!value);
     else if (key === 'autoBackup') { settings.autoBackup = !!value; saveSettings(); if (value) autoBackupSoon(5000); }
+    else if (key === 'trashDays') { const d = Number(value); if (![30, 45, 60, 90].includes(d)) throw new Error('Pick 30, 45, 60 or 90 days'); settings.trashDays = d; saveSettings(); purgeTrash(); }
+    else if (key === 'theme') { settings.theme = value === 'magma' ? 'magma' : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); }
+    else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
+    else if (key === 'widgetLocked') { settings.widgetLocked = !!value; saveSettings(); }
     else if (key === 'openAtLogin') { app.setLoginItemSettings({ openAtLogin: !!value, args: ['--hidden'] }); refreshTray(); }
     else if (key === 'shortcut') {
       const acc = String(value || '').replace(/^Ctrl\b/, 'CommandOrControl');
       if (!/^(CommandOrControl|Alt|Shift)(\+(CommandOrControl|Alt|Shift))*\+[A-Z0-9]$/.test(acc)) throw new Error('Use Ctrl, Alt or Shift plus a letter or number');
       globalShortcut.unregister(settings.shortcut);
       if (!globalShortcut.register(acc, toggleWidget)) { globalShortcut.register(settings.shortcut, toggleWidget); throw new Error('Another app already uses that shortcut'); }
-      settings.shortcut = acc; saveSettings(); refreshTray();
+      settings.shortcut = acc; shortcutTaken = false; saveSettings(); refreshTray();
     }
     return settingsSnap();
   });
@@ -552,8 +578,12 @@ app.whenReady().then(() => {
       .finally(() => { app.isQuitting = true; app.exit(0); });
     return;
   }
+  // Saves made before the tour existed belong to someone who's used Pandora: no tour after an update.
+  if (settings.tourDone === undefined || settings.tourDone === null) { settings.tourDone = !!(settings.welcomed || lib.data.items.length); saveSettings(); }
   registerIpc();
   createWidget();
+  purgeTrash();
+  setInterval(purgeTrash, 6 * 3600 * 1000);
   setTimeout(analyzeOldSaves, 1500);
   autoBackupSoon(60 * 1000);
   if (!settings.welcomed) { settings.welcomed = true; saveSettings(); if (!lib.data.items.length) setTimeout(() => openGallery(), 800); }
@@ -564,9 +594,22 @@ app.whenReady().then(() => {
   tray.on('double-click', () => openGallery());
   refreshTray();
 
-  globalShortcut.register(settings.shortcut, toggleWidget);
+  // If another app already owns the shortcut, say so instead of failing quietly.
+  if (!globalShortcut.register(settings.shortcut, toggleWidget)) {
+    shortcutTaken = true;
+    const keys = settings.shortcut.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' ');
+    if (Notification.isSupported()) {
+      const n = new Notification({ title: `${keys} is taken`, body: 'Another app already uses this shortcut. Click to pick a new one in Pandora\'s settings.', icon: ICON });
+      n.on('click', () => openGallery('settings')); n.show();
+    }
+  }
   if (process.argv.includes('--gallery')) openGallery();
 });
+
+function purgeTrash() {
+  if (!lib || libraryMissing) return;
+  try { if (lib.purgeExpired(settings.trashDays)) broadcast(); } catch (e) { console.error('trash purge failed', e && e.message); }
+}
 
 // Saves made before colour analysis existed get their palette filled in once.
 function analyzeOldSaves() {
@@ -583,7 +626,13 @@ function analyzeOldSaves() {
     const batch = missing.splice(0, 8);
     batch.forEach(makeThumb);
     if (batch.length) { broadcastSoon(); setTimeout(step, 30); }
-    else lib.data.items.filter((i) => i.image && typeof i.text !== 'string').forEach((i) => queueText(i.id));
+    else {
+      lib.data.items.filter((i) => i.image && typeof i.text !== 'string').forEach((i) => queueText(i.id));
+      // Text read before the junk filter and duplicate merge (1.3) is read again, quietly, keeping the old text until then.
+      if ((settings.textVersion || 1) < 2) {
+        lib.data.items.filter((i) => i.image && typeof i.text === 'string').forEach((i) => { rereads.add(i.id); queueText(i.id); });
+      }
+    }
   };
   step();
 }

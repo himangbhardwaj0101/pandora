@@ -3,8 +3,10 @@ export type Item = {
   id: string; kind: 'link' | 'image'; url: string | null; site: string | null; title: string;
   comments: Comment[]; collections: string[]; image: string | null; thumb: string | null; text: string | null; width: number | null; height: number | null;
   palette: string[]; tone: 'light' | 'dark' | null; color: string | null; createdAt: string;
+  video?: string | null; isVideo?: boolean; deletedAt?: string;
 };
-export type Library = { collections: string[]; widgetHidden: string[]; items: Item[]; lastCollection: string };
+export type Trashed = Item & { deletedAt: string };
+export type Library = { collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string };
 export type Duplicate = { id: string; title: string; collections: string[]; createdAt: string };
 export type Pending = {
   token: string; kind: 'link' | 'image'; url?: string; site?: string; title?: string; width?: number; height?: number;
@@ -52,7 +54,14 @@ type Api = {
   info(): Promise<{ shortcut: string; libraryPath: string }>;
 
   getSettings(): Promise<Settings>;
-  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup', value: boolean | string): Promise<Settings>;
+  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'theme' | 'tourDone' | 'widgetLocked', value: boolean | string | number): Promise<Settings>;
+  restoreFromTrash(ids: string[]): Promise<number>;
+  deleteForever(ids: string[]): Promise<number>;
+  win(action: 'min' | 'toggle-max' | 'close'): void;
+  isMaximized(): Promise<boolean>;
+  onMaximized(fn: (max: boolean) => void): void;
+  onNav(fn: (dir: 'back' | 'forward') => void): void;
+  onTheme(fn: (t: string) => void): void;
   resetWidgetPosition(): Promise<void>;
   openLibraryFolder(): Promise<void>;
   locateLibrary(): Promise<Settings | null>;
@@ -67,7 +76,8 @@ type Api = {
   onUpdate(fn: (info: { version: string }) => void): void;
   restartToUpdate(): void;
 };
-export type Settings = { libraryPath: string; shortcut: string; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string };
+export type Settings = { libraryPath: string; shortcut: string; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
+  trashDays: number; theme: 'default' | 'magma'; tourDone: boolean; widgetLocked: boolean; shortcutTaken: boolean };
 
 declare global { interface Window { pandora: Api } }
 export const api = window.pandora;
@@ -80,6 +90,10 @@ export function errText(e: unknown) {
 
 export function imgSrc(item: Item) {
   return item.image ? `pandora://img/${encodeURIComponent(item.image)}` : null;
+}
+
+export function videoSrc(item: Item) {
+  return item.video ? `pandora://img/${encodeURIComponent(item.video)}` : null;
 }
 
 export function thumbSrc(item: Item) {

@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { Library, suggestCollection } = require('../lib/library');
-const { resolveLink, normalizeUrl, parseHtml, pinterestCandidates, cleanTitle } = require('../lib/fetcher');
+const { resolveLink, normalizeUrl, parseHtml, pinterestCandidates, cleanTitle, timeouts } = require('../lib/fetcher');
 const { analyzeBitmap, nameOf } = require('../lib/analyze');
 
 let pass = 0;
@@ -114,11 +114,31 @@ function mockFetch(routes) {
     assert.strictEqual(lib.addCollection('branding'), 'Branding');
     assert.throws(() => lib.renameCollection('Artwork', 'BRANDING'));
   });
-  await t('delete removes the image file', () => {
+  await t('delete moves a save to Trash; restore brings it back', () => {
     const lib = new Library(dir);
     const it = lib.data.items.find((i) => i.image);
+    const n = lib.data.items.length;
     lib.deleteItem(it.id);
-    assert.ok(!fs.existsSync(path.join(dir, 'images', it.image)));
+    assert.strictEqual(lib.data.items.length, n - 1);
+    assert.ok(fs.existsSync(path.join(dir, 'images', it.image)), 'file kept while in Trash');
+    const again = new Library(dir);
+    assert.strictEqual(again.data.trash[0].id, it.id);
+    assert.ok(again.data.trash[0].deletedAt);
+    assert.strictEqual(again.findByUrl(it.url), null, 'trashed saves are not duplicates');
+    assert.strictEqual(again.restoreItems([it.id]), 1);
+    assert.ok(again.data.items.some((i) => i.id === it.id && !('deletedAt' in i)));
+    assert.strictEqual(again.data.trash.length, 0);
+  });
+  await t('delete forever and expiry remove the image file', () => {
+    const lib = new Library(dir);
+    const [a, b] = lib.data.items.filter((i) => i.image);
+    lib.deleteItem(a.id); lib.deleteItem(b.id);
+    lib.purgeItems([a.id]);
+    assert.ok(!fs.existsSync(path.join(dir, 'images', a.image)));
+    assert.strictEqual(lib.purgeExpired(30), 0, 'fresh trash stays');
+    assert.strictEqual(lib.purgeExpired(30, Date.now() + 31 * 86400000), 1);
+    assert.ok(!fs.existsSync(path.join(dir, 'images', b.image)));
+    assert.strictEqual(lib.data.trash.length, 0);
   });
   await t('imagePath cannot escape the images folder', () => {
     const lib = new Library(dir);
@@ -161,9 +181,17 @@ function mockFetch(routes) {
   });
 
   console.log('reading text');
-  const { cleanText, normalizeForText, readText, stop: stopOcr } = require('../lib/ocr');
+  const { cleanText, mergeLines, normalizeForText, readText, stop: stopOcr } = require('../lib/ocr');
   await t('keeps real words, drops icon noise', () => {
     assert.strictEqual(cleanText('Start free trial\n|| ~\nIi\n$24 / month\n—'), 'Start free trial\n$24 / month');
+  });
+  await t('drops junk lines and keeps one copy of lines both passes read', () => {
+    const plain = ['The star is your quick save', 'It sits in the corner of your screen. Copy', 'CuishiftP to openit.', '— Stowmetesar so (@D'].map((text) => ({ text, conf: 80 }));
+    const flat = [{ text: 'Theistarisiyour quick save', conf: 70 }, { text: 'It sits in the corner of your screen. Copy J', conf: 75 }, { text: 'CuiShittP to openit. Je', conf: 60 }, { text: '= smeesm so (Q(B)', conf: 40 }];
+    assert.strictEqual(mergeLines([plain, flat]), 'The star is your quick save\nIt sits in the corner of your screen. Copy\nCuishiftP to openit.');
+  });
+  await t('a clearer second reading replaces a worse first one', () => {
+    assert.strictEqual(mergeLines([[{ text: 'Start free tria1', conf: 62 }], [{ text: 'Start free trial', conf: 91 }]]), 'Start free trial');
   });
   await t('light text on a dark block comes out dark on light', () => {
     const w = 60, h = 60, b = Buffer.alloc(w * h * 4);
@@ -233,6 +261,32 @@ function mockFetch(routes) {
     assert.strictEqual(r.image, null);
     assert.ok(r.warning);
     assert.strictEqual(r.title, 'A post');
+  });
+  await t('a site that never answers gives up and saves the link only', async () => {
+    const was = timeouts.page; timeouts.page = 150;
+    const hang = (_url, opts) => new Promise((_, no) => opts.signal.addEventListener('abort', () => no(new Error('aborted'))));
+    const t0 = Date.now();
+    const r = await resolveLink('https://slow.example.com/post', hang);
+    timeouts.page = was;
+    assert.ok(Date.now() - t0 < 2000);
+    assert.strictEqual(r.image, null);
+    assert.match(r.warning, /too long/);
+  });
+  await t('a page whose body never finishes also gives up', async () => {
+    const was = timeouts.page; timeouts.page = 150;
+    const stall = async (url) => ({ ok: true, status: 200, url, headers: { get: () => 'text/html' }, text: () => new Promise(() => {}) });
+    const r = await resolveLink('https://slow.example.com/body', stall);
+    timeouts.page = was;
+    assert.match(r.warning, /too long/);
+  });
+  await t('finds a playable video on a page', async () => {
+    const html = '<meta property="og:image" content="https://cdn.x/p.jpg"><meta property="og:video" content="https://cdn.x/clip.mp4">';
+    const p = parseHtml(html, 'https://x.com/a');
+    assert.strictEqual(p.videoUrl, 'https://cdn.x/clip.mp4'); assert.strictEqual(p.isVideo, true);
+    const pin = parseHtml('<script>{"video_list":{"V_720P":{"url":"https://v1.pinimg.com/videos/mc/720p/ab/cd/ef.mp4"}},"is_video":true}</script>', 'https://www.pinterest.com/pin/1/');
+    assert.strictEqual(pin.videoUrl, 'https://v1.pinimg.com/videos/mc/720p/ab/cd/ef.mp4');
+    const hls = parseHtml('<meta property="og:video" content="https://cdn.x/s.m3u8">', 'https://x.com/a');
+    assert.strictEqual(hls.videoUrl, null); assert.strictEqual(hls.isVideo, true);
   });
   await t('unreachable page still returns the link', async () => {
     const r = await resolveLink('https://down.example.com/x', async () => { throw new Error('ENOTFOUND'); });

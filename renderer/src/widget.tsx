@@ -3,7 +3,7 @@ import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, FolderIcon,
-  ImageIcon, LinkIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, QuitIcon,
+  ImageIcon, LinkIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, QuitIcon, PadlockIcon,
 } from './icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,7 +33,7 @@ type Step = 'idle' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'save
 
 const SIZES: Record<Step, [number, number]> = {
   idle: [56, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [360, 56], savefail: [360, 56],
-  quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300], menu: [264, 268],
+  quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300], menu: [264, 304],
 };
 
 const PILLS: Step[] = ['saved', 'savefail', 'quick', 'dupe', 'empty'];
@@ -69,6 +69,8 @@ function Widget() {
   const [bar, setBar] = React.useState({ ms: 0, at: 0 }); // the saved pill's countdown line
   const [clipEmpty, setClipEmpty] = React.useState(false); // clicked with nothing to paste
   const [onTop, setOnTop] = React.useState(true);
+  const [locked, setLocked] = React.useState(false); // star can't be dragged
+  const lockedRef = React.useRef(locked); lockedRef.current = locked;
   // Option: the star stays the heat logo at rest, but saving shows the glass
   // orb thinking, then its success tick or error cross, before the pill opens.
   const [orbOn, setOrbOn] = React.useState(() => { try { return localStorage.getItem('pd-orb') === '1'; } catch { return false; } });
@@ -92,6 +94,12 @@ function Widget() {
     api.onLibrary(setLib);
     api.getLibrary().then(setLib);
     api.getOnTop().then(setOnTop);
+    api.getSettings().then((st) => setLocked(!!st.widgetLocked)).catch(() => {});
+    // Settings in the gallery can switch the orb or the lock while the star is up.
+    const onStore = (e: StorageEvent) => { if (e.key === 'pd-orb') setOrbOn(e.newValue === '1'); };
+    window.addEventListener('storage', onStore);
+    const onFocus = () => api.getSettings().then((st) => setLocked(!!st.widgetLocked)).catch(() => {});
+    window.addEventListener('focus', onFocus);
     api.info().then((i) => setShortcut(i.shortcut.replace(/\+/g, ' ')));
     api.onWidgetOpen(() => { if (['idle', 'saved', 'savefail', 'dupe', 'empty'].includes(stepRef.current)) setStep('open'); });
     api.onWidgetBlur(() => { if (['open', 'move', 'empty', 'menu'].includes(stepRef.current)) { setMenu(false); resetRef.current(); } });
@@ -326,19 +334,28 @@ function Widget() {
         animate={{ scale: hot ? 1.14 : 1 }}
         transition={spring}
         aria-busy={grabbing}
-        title='Click to paste what you copied · drag to move · right-click for options'
+        title={locked ? 'Click to paste what you copied · right-click for options' : 'Click to paste what you copied · drag to move · right-click for options'}
         className={`group relative flex size-14 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/30 ${hot ? 'pd-heat-field' : ''}`}
-        onPointerDown={(e) => { if (e.button !== 0) return; try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* synthetic events */ } drag.current = { x: e.screenX, y: e.screenY, moved: false }; api.moveStart(); }}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
+          drag.current = { x: e.screenX, y: e.screenY, moved: false };
+          if (!lockedRef.current) api.moveStart();
+        }}
         onPointerMove={(e) => {
-          const d = drag.current; if (!d) return;
+          const d = drag.current; if (!d || lockedRef.current) return;
           const dx = e.screenX - d.x, dy = e.screenY - d.y;
           if (!d.moved && Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
           if (d.moved) api.moveBy(dx, dy);
         }}
-        onPointerUp={() => {
+        onPointerUp={(e) => {
+          // Only a plain left click saves. A right-click opens the menu and nothing else.
           const d = drag.current; drag.current = null;
-          if (d?.moved) api.moveEnd(); else pasteFromStar();
+          if (e.button !== 0 || !d) return;
+          if (d.moved) api.moveEnd(); else pasteFromStar();
         }}
+        onPointerCancel={() => { if (drag.current?.moved) api.moveEnd(); drag.current = null; }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pasteFromStar(); } }}
         onDragEnter={(e) => { e.preventDefault(); setHot(true); }}
         onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
         onDragLeave={() => setHot(false)}
@@ -363,7 +380,7 @@ function Widget() {
   if (step === 'menu') {
     const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
     return (
-      <div role='menu' aria-label='Pandora' className='flex h-[268px] w-[264px] flex-col p-1.5'>
+      <div role='menu' aria-label='Pandora' className='flex h-[304px] w-[264px] flex-col p-1.5'>
         <div className='flex items-center gap-2.5 px-2.5 pb-2.5 pt-2'>
           <HeatLogo size={32} />
           <span className='flex min-w-0 flex-col'>
@@ -379,14 +396,19 @@ function Widget() {
           <GridIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open gallery</span>
         </button>
         <Separator className='my-1' />
-        <label className={`${item} cursor-pointer`}>
-          <PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Keep on top</span>
-          <Switch checked={onTop} onCheckedChange={(v) => { setOnTop(v); api.setOnTop(v); }} />
-        </label>
-        <label className={`${item} cursor-pointer`}>
-          <span className='pd-heat size-4 rounded-full' /><span className='flex-1'>Glass orb animations</span>
-          <Switch checked={orbOn} onCheckedChange={(v) => { setOrbOn(v); try { localStorage.setItem('pd-orb', v ? '1' : '0'); } catch { /* ignore */ } }} />
-        </label>
+        {/* A whole row toggles. The switch only shows the state, so one click can't flip it twice. */}
+        <button type='button' role='menuitemcheckbox' aria-checked={onTop} className={item} onClick={() => { setOnTop(!onTop); api.setOnTop(!onTop); }}>
+          <PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Keep on top</span>
+          <Switch checked={onTop} tabIndex={-1} className='pointer-events-none' aria-hidden />
+        </button>
+        <button type='button' role='menuitemcheckbox' aria-checked={locked} className={item} onClick={() => { const v = !locked; setLocked(v); api.setSetting('widgetLocked', v).catch(() => {}); }}>
+          <PadlockIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Lock position</span>
+          <Switch checked={locked} tabIndex={-1} className='pointer-events-none' aria-hidden />
+        </button>
+        <button type='button' role='menuitemcheckbox' aria-checked={orbOn} className={item} onClick={() => { const v = !orbOn; setOrbOn(v); try { localStorage.setItem('pd-orb', v ? '1' : '0'); } catch { /* ignore */ } }}>
+          <span className='pd-heat size-4 rounded-full' /><span className='flex-1 text-left'>Glass orb animations</span>
+          <Switch checked={orbOn} tabIndex={-1} className='pointer-events-none' aria-hidden />
+        </button>
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.hideWidget(); }}>
           <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span>
         </button>

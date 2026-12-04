@@ -1,9 +1,8 @@
-// DESIGN PREVIEW ONLY (branch design/trash, not shipped): the Trash page.
-// Deleted saves wait here; restore them or delete them forever. Anything older
-// than the chosen 30–90 days is deleted automatically.
+// The Trash page. Deleted saves wait here; restore them or delete them forever.
+// Anything older than the chosen 30–90 days is deleted automatically (main.js).
 import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { type Item } from './api';
+import { api, errText, thumbSrc, type Trashed } from './api';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -13,17 +12,8 @@ import { spring, quick, pop } from './motion';
 
 export const TRASH_DAYS = [30, 45, 60, 90];
 const DAY = 86400000;
-const q = new URLSearchParams(location.search);
-
-export type Trashed = Item & { deletedAt: number };
-
-// sample deletion times for the preview: a spread from today to nearly expired
-export function sampleTrash(all: Item[]): Trashed[] {
-  const ago = [0, 0, 1, 3, 6, 9, 14, 19, 23, 26, 28, 29];
-  return all.slice(0, ago.length).map((it, k) => ({ ...it, deletedAt: Date.now() - ago[k] * DAY - k * 3600000 }));
-}
-
-function left(t: Trashed, days: number) { return Math.max(0, Math.ceil((t.deletedAt + days * DAY - Date.now()) / DAY)); }
+const at = (t: Trashed) => Date.parse(t.deletedAt) || Date.now();
+function left(t: Trashed, days: number) { return Math.max(0, Math.ceil((at(t) + days * DAY - Date.now()) / DAY)); }
 
 export function TimerPicker({ days, onPick, open, onOpenChange, compact = false }: { days: number; onPick: (d: number) => void; open?: boolean; onOpenChange?: (o: boolean) => void; compact?: boolean }) {
   return (
@@ -49,17 +39,18 @@ export function TimerPicker({ days, onPick, open, onOpenChange, compact = false 
   );
 }
 
-function TrashCard({ t, days, selected, selecting, onSelect, onRestore, onForever, hover }: {
-  t: Trashed; days: number; selected: boolean; selecting: boolean; hover: boolean; onSelect: () => void; onRestore: () => void; onForever: () => void;
+function TrashCard({ t, days, selected, selecting, onSelect, onRestore, onForever }: {
+  t: Trashed; days: number; selected: boolean; selecting: boolean; onSelect: () => void; onRestore: () => void; onForever: () => void;
 }) {
   const n = left(t, days);
   const soon = n <= 3;
-  const show = hover ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
+  const show = 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
+  const src = thumbSrc(t);
   return (
     <motion.article layout exit={{ opacity: 0, scale: 0.94, transition: quick }} transition={spring}
       className={`group relative aspect-[4/3] overflow-hidden rounded-2xl bg-card ring-1 ${selected ? 'pd-heat-ring ring-0' : 'ring-foreground/10'}`}>
       <button type='button' onClick={onSelect} aria-label={`Select ${t.title || 'save'}`} className='absolute inset-0 outline-none'>
-        {t.thumb || t.image ? <img src={`pandora://thumb/${encodeURIComponent(t.thumb || t.image || '')}`} alt='' className='size-full object-cover opacity-55 grayscale-[35%] transition-[opacity,filter] duration-300 group-hover:opacity-80 group-hover:grayscale-0' />
+        {src ? <img src={src} alt='' className='size-full object-cover opacity-55 grayscale-[35%] transition-[opacity,filter] duration-300 group-hover:opacity-80 group-hover:grayscale-0' />
           : <div className='flex size-full items-center justify-center bg-primary/10 text-sm text-muted-foreground'>{t.site || 'Link'}</div>}
       </button>
       <span className={`pointer-events-none absolute left-2.5 top-2.5 flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium backdrop-blur-md ${soon ? 'bg-destructive/85 text-background' : 'bg-background/75 text-foreground'}`}>
@@ -76,21 +67,31 @@ function TrashCard({ t, days, selected, selecting, onSelect, onRestore, onForeve
   );
 }
 
-export function TrashView({ items, showToast }: { items: Trashed[]; showToast: (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number }) => void }) {
-  const state = q.get('tstate') || '';
-  const [list, setList] = React.useState<Trashed[]>(state === 'empty' ? [] : items);
-  const [days, setDays] = React.useState(Number(q.get('tdays')) || 30);
-  const [timerOpen, setTimerOpen] = React.useState(state === 'timer');
-  const [selected, setSelected] = React.useState<string[]>(state === 'select' || state === 'confirm-some' ? list.slice(1, 4).map((t) => t.id) : []);
-  const [confirm, setConfirm] = React.useState<null | 'all' | 'some' | string>(state === 'confirm' ? 'all' : state === 'confirm-some' ? 'some' : state === 'confirm-one' ? list[2]?.id || null : null);
-  const [selectMode, setSelectMode] = React.useState(state === 'select' || state === 'confirm-some' || state === 'select-start');
+type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number }) => void;
+export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]; days: number; onDays: (d: number) => void; showToast: ToastFn }) {
+  const [gone, setGone] = React.useState<string[]>([]); // hidden at once while main catches up
+  const list = items.filter((t) => !gone.includes(t.id));
+  const [timerOpen, setTimerOpen] = React.useState(false);
+  const [selected, setSelected] = React.useState<string[]>([]);
+  const [confirm, setConfirm] = React.useState<null | 'all' | 'some' | string>(null);
+  const [selectMode, setSelectMode] = React.useState(false);
+  React.useEffect(() => { setSelected((s) => s.filter((id) => items.some((t) => t.id === id))); }, [items]);
   const selecting = selectMode || selected.length > 0;
   const endSelect = () => { setSelected([]); setSelectMode(false); };
   const soonest = list.reduce((m, t) => Math.min(m, left(t, days)), Infinity);
-  const restore = (ids: string[]) => { setList(list.filter((t) => !ids.includes(t.id))); endSelect(); showToast({ kind: 'ok', text: `Restored ${ids.length} ${ids.length === 1 ? 'save' : 'saves'}`, sub: 'Back in the gallery and their collections', ms: 3000 }); };
-  const forever = (ids: string[]) => { setList(list.filter((t) => !ids.includes(t.id))); endSelect(); setConfirm(null); showToast({ kind: 'ok', text: `Deleted ${ids.length} ${ids.length === 1 ? 'save' : 'saves'} forever`, ms: 3000 }); };
+  const plural = (n: number) => `${n} ${n === 1 ? 'save' : 'saves'}`;
+  const restore = async (ids: string[]) => {
+    setGone((g) => [...g, ...ids]); endSelect();
+    try { await api.restoreFromTrash(ids); showToast({ kind: 'ok', text: `Restored ${plural(ids.length)}`, sub: 'Back in the gallery and their collections', ms: 3000 }); }
+    catch (e) { setGone((g) => g.filter((x) => !ids.includes(x))); showToast({ kind: 'bad', text: 'Couldn\'t restore', sub: errText(e) }); }
+  };
+  const forever = async (ids: string[]) => {
+    setGone((g) => [...g, ...ids]); endSelect(); setConfirm(null);
+    try { await api.deleteForever(ids); showToast({ kind: 'ok', text: `Deleted ${plural(ids.length)} forever`, ms: 3000 }); }
+    catch (e) { setGone((g) => g.filter((x) => !ids.includes(x))); showToast({ kind: 'bad', text: 'Couldn\'t delete', sub: errText(e) }); }
+  };
   const toConfirm = confirm === 'all' ? list.map((t) => t.id) : confirm === 'some' ? selected : confirm ? [confirm] : [];
-  const pick = (d: number) => { setDays(d); setTimerOpen(false); showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2600 }); };
+  const pick = (d: number) => { onDays(d); setTimerOpen(false); showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2600 }); };
 
   return (
     <>
@@ -131,8 +132,8 @@ export function TrashView({ items, showToast }: { items: Trashed[]; showToast: (
       {list.length ? (
         <motion.div layout className='grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]'>
           <AnimatePresence initial={false}>
-            {[...list].sort((a, b) => a.deletedAt - b.deletedAt).map((t, k) => (
-              <TrashCard key={t.id} t={t} days={days} hover={state === 'hover' && k === 1} selected={selected.includes(t.id)} selecting={selecting}
+            {[...list].sort((a, b) => at(a) - at(b)).map((t) => (
+              <TrashCard key={t.id} t={t} days={days} selected={selected.includes(t.id)} selecting={selecting}
                 onSelect={() => setSelected(selected.includes(t.id) ? selected.filter((x) => x !== t.id) : [...selected, t.id])}
                 onRestore={() => restore([t.id])} onForever={() => setConfirm(t.id)} />
             ))}
@@ -157,7 +158,7 @@ export function TrashView({ items, showToast }: { items: Trashed[]; showToast: (
           {toConfirm.length > 1 && (
             <div className='flex -space-x-3'>
               {list.filter((t) => toConfirm.includes(t.id)).slice(0, 6).map((t) => (
-                <span key={t.id} className='size-12 overflow-hidden rounded-xl ring-2 ring-popover'>{(t.thumb || t.image) && <img src={`pandora://thumb/${encodeURIComponent(t.thumb || t.image || '')}`} alt='' className='size-full object-cover' />}</span>
+                <span key={t.id} className='size-12 overflow-hidden rounded-xl ring-2 ring-popover'>{thumbSrc(t) && <img src={thumbSrc(t) || ''} alt='' className='size-full object-cover' />}</span>
               ))}
               {toConfirm.length > 6 && <span className='flex size-12 items-center justify-center rounded-xl bg-muted text-sm font-medium ring-2 ring-popover'>+{toConfirm.length - 6}</span>}
             </div>

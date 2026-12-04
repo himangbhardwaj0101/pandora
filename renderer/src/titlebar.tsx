@@ -1,9 +1,10 @@
-// Custom window bar for the gallery (design). The window would be created with
-// frame:false; the bar is the drag area and draws its own minimise / maximise / close.
+// The gallery's own window bar. The window is created with frame:false; the bar
+// is the drag area and draws its own minimise / maximise / close.
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { HeatLogo } from './HeatLogo';
 import { SettingsIcon } from './icons';
+import './api';
 
 const q = new URLSearchParams(location.search);
 const drag = { WebkitAppRegion: 'drag' } as React.CSSProperties;
@@ -37,9 +38,13 @@ export function WindowBar({ onSettings }: { onSettings: () => void }) {
     window.addEventListener('focus', on); window.addEventListener('blur', off);
     return () => { window.removeEventListener('focus', on); window.removeEventListener('blur', off); };
   }, []);
-  const win = (window as unknown as { pandora?: { win?: (a: string) => void } }).pandora?.win;
+  React.useEffect(() => {
+    const p = window.pandora; if (!p?.isMaximized) return;
+    p.isMaximized().then(setMax); p.onMaximized(setMax);
+  }, []);
+  const win = (a: 'min' | 'toggle-max' | 'close') => window.pandora?.win?.(a);
   return (
-    <header style={drag} onDoubleClick={() => { setMax(!max); win?.('toggle-max'); }}
+    <header style={drag} onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('button')) return; win('toggle-max'); }}
       className={`fixed inset-x-0 top-0 z-[70] flex h-11 select-none transition-opacity duration-200 ${focused ? '' : '[&_.pd-dim]:opacity-55'}`}>
       <div className='flex w-[240px] flex-none items-center gap-2.5 border-r border-sidebar-border bg-sidebar pl-5 pr-3 text-sidebar-foreground'>
         <span className='pd-dim flex items-center gap-2.5 transition-opacity'><HeatLogo size={22} /><span className='font-heading text-[15px] font-semibold tracking-tight'>Pandora</span></span>
@@ -47,9 +52,9 @@ export function WindowBar({ onSettings }: { onSettings: () => void }) {
         <Button style={noDrag} variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground' aria-label='Settings' title='Settings (Ctrl ,)' onClick={onSettings}><SettingsIcon /></Button>
       </div>
       <div className='pd-dim flex flex-1 justify-end bg-background transition-opacity'>
-        <Ctl label='Minimise' hot={w === 'min-hover'} onClick={() => win?.('min')}><MinG /></Ctl>
-        <Ctl label={max ? 'Restore down' : 'Maximise'} hot={w === 'max-hover'} onClick={() => { setMax(!max); win?.('toggle-max'); }}>{max ? <RestoreG /> : <MaxG />}</Ctl>
-        <Ctl label='Close' danger hot={w === 'close-hover'} onClick={() => win?.('close')}><CloseG /></Ctl>
+        <Ctl label='Minimise' hot={w === 'min-hover'} onClick={() => win('min')}><MinG /></Ctl>
+        <Ctl label={max ? 'Restore down' : 'Maximise'} hot={w === 'max-hover'} onClick={() => win('toggle-max')}>{max ? <RestoreG /> : <MaxG />}</Ctl>
+        <Ctl label='Close' danger hot={w === 'close-hover'} onClick={() => win('close')}><CloseG /></Ctl>
       </div>
     </header>
   );

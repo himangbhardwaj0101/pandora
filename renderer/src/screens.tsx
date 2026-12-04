@@ -27,20 +27,21 @@ type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; ac
 const keys = (s: string) => s.split(/[+ ]/).filter(Boolean).join(' ');
 
 // ---------------- settings ----------------
-export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onTour }: {
-  open: boolean; onOpenChange: (o: boolean) => void; showToast: ToastFn; onShortcuts: () => void; onTour: () => void;
+export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onTour, onChanged }: {
+  open: boolean; onOpenChange: (o: boolean) => void; showToast: ToastFn; onShortcuts: () => void; onTour: () => void; onChanged?: (s: Settings) => void;
 }) {
-  const [s, setS] = React.useState<Settings | null>(null);
+  const [s, setS0] = React.useState<Settings | null>(null);
+  const setS = (v: Settings) => { setS0(v); onChanged?.(v); };
   const [recording, setRecording] = React.useState(false);
   const [keyErr, setKeyErr] = React.useState('');
   const [orbOn, setOrbOn] = React.useState(() => { try { return localStorage.getItem('pd-orb') === '1'; } catch { return false; } });
-  React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); } }, [open]);
+  React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [busy, setBusy] = React.useState<'' | 'backup' | 'restore'>('');
-  const [trashDays, setTrashDays] = React.useState(30); // DESIGN PREVIEW
-  const [trashOpen, setTrashOpen] = React.useState(new URLSearchParams(location.search).get('tstate') === 'settings-timer');
+  const [trashOpen, setTrashOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<ThemeName>(getTheme());
-  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup', v: boolean | string) => {
+  React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
+  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'widgetLocked', v: boolean | string | number) => {
     try { setS(await api.setSetting(key, v)); setKeyErr(''); return true; }
     catch (e) { setKeyErr(errText(e)); return false; }
   };
@@ -60,74 +61,86 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
     return () => window.removeEventListener('keydown', onKey, true);
   }, [recording]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // One rhythm everywhere: 16px between rows, 12px from an icon to its text,
+  // and actions that don't fit beside a row sit under its text, lined up with it.
   const row = 'flex items-center gap-4 py-3';
   const label = (t: string, d: React.ReactNode, id?: string) => (
-    <label htmlFor={id} className='flex min-w-0 flex-1 flex-col gap-0.5'>
-      <span className='text-sm font-medium'>{t}</span>
+    <label htmlFor={id} className='flex min-w-0 flex-1 flex-col gap-1'>
+      <span className='text-sm font-medium leading-5'>{t}</span>
       <span className='text-sm leading-5 text-muted-foreground'>{d}</span>
     </label>
   );
-  const head = (t: string) => <h3 className='m-0 pt-4 font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground first:pt-0'>{t}</h3>;
+  const head = (t: string) => <h3 className='m-0 pb-1 pt-6 font-heading text-xs font-semibold uppercase leading-4 tracking-wider text-muted-foreground first:pt-1'>{t}</h3>;
+  const tile = (icon: React.ReactNode) => <span className='flex size-9 flex-none items-center justify-center rounded-xl bg-muted'>{icon}</span>;
+  const path = (p: string) => <span className='break-all font-mono text-xs leading-[18px] text-muted-foreground' title={p}>{p}</span>;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='max-h-[calc(100vh-64px)] overflow-y-auto sm:max-w-[560px]'>
-        <DialogHeader>
+      <DialogContent className='flex max-h-[calc(100vh-64px)] flex-col gap-4 overflow-hidden p-0 sm:max-w-[560px]'>
+        <DialogHeader className='px-6 pt-6'>
           <DialogTitle className='text-xl font-semibold'>Settings</DialogTitle>
           <DialogDescription>Everything stays on this PC. Nothing is uploaded anywhere.</DialogDescription>
         </DialogHeader>
         {s && (
-          <div className='pd-section-in flex flex-col'>
+          <div className='pd-section-in pd-thin flex min-h-0 flex-col overflow-y-auto overflow-x-hidden px-6 pb-6'>
             {head('Library')}
-            <div className={row}>
-              <span className='flex size-10 flex-none items-center justify-center rounded-xl bg-muted'><FolderIcon className='size-[18px]' /></span>
-              <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                <span className='text-sm font-medium'>Library folder</span>
-                <span className='truncate font-mono text-xs text-muted-foreground' title={s.libraryPath}>{s.libraryPath}</span>
+            <div className='flex gap-3 py-3'>
+              {tile(<FolderIcon className='size-[18px]' />)}
+              <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                <span className='text-sm font-medium leading-5'>Library folder</span>
+                {path(s.libraryPath)}
+                <span className='text-xs leading-[18px] text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> plus an <span className='text-foreground'>images</span> folder. Put it in OneDrive or Dropbox to back it up.</span>
+                <div className='mt-2 flex flex-wrap gap-2'>
+                  <Button variant='outline' className='rounded-full' onClick={() => api.openLibraryFolder()}>Open</Button>
+                  <Button variant='secondary' className='rounded-full' onClick={async () => {
+                    try { const r = await api.changeLibrary(); if (r) { setS(r); showToast({ kind: 'ok', text: 'Library moved', sub: 'Everything was copied. The old folder is kept as a backup.' }); } }
+                    catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t use that folder', sub: errText(e) }); }
+                  }}>Change…</Button>
+                </div>
               </div>
-              <Button variant='outline' className='rounded-full' onClick={() => api.openLibraryFolder()}>Open</Button>
-              <Button variant='secondary' className='rounded-full' onClick={async () => {
-                try { const r = await api.changeLibrary(); if (r) { setS(r); showToast({ kind: 'ok', text: 'Library moved', sub: 'Everything was copied. The old folder is kept as a backup.' }); } }
-                catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t use that folder', sub: errText(e) }); }
-              }}>Change…</Button>
             </div>
-            <p className='m-0 -mt-1 pb-1 pl-14 text-xs leading-[18px] text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> plus an <span className='text-foreground'>images</span> folder. Put it in OneDrive or Dropbox to back it up.</p>
-            <div className={row}>
-              <span className='flex size-10 flex-none items-center justify-center rounded-xl bg-muted'><ZipIcon className='size-[18px]' /></span>
-              {label('Backup', s.lastBackup ? <>Last backup {relTime(s.lastBackup)}. One .zip with every save, collection, note and detected text.</> : 'One .zip with every save, collection, note and detected text.')}
-            </div>
-            <div className='-mt-1 flex flex-wrap gap-2 pb-2 pl-14'>
-              <Button variant='secondary' className='rounded-full' disabled={!!busy} onClick={async () => {
-                setBusy('backup');
-                try { const r = await api.backupLibrary(); if (r) { setS(await api.getSettings()); showToast({ kind: 'ok', text: `Backed up ${r.count} ${r.count === 1 ? 'save' : 'saves'}`, sub: `${(r.bytes / 1048576).toFixed(1)} MB, one .zip file`, action: 'Show', act: () => api.revealPath(r.path), ms: 6000 }); } }
-                catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t back up', sub: errText(e) }); }
-                setBusy('');
-              }}>{busy === 'backup' ? <span className='pd-pulse'>Backing up…</span> : 'Back up now…'}</Button>
-              <Button variant='outline' className='rounded-full' disabled={!!busy} onClick={async () => {
-                setBusy('restore');
-                try { const r = await api.restoreLibrary(); if (r) { setS(await api.getSettings()); showToast({ kind: 'ok', text: `Restored ${r.count} ${r.count === 1 ? 'save' : 'saves'}`, sub: r.keptAt ? 'Your previous library is kept next to it.' : undefined, action: r.keptAt ? 'Show' : undefined, act: r.keptAt ? () => api.revealPath(r.keptAt!) : undefined, ms: 7000 }); } }
-                catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t restore that backup', sub: errText(e) }); }
-                setBusy('');
-              }}>{busy === 'restore' ? <span className='pd-pulse'>Restoring…</span> : 'Restore from backup…'}</Button>
+            <div className='flex gap-3 py-3'>
+              {tile(<ZipIcon className='size-[18px]' />)}
+              <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                <span className='text-sm font-medium leading-5'>Backup</span>
+                <span className='text-sm leading-5 text-muted-foreground'>{s.lastBackup ? <>Last backup {relTime(s.lastBackup)}. </> : null}One .zip with every save, collection, note and detected text.</span>
+                <div className='mt-2 flex flex-wrap gap-2'>
+                  <Button variant='secondary' className='rounded-full' disabled={!!busy} onClick={async () => {
+                    setBusy('backup');
+                    try { const r = await api.backupLibrary(); if (r) { setS(await api.getSettings()); showToast({ kind: 'ok', text: `Backed up ${r.count} ${r.count === 1 ? 'save' : 'saves'}`, sub: `${(r.bytes / 1048576).toFixed(1)} MB, one .zip file`, action: 'Show', act: () => api.revealPath(r.path), ms: 6000 }); } }
+                    catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t back up', sub: errText(e) }); }
+                    setBusy('');
+                  }}>{busy === 'backup' ? <span className='pd-pulse'>Backing up…</span> : 'Back up now…'}</Button>
+                  <Button variant='outline' className='rounded-full' disabled={!!busy} onClick={async () => {
+                    setBusy('restore');
+                    try { const r = await api.restoreLibrary(); if (r) { setS(await api.getSettings()); showToast({ kind: 'ok', text: `Restored ${r.count} ${r.count === 1 ? 'save' : 'saves'}`, sub: r.keptAt ? 'Your previous library is kept next to it.' : undefined, action: r.keptAt ? 'Show' : undefined, act: r.keptAt ? () => api.revealPath(r.keptAt!) : undefined, ms: 7000 }); } }
+                    catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t restore that backup', sub: errText(e) }); }
+                    setBusy('');
+                  }}>{busy === 'restore' ? <span className='pd-pulse'>Restoring…</span> : 'Restore from backup…'}</Button>
+                </div>
+              </div>
             </div>
             <div className={row}>
-              {label('Back up every week', <>Keeps the newest 4 in <span className='font-mono text-xs'>{s.backupDir}</span>.</>, 'st-backup')}
+              {label('Back up every week', <>Keeps the newest 4 in {path(s.backupDir)}</>, 'st-backup')}
               <Switch id='st-backup' checked={s.autoBackup} onCheckedChange={(v) => set('autoBackup', v)} />
             </div>
             <div className={row}>
               {label('Empty Trash automatically', 'Deleted saves wait in Trash this long, then they\'re deleted for good.')}
-              <TimerPicker compact days={trashDays} onPick={(d) => { setTrashDays(d); showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 }); }} open={trashOpen} onOpenChange={setTrashOpen} />
+              <TimerPicker compact days={s.trashDays || 30} onPick={(d) => { setTrashOpen(false); set('trashDays', d).then((ok) => ok && showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 })); }} open={trashOpen} onOpenChange={setTrashOpen} />
             </div>
-            <Separator className='mt-2' />
+            <Separator className='mt-3' />
 
             {head('Widget')}
             <div className={row}>
-              {label('Show or hide the widget', keyErr ? <span className='text-destructive'>{keyErr}</span> : 'Works from any app.')}
-              <Button variant={recording ? 'default' : 'outline'} className='min-w-[132px] rounded-full' aria-live='polite' onClick={() => { setRecording(!recording); setKeyErr(''); }}>
-                {recording ? <span className='pd-pulse'>Press keys…</span> : <Kbd>{keys(s.shortcut)}</Kbd>}
-              </Button>
+              {label('Show or hide the widget', keyErr ? <span className='text-destructive'>{keyErr}</span> : s.shortcutTaken ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : 'Works from any app.')}
+              <button type='button' aria-live='polite' title='Click, then press the new keys'
+                onClick={() => { setRecording(!recording); setKeyErr(''); }}
+                className={`flex h-9 flex-none items-center gap-1 rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${recording ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}>
+                {recording ? <span className='pd-pulse'>Press keys…</span> : <>{keys(s.shortcut).split(' ').map((k) => <Kbd key={k} className='h-6 min-w-6 px-1.5'>{k}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></>}
+              </button>
             </div>
             <div className={row}>{label('Keep on top', 'The star stays above other windows.', 'st-top')}<Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} /></div>
+            <div className={row}>{label('Lock the star in place', 'Stops the star from being dragged by accident.', 'st-lock')}<Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} /></div>
             <div className={row}>
               {label('Glass orb animations', 'The star shows the glass orb while saving, then a tick or a cross.', 'st-orb')}
               <Switch id='st-orb' checked={orbOn} onCheckedChange={(v) => { setOrbOn(v); try { localStorage.setItem('pd-orb', v ? '1' : '0'); } catch { /* ignore */ } }} />
@@ -136,16 +149,15 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
               {label('Widget position', 'Lost the star off-screen? Put it back in the bottom-right corner.')}
               <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Widget is back in the corner', ms: 2400 }); }}>Reset</Button>
             </div>
-            <Separator className='mt-1' />
+            <Separator className='mt-3' />
 
-            {head('Windows')}
-            <div className={row}>{label('Start with Windows', 'Pandora opens quietly in the tray when you sign in.', 'st-login')}<Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} /></div>
-            <div className='flex flex-col gap-3'>
+            {head('Look')}
+            <div className='flex flex-col gap-3 py-3'>
               {label('Theme', 'Changes the greys and buttons. Your saves and the heat colours stay the same.')}
               <div role='radiogroup' aria-label='Theme' className='grid grid-cols-2 gap-3'>
                 {THEMES.map((t) => (
                   <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
-                    className={`flex flex-col gap-2.5 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
+                    className={`flex flex-col gap-2 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
                     <span className='flex h-14 overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
                       <span className='w-1/3' style={{ background: t.swatch[1] }} />
                       <span className='flex flex-1 items-end justify-end p-2'><span className='h-4 w-10 rounded-full' style={{ background: t.swatch[2] }} /></span>
@@ -154,22 +166,26 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
                       <span className='text-sm font-semibold'>{t.name}</span>
                       {theme === t.id && <CheckIcon className='size-4 text-foreground' />}
                     </span>
-                    <span className='-mt-1.5 text-xs leading-4 text-muted-foreground'>{t.note}</span>
+                    <span className='text-xs leading-4 text-muted-foreground'>{t.note}</span>
                   </button>
                 ))}
               </div>
             </div>
-            <Separator className='mt-1' />
+            <Separator className='mt-3' />
+
+            {head('Windows')}
+            <div className={row}>{label('Start with Windows', 'Pandora opens quietly in the tray when you sign in.', 'st-login')}<Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} /></div>
+            <Separator className='mt-3' />
 
             {head('About')}
-            <div className={row}>
-              <HeatLogo size={40} />
+            <div className='flex items-center gap-3 py-3'>
+              <HeatLogo size={36} />
               <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
                 <span className='font-heading text-sm font-semibold'>Pandora {s.version}</span>
                 <span className='text-sm text-muted-foreground'>A private Pinterest for your desktop.</span>
               </div>
             </div>
-            <div className='flex flex-wrap gap-2 pb-1'>
+            <div className='flex flex-wrap gap-2 pt-1'>
               <Button variant='secondary' className='rounded-full' onClick={() => { onOpenChange(false); onShortcuts(); }}><KeyboardIcon data-icon='inline-start' />Keyboard shortcuts</Button>
               <Button variant='ghost' className='rounded-full' onClick={() => { onOpenChange(false); onTour(); }}>Replay the tour</Button>
             </div>
@@ -316,21 +332,21 @@ export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: numbe
   // card goes right of the hole when there's room, otherwise below it
   const right = hole.left + hole.width + 360 < window.innerWidth;
   const card = right
-    ? { left: hole.left + hole.width + 16, top: Math.min(Math.max(16, hole.top), window.innerHeight - 260) }
-    : { left: Math.min(Math.max(16, hole.left), window.innerWidth - 356), top: hole.top + hole.height + 16 };
+    ? { left: hole.left + hole.width + 16, top: Math.min(Math.max(16, hole.top), window.innerHeight - 300) }
+    : { left: Math.min(Math.max(16, hole.left), window.innerWidth - 376), top: hole.top + hole.height + 16 };
   return (
     <div className='fixed inset-0 z-[85]' role='dialog' aria-label={`Tour, step ${step + 1} of ${TOUR.length}`}>
       <motion.div aria-hidden className='pointer-events-none fixed rounded-3xl shadow-[0_0_0_9999px_rgb(0_0_0/0.6)] ring-2 ring-[color:var(--heat-2)]'
         initial={false} animate={hole} transition={spring} />
       <AnimatePresence mode='wait'>
-        <motion.div key={step} className='fixed flex w-[340px] flex-col gap-3 rounded-3xl bg-popover p-5 text-popover-foreground shadow-xl ring-1 ring-foreground/10'
+        <motion.div key={step} className='fixed flex w-[360px] flex-col gap-3 rounded-3xl bg-popover p-6 text-popover-foreground shadow-xl ring-1 ring-foreground/10'
           initial={{ opacity: 0, y: 10, scale: 0.97, ...card }} animate={{ opacity: 1, y: 0, scale: 1, ...card, transition: soft }} exit={{ opacity: 0, scale: 0.98, transition: quick }}>
           <span className='flex items-center gap-2 text-xs font-medium text-muted-foreground'><span className='text-highlight'><Mark size={12} /></span>Step {step + 1} of {TOUR.length}</span>
           <h3 className='m-0 font-heading text-lg font-semibold'>{t.title}</h3>
           <p className='m-0 text-sm leading-[21px] text-muted-foreground'>{t.body}</p>
-          <div className='flex items-center gap-2 pt-1'>
+          {t.action && <Button variant='secondary' className='self-start rounded-full' onClick={t.action[1]}>{t.action[0]}</Button>}
+          <div className='mt-2 flex items-center gap-2 border-t border-border/60 pt-4'>
             <span className='flex flex-1 gap-1.5' aria-hidden>{TOUR.map((_, k) => <span key={k} className={`h-1.5 rounded-full transition-all duration-300 ${k === step ? 'w-5 bg-foreground' : 'w-1.5 bg-foreground/25'}`} />)}</span>
-            {t.action && <Button variant='ghost' className='rounded-full' onClick={t.action[1]}>{t.action[0]}</Button>}
             {step < TOUR.length - 1
               ? <><Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onDone}>Skip</Button><Button className='rounded-full' autoFocus onClick={() => onStep(step + 1)}>Next</Button></>
               : <Button className='rounded-full' autoFocus onClick={onDone}>Got it</Button>}
