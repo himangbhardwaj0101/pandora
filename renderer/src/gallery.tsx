@@ -870,7 +870,12 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
         {query && hits.length > 0 && (
           <div className='flex flex-none items-center gap-3 border-t border-border px-6 py-3'>
             <span className='flex-1 text-sm text-muted-foreground'>Press <Kbd>Enter</Kbd> to filter the gallery by “{q.trim()}”</span>
-            <Button size='lg' className={chip} onClick={go}>Show {hits.length} in gallery</Button>
+            <ChromaticButton onClick={go}
+              color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
+              intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
+              entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
+              Show {hits.length} in gallery
+            </ChromaticButton>
           </div>
         )}
       </motion.div>
