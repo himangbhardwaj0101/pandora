@@ -4,7 +4,7 @@ import {
   AddIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ArrowUpRightIcon, CheckIcon, CloseIcon,
   DeleteIcon, DownloadIcon, FiltersIcon, ExternalIcon, CopyIcon, FolderIcon,
   GridIcon, LinkIcon, MoreIcon, EditIcon, SearchIcon, SendIcon, UploadIcon,
-  PaletteIcon, ThemeIcon, AppsIcon,
+  PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon,
 } from './icons';
 import {
   api, collArt, COLOR_SWATCHES, errText, fileExt, imgSrc, relTime, shortDate, sourceOf, SOURCE_META, thumbSrc, UNSORTED,
@@ -663,125 +663,187 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
     return () => document.removeEventListener('keydown', onKey);
   });
 
-  const head = (t: string, extra?: React.ReactNode) => <div className='flex items-center gap-2 pb-2.5 pt-1'><span className='flex-1 text-xs font-medium text-muted-foreground'>{t}</span>{extra}</div>;
+  // ---- layout from the original design: search bar, recent chips, a section
+  // list on the left and that section's content on the right ----
+  type Sec = 'all' | 'colls' | 'sources' | 'text' | 'theme' | 'colours';
+  const [sec, setSec] = React.useState<Sec>('all');
+  const [hover, setHover] = React.useState(0);
   const sources = SOURCES.map((s) => ({ s, n: all.filter((i) => sourceOf(i) === s).length })).filter((x) => x.n);
+  const colours = COLOR_SWATCHES.map(([n, hex]) => ({ n, hex, c: all.filter((i) => i.color === n).length })).filter((x) => x.c);
+  const head = (t: string, extra?: React.ReactNode) => <div className='flex items-center gap-2 pb-3'><span className='flex-1 text-sm text-muted-foreground'>{t}</span>{extra}</div>;
+  const navs: [Sec, string, React.ElementType][] = [
+    ['all', 'Suggested', TrendIcon], ['colls', 'Collections', StackIcon], ['sources', 'Sources', GlobeIcon],
+    ['text', 'Text in screenshot', TextInIcon], ['theme', 'Theme', ThemeIcon], ['colours', 'Colours', PaletteIcon],
+  ];
+  // List sections: rows with counts, and a preview of two saves on hover.
+  type Row = { label: string; count: number; hex?: string; desc: string; pick: () => void; match: (i: Item) => boolean };
+  const rows: Row[] = sec === 'colls' ? [...lib.collections, UNSORTED].map((c) => ({ label: c, count: all.filter((i) => memberOf(i, c)).length, desc: `Everything in ${c}.`, pick: () => onFilter({ coll: c }), match: (i: Item) => memberOf(i, c) }))
+    : sec === 'sources' ? sources.map(({ s, n }) => ({ label: s, count: n, desc: `Saves that came from ${s}.`, pick: () => onFilter({ source: s }), match: (i: Item) => sourceOf(i) === s }))
+    : sec === 'text' ? phrases.map((p) => ({ label: `“${p.label}”`, count: p.n, desc: 'Screenshots where these exact words appear.', pick: () => setQ(p.label), match: (i: Item) => (i.text || '').toLowerCase().includes(p.label.toLowerCase()) }))
+    : sec === 'theme' ? ([['dark', 'Dark mode', 'Dark backgrounds with light text and UI.'], ['light', 'Light mode', 'Light backgrounds with dark text.']] as const).map(([k, label, desc]) => ({ label, count: all.filter((i) => i.tone === k).length, desc, pick: () => onFilter({ bg: k }), match: (i: Item) => i.tone === k }))
+    : sec === 'colours' ? colours.map(({ n, hex, c }) => ({ label: n, hex, count: c, desc: `Saves where ${n.toLowerCase()} is the main colour.`, pick: () => onFilter({ color: n }), match: (i: Item) => i.color === n }))
+    : [];
+  const cur = rows[hover] || null;
+  const curPics = cur ? all.filter(cur.match).slice(0, 2) : [];
+  const fan = (c: string) => all.filter((i) => i.collections.includes(c) && i.image).slice(0, 3);
+  const chip = 'rounded-full';
 
   return (
-    <div className='fixed inset-0 z-40 flex items-start justify-center px-6 pb-6 pt-[80px]'>
-      <button type='button' aria-label='Close search' onClick={onClose} className={`${leaving ? 'pd-fade-out' : 'pd-fade-in'} absolute inset-0 cursor-default bg-black/40 backdrop-blur-sm`} />
-      <div role='dialog' aria-label='Search Pandora' className={`${leaving ? 'pd-lift-out' : 'pd-drop'} relative flex max-h-[calc(100vh-110px)] w-[820px] max-w-full flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10`}>
-        <div className='flex flex-none items-center gap-2.5 border-b border-border py-3 pl-5 pr-3'>
-          <SearchIcon className='size-5 flex-none text-muted-foreground' />
+    <div className='fixed inset-0 z-40 flex items-start justify-center px-6 pb-6 pt-[100px]'>
+      <button type='button' aria-label='Close search' onClick={onClose} className={`${leaving ? 'pd-fade-out' : 'pd-fade-in'} absolute inset-0 cursor-default bg-black/45 backdrop-blur-md`} />
+      <div className='relative'>
+      <div role='dialog' aria-label='Search Pandora' className={`${leaving ? 'pd-lift-out' : 'pd-drop'} relative flex h-[min(700px,calc(100vh-124px))] w-[800px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10`}>
+        <div className='flex flex-none items-center gap-2 pb-1.5 pl-6 pr-5 pt-4'>
           <label htmlFor='sq' className='sr-only'>Search your saves</label>
           <input id='sq' autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }}
-            placeholder='Titles, words in screenshots, collections, sites, comments…' className='h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground' />
-          <ToggleGroup aria-label='Kind' value={[type]} onValueChange={(v: string[]) => { if (v[0]) setType(v[0] as Browse); }} spacing={0} className='flex-none rounded-2xl bg-muted p-0.5'>
-            {([['all', 'All'], ['images', 'Screenshots'], ['links', 'Links']] as [Browse, string][]).map(([k, label]) => (
-              <ToggleGroupItem key={k} value={k} size='sm' className='rounded-xl! aria-pressed:bg-background aria-pressed:shadow-sm'>{label}</ToggleGroupItem>
+            placeholder='Saves, collections, text in screenshots or keywords…' className='h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground' />
+          <ToggleGroup aria-label='Kind' value={[type]} onValueChange={(v: string[]) => { if (v[0]) setType(v[0] as Browse); }} spacing={0.5} className='flex-none'>
+            {([['all', 'Everything', GridIcon], ['images', 'Screenshots', ImageIcon], ['links', 'Links', LinkIcon]] as [Browse, string, React.ElementType][]).map(([k, label, Icon]) => (
+              <ToggleGroupItem key={k} value={k} size='sm' aria-label={label} title={label} className='size-8 rounded-lg! px-0 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground'><Icon className='size-[18px]' /></ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <Kbd className='ml-1'>Esc</Kbd>
         </div>
 
-        <div className='pd-thin min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-3'>
-          {!query ? (
-            <div className='flex flex-col gap-5'>
-              {recent.length > 0 && (
-                <section>
-                  {head('Recent', <Button variant='ghost' size='xs' className='text-muted-foreground' onClick={() => { setRecent([]); try { localStorage.removeItem('pd-recent'); } catch { /* ignore */ } }}>Clear</Button>)}
-                  <div className='flex flex-wrap gap-2'>
-                    {recent.map((r) => <Button key={r} variant='secondary' className='rounded-full' onClick={() => setQ(r)}><SearchIcon data-icon='inline-start' className='text-muted-foreground' />{r}</Button>)}
+        {recent.length > 0 && (
+          <div className='flex flex-none items-center gap-2 overflow-x-auto px-6 pb-3.5 pt-2.5 [scrollbar-width:none]'>
+            {recent.map((r) => <Button key={r} variant='secondary' size='lg' className={`flex-none ${chip}`} onClick={() => setQ(r)}><SearchIcon data-icon='inline-start' />{r}</Button>)}
+            <Button variant='ghost' size='lg' className={`flex-none text-muted-foreground ${chip}`} onClick={() => { setRecent([]); try { localStorage.removeItem('pd-recent'); } catch { /* ignore */ } }}>Clear</Button>
+          </div>
+        )}
+
+        <div className='flex min-h-0 flex-1 pl-6 pt-1.5'>
+          <nav aria-label='Search sections' className='flex w-[216px] flex-none flex-col gap-0.5 pt-1.5'>
+            {navs.map(([k, label, Icon]) => (
+              <Button key={k} variant='ghost' size='lg' aria-pressed={!query && sec === k} onClick={() => { setSec(k); setHover(0); setQ(''); }}
+                className='h-10 justify-start gap-3 rounded-xl px-3 text-[15px] text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground'>
+                <Icon className='size-[18px]' />{label}
+              </Button>
+            ))}
+          </nav>
+
+          <div className='pd-thin flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pb-6'>
+            {query ? (
+              <>
+                {(collHits.length > 0 || colourHits.length > 0) && (
+                  <div className='flex flex-wrap gap-2 pt-1.5'>
+                    {collHits.map((c) => <Button key={c} variant='secondary' className={`${chip} pl-1.5`} onClick={() => onFilter({ coll: c })}><span className='size-5 rounded-md' style={{ background: collArt(c) }} /><span className='text-muted-foreground'>Collection</span>{c}</Button>)}
+                    {colourHits.map(([n, hex]) => <Button key={n} variant='secondary' className={`${chip} pl-1.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full' style={{ background: hex }} /><span className='text-muted-foreground'>Colour</span>{n}</Button>)}
                   </div>
+                )}
+                <section className='pt-1.5'>
+                  {head(hits.length ? `${hits.length} ${hits.length === 1 ? 'save' : 'saves'}` : 'No saves match', hits.length > 6 ? <Button variant='link' size='xs' className='text-highlight' onClick={go}>Show all in gallery</Button> : undefined)}
+                  {hits.length === 0 ? (
+                    <p className='m-0 py-6 text-center text-sm text-muted-foreground'>Nothing with “{q.trim()}” in its title, text, collections, site or comments.</p>
+                  ) : (
+                    <div className='grid grid-cols-3 gap-3'>
+                      {hits.slice(0, 12).map((i) => {
+                        const w = why(i);
+                        return (
+                          <button key={i.id} type='button' onClick={() => { remember(q); onOpenItem(i.id); }} className='flex min-w-0 flex-col gap-1.5 rounded-2xl p-1.5 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'>
+                            <span className='block aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted'><Thumb it={i} /></span>
+                            <span className='truncate px-0.5 text-sm font-medium'>{i.title || 'Untitled'}</span>
+                            {w && <span className='truncate px-0.5 text-xs text-muted-foreground'><span className='text-highlight'>{w.label}</span> · {w.text}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </section>
-              )}
-              {phrases.length > 0 && (
-                <section>
-                  {head('Words in your screenshots')}
-                  <div className='flex flex-wrap gap-2'>
-                    {phrases.map((p) => <Button key={p.label} variant='outline' className='rounded-full' onClick={() => setQ(p.label)}>“{p.label}”{p.n > 1 && <span className='text-xs text-muted-foreground'>{p.n}</span>}</Button>)}
-                  </div>
-                </section>
-              )}
-              {lib.collections.length > 0 && (
-                <section>
-                  {head('Collections')}
-                  <div className='grid grid-cols-4 gap-3'>
-                    {lib.collections.slice(0, 8).map((c) => {
-                      const cover = all.filter((i) => i.collections.includes(c) && i.image).slice(0, 2);
-                      return (
-                        <button key={c} type='button' onClick={() => onFilter({ coll: c })} className='group flex min-w-0 flex-col gap-2 rounded-2xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
-                          <span className='relative block h-[88px] w-full overflow-hidden rounded-2xl ring-1 ring-foreground/10 transition-transform group-hover:-translate-y-0.5' style={{ background: collArt(c) }}>
-                            {cover.map((v, k) => <span key={v.id} className='absolute bottom-2 size-10 overflow-hidden rounded-lg ring-2 ring-popover' style={{ left: 8 + k * 26 }}><Thumb it={v} /></span>)}
-                          </span>
-                          <span className='truncate text-sm font-medium'>{c}<span className='ml-1.5 font-normal text-muted-foreground'>{all.filter((i) => i.collections.includes(c)).length}</span></span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
-              <div className='grid grid-cols-2 gap-5'>
+              </>
+            ) : sec !== 'all' ? (
+              <section className='flex flex-col gap-0.5 pt-0.5'>
+                <div className='px-3 pb-2 pt-1 text-sm text-muted-foreground'>{navs.find((n) => n[0] === sec)![1]}</div>
+                {rows.length === 0 && <p className='m-0 px-3 py-6 text-sm text-muted-foreground'>Nothing here yet.</p>}
+                {rows.map((r, k) => (
+                  <button key={r.label} type='button' onClick={r.pick} onMouseEnter={() => setHover(k)} onFocus={() => setHover(k)}
+                    className={`flex h-10 flex-none items-center gap-3 rounded-xl px-3 text-left text-[15px] outline-none ${hover === k ? 'bg-muted' : ''}`}>
+                    {r.hex && <span className='size-4 flex-none rounded-full ring-1 ring-foreground/15' style={{ background: r.hex }} />}
+                    <span className='min-w-0 flex-1 truncate'>{r.label}</span>
+                    <span className='flex-none text-sm tabular-nums text-muted-foreground'>{r.count}</span>
+                  </button>
+                ))}
+              </section>
+            ) : (
+              <>
                 {sources.length > 0 && (
+                  <section className='flex gap-2.5 pt-1.5'>
+                    {sources.map(({ s }) => (
+                      <button key={s} type='button' onClick={() => onFilter({ source: s })} className='flex flex-col items-center gap-1.5 rounded-xl text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
+                        <span className='flex size-16 items-center justify-center rounded-2xl font-heading text-2xl font-bold text-white ring-1 ring-foreground/10' style={{ background: SOURCE_META[s][1] }}>{SOURCE_META[s][0]}</span>{s}
+                      </button>
+                    ))}
+                  </section>
+                )}
+                {lib.collections.length > 0 && (
                   <section>
-                    {head('Sources')}
-                    <div className='flex flex-wrap gap-3'>
-                      {sources.map(({ s, n }) => (
-                        <button key={s} type='button' onClick={() => onFilter({ source: s })} className='flex w-[64px] flex-col items-center gap-1.5 rounded-xl text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
-                          <span className='flex size-12 items-center justify-center rounded-2xl font-heading text-[17px] font-bold' style={{ background: SOURCE_META[s][1] }}>{SOURCE_META[s][0]}</span>{s}<span className='-mt-1 text-[11px] text-muted-foreground'>{n}</span>
-                        </button>
-                      ))}
+                    {head('Your collections')}
+                    <div className='grid grid-cols-4 gap-2.5'>
+                      {lib.collections.slice(0, 4).map((c) => {
+                        const f3 = fan(c);
+                        return (
+                          <button key={c} type='button' onClick={() => onFilter({ coll: c })} className='group flex min-w-0 flex-col gap-2 rounded-2xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
+                            <span className='relative block aspect-square w-full overflow-hidden rounded-2xl bg-muted'>
+                              {f3.length === 0 && <span className='absolute inset-[18%] rounded-lg' style={{ background: collArt(c) }} />}
+                              {f3[1] && <span className='absolute left-[12%] top-[26%] h-[66%] w-[42%] -rotate-6 overflow-hidden rounded-lg shadow-lg transition-transform group-hover:-rotate-[9deg]'><Thumb it={f3[1]} /></span>}
+                              {f3[2] && <span className='absolute right-[12%] top-[26%] h-[66%] w-[42%] rotate-6 overflow-hidden rounded-lg shadow-lg transition-transform group-hover:rotate-[9deg]'><Thumb it={f3[2]} /></span>}
+                              {f3[0] && <span className='absolute left-[29%] top-[16%] h-[72%] w-[42%] overflow-hidden rounded-lg shadow-xl'><Thumb it={f3[0]} /></span>}
+                            </span>
+                            <span className='flex min-w-0 flex-col px-0.5'>
+                              <span className='truncate font-heading text-[15px] font-semibold'>{c}</span>
+                              <span className='text-xs text-muted-foreground'>{(() => { const n = all.filter((i) => i.collections.includes(c)).length; return `${n} ${n === 1 ? 'save' : 'saves'}`; })()}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </section>
                 )}
                 <section>
-                  {head('Colours')}
-                  <div className='flex flex-wrap gap-2'>
-                    {COLOR_SWATCHES.map(([n, hex]) => {
-                      const c = all.filter((i) => i.color === n).length;
-                      return <button key={n} type='button' disabled={!c} onClick={() => onFilter({ color: n })} title={`${n} · ${c}`} aria-label={`${n}, ${c} saves`}
-                        className='size-8 rounded-full ring-1 ring-foreground/10 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-25' style={{ background: hex }} />;
-                    })}
+                  {head('Browse by')}
+                  <div className='grid grid-cols-4 gap-2.5'>
+                    {([['Screenshots', ImageIcon, () => onApply('', 'images')], ['Links', LinkIcon, () => onApply('', 'links')], ['Light backgrounds', ThemeIcon, () => onFilter({ bg: 'light' })], ['Dark backgrounds', ThemeIcon, () => onFilter({ bg: 'dark' })]] as [string, React.ElementType, () => void][]).map(([label, Icon, act]) => (
+                      <button key={label} type='button' onClick={act} className='flex h-[120px] flex-col justify-between rounded-2xl bg-muted p-3.5 text-left font-heading text-base font-semibold leading-5 outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50'>
+                        {label}<Icon className='size-5 text-muted-foreground' />
+                      </button>
+                    ))}
                   </div>
                 </section>
-              </div>
-            </div>
-          ) : (
-            <div className='flex flex-col gap-5'>
-              {(collHits.length > 0 || colourHits.length > 0) && (
-                <div className='flex flex-wrap gap-2'>
-                  {collHits.map((c) => <Button key={c} variant='secondary' className='rounded-full pl-1.5' onClick={() => onFilter({ coll: c })}><span className='size-5 rounded-md' style={{ background: collArt(c) }} /><span className='text-muted-foreground'>Collection</span>{c}</Button>)}
-                  {colourHits.map(([n, hex]) => <Button key={n} variant='secondary' className='rounded-full pl-1.5' onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full' style={{ background: hex }} /><span className='text-muted-foreground'>Colour</span>{n}</Button>)}
-                </div>
-              )}
-              <section>
-                {head(hits.length ? `${hits.length} ${hits.length === 1 ? 'save' : 'saves'}` : 'No saves match', hits.length > 8 ? <Button variant='link' size='xs' className='text-highlight' onClick={go}>Show all in gallery</Button> : undefined)}
-                {hits.length === 0 ? (
-                  <p className='m-0 py-6 text-center text-sm text-muted-foreground'>Nothing with “{q.trim()}” in its title, text, collections, site or comments.</p>
-                ) : (
-                  <div className='grid grid-cols-4 gap-3'>
-                    {hits.slice(0, 12).map((i) => {
-                      const w = why(i);
-                      return (
-                        <button key={i.id} type='button' onClick={() => { remember(q); onOpenItem(i.id); }} className='flex min-w-0 flex-col gap-1.5 rounded-2xl p-1.5 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'>
-                          <span className='block aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted'><Thumb it={i} /></span>
-                          <span className='truncate px-0.5 text-sm font-medium'>{i.title || 'Untitled'}</span>
-                          {w && <span className='truncate px-0.5 text-xs text-muted-foreground'><span className='text-highlight'>{w.label}</span> · {w.text}</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
+                {phrases.length > 0 && (
+                  <section>
+                    {head('Text in screenshot')}
+                    <div className='flex flex-wrap gap-2'>
+                      {phrases.slice(0, 8).map((p) => <Button key={p.label} variant='secondary' size='lg' className={chip} onClick={() => setQ(p.label)}>“{p.label}”</Button>)}
+                    </div>
+                  </section>
                 )}
-              </section>
-            </div>
-          )}
+                {colours.length > 0 && (
+                  <section>
+                    {head('Colours')}
+                    <div className='flex flex-wrap gap-2'>
+                      {colours.map(({ n, hex }) => <Button key={n} variant='secondary' size='lg' className={`${chip} pl-2.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full ring-1 ring-foreground/15' style={{ background: hex }} />{n}</Button>)}
+                    </div>
+                  </section>
+                )}
+              </>
+            )}
+          </div>
         </div>
 
         {query && hits.length > 0 && (
-          <div className='flex flex-none items-center gap-3 border-t border-border px-5 py-3'>
+          <div className='flex flex-none items-center gap-3 border-t border-border px-6 py-3'>
             <span className='flex-1 text-sm text-muted-foreground'>Press <Kbd>Enter</Kbd> to filter the gallery by “{q.trim()}”</span>
-            <Button size='lg' onClick={go}>Show {hits.length} in gallery</Button>
+            <Button size='lg' className={chip} onClick={go}>Show {hits.length} in gallery</Button>
           </div>
         )}
+      </div>
+      {!query && sec !== 'all' && cur && curPics.length > 0 && (
+        <div aria-hidden className='pd-fade-in pointer-events-none absolute left-[calc(100%+8px)] flex w-[300px] flex-col gap-3.5 rounded-3xl bg-popover p-3.5 shadow-xl ring-1 ring-foreground/10' style={{ top: 118 + (recent.length ? 56 : 0) + hover * 42 }}>
+          <div className='grid grid-cols-2 gap-2.5'>
+            {curPics.map((i) => <span key={i.id} className='block h-28 overflow-hidden rounded-2xl bg-muted'><Thumb it={i} /></span>)}
+          </div>
+          <p className='m-0 px-0.5 text-sm leading-5 text-muted-foreground'>{cur.desc}</p>
+        </div>
+      )}
       </div>
     </div>
   );
@@ -882,8 +944,8 @@ function FiltersPanel({ group, setGroup, f, setF, lib, all, matches, summary, on
       </div>
       <div className='flex items-center gap-2 border-t border-border py-3 pl-5 pr-3'>
         <span className='flex-1 text-sm text-muted-foreground'>{summary}</span>
-        <Button variant='ghost' size='lg' onClick={onClear}>Clear all</Button>
-        <Button size='lg' onClick={onDone}>Done</Button>
+        <Button variant='ghost' size='lg' className='rounded-full' onClick={onClear}>Clear all</Button>
+        <Button size='lg' className='rounded-full' onClick={onDone}>Show {all.filter((i) => matches(i)).length} saves</Button>
       </div>
     </section>
   );
