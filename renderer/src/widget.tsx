@@ -16,6 +16,8 @@ import { Separator } from '@/components/ui/separator';
 import { api, collArt, errText, fileExt, shortDate, UNSORTED, type Library, type Pending } from './api';
 import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { spring, swap } from './motion';
 import './styles.css';
 
 // idle: just the icon · open: waiting for a paste · drag: image held over it
@@ -30,6 +32,13 @@ const SIZES: Record<Step, [number, number]> = {
   idle: [56, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [360, 56], savefail: [360, 56],
   quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300], menu: [264, 268],
 };
+
+const PILLS: Step[] = ['saved', 'savefail', 'quick', 'dupe', 'empty'];
+const CARD: Step[] = ['open', 'drag', 'fetching', 'preview', 'failed'];
+const radiusOf = (s: Step) => (s === 'idle' || PILLS.includes(s) ? 28 : 24);
+// Which shape is on screen. Steps that share a key keep the same content
+// mounted (the card stays put while its inside changes).
+const shapeOf = (s: Step) => (CARD.includes(s) ? 'card' : s);
 
 function hostOf(url?: string | null) {
   try { return new URL(String(url)).hostname.replace(/^www\./, ''); } catch { return 'the page'; }
@@ -72,7 +81,18 @@ function Widget() {
     api.onWidgetBlur(() => { if (['open', 'move', 'empty', 'menu'].includes(stepRef.current)) { setMenu(false); resetRef.current(); } });
   }, []);
 
-  React.useLayoutEffect(() => { const [w, h] = SIZES[step]; api.sizeWidget(w, h); }, [step]);
+  // The window can't animate its size, so it grows to fit before the shape
+  // morphs bigger, and only shrinks once the shape has finished getting smaller.
+  const win = React.useRef<[number, number]>(SIZES.idle);
+  React.useLayoutEffect(() => {
+    const [w, h] = SIZES[step];
+    const [cw, ch] = win.current;
+    if (w > cw || h > ch) { win.current = [Math.max(w, cw), Math.max(h, ch)]; api.sizeWidget(...win.current); }
+  }, [step]);
+  const settle = () => {
+    const [w, h] = SIZES[stepRef.current];
+    if (w !== win.current[0] || h !== win.current[1]) { win.current = [w, h]; api.sizeWidget(w, h); }
+  };
   // Before anything is pasted the pill shows the last collection used.
   React.useEffect(() => {
     if ((step === 'open' || step === 'drag') && !pending) setColl(lib.lastCollection && !lib.widgetHidden.includes(lib.lastCollection) && lib.collections.includes(lib.lastCollection) ? lib.lastCollection : '');
@@ -93,8 +113,7 @@ function Widget() {
     window.clearTimeout(timer.current);
     discard(); setPending(null); setMenu(false); setNaming(false); setSourceLink(''); setLinkText(''); setClipEmpty(false);
     if (stepRef.current === 'idle') return;
-    setLeaving(true);
-    timer.current = window.setTimeout(() => { setLeaving(false); setStep('idle'); }, 150);
+    setLeaving(false); setStep('idle');
   };
 
   resetRef.current = reset;
@@ -241,6 +260,7 @@ function Widget() {
     else setStep('open');
   };
 
+  const view = ((): React.ReactNode => {
   // ---------- idle icon (click opens, drag moves) ----------
   if (step === 'idle') {
     return (
@@ -249,7 +269,7 @@ function Widget() {
         aria-label='Paste into Pandora'
         aria-busy={grabbing}
         title='Click to paste what you copied · drag to move · right-click for options'
-        className='pd-pop-in group flex size-14 items-center justify-center rounded-full border border-border bg-card outline-none transition-colors hover:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 active:scale-95'
+        className='group flex size-14 items-center justify-center rounded-full outline-none transition-transform duration-150 focus-visible:ring-3 focus-visible:ring-ring/30 active:scale-90'
         onPointerDown={(e) => { if (e.button !== 0) return; try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* synthetic events */ } drag.current = { x: e.screenX, y: e.screenY, moved: false }; api.moveStart(); }}
         onPointerMove={(e) => {
           const d = drag.current; if (!d) return;
@@ -274,13 +294,13 @@ function Widget() {
   }
 
   const pill = (tone: string, role: 'status' | 'alert', children: React.ReactNode) => (
-    <div role={role} className={`${leaving ? 'pd-shrink' : 'pd-grow-r'} flex h-14 items-center gap-2.5 rounded-full border bg-card pl-2 pr-2 text-card-foreground ${tone}`}>{children}</div>
+    <div role={role} data-tone={tone} className='flex h-14 w-[360px] items-center gap-2.5 pl-2 pr-2'>{children}</div>
   );
 
   if (step === 'menu') {
     const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
     return (
-      <div role='menu' aria-label='Pandora' className={`${leaving ? 'pd-shrink' : 'pd-grow'} flex h-[268px] flex-col rounded-3xl border border-border bg-popover/95 p-1.5 text-popover-foreground backdrop-blur-xl`}>
+      <div role='menu' aria-label='Pandora' className='flex h-[268px] w-[264px] flex-col p-1.5'>
         <div className='flex items-center gap-2.5 px-2.5 pb-2.5 pt-2'>
           <HeatLogo size={32} />
           <span className='flex min-w-0 flex-col'>
@@ -370,7 +390,7 @@ function Widget() {
   if (step === 'move' && saved) {
     const cur = saved.to === UNSORTED ? '' : saved.to;
     return (
-      <div role='listbox' aria-label='Move to collection' className={`${leaving ? 'pd-shrink' : 'pd-grow'} flex h-[300px] flex-col overflow-hidden rounded-3xl border border-border bg-popover text-popover-foreground`}>
+      <div role='listbox' aria-label='Move to collection' className='flex h-[300px] w-[360px] flex-col'>
         <div className='flex flex-none items-center gap-2.5 border-b border-border p-2 pl-3'>
           {thumb(saved.thumb, saved.kind, null)}
           <span className='min-w-0 flex-1 font-heading text-sm font-semibold'>Move to…</span>
@@ -386,7 +406,7 @@ function Widget() {
 
   if (step === 'savefail') {
     return (
-      <div role='alert' className={`${leaving ? 'pd-shrink' : 'pd-grow-r'} flex h-14 items-center gap-2.5 rounded-full border border-destructive/45 bg-card pl-2.5 pr-2 text-card-foreground`}>
+      <div role='alert' className='flex h-14 w-[360px] items-center gap-2.5 pl-2.5 pr-2'>
         <span className='flex size-9 flex-none items-center justify-center rounded-full bg-destructive text-base font-bold text-background'>!</span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>Couldn't save</span>
@@ -411,7 +431,7 @@ function Widget() {
   );
 
   return (
-    <div className={`${leaving ? 'pd-shrink' : 'pd-grow'} flex h-[326px] flex-col gap-2.5 rounded-3xl border border-border bg-card p-2.5 text-card-foreground`}>
+    <div className='flex h-[326px] w-[360px] flex-col gap-2.5 p-2.5'>
       <div
         className={`relative flex h-[200px] flex-none items-center justify-center overflow-hidden rounded-2xl ${step === 'preview' && !isShot ? 'bg-primary/15' : step === 'failed' ? 'bg-muted/60' : 'pd-dots bg-muted/60'}`}
         onDragOver={(e) => { e.preventDefault(); if (stepRef.current === 'open') setStep('drag'); }}
@@ -562,6 +582,30 @@ function Widget() {
         </Button>
       )}
     </div>
+  );
+  })();
+
+  const [w, h] = SIZES[step];
+  const tone = step === 'saved' ? 'ring-success/35' : step === 'savefail' ? 'ring-destructive/45'
+    : step === 'idle' ? 'ring-border hover:ring-ring' : 'ring-border';
+  const glass = step === 'menu' || step === 'move' ? 'bg-popover/95 text-popover-foreground backdrop-blur-xl' : 'bg-card text-card-foreground';
+  return (
+    <MotionConfig reducedMotion='user'>
+      <motion.div
+        initial={false}
+        animate={{ width: w, height: h, borderRadius: radiusOf(step) }}
+        transition={spring}
+        onAnimationComplete={settle}
+        className={`fixed bottom-0 right-0 overflow-hidden ring-1 ring-inset transition-[box-shadow,background-color] duration-300 ${tone} ${glass}`}
+      >
+        <AnimatePresence initial={false} mode='popLayout'>
+          <motion.div key={shapeOf(step)} variants={swap} initial='initial' animate='animate' exit='exit'
+            className='absolute bottom-0 right-0 origin-bottom-right'>
+            {view}
+          </motion.div>
+        </AnimatePresence>
+      </motion.div>
+    </MotionConfig>
   );
 }
 
