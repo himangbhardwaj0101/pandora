@@ -211,3 +211,21 @@ path.pd-draw { stroke-dasharray: 26; animation: pd-draw 420ms 120ms var(--pd-eas
 @keyframes pd-tick { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
 .pd-tick { display: inline-block; animation: pd-tick .28s cubic-bezier(.22,1,.36,1) backwards; }
 @media (prefers-reduced-motion: reduce) { .pd-card.pd-card-new, .pd-window-in, .pd-tick { animation: none; } }
+
+/* toast timer: the line under an Undo / View toast shrinks as time runs out */
+@keyframes pd-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.pd-timer { animation: pd-timer linear forwards; }
+@media (prefers-reduced-motion: reduce) { .pd-timer { animation: none; opacity: .5; } }
+
+/* dragging a card over a collection row: the row glows; on drop it bumps */
+.pd-row-lit { box-shadow: 0 0 0 4px color-mix(in oklab, var(--heat-2) 22%, transparent); }
+@keyframes pd-land { 0% { transform: scale(1); } 35% { transform: scale(1.06); background: color-mix(in oklab, var(--heat-2) 22%, transparent); } 100% { transform: scale(1); } }
+.pd-land { animation: pd-land .55s cubic-bezier(.22,1,.36,1); }
+@media (prefers-reduced-motion: reduce) { .pd-land { animation: none; } }
+
+/* collections page: hovering a collection fans its cover thumbnails out */
+.pd-fan > span { transition: transform .35s cubic-bezier(.22,1,.36,1); transform-origin: 50% 100%; }
+.group:hover .pd-fan > span, .group:focus-within .pd-fan > span {
+  transform: translateX(calc(var(--k) * 14px)) translateY(calc(var(--k) * -3px)) rotate(calc((var(--k) - 1) * 7deg)) scale(1.12);
+}
+@media (prefers-reduced-motion: reduce) { .pd-fan > span { transition: none; } }

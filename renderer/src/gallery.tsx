@@ -39,6 +39,8 @@ type Browse = 'all' | 'images' | 'links';
 type Sort = 'recent' | 'oldest' | 'az' | 'colour';
 type Filters = { browse: Browse; coll: string | null; bg: 'any' | 'light' | 'dark'; color: string | null; source: string | null };
 type Toast = { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number };
+type LiveToast = Toast & { id: number; ms: number };
+let toastSeq = 0;
 
 const NO_FILTERS: Filters = { browse: 'all', coll: null, bg: 'any', color: null, source: null };
 const SOURCES = ['Pinterest', 'Dribbble', 'Behance', 'X', 'Web', 'Screenshot'];
@@ -73,14 +75,17 @@ function Gallery() {
   const [fresh, setFresh] = React.useState<string[]>([]);
   const [dragId, setDragId] = React.useState<string | null>(null);
   const [dropTarget, setDropTarget] = React.useState<string | null>(null);
+  // a card dropped on a collection flies into the row, then the row bumps
+  const dragFrom = React.useRef<{ rect: DOMRect; src: string | null } | null>(null);
+  const [fly, setFly] = React.useState<{ key: number; from: DOMRect; to: DOMRect; src: string | null; name: string } | null>(null);
+  const [landed, setLanded] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState('');
-  const [toast, setToast] = React.useState<Toast | null>(null);
+  const [toasts, setToasts] = React.useState<LiveToast[]>([]);
   const [fileOver, setFileOver] = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchLeaving, setSearchLeaving] = React.useState(false);
   const [detailsLeaving, setDetailsLeaving] = React.useState(false);
-  const [toastLeaving, setToastLeaving] = React.useState(false);
-  const toastTimer = React.useRef<number | undefined>(undefined);
+  const toastTimers = React.useRef<Record<number, number>>({});
   const searchRef = React.useRef<HTMLButtonElement>(null);
   const deleteTimers = React.useRef<Record<string, number>>({});
 
@@ -90,16 +95,21 @@ function Gallery() {
     api.onFocusItem((id) => { setView('gallery'); setOpenId(id); });
   }, []);
 
-  const hideToast = () => {
-    window.clearTimeout(toastTimer.current);
-    setToastLeaving(true);
-    toastTimer.current = window.setTimeout(() => { hideToast(); setToastLeaving(false); }, 150);
+  // Toasts stack (newest at the bottom, at most three). Each one runs its
+  // own timer; ones with an action show it as a line that shrinks.
+  const dismiss = (id: number) => {
+    window.clearTimeout(toastTimers.current[id]); delete toastTimers.current[id];
+    setToasts((ts) => ts.filter((x) => x.id !== id));
   };
   const showToast = (t: Toast) => {
-    setToastLeaving(false);
-    setToast(t);
-    window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(hideToast, t.ms ?? 5000);
+    const id = ++toastSeq; const ms = t.ms ?? 5000;
+    const live: LiveToast = { ...t, id, ms, act: t.act && (() => { t.act!(); dismiss(id); }) };
+    setToasts((ts) => {
+      // the same message again replaces the old one instead of stacking
+      const keep = ts.filter((x) => !(x.kind === t.kind && x.text === t.text));
+      return [...keep, live].slice(-3);
+    });
+    toastTimers.current[id] = window.setTimeout(() => dismiss(id), ms);
   };
   // Overlays play their exit animation before they go away.
   const closeDetails = () => { setDetailsLeaving(true); window.setTimeout(() => { setOpenId(null); setDetailsLeaving(false); }, 150); };
@@ -131,7 +141,7 @@ function Gallery() {
     if (openId === it.id) setOpenId(null);
     deleteTimers.current[it.id] = window.setTimeout(() => { api.deleteItem(it.id); delete deleteTimers.current[it.id]; }, 5200);
     showToast({ kind: 'info', text: `Deleted “${it.title || 'Untitled'}”`, sub: 'Removed from your library and Documents\\Pandora', action: 'Undo',
-      act: () => { window.clearTimeout(deleteTimers.current[it.id]); delete deleteTimers.current[it.id]; setHidden((h) => h.filter((x) => x !== it.id)); hideToast(); } });
+      act: () => { window.clearTimeout(deleteTimers.current[it.id]); delete deleteTimers.current[it.id]; setHidden((h) => h.filter((x) => x !== it.id)); } });
   };
   // If the window closes, finish any deletes that were waiting for Undo.
   React.useEffect(() => {
@@ -144,7 +154,7 @@ function Gallery() {
     if (name === UNSORTED) { await api.updateItem(id, { collections: [] }); return; }
     await api.setInCollection(id, name, true);
     const it = lib.items.find((i) => i.id === id);
-    showToast({ kind: 'ok', text: `Added to ${name}`, sub: it?.title, action: 'Undo', act: () => { api.setInCollection(id, name, false); hideToast(); } });
+    showToast({ kind: 'ok', text: `Added to ${name}`, sub: it?.title, action: 'Undo', act: () => { api.setInCollection(id, name, false); } });
   };
 
   const intoColl = f.coll && f.coll !== UNSORTED ? f.coll : null;
@@ -154,9 +164,9 @@ function Gallery() {
     try {
       const { item, warning } = await api.quickSaveLink(text, intoColl);
       markFresh(item.id);
-      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, sub: warning || 'Colours are picked out automatically', action: 'View', act: () => { setOpenId(item.id); hideToast(); } });
+      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, sub: warning || 'Colours are picked out automatically', action: 'View', act: () => { setOpenId(item.id); } });
     } catch (e) {
-      showToast({ kind: 'bad', text: 'Couldn\'t save that link', sub: errText(e), action: 'Retry', act: () => { hideToast(); quickLink(text); } });
+      showToast({ kind: 'bad', text: 'Couldn\'t save that link', sub: errText(e), action: 'Retry', act: () => { quickLink(text); } });
     } finally { setSaving((n) => n - 1); }
   };
   const quickFile = async (file: File) => {
@@ -164,7 +174,7 @@ function Gallery() {
     try {
       const item = await api.quickSaveImage(new Uint8Array(await file.arrayBuffer()), fileExt(file.type), intoColl);
       markFresh(item.id);
-      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, action: 'View', act: () => { setOpenId(item.id); hideToast(); } });
+      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, action: 'View', act: () => { setOpenId(item.id); } });
     } catch (e) {
       showToast({ kind: 'bad', text: 'Couldn\'t save that image', sub: errText(e) });
     } finally { setSaving((n) => n - 1); }
@@ -252,13 +262,20 @@ function Gallery() {
                 onClick={() => { setF({ ...f, coll: f.coll === name ? null : name }); setView('gallery'); }}
                 onDragOver={(e) => { if (!dragId) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (dropTarget !== name) setDropTarget(name); }}
                 onDragLeave={() => { if (dropTarget === name) setDropTarget(null); }}
-                onDrop={(e) => { e.preventDefault(); e.stopPropagation(); const id = dragId; setDragId(null); setDropTarget(null); if (id) addToColl(id, name); }}
-                className={`flex h-8 items-center gap-2.5 rounded-xl px-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${tgt ? 'bg-primary/20 font-medium ring-2 ring-sidebar-primary' : on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}
+                onDrop={(e) => {
+                  e.preventDefault(); e.stopPropagation(); const id = dragId; setDragId(null); setDropTarget(null);
+                  if (!id) return;
+                  if (dragFrom.current && !matchMedia('(prefers-reduced-motion: reduce)').matches) setFly({ key: Date.now(), from: dragFrom.current.rect, to: e.currentTarget.getBoundingClientRect(), src: dragFrom.current.src, name });
+                  else { setLanded(name); window.setTimeout(() => setLanded(null), 600); }
+                  dragFrom.current = null;
+                  addToColl(id, name);
+                }}
+                className={`flex h-8 items-center gap-2.5 rounded-xl px-2 text-sm outline-none transition-[background-color,color,transform,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/30 ${landed === name ? 'pd-land' : ''} ${tgt ? 'pd-row-lit scale-[1.03] bg-primary/20 font-medium ring-2 ring-sidebar-primary' : on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}
               >
                 <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(name) }} />
                 <span className='min-w-0 flex-1 truncate text-left'>{name}</span>
-                {tgt ? <Badge>+ Add</Badge>
-                  : <span className='text-xs tabular-nums text-muted-foreground'>{all.filter((i) => memberOf(i, name)).length}</span>}
+                {tgt ? <Badge className='pd-pop-in'>+ Add</Badge>
+                  : <span key={all.filter((i) => memberOf(i, name)).length} className='pd-tick text-xs tabular-nums text-muted-foreground'>{all.filter((i) => memberOf(i, name)).length}</span>}
               </button>
             );
           })}
@@ -348,7 +365,7 @@ function Gallery() {
               <>
                 <div className='flex flex-wrap items-center gap-2'>
                   <span className='mr-1 text-sm text-muted-foreground'>
-                    <span className='font-semibold text-foreground'>{visible.length}</span> {chips.length ? `of ${all.length} saves match` : visible.length === 1 ? 'save' : 'saves'}
+                    <span key={visible.length} className='pd-tick inline-block font-semibold tabular-nums text-foreground'>{visible.length}</span> {chips.length ? `of ${all.length} saves match` : visible.length === 1 ? 'save' : 'saves'}
                   </span>
                   {chips.map((c) => (
                     <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.label}`} className='pd-pop-in rounded-full'>
@@ -410,7 +427,7 @@ function Gallery() {
                     onOpen={() => setOpenId(it.id)}
                     onCopy={async () => { const r = await api.copyItem(it.id); showToast({ kind: 'ok', text: r === 'image' ? 'Image copied' : r === 'link' ? 'Link copied' : 'Nothing to copy', sub: r === 'image' ? 'Paste it into Figma, Slack or anywhere' : undefined, ms: 2600 }); }}
                     onToggleColl={(name, on) => { api.setInCollection(it.id, name, on); }}
-                    onDragStart={(e) => { e.dataTransfer.setData('text/plain', it.title); e.dataTransfer.effectAllowed = 'copy'; setDragId(it.id); }}
+                    onDragStart={(e) => { e.dataTransfer.setData('text/plain', it.title); e.dataTransfer.effectAllowed = 'copy'; dragFrom.current = { rect: e.currentTarget.getBoundingClientRect(), src: thumbSrc(it) }; setDragId(it.id); }}
                     onDragEnd={() => { setDragId(null); setDropTarget(null); }} />
                 )}
               />
@@ -469,7 +486,21 @@ function Gallery() {
         </div>
       )}
 
-      {toast && <ToastView key={`${toast.kind}:${toast.text}`} t={toast} leaving={toastLeaving} onClose={hideToast} />}
+      {fly && (
+        <motion.div key={fly.key} aria-hidden className='pointer-events-none fixed z-[90] overflow-hidden bg-card shadow-xl ring-1 ring-foreground/10'
+          initial={{ left: fly.from.left, top: fly.from.top, width: fly.from.width, height: fly.from.height, borderRadius: 16, opacity: 1 }}
+          animate={{ left: fly.to.left + 8, top: fly.to.top + 8, width: 16, height: 16, borderRadius: 6, opacity: 0.4 }}
+          transition={{ duration: 0.45, ease: [0.5, 0, 0.2, 1] }}
+          onAnimationComplete={() => { const n = fly.name; setFly(null); setLanded(n); window.setTimeout(() => setLanded(null), 600); }}>
+          {fly.src ? <img src={fly.src} alt='' className='size-full object-cover' /> : <span className='block size-full bg-primary/20' />}
+        </motion.div>
+      )}
+
+      <ol aria-label='Notifications' className='pointer-events-none fixed bottom-7 left-1/2 z-[80] m-0 flex w-max max-w-[calc(100%-48px)] -translate-x-1/2 list-none flex-col items-center gap-2 p-0'>
+        <AnimatePresence initial={false}>
+          {toasts.map((t, k) => <ToastView key={t.id} t={t} depth={toasts.length - 1 - k} onClose={() => dismiss(t.id)} />)}
+        </AnimatePresence>
+      </ol>
     </div>
   );
 }
@@ -771,7 +802,16 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                 <section className='pt-1.5'>
                   {head(hits.length ? `${hits.length} ${hits.length === 1 ? 'save' : 'saves'}` : 'No saves match', hits.length > 6 ? <Button variant='link' size='xs' className='text-highlight' onClick={go}>Show all in gallery</Button> : undefined)}
                   {hits.length === 0 ? (
-                    <p className='m-0 py-6 text-center text-sm text-muted-foreground'>Nothing with “{q.trim()}” in its title, text, collections, site or comments.</p>
+                    <div className='pd-rise flex flex-col items-center gap-3 py-10 text-center'>
+                      <span className='flex size-12 items-center justify-center rounded-full bg-muted'><SearchIcon className='size-5 text-muted-foreground' /></span>
+                      <div className='font-heading text-base font-semibold'>Nothing for “{q.trim()}” yet</div>
+                      <p className='m-0 max-w-[380px] text-sm leading-5 text-muted-foreground'>Pandora looked in titles, the text inside your screenshots, collections, sites and comments.{type !== 'all' ? ' You are only searching ' + (type === 'images' ? 'screenshots' : 'links') + '.' : ''}</p>
+                      <div className='flex flex-wrap justify-center gap-2'>
+                        {type !== 'all' && <Button variant='secondary' className={chip} onClick={() => setType('all')}>Search everything</Button>}
+                        {q.trim().includes(' ') && <Button variant='secondary' className={chip} onClick={() => setQ(q.trim().split(/\s+/)[0])}>Try “{q.trim().split(/\s+/)[0]}”</Button>}
+                        <Button variant='ghost' className={chip} onClick={() => setQ('')}>Clear search</Button>
+                      </div>
+                    </div>
                   ) : (
                     <div className='grid grid-cols-3 gap-3'>
                       {hits.slice(0, 12).map((i) => {
@@ -794,7 +834,8 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                 {rows.length === 0 && <p className='m-0 px-3 py-6 text-sm text-muted-foreground'>Nothing here yet.</p>}
                 {rows.map((r, k) => (
                   <button key={r.label} type='button' onClick={r.pick} onMouseEnter={() => setHover(k)} onFocus={() => setHover(k)}
-                    className={`flex h-10 flex-none items-center gap-3 rounded-xl px-3 text-left text-sm outline-none ${hover === k ? 'bg-muted' : ''}`}>
+                    className='relative flex h-10 flex-none items-center gap-3 rounded-xl px-3 text-left text-sm outline-none'>
+                    {hover === k && <motion.span layoutId='pd-search-row' transition={spring} aria-hidden className='absolute inset-0 -z-10 rounded-xl bg-muted' />}
                     {r.hex && <span className='size-4 flex-none rounded-full ring-1 ring-foreground/15' style={{ background: r.hex }} />}
                     <span className='min-w-0 flex-1 truncate'>{r.label}</span>
                     <span className='flex-none text-sm tabular-nums text-muted-foreground'>{r.count}</span>
@@ -879,24 +920,33 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
           </div>
         )}
       </motion.div>
-      {!query && sec !== 'all' && cur && curPics.length > 0 && (
-        <div aria-hidden className='pd-fade-in pointer-events-none absolute left-[calc(100%+8px)] flex w-[300px] flex-col gap-3 rounded-3xl bg-popover p-3 shadow-xl ring-1 ring-foreground/10' style={{ top: 118 + (recent.length ? 56 : 0) + hover * 42 }}>
-          <div className='grid grid-cols-2 gap-2.5'>
+      {/* The preview card glides alongside the hovered row and cross-fades its pictures. */}
+      <AnimatePresence>
+      {!query && sec !== 'all' && cur && curPics.length > 0 && !leaving && (
+        <motion.div key={sec} aria-hidden className='pointer-events-none absolute left-[calc(100%+8px)] flex w-[300px] flex-col gap-3 rounded-3xl bg-popover p-3 shadow-xl ring-1 ring-foreground/10'
+          initial={{ opacity: 0, x: -8, top: 118 + (recent.length ? 56 : 0) + hover * 42 }}
+          animate={{ opacity: 1, x: 0, top: 118 + (recent.length ? 56 : 0) + hover * 42, transition: soft }}
+          exit={{ opacity: 0, x: -6, transition: quick }}>
+          <div key={cur.label} className='pd-section-in grid grid-cols-2 gap-2.5'>
             {curPics.map((i) => <span key={i.id} className='block h-28 overflow-hidden rounded-2xl bg-muted'><Thumb it={i} /></span>)}
           </div>
-          <p className='m-0 px-0.5 text-sm leading-5 text-muted-foreground'>{cur.desc}</p>
-        </div>
+          <p key={cur.desc} className='pd-section-in m-0 px-0.5 text-sm leading-5 text-muted-foreground'>{cur.desc}</p>
+        </motion.div>
       )}
+      </AnimatePresence>
       </div>
     </div>
   );
 }
 
-function ToastView({ t, leaving, onClose }: { t: Toast; leaving: boolean; onClose: () => void }) {
+function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose: () => void }) {
+  // Older toasts sit above the newest, a touch smaller and dimmer.
   return (
-    <motion.div role='status' layout style={{ x: '-50%' }}
-      initial={{ opacity: 0, y: 24, scale: 0.94 }} animate={leaving ? { opacity: 0, y: 12, scale: 0.97, transition: quick } : { opacity: 1, y: 0, scale: 1, transition: spring }}
-      className={`fixed bottom-7 left-1/2 z-[80] flex max-w-[calc(100%-48px)] items-center gap-3 rounded-full bg-popover py-2 pl-3 pr-2 text-popover-foreground shadow-lg ring-1 ${t.kind === 'bad' ? 'ring-destructive/45' : 'ring-foreground/10'}`}>
+    <motion.li role='status' layout='position'
+      initial={{ opacity: 0, y: 24, scale: 0.94 }} animate={{ opacity: 1 - depth * 0.18, y: 0, scale: 1 - depth * 0.04, transition: spring }}
+      exit={{ opacity: 0, scale: 0.9, filter: 'blur(4px)', transition: quick }}
+      className={`pointer-events-auto relative flex max-w-full items-center gap-3 overflow-hidden rounded-full bg-popover py-2 pl-3 pr-2 text-popover-foreground shadow-lg ring-1 ${t.kind === 'bad' ? 'ring-destructive/45' : 'ring-foreground/10'}`}>
+      {t.action && <span aria-hidden className='pd-timer absolute inset-x-6 bottom-0 h-0.5 origin-left rounded-full bg-[linear-gradient(90deg,var(--heat-1),var(--heat-2))]' style={{ animationDuration: `${t.ms}ms` }} />}
       <span className={`flex size-7 flex-none items-center justify-center rounded-full ${t.kind === 'bad' ? 'bg-destructive/15' : t.kind === 'info' ? 'bg-muted' : 'pd-heat'}`}>
         {t.kind === 'ok' ? <HeatTick size={14} on /> : t.kind === 'bad' ? <HeatCross size={14} /> : <DeleteIcon className='size-3.5' />}
       </span>
@@ -906,7 +956,7 @@ function ToastView({ t, leaving, onClose }: { t: Toast; leaving: boolean; onClos
       </span>
       {t.action && <Button className='rounded-full' onClick={t.act}>{t.action}</Button>}
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' onClick={onClose} aria-label='Dismiss'><CloseIcon /></Button>
-    </motion.div>
+    </motion.li>
   );
 }
 
@@ -997,7 +1047,7 @@ function FiltersPanel({ group, setGroup, f, setF, lib, all, matches, summary, on
       <div className='flex items-center gap-2 border-t border-border py-3 pl-5 pr-3'>
         <span className='flex-1 text-sm text-muted-foreground'>{summary}</span>
         <Button variant='ghost' size='lg' className='rounded-full' onClick={onClear}>Clear all</Button>
-        <Button size='lg' className='rounded-full' onClick={onDone}>Show {all.filter((i) => matches(i)).length} saves</Button>
+        <Button size='lg' className='rounded-full' onClick={onDone}>Show <span key={all.filter((i) => matches(i)).length} className='pd-tick inline-block tabular-nums'>{all.filter((i) => matches(i)).length}</span> saves</Button>
       </div>
     </motion.section>
   );
@@ -1348,16 +1398,19 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
       </div>
 
       <div className='mt-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-5 gap-y-8'>
+        <AnimatePresence mode='popLayout' initial={false}>
         {shown.map((c) => {
           const n = countOf(c); const virtual = c === UNSORTED; const widget = !virtual && !lib.widgetHidden.includes(c);
           const covers = all.filter((i) => memberOf(i, c) && i.image).slice(0, 4);
           return (
-            <div key={c} className='group relative flex min-w-0 flex-col gap-3 pd-rise' style={{ animationDelay: `${Math.min(shown.indexOf(c), 12) * 30}ms` }}>
+            <motion.div key={c} layout transition={spring}
+              initial={{ opacity: 0, scale: 0.92, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.88, filter: 'blur(6px)', transition: { duration: 0.22 } }}
+              className='group relative flex min-w-0 flex-col gap-3 pd-rise' style={{ animationDelay: `${Math.min(shown.indexOf(c), 12) * 30}ms` }}>
               <button type='button' onClick={() => onOpen(c)} aria-label={`Open ${c}`} className='relative h-[240px] overflow-hidden rounded-3xl bg-card ring-1 ring-foreground/10 outline-none transition-transform duration-300 [transition-timing-function:var(--pd-ease)] hover:-translate-y-1 focus-visible:ring-3 focus-visible:ring-ring/60'>
                 <span aria-hidden className='absolute inset-0' style={{ background: collArt(c) }} />
                 {covers.length > 0 && (
-                  <span aria-hidden className='absolute bottom-3 left-3 flex'>
-                    {covers.map((v, k) => <span key={v.id} className='-ml-2 size-11 overflow-hidden rounded-xl ring-2 ring-card first:ml-0' style={{ zIndex: 4 - k }}><Thumb it={v} /></span>)}
+                  <span aria-hidden className='pd-fan absolute bottom-3 left-3 flex'>
+                    {covers.map((v, k) => <span key={v.id} className='-ml-2 size-11 overflow-hidden rounded-xl ring-2 ring-card first:ml-0' style={{ zIndex: 4 - k, '--k': k } as React.CSSProperties}><Thumb it={v} /></span>)}
                   </span>
                 )}
                 {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/80 backdrop-blur-sm'><span className='text-highlight'><Mark size={10} /></span>In widget</Badge>}
@@ -1381,9 +1434,10 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
                   </DropdownMenu>
                 )}
               </div>
-            </div>
+            </motion.div>
           );
         })}
+        </AnimatePresence>
       </div>
       {shown.length === 0 && <div className='py-16 text-center text-sm text-muted-foreground'>No collections match “{q}”.</div>}
 
