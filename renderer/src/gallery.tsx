@@ -950,7 +950,6 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
             <span className='font-heading text-base font-semibold tracking-tight'>{sourceOf(it) === 'Web' ? it.site : sourceOf(it)}</span>
             <span className='flex-1' />
             {it.image && <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label='Copy image' title='Copy image' onClick={copyImage}><CopyIcon /></Button>}
-            {link && <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label='Open source' title='Open source' onClick={() => api.openExternal(link)}><ExternalIcon /></Button>}
             <Button variant='ghost' size='icon-lg' className='rounded-full text-destructive hover:bg-destructive/15 hover:text-destructive' aria-label='Delete save' title='Delete save' onClick={onDelete}><DeleteIcon /></Button>
             <Separator orientation='vertical' className='mx-1 h-5' />
             <Button variant='secondary' size='icon-lg' className='rounded-full' onClick={onClose} aria-label='Close'><CloseIcon /></Button>
@@ -968,7 +967,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
             </div>
             <div className='flex items-center gap-2'>
               {it.image && <Button size='lg' className='h-10 rounded-full px-4' onClick={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200 }); }}>Download<DownloadIcon data-icon='inline-end' /></Button>}
-              <Button variant='secondary' size='lg' className='h-10 rounded-full px-4' disabled={!link} onClick={copyLink} title={link ? 'Copy the source link' : 'Add where it is from to copy a link'}>Copy link<LinkIcon data-icon='inline-end' /></Button>
+              <Button variant='secondary' size='lg' className='h-10 rounded-full px-4' disabled={!link} onClick={() => link && api.openExternal(link)} title={link || 'Add where it is from to open it in the browser'}>Open in browser<ExternalIcon data-icon='inline-end' /></Button>
             </div>
             <div className='flex min-w-0 flex-1 flex-col items-end gap-0.5 text-sm'>
               <span className='text-muted-foreground'>{it.width ? `${it.width} × ${it.height}` : ''}</span>
