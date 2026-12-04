@@ -18,7 +18,7 @@ import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
 import { HeatTick, HeatCross } from './HeatIcons';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { spring, swap, inner } from './motion';
+import { spring, soft, quick, swap, inner } from './motion';
 import './styles.css';
 
 // idle: just the icon · open: waiting for a paste · drag: image held over it
@@ -63,6 +63,8 @@ function Widget() {
   const [saveError, setSaveError] = React.useState('');
   const [leaving, setLeaving] = React.useState(false);
   const [grabbing, setGrabbing] = React.useState(false); // star is reading the clipboard
+  const [hot, setHot] = React.useState(false); // something is being dragged over the star
+  const [bar, setBar] = React.useState({ ms: 0, at: 0 }); // the saved pill's countdown line
   const [clipEmpty, setClipEmpty] = React.useState(false); // clicked with nothing to paste
   const [onTop, setOnTop] = React.useState(true);
   const [shortcut, setShortcut] = React.useState('Ctrl Shift P');
@@ -110,6 +112,12 @@ function Widget() {
 
   const discard = () => { if (pendingRef.current) api.discard(pendingRef.current.token); };
   // Shrink back into the star before the window gets small again.
+  // The saved pill shows a line running out, then shrinks back into the star.
+  const armSaved = (ms: number) => {
+    window.clearTimeout(timer.current);
+    setBar({ ms, at: Date.now() });
+    timer.current = window.setTimeout(() => { if (stepRef.current === 'saved') reset(); }, ms);
+  };
   const reset = () => {
     window.clearTimeout(timer.current);
     discard(); setPending(null); setMenu(false); setNaming(false); setSourceLink(''); setLinkText(''); setClipEmpty(false);
@@ -157,9 +165,7 @@ function Widget() {
         id: item.id, to: to || UNSORTED, thumb: p.preview, kind: p.kind,
         note: p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || hostOf(p.url)) : 'Link only · no picture found',
       });
-      setStep('saved');
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => { if (stepRef.current === 'saved') reset(); }, 3200);
+      setStep('saved'); armSaved(3200);
     } catch (e) { setSaveError(errText(e)); setStep('savefail'); }
   };
   const pasteFromStar = async () => {
@@ -185,9 +191,7 @@ function Widget() {
     if (!saved) return;
     try { await api.updateItem(saved.id, { collections: c ? [c] : [] }); setSaved({ ...saved, to: c || UNSORTED }); }
     catch (e) { setSaveError(errText(e)); }
-    setStep('saved');
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => { if (stepRef.current === 'saved') reset(); }, 2200);
+    setStep('saved'); armSaved(2200);
   };
 
   const fromClipboard = async () => {
@@ -211,9 +215,7 @@ function Widget() {
       if (p.kind === 'image' && sourceLink.trim()) await api.updateItem(item.id, { url: sourceLink.trim() });
       setPending(null); setSourceLink('');
       setSaved({ id: item.id, to: coll || UNSORTED, thumb: p.preview, kind: p.kind, note: p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || hostOf(p.url)) : 'Link only · no picture found' });
-      setStep('saved');
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => { if (stepRef.current === 'saved') reset(); }, 2200);
+      setStep('saved'); armSaved(2200);
     } catch (e) {
       setSaveError(errText(e)); setStep('savefail');
     }
@@ -265,12 +267,15 @@ function Widget() {
   // ---------- idle icon (click opens, drag moves) ----------
   if (step === 'idle') {
     return (
-      <button
+      <motion.button
         type='button'
         aria-label='Paste into Pandora'
+        whileTap={{ scale: 0.86 }}
+        animate={{ scale: hot ? 1.14 : 1 }}
+        transition={spring}
         aria-busy={grabbing}
         title='Click to paste what you copied · drag to move · right-click for options'
-        className='group flex size-14 items-center justify-center rounded-full outline-none transition-transform duration-150 focus-visible:ring-3 focus-visible:ring-ring/30 active:scale-90'
+        className={`group relative flex size-14 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/30 ${hot ? 'pd-heat-field' : ''}`}
         onPointerDown={(e) => { if (e.button !== 0) return; try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* synthetic events */ } drag.current = { x: e.screenX, y: e.screenY, moved: false }; api.moveStart(); }}
         onPointerMove={(e) => {
           const d = drag.current; if (!d) return;
@@ -282,20 +287,25 @@ function Widget() {
           const d = drag.current; drag.current = null;
           if (d?.moved) api.moveEnd(); else pasteFromStar();
         }}
-        onDragEnter={(e) => { e.preventDefault(); setStep('drag'); }}
+        onDragEnter={(e) => {
+          // swell and glow first, then open the card to drop into
+          e.preventDefault(); if (hot) return; setHot(true);
+          window.setTimeout(() => { setHot(false); if (stepRef.current === 'idle') setStep('drag'); }, 260);
+        }}
+        onDragOver={(e) => e.preventDefault()}
         onContextMenu={(e) => { e.preventDefault(); drag.current = null; setStep('menu'); }}
       >
         {grabbing ? (
           <span className='pd-heat-spinner flex size-10 items-center justify-center rounded-full'><HeatLogo size={34} /></span>
         ) : (
-          <span className='flex transition-transform duration-300 [transition-timing-function:var(--pd-spring)] group-hover:scale-110'><HeatLogo size={40} /></span>
+          <span className='flex transition-[transform,filter] duration-300 [transition-timing-function:var(--pd-spring)] group-hover:scale-110 group-hover:brightness-125'><HeatLogo size={40} /></span>
         )}
-      </button>
+      </motion.button>
     );
   }
 
   const pill = (tone: string, role: 'status' | 'alert', children: React.ReactNode) => (
-    <div role={role} data-tone={tone} className='flex h-14 w-[360px] items-center gap-2.5 pl-2 pr-2'>{children}</div>
+    <div role={role} data-tone={tone} className='relative flex h-14 w-[360px] items-center gap-2.5 pl-2 pr-2'>{children}</div>
   );
 
   if (step === 'menu') {
@@ -362,7 +372,9 @@ function Widget() {
   if (step === 'dupe' && pending?.duplicate) {
     const d = pending.duplicate;
     return pill('border-border', 'status', <>
+      <motion.span className='flex' animate={{ x: [0, -5, 5, -3, 2, 0], rotate: [0, -4, 4, -2, 1, 0] }} transition={{ duration: 0.5, delay: 0.35 }}>
       {thumb(pending.preview, pending.kind, <span className='pd-badge absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card'><CopyIcon className='size-2.5' /></span>)}
+      </motion.span>
       <span className='flex min-w-0 flex-1 flex-col'>
         <span className='text-sm font-semibold'>Already saved</span>
         <span className='truncate text-xs text-muted-foreground'>{shortDate(d.createdAt)}{d.collections.length ? ` · ${d.collections[0]}` : ''}</span>
@@ -385,6 +397,10 @@ function Widget() {
       </span>
       <Button variant='ghost' size='lg' className='rounded-full' onClick={() => { window.clearTimeout(timer.current); setStep('move'); }}>Change</Button>
       <Button variant='secondary' size='icon-lg' className='rounded-full' aria-label='View in Pandora' onClick={() => { api.openGallery(saved.id); reset(); }}><ArrowUpRightIcon /></Button>
+      {bar.ms > 0 && (
+        <motion.span key={bar.at} aria-hidden className='pd-heat absolute bottom-0 left-7 right-7 h-0.5 origin-left rounded-full'
+          initial={{ scaleX: 1, opacity: 0.9 }} animate={{ scaleX: 0, opacity: 0.5 }} transition={{ duration: bar.ms / 1000, ease: 'linear' }} />
+      )}
     </>);
   }
 
@@ -518,8 +534,11 @@ function Widget() {
         </motion.div>
         </AnimatePresence>
 
+        <AnimatePresence>
         {menu && (
-          <div role='listbox' aria-label='Save to collection' className='pd-pop-in absolute inset-0 z-[3] flex flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10'>
+          <motion.div key='picker' role='listbox' aria-label='Save to collection' style={{ transformOrigin: '30% 100%' }}
+            initial={{ opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1, transition: soft }} exit={{ opacity: 0, y: 20, scale: 0.98, transition: quick }}
+            className='absolute inset-0 z-[3] flex flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10'>
             <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1'>
               {suggestion && (
                 <>
@@ -549,8 +568,9 @@ function Widget() {
                 </Button>
               )}
             </div>
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </div>
 
       <div className='flex flex-none gap-2'>
