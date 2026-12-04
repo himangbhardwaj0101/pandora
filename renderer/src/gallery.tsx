@@ -14,6 +14,7 @@ import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
 import { HeatTick, HeatCross } from './HeatIcons';
 import { SourceMark } from './SourceMark';
+import { ChromaticButton } from './components/chromatic-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -926,7 +927,12 @@ function FirstRun() {
           </li>
         ))}
       </ol>
-      <Button size='lg' className='h-11 rounded-full px-5' onClick={() => api.showWidget()}><Mark size={14} />Show the widget</Button>
+      <ChromaticButton onClick={() => api.showWidget()} title='Shows the widget in the corner of your screen'
+        color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
+        intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
+        entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
+        Get started
+      </ChromaticButton>
       <p className='m-0 text-sm text-muted-foreground'>Everything is stored as plain files in <span className='text-foreground'>Documents\Pandora</span>, so it's easy to back up.</p>
     </section>
   );
