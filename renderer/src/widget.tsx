@@ -111,7 +111,7 @@ function Widget() {
   React.useLayoutEffect(() => {
     const [w, h] = SIZES[step];
     const [cw, ch] = win.current;
-    if (w > cw || h > ch) { win.current = [Math.max(w, cw), Math.max(h, ch)]; api.sizeWidget(...win.current); }
+    if (w > cw || h > ch) { win.current = [Math.max(w, cw), Math.max(h, ch)]; api.growWidget(...win.current); }
   }, [step]);
   const settle = () => {
     const [w, h] = SIZES[stepRef.current];
@@ -691,7 +691,8 @@ function Widget() {
   const [w, h] = SIZES[step];
   const tone = step === 'saved' ? 'ring-transparent pd-heat-ring' : step === 'savefail' ? 'ring-destructive/45'
     : step === 'idle' ? 'ring-border hover:ring-ring' : 'ring-border';
-  const glass = step === 'menu' || step === 'move' ? 'bg-popover/95 text-popover-foreground backdrop-blur-xl' : 'bg-card text-card-foreground';
+  // Solid: a transparent window has nothing behind it to blur, so a see-through menu just shows the taskbar.
+  const glass = step === 'menu' || step === 'move' ? 'bg-popover text-popover-foreground' : 'bg-card text-card-foreground';
   return (
     <MotionConfig reducedMotion='user'>
       <motion.div

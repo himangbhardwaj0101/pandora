@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('pandora', {
   hideWidget: () => ipcRenderer.send('widget:hide'),
   showWidget: () => ipcRenderer.send('widget:show'),
   sizeWidget: (w, h) => ipcRenderer.send('widget:size', w, h),
+  // Growing waits for the window, so a bigger shape never draws into a window that is still small.
+  growWidget: (w, h) => ipcRenderer.sendSync('widget:grow', w, h),
   moveStart: () => ipcRenderer.send('widget:moveStart'),
   moveBy: (dx, dy) => ipcRenderer.send('widget:moveBy', dx, dy),
   moveEnd: () => ipcRenderer.send('widget:moveEnd'),

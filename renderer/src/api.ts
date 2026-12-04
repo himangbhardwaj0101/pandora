@@ -43,6 +43,7 @@ type Api = {
   hideWidget(): void;
   showWidget(): void;
   sizeWidget(w: number, h: number): void;
+  growWidget(w: number, h: number): boolean;
   moveStart(): void;
   moveBy(dx: number, dy: number): void;
   moveEnd(): void;

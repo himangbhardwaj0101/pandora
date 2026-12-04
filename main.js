@@ -377,6 +377,7 @@ function registerIpc() {
   ipcMain.on('widget:hide', () => { widget && widget.hide(); refreshTray(); });
   ipcMain.on('app:quit', () => { app.isQuitting = true; app.quit(); });
   ipcMain.on('widget:size', (_e, w, h) => sizeWidget(Number(w) || 56, Number(h) || 56));
+  ipcMain.on('widget:grow', (e, w, h) => { sizeWidget(Number(w) || 56, Number(h) || 56); e.returnValue = true; });
   ipcMain.on('widget:show', () => showWidget(true));
   ipcMain.on('widget:menu', () => {
     if (!widget || widget.isDestroyed()) return;
