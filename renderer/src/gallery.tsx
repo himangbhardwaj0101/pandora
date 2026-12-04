@@ -1143,7 +1143,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                 <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Saved on</span><span className='text-sm font-medium'>{shortDate(it.createdAt)}</span></div>
                 <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Background</span><span className='text-sm font-medium'>{it.tone ? (it.tone === 'dark' ? 'Dark' : 'Light') : '—'}</span></div>
               </div>
-              <div className='flex items-center gap-2 text-sm'><span className='flex-1 text-xs text-muted-foreground'>Shape</span><span className='font-medium'>{shape}</span></div>
+              <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Shape</span><span className='text-sm font-medium'>{shape}</span></div>
               <div className='flex flex-col gap-2'>
                 <span className='text-xs text-muted-foreground'>Collections</span>
                 <div className='flex flex-wrap gap-1.5'>
