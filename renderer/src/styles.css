@@ -229,3 +229,12 @@ path.pd-draw { stroke-dasharray: 26; animation: pd-draw 420ms 120ms var(--pd-eas
   transform: translateX(calc(var(--k) * 14px)) translateY(calc(var(--k) * -3px)) rotate(calc((var(--k) - 1) * 7deg)) scale(1.12);
 }
 @media (prefers-reduced-motion: reduce) { .pd-fan > span { transition: none; } }
+
+/* drop overlay: wrong file type gives a small shake; several images fan in */
+@keyframes pd-shake { 0%,100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+.pd-shake { animation: pd-shake .42s ease-out; }
+@keyframes pd-stack-in { from { opacity: 0; transform: translateY(6px) rotate(calc((var(--k) - 1.5) * 10deg)); } to { opacity: 1; transform: rotate(calc((var(--k) - 1.5) * 6deg)); } }
+.pd-stack > span { animation: pd-stack-in .4s cubic-bezier(.22,1,.36,1) both; animation-delay: calc(var(--k) * 50ms); transform: rotate(calc((var(--k) - 1.5) * 6deg)); }
+@keyframes pd-pulse { 50% { opacity: .55; } }
+.pd-pulse { animation: pd-pulse 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pd-shake, .pd-stack > span, .pd-pulse { animation: none; } }

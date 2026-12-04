@@ -15,6 +15,8 @@ import { HeatLogo } from './HeatLogo';
 import { HeatTick, HeatCross } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { ChromaticButton } from './components/chromatic-button';
+import { SettingsDialog, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, UploadCard, FolderAsk, type Upload } from './screens';
+import { SettingsIcon, ZipIcon, FolderOpenIcon2 } from './icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -79,9 +81,23 @@ function Gallery() {
   const dragFrom = React.useRef<{ rect: DOMRect; src: string | null } | null>(null);
   const [fly, setFly] = React.useState<{ key: number; from: DOMRect; to: DOMRect; src: string | null; name: string } | null>(null);
   const [landed, setLanded] = React.useState<string | null>(null);
+  // several selected (Ctrl / Shift click), right-click menu, and the screens around the grid
+  const [selected, setSelected] = React.useState<string[]>([]);
+  const selAnchor = React.useRef<string | null>(null);
+  const [ctx, setCtx] = React.useState<{ id: string; x: number; y: number } | null>(null);
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [keysOpen, setKeysOpen] = React.useState(false);
+  const [tourStep, setTourStep] = React.useState<number | null>(null);
+  const [update, setUpdate] = React.useState<{ version: string } | null>(null);
+  const [offline, setOffline] = React.useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
+  const [missing, setMissing] = React.useState<string | null>(null);
+  const [widgetKey, setWidgetKey] = React.useState('Ctrl+Shift+P');
+  const [upload, setUpload] = React.useState<Upload | null>(null);
+  const cancelUpload = React.useRef(false);
+  const [folderAsk, setFolderAsk] = React.useState<{ name: string; files: File[]; into: string | null } | null>(null);
   const [draft, setDraft] = React.useState('');
   const [toasts, setToasts] = React.useState<LiveToast[]>([]);
-  const [fileOver, setFileOver] = React.useState(false);
+  const [fileOver, setFileOver] = React.useState<null | { images: number; others: number; folder: boolean }>(null);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchLeaving, setSearchLeaving] = React.useState(false);
   const [detailsLeaving, setDetailsLeaving] = React.useState(false);
@@ -93,7 +109,21 @@ function Gallery() {
     api.onLibrary(setLib);
     api.getLibrary().then((l) => { setLib(l); setLoaded(true); });
     api.onFocusItem((id) => { setView('gallery'); setOpenId(id); });
+    api.getSettings?.().then((st) => { setMissing(st.libraryMissing); setWidgetKey(st.shortcut); }).catch(() => {});
+    api.onUpdate?.((info) => setUpdate(info));
+    const on = () => setOffline(false), off = () => setOffline(true);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, []);
+  // The tour runs once, right after the very first save lands.
+  const hadItems = React.useRef<boolean | null>(null);
+  React.useEffect(() => {
+    if (!loaded) return;
+    const has = lib.items.length > 0;
+    if (hadItems.current === false && has) { let done = true; try { done = localStorage.getItem('pd-tour') === 'done'; } catch { /* ignore */ } if (!done) window.setTimeout(() => setTourStep(0), 900); }
+    hadItems.current = has;
+  }, [loaded, lib.items.length]);
+  const endTour = () => { setTourStep(null); try { localStorage.setItem('pd-tour', 'done'); } catch { /* ignore */ } };
 
   // Toasts stack (newest at the bottom, at most three). Each one runs its
   // own timer; ones with an action show it as a line that shrinks.
@@ -143,9 +173,27 @@ function Gallery() {
     showToast({ kind: 'info', text: `Deleted “${it.title || 'Untitled'}”`, sub: 'Removed from your library and Documents\\Pandora', action: 'Undo',
       act: () => { window.clearTimeout(deleteTimers.current[it.id]); delete deleteTimers.current[it.id]; setHidden((h) => h.filter((x) => x !== it.id)); } });
   };
+  const deleteMany = (ids: string[]) => {
+    if (ids.length === 1) { const it = all.find((i) => i.id === ids[0]); if (it) deleteItem(it); setSelected([]); return; }
+    setHidden((h) => [...h, ...ids]); setSelected([]);
+    const key = ids.join(',');
+    deleteTimers.current[key] = window.setTimeout(() => { ids.forEach((id) => api.deleteItem(id)); delete deleteTimers.current[key]; }, 5200);
+    showToast({ kind: 'info', text: `Deleted ${ids.length} saves`, sub: 'Removed from your library and Documents\\Pandora', action: 'Undo',
+      act: () => { window.clearTimeout(deleteTimers.current[key]); delete deleteTimers.current[key]; setHidden((h) => h.filter((x) => !ids.includes(x))); } });
+  };
+  const toggleSel = (id: string, range: boolean) => {
+    if (range && selAnchor.current) {
+      const a = visible.findIndex((i) => i.id === selAnchor.current), b = visible.findIndex((i) => i.id === id);
+      if (a >= 0 && b >= 0) { const span = visible.slice(Math.min(a, b), Math.max(a, b) + 1).map((i) => i.id); setSelected((sel) => [...new Set([...sel, ...span])]); return; }
+    }
+    selAnchor.current = id;
+    setSelected((sel) => (sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]));
+  };
+  const copyOne = async (id: string) => { const r = await api.copyItem(id); showToast({ kind: 'ok', text: r === 'image' ? 'Image copied' : r === 'link' ? 'Link copied' : 'Nothing to copy', sub: r === 'image' ? 'Paste it into Figma, Slack or anywhere' : undefined, ms: 2600 }); };
+
   // If the window closes, finish any deletes that were waiting for Undo.
   React.useEffect(() => {
-    const flush = () => Object.keys(deleteTimers.current).forEach((id) => api.deleteItem(id));
+    const flush = () => Object.keys(deleteTimers.current).forEach((key) => key.split(',').forEach((id) => api.deleteItem(id)));
     window.addEventListener('beforeunload', flush);
     return () => window.removeEventListener('beforeunload', flush);
   }, []);
@@ -169,10 +217,16 @@ function Gallery() {
       showToast({ kind: 'bad', text: 'Couldn\'t save that link', sub: errText(e), action: 'Retry', act: () => { quickLink(text); } });
     } finally { setSaving((n) => n - 1); }
   };
-  const quickFile = async (file: File) => {
+  const quickLinkInto = async (text: string, coll: string) => {
+    setSaving((n) => n + 1);
+    try { const { item, warning } = await api.quickSaveLink(text, coll); markFresh(item.id); showToast({ kind: 'ok', text: `Saved to ${coll}`, sub: warning || undefined, action: 'View', act: () => setOpenId(item.id) }); }
+    catch (e) { showToast({ kind: 'bad', text: "Couldn't save that link", sub: errText(e) }); }
+    finally { setSaving((n) => n - 1); }
+  };
+  const quickFile = async (file: File, target: string | null = intoColl) => {
     setSaving((n) => n + 1);
     try {
-      const item = await api.quickSaveImage(new Uint8Array(await file.arrayBuffer()), fileExt(file.type), intoColl);
+      const item = await api.quickSaveImage(new Uint8Array(await file.arrayBuffer()), fileExt(file.type), target);
       markFresh(item.id);
       showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, action: 'View', act: () => { setOpenId(item.id); } });
     } catch (e) {
@@ -184,8 +238,14 @@ function Gallery() {
   React.useEffect(() => {
     const typing = () => { const el = document.activeElement as HTMLElement | null; return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'); };
     const onKey = (e: KeyboardEvent) => {
+      const busy = openId || searchOpen || settingsOpen || keysOpen || tourStep !== null || !!folderAsk;
       if (e.key === '/' && !typing() && !openId) { e.preventDefault(); setView('gallery'); setSearchOpen(true); return; }
-      if (e.key === 'Escape') { if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); }
+      if (e.key === '?' && !typing() && !busy) { e.preventDefault(); setKeysOpen(true); return; }
+      if (e.key === ',' && e.ctrlKey) { e.preventDefault(); setSettingsOpen(true); return; }
+      if (busy || typing()) return;
+      if ((e.key === 'a' || e.key === 'A') && e.ctrlKey && view === 'gallery' && visible.length) { e.preventDefault(); setSelected(visible.map((i) => i.id)); return; }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selected.length) { e.preventDefault(); deleteMany(selected); return; }
+      if (e.key === 'Escape') { if (ctx) setCtx(null); else if (selected.length) setSelected([]); else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); }
     };
     const onPaste = (e: ClipboardEvent) => {
       if (typing() || openId || searchOpen) return;
@@ -199,13 +259,85 @@ function Gallery() {
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('paste', onPaste); };
   });
 
+  // ---------- dropping files from the computer or a browser tab ----------
+  const MAX = 25 * 1024 * 1024;
+  const isImg = (f: File) => f.type.startsWith('image/');
+  // Saves a batch one by one: progress card with Cancel, duplicates skipped,
+  // non-images listed, cards dropping in as each one lands.
+  const saveFiles = async (files: File[], into: string | null, skippedOther: string[] = []) => {
+    const imgs = files.filter(isImg);
+    const others = [...skippedOther, ...files.filter((f) => !isImg(f)).map((f) => f.name)];
+    if (!imgs.length) { showToast({ kind: 'bad', text: 'Pandora saves images only', sub: others.length ? `Skipped ${others.slice(0, 3).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}` : undefined }); return; }
+    const target = into === UNSORTED ? null : into ?? intoColl;
+    if (imgs.length === 1 && !others.length) {
+      const bytes = new Uint8Array(await imgs[0].arrayBuffer());
+      const dup = await api.findDuplicateImage(bytes);
+      if (dup) { showToast({ kind: 'info', text: 'Already in your box', sub: `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${dup.collections[0]}` : ''}`, action: 'View', act: () => setOpenId(dup.id) }); return; }
+      return quickFile(imgs[0], target);
+    }
+    cancelUpload.current = false;
+    let saved = 0, dupes = 0, failed = 0, last: string | null = null;
+    for (let k = 0; k < imgs.length; k++) {
+      if (cancelUpload.current) break;
+      const f = imgs[k];
+      setUpload({ done: k, total: imgs.length, current: f.name, big: f.size > MAX, size: f.size });
+      try {
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        if (await api.findDuplicateImage(bytes)) { dupes++; continue; }
+        setSaving((n) => n + 1);
+        try { const item = await api.quickSaveImage(bytes, fileExt(f.type), target); markFresh(item.id); last = item.id; saved++; }
+        finally { setSaving((n) => n - 1); }
+      } catch { failed++; }
+    }
+    setUpload(null);
+    const parts = [dupes && `${dupes} already saved, skipped`, failed && `${failed} couldn't be read`, others.length && `skipped ${others.length} other ${others.length === 1 ? 'file' : 'files'}`].filter(Boolean);
+    const stopped = cancelUpload.current ? ' (stopped)' : '';
+    if (saved) showToast({ kind: 'ok', text: `Saved ${saved} to ${target || UNSORTED}${stopped}`, sub: parts.join(' · ') || undefined, action: last ? 'View' : undefined, act: last ? () => { const id = last!; setOpenId(id); } : undefined, ms: 6000 });
+    else showToast({ kind: dupes ? 'info' : 'bad', text: dupes ? `All ${dupes} were already saved` : `Nothing was saved${stopped}`, sub: parts.join(' · ') || undefined });
+  };
+  // A dropped folder: read the images inside (and in its sub-folders), then ask first.
+  const readFolder = (dir: FileSystemDirectoryEntry) => new Promise<File[]>((resolve) => {
+    const out: File[] = []; let pending = 0;
+    const walk = (d: FileSystemDirectoryEntry) => {
+      pending++;
+      const reader = d.createReader();
+      const next = () => reader.readEntries(async (ents) => {
+        if (!ents.length) { if (--pending === 0) resolve(out); return; }
+        for (const en of ents) {
+          if (en.isDirectory) walk(en as FileSystemDirectoryEntry);
+          else await new Promise<void>((r) => (en as FileSystemFileEntry).file((f) => { if (isImg(f)) out.push(f); r(); }, () => r()));
+        }
+        next();
+      }, () => { if (--pending === 0) resolve(out); });
+      next();
+    };
+    walk(dir);
+  });
+  const takeDrop = async (dt: DataTransfer, into: string | null) => {
+    const entries = [...dt.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean) as FileSystemEntry[];
+    const folder = entries.find((en) => en.isDirectory) as FileSystemDirectoryEntry | undefined;
+    if (folder) {
+      const files = await readFolder(folder);
+      if (!files.length) { showToast({ kind: 'bad', text: `No images in “${folder.name}”`, sub: 'Pandora saves images only' }); return; }
+      setFolderAsk({ name: folder.name, files, into }); return;
+    }
+    const files = [...dt.files];
+    if (files.length) { saveFiles(files, into); return; }
+    // dragged from a browser: prefer the picture itself over the page link
+    const html = dt.getData('text/html');
+    const img = /<img[^>]+src=["'](https?:[^"']+)["']/i.exec(html)?.[1];
+    const url = img || dt.getData('text/uri-list').split('\n').find((l) => l && !l.startsWith('#'))?.trim();
+    if (url) { if (into && into !== UNSORTED) quickLinkInto(url, into); else quickLink(url); }
+  };
   const onWindowDrop = (e: React.DragEvent) => {
-    setFileOver(false);
+    setFileOver(null);
     if (dragId) return;
-    const file = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/'));
-    if (file) { e.preventDefault(); quickFile(file); return; }
-    const url = e.dataTransfer.getData('text/uri-list');
-    if (url) { e.preventDefault(); quickLink(url.split('\n')[0].trim()); }
+    e.preventDefault();
+    takeDrop(e.dataTransfer, null);
+  };
+  const peekDrag = (dt: DataTransfer) => {
+    const items = [...dt.items].filter((i) => i.kind === 'file');
+    return { images: items.filter((i) => i.type.startsWith('image/')).length, others: items.filter((i) => i.type && !i.type.startsWith('image/')).length, folder: items.some((i) => !i.type) };
   };
 
   // ---------- derived ----------
@@ -231,15 +363,20 @@ function Gallery() {
   return (
     <div
       className='pd-window-in relative flex min-h-screen flex-wrap bg-background text-foreground'
-      onDragOver={(e) => { if (!dragId && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setFileOver(true); } }}
-      onDragLeave={(e) => { if (e.currentTarget === e.target) setFileOver(false); }}
+      onDragOver={(e) => {
+        if (dragId) return;
+        const types = [...e.dataTransfer.types];
+        if (types.includes('Files') || types.includes('text/uri-list')) { e.preventDefault(); if (!fileOver) setFileOver(peekDrag(e.dataTransfer)); }
+      }}
+      onDragLeave={(e) => { if (!e.relatedTarget || !(e.currentTarget as Node).contains(e.relatedTarget as Node)) setFileOver(null); }}
       onDrop={onWindowDrop}
     >
       {/* ---------------- sidebar ---------------- */}
       <nav aria-label='Library' className='pd-thin sticky top-0 flex h-screen w-[240px] max-w-full flex-none flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar px-3 pb-4 pt-5 text-sidebar-foreground'>
-        <div className='flex items-center gap-2.5 px-2'>
+        <div className='flex items-center gap-2.5 pl-2'>
           <HeatLogo size={28} />
-          <span className='font-heading text-base font-semibold tracking-tight'>Pandora</span>
+          <span className='flex-1 font-heading text-base font-semibold tracking-tight'>Pandora</span>
+          <Button variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground' aria-label='Settings' title='Settings (Ctrl ,)' onClick={() => setSettingsOpen(true)}><SettingsIcon /></Button>
         </div>
 
         <Section id='browse' title='Browse' collapsed={collapsed} setCollapsed={setCollapsed}>
@@ -254,17 +391,18 @@ function Gallery() {
           extra={<Button variant='ghost' size='icon-xs' aria-label='New collection' title='New collection' className='mr-1 text-muted-foreground' onClick={() => { setView('collections'); window.dispatchEvent(new Event('pd:new-collection')); }}><AddIcon /></Button>}>
           <SideRow on={view === 'collections'} label='All collections' count={lib.collections.length} icon={<GridIcon className='size-4 text-muted-foreground' />} onClick={() => { setView('collections'); setF({ ...f, coll: null }); }} />
           {collRows.map((name) => {
-            const tgt = !!dragId && dropTarget === name;
+            const tgt = dropTarget === name;
             const on = view === 'gallery' && f.coll === name;
             return (
               <button
                 key={name} type='button' title={name}
                 onClick={() => { setF({ ...f, coll: f.coll === name ? null : name }); setView('gallery'); }}
-                onDragOver={(e) => { if (!dragId) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (dropTarget !== name) setDropTarget(name); }}
+                onDragOver={(e) => { if (!dragId && !e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('text/uri-list')) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; if (dropTarget !== name) setDropTarget(name); }}
                 onDragLeave={() => { if (dropTarget === name) setDropTarget(null); }}
                 onDrop={(e) => {
-                  e.preventDefault(); e.stopPropagation(); const id = dragId; setDragId(null); setDropTarget(null);
-                  if (!id) return;
+                  e.preventDefault(); e.stopPropagation(); const id = dragId; setDragId(null); setDropTarget(null); setFileOver(null);
+                  // files from the computer go straight into this collection
+                  if (!id) { setLanded(name); window.setTimeout(() => setLanded(null), 600); takeDrop(e.dataTransfer, name); return; }
                   if (dragFrom.current && !matchMedia('(prefers-reduced-motion: reduce)').matches) setFly({ key: Date.now(), from: dragFrom.current.rect, to: e.currentTarget.getBoundingClientRect(), src: dragFrom.current.src, name });
                   else { setLanded(name); window.setTimeout(() => setLanded(null), 600); }
                   dragFrom.current = null;
@@ -333,16 +471,22 @@ function Gallery() {
           <Button size='lg' disabled={!draft.trim()} onClick={() => { quickLink(draft.trim()); setDraft(''); }}>Save link</Button>
         </section>
 
-        <div className='flex flex-col gap-2 px-2 text-xs text-muted-foreground'>
+        <div data-tour='widget' className='flex flex-col gap-2 px-2 text-xs text-muted-foreground'>
           <div>{all.length} saves</div>
           <div className='flex flex-wrap items-center gap-1.5'><Kbd>/</Kbd> search <Kbd className='ml-1.5'>Ctrl V</Kbd> save</div>
-          <div className='flex items-center gap-1.5'><Kbd>Ctrl Shift P</Kbd> widget</div>
+          <div className='flex items-center gap-1.5'><Kbd>{widgetKey.replace(/\+/g, ' ')}</Kbd> widget <Kbd className='ml-1.5'>?</Kbd> keys</div>
         </div>
       </nav>
 
       {/* ---------------- main ---------------- */}
       <main className='flex min-w-0 flex-[999_1_640px] flex-col gap-4 px-6 pb-10 pt-5'>
-        {view === 'collections' ? (
+        <AnimatePresence initial={false}>
+          {update && <UpdateBanner key='update' version={update.version} onRestart={() => api.restartToUpdate()} onLater={() => setUpdate(null)} />}
+          {offline && <OfflineBanner key='offline' onClose={() => setOffline(false)} />}
+        </AnimatePresence>
+        {missing ? (
+          <LibraryMissing path={missing} onResolved={() => { setMissing(null); api.getLibrary().then(setLib); }} />
+        ) : view === 'collections' ? (
           <CollectionsView lib={lib} all={all} onOpen={(name) => { setF({ ...NO_FILTERS, coll: name }); setView('gallery'); }} showToast={showToast} />
         ) : (
           <>
@@ -424,8 +568,10 @@ function Gallery() {
                 render={(it, k) => (
                   <Card key={it.id} it={it} index={k} fresh={fresh.includes(it.id)} dragging={dragId === it.id}
                     collections={lib.collections}
-                    onOpen={() => setOpenId(it.id)}
-                    onCopy={async () => { const r = await api.copyItem(it.id); showToast({ kind: 'ok', text: r === 'image' ? 'Image copied' : r === 'link' ? 'Link copied' : 'Nothing to copy', sub: r === 'image' ? 'Paste it into Figma, Slack or anywhere' : undefined, ms: 2600 }); }}
+                    selected={selected.includes(it.id)} selecting={selected.length > 0}
+                    onOpen={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || selected.length) toggleSel(it.id, e.shiftKey); else setOpenId(it.id); }}
+                    onMenu={(e) => { e.preventDefault(); setCtx({ id: it.id, x: e.clientX, y: e.clientY }); }}
+                    onCopy={() => copyOne(it.id)}
                     onToggleColl={(name, on) => { api.setInCollection(it.id, name, on); }}
                     onDragStart={(e) => { e.dataTransfer.setData('text/plain', it.title); e.dataTransfer.effectAllowed = 'copy'; dragFrom.current = { rect: e.currentTarget.getBoundingClientRect(), src: thumbSrc(it) }; setDragId(it.id); }}
                     onDragEnd={() => { setDragId(null); setDropTarget(null); }} />
@@ -480,11 +626,49 @@ function Gallery() {
         />
       )}
 
-      {fileOver && (
-        <div className='pd-fade-in pd-heat-field pointer-events-none fixed inset-3 z-[70] flex items-center justify-center rounded-3xl border-2 border-dashed border-[color:var(--heat-2)] bg-background/40'>
-          <div className='flex items-center gap-3 rounded-full bg-popover px-5 py-3 font-heading text-base font-semibold shadow-lg ring-1 ring-foreground/10'><span className='pd-heat flex size-8 items-center justify-center rounded-full'><UploadIcon className='size-4' /></span>Drop it in the box{intoColl ? ` into ${intoColl}` : ''}</div>
-        </div>
-      )}
+      {fileOver && !dropTarget && (() => {
+        const wrong = !fileOver.folder && fileOver.images === 0 && fileOver.others > 0;
+        const label = wrong ? 'Pandora saves images only'
+          : fileOver.folder ? 'Drop the folder to save its images'
+          : fileOver.images > 1 ? `Drop ${fileOver.images} images${fileOver.others ? ` · ${fileOver.others} other ${fileOver.others === 1 ? 'file' : 'files'} skipped` : ''}`
+          : 'Drop it in the box';
+        return (
+          <div className={`pd-fade-in pointer-events-none fixed inset-3 z-[70] flex items-center justify-center rounded-3xl border-2 border-dashed ${wrong ? 'border-destructive/60 bg-destructive/5' : 'pd-heat-field border-[color:var(--heat-2)] bg-background/40'}`}>
+            <div className={`flex items-center gap-3 rounded-full bg-popover px-5 py-3 font-heading text-base font-semibold shadow-lg ring-1 ${wrong ? 'pd-shake ring-destructive/45' : 'ring-foreground/10'}`}>
+              <span className={`flex size-8 items-center justify-center rounded-full ${wrong ? 'bg-destructive/15' : 'pd-heat'}`}>{wrong ? <HeatCross size={16} /> : <UploadIcon className='size-4' />}</span>
+              {label}{!wrong && intoColl ? ` into ${intoColl}` : ''}
+              {fileOver.images > 1 && !wrong && <span className='pd-stack ml-1 flex' aria-hidden>{Array.from({ length: Math.min(fileOver.images, 4) }).map((_, k) => <span key={k} className='-ml-3 size-7 rounded-lg bg-muted ring-2 ring-popover first:ml-0' style={{ '--k': k } as React.CSSProperties} />)}</span>}
+            </div>
+            {!wrong && <span className='absolute bottom-6 text-sm text-muted-foreground'>Drop onto a collection in the sidebar to save straight into it</span>}
+          </div>
+        );
+      })()}
+
+      <AnimatePresence>
+        {ctx && (() => { const it = all.find((i) => i.id === ctx.id); return it ? (
+          <CardMenu key={ctx.id + ctx.x} it={it} x={ctx.x} y={ctx.y} collections={lib.collections} onClose={() => setCtx(null)}
+            onOpen={() => setOpenId(it.id)} onCopy={() => copyOne(it.id)} onToggleColl={(n, on) => api.setInCollection(it.id, n, on)}
+            onDownload={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200 }); }}
+            onSelect={() => toggleSel(it.id, false)} onDelete={() => deleteItem(it)} />
+        ) : null; })()}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {selected.length > 0 && !openItem && (
+          <SelectionBar key='sel' count={selected.length} total={visible.length} collections={lib.collections}
+            onAll={() => setSelected(visible.map((i) => i.id))} onClear={() => setSelected([])}
+            onMove={async (c) => { for (const id of selected) { if (c === UNSORTED) await api.updateItem(id, { collections: [] }); else await api.setInCollection(id, c, true); } showToast({ kind: 'ok', text: `Added ${selected.length} to ${c}`, ms: 3000 }); setSelected([]); }}
+            onDownload={async () => { const n = await api.downloadItems(selected); if (n) showToast({ kind: 'ok', text: `Downloaded ${n} ${n === 1 ? 'image' : 'images'}`, ms: 3000 }); }}
+            onDelete={() => deleteMany(selected)} />
+        )}
+        {upload && <UploadCard key='upload' u={upload} onCancel={() => { cancelUpload.current = true; }} />}
+      </AnimatePresence>
+
+      {folderAsk && <FolderAsk name={folderAsk.name} count={folderAsk.files.length} into={folderAsk.into && folderAsk.into !== UNSORTED ? folderAsk.into : intoColl}
+        onNo={() => setFolderAsk(null)} onYes={() => { const a = folderAsk; setFolderAsk(null); saveFiles(a.files, a.into); }} />}
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} showToast={showToast} onShortcuts={() => setKeysOpen(true)} onTour={() => { setView('gallery'); setTourStep(0); }} />
+      <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} widgetKey={widgetKey} />
+      {tourStep !== null && !missing && <Tour step={tourStep} onStep={setTourStep} onDone={endTour} />}
 
       {fly && (
         <motion.div key={fly.key} aria-hidden className='pointer-events-none fixed z-[90] overflow-hidden bg-card shadow-xl ring-1 ring-foreground/10'
@@ -557,9 +741,9 @@ function Thumb({ it, className = '', full = false }: { it: Item; className?: str
 // where it came from bottom-left, download bottom-right.
 const genericTitle = (t?: string | null) => !t || /^(screenshot|image|untitled|pasted)\b/i.test(t.trim());
 
-function Card({ it, index, fresh, dragging, collections, onOpen, onCopy, onToggleColl, onDragStart, onDragEnd }: {
-  it: Item; index: number; fresh: boolean; dragging: boolean; collections: string[];
-  onOpen: () => void; onCopy: () => void; onToggleColl: (name: string, on: boolean) => void;
+function Card({ it, index, fresh, dragging, collections, selected = false, selecting = false, onOpen, onMenu, onCopy, onToggleColl, onDragStart, onDragEnd }: {
+  it: Item; index: number; fresh: boolean; dragging: boolean; collections: string[]; selected?: boolean; selecting?: boolean;
+  onOpen: (e: React.MouseEvent) => void; onMenu?: (e: React.MouseEvent) => void; onCopy: () => void; onToggleColl: (name: string, on: boolean) => void;
   onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
 }) {
   const ratio = it.width && it.height ? `${it.width} / ${it.height}` : '4 / 3';
@@ -567,15 +751,24 @@ function Card({ it, index, fresh, dragging, collections, onOpen, onCopy, onToggl
   const link = it.url || null;
   const host = (() => { try { return link ? new URL(link).hostname.replace(/^www\./, '') : it.site || ''; } catch { return it.site || ''; } })();
   const named = !genericTitle(it.title);
-  const show = menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
+  const show = selecting ? 'opacity-0 invisible' : menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
   const chip = 'h-9 rounded-full border-0 bg-background/80 px-3 text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
   return (
-    <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} style={{ '--d': `${Math.min(index, 14) * 28}ms`, aspectRatio: ratio, maxHeight: 420 } as React.CSSProperties}
-      className={`pd-card pd-card-img ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card ring-1 ${fresh ? 'ring-0 pd-heat-ring' : 'ring-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
-      <button type='button' onClick={onOpen} aria-label={`Open ${it.title || 'save'}`} title={named ? it.title : undefined}
-        className='absolute inset-0 block size-full cursor-zoom-in outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/60'>
-        <motion.div layoutId={`img-${it.id}`} transition={spring} className='size-full overflow-hidden'><Thumb it={it} /></motion.div>
+    <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu} aria-selected={selecting ? selected : undefined}
+      style={{ '--d': `${Math.min(index, 14) * 28}ms`, aspectRatio: ratio, maxHeight: 420 } as React.CSSProperties}
+      className={`pd-card pd-card-img ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card ring-1 transition-[box-shadow] ${selected ? 'ring-0 pd-heat-ring' : fresh ? 'ring-0 pd-heat-ring' : 'ring-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
+      <button type='button' onClick={onOpen} aria-label={selecting ? `${selected ? 'Unselect' : 'Select'} ${it.title || 'save'}` : `Open ${it.title || 'save'}`} title={named ? it.title : undefined}
+        className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/60 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
+        <motion.div layoutId={`img-${it.id}`} transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className='size-full overflow-hidden'><Thumb it={it} /></motion.div>
       </button>
+      <AnimatePresence>
+        {selecting && (
+          <motion.span key='sel' aria-hidden initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1, transition: spring }} exit={{ opacity: 0, scale: 0.6, transition: quick }}
+            className={`pointer-events-none absolute left-2.5 top-2.5 flex size-6 items-center justify-center rounded-full ring-2 ${selected ? 'pd-heat ring-transparent' : 'bg-background/70 ring-foreground/40 backdrop-blur-sm'}`}>
+            {selected && <HeatTick size={14} on />}
+          </motion.span>
+        )}
+      </AnimatePresence>
       <AnimatePresence>
       {it.text === null && (
         <motion.span key='analysing' exit={{ opacity: 0, y: 6, filter: 'blur(4px)', transition: { duration: 0.3 } }} className='contents'>
@@ -1374,6 +1567,12 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
   };
 
 
+  const exportAs = async (c: string, as: 'folder' | 'zip') => {
+    try {
+      const r = await api.exportCollection(c, as);
+      if (r.count) showToast({ kind: 'ok', text: `Exported ${r.count} ${r.count === 1 ? 'image' : 'images'} from ${c}`, sub: as === 'zip' ? 'As one .zip file' : 'As a folder of images', action: 'Show', act: () => r.path && api.revealPath(r.path), ms: 6000 });
+    } catch (e) { showToast({ kind: 'bad', text: `Couldn't export ${c}`, sub: errText(e) }); }
+  };
   const confirmInfo = confirm ? (() => {
     const n = countOf(confirm); const widget = !lib.widgetHidden.includes(confirm);
     const only = all.filter((i) => i.collections.length === 1 && i.collections[0] === confirm).length;
@@ -1429,6 +1628,8 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
                     <DropdownMenuContent align='end' className='w-56'>
                       <DropdownMenuItem onClick={() => { setModal({ mode: 'edit', from: c }); setName(c); setInWidget(widget); setErr(''); }}><EditIcon />Edit collection</DropdownMenuItem>
                       <DropdownMenuItem onClick={() => api.setCollectionInWidget(c, !widget)}><Mark size={16} />{widget ? 'Remove from widget' : 'Show in widget'}</DropdownMenuItem>
+                      <DropdownMenuItem disabled={n === 0} onClick={() => exportAs(c, 'folder')}><FolderOpenIcon2 />Export as folder…</DropdownMenuItem>
+                      <DropdownMenuItem disabled={n === 0} onClick={() => exportAs(c, 'zip')}><ZipIcon />Export as .zip…</DropdownMenuItem>
                       <DropdownMenuItem variant='destructive' onClick={() => setConfirm(c)}><DeleteIcon />Delete collection…</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>

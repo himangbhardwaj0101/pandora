@@ -239,5 +239,20 @@ function mockFetch(routes) {
     assert.ok(r.warning && !r.image);
   });
 
+  await t('export zip: valid archive with names and contents intact', () => {
+    const { writeZip, crc32 } = require('../lib/zip');
+    const os = require('os'); const fsx = require('fs'); const p = require('path');
+    const file = p.join(os.tmpdir(), `pd-test-${Date.now()}.zip`);
+    const a = Buffer.from('first image bytes'), b = Buffer.alloc(5000, 7);
+    writeZip(file, [{ name: 'Pricing table.png', data: a }, { name: 'Ünïcode (2).jpg', data: b }]);
+    const z = fsx.readFileSync(file); fsx.unlinkSync(file);
+    assert.strictEqual(z.readUInt32LE(0), 0x04034b50);
+    const end = z.length - 22; assert.strictEqual(z.readUInt32LE(end), 0x06054b50);
+    assert.strictEqual(z.readUInt16LE(end + 10), 2);
+    assert.strictEqual(z.readUInt32LE(14), crc32(a));
+    assert.ok(z.includes(Buffer.from('Ünïcode (2).jpg', 'utf8')));
+    assert.strictEqual(crc32(Buffer.from('123456789')), 0xCBF43926);
+  });
+
   console.log(`\n${pass} passed${process.exitCode ? ', some failed' : ''}`);
 })();
