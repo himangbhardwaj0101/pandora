@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { api, collArt, errText, fileExt, shortDate, UNSORTED, type Library, type Pending } from './api';
 import { Mark } from './Mark';
+import { HeatLogo } from './HeatLogo';
 import './styles.css';
 
 // idle: just the icon · open: waiting for a paste · drag: image held over it
@@ -27,7 +28,7 @@ type Step = 'idle' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'save
 
 const SIZES: Record<Step, [number, number]> = {
   idle: [56, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [360, 56], savefail: [360, 56],
-  quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300], menu: [248, 212],
+  quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300], menu: [264, 268],
 };
 
 function hostOf(url?: string | null) {
@@ -263,9 +264,11 @@ function Widget() {
         onDragEnter={(e) => { e.preventDefault(); setStep('drag'); }}
         onContextMenu={(e) => { e.preventDefault(); drag.current = null; setStep('menu'); }}
       >
-        <span className={`flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-300 [transition-timing-function:var(--pd-spring)] ${grabbing ? 'pd-ring scale-90' : 'group-hover:rotate-45 group-hover:scale-105'}`}>
-          {grabbing ? <Spinner className='size-[18px]' /> : <Mark size={18} />}
-        </span>
+        {grabbing ? (
+          <span className='pd-ring flex size-10 scale-90 items-center justify-center rounded-full bg-primary text-primary-foreground'><Spinner className='size-[18px]' /></span>
+        ) : (
+          <span className='transition-transform duration-300 [transition-timing-function:var(--pd-spring)] group-hover:scale-110'><HeatLogo size={40} /></span>
+        )}
       </button>
     );
   }
@@ -277,7 +280,15 @@ function Widget() {
   if (step === 'menu') {
     const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
     return (
-      <div role='menu' aria-label='Pandora' className={`${leaving ? 'pd-shrink' : 'pd-grow'} flex h-[212px] flex-col rounded-3xl border border-border bg-popover/95 p-1.5 text-popover-foreground backdrop-blur-xl`}>
+      <div role='menu' aria-label='Pandora' className={`${leaving ? 'pd-shrink' : 'pd-grow'} flex h-[268px] flex-col rounded-3xl border border-border bg-popover/95 p-1.5 text-popover-foreground backdrop-blur-xl`}>
+        <div className='flex items-center gap-2.5 px-2.5 pb-2.5 pt-2'>
+          <HeatLogo size={32} />
+          <span className='flex min-w-0 flex-col'>
+            <span className='font-heading text-sm font-semibold'>Pandora</span>
+            <span className='truncate text-xs text-muted-foreground'>{lib.items.length} saves · Documents\Pandora</span>
+          </span>
+        </div>
+        <Separator className='mb-1' />
         <button type='button' role='menuitem' autoFocus className={item} onClick={() => setStep('open')}>
           <PaletteIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open popover</span><Kbd>{shortcut}</Kbd>
         </button>

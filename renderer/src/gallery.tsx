@@ -11,6 +11,8 @@ import {
   type Item, type Library,
 } from './api';
 import { Mark } from './Mark';
+import { HeatLogo } from './HeatLogo';
+import { SourceMark } from './SourceMark';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -221,7 +223,7 @@ function Gallery() {
       {/* ---------------- sidebar ---------------- */}
       <nav aria-label='Library' className='pd-thin sticky top-0 flex h-screen w-[240px] max-w-full flex-none flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar px-3 pb-4 pt-5 text-sidebar-foreground'>
         <div className='flex items-center gap-2.5 px-2'>
-          <span className='flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground'><Mark size={16} /></span>
+          <HeatLogo size={28} />
           <span className='font-heading text-base font-semibold tracking-tight'>Pandora</span>
         </div>
 
@@ -290,7 +292,7 @@ function Gallery() {
           {SOURCES.map((s) => {
             const n = count((i) => sourceOf(i) === s, 'source');
             if (!n && f.source !== s) return null;
-            return <SideRow key={s} on={f.source === s} label={s} count={n} onClick={() => { setF({ ...f, source: f.source === s ? null : s }); setView('gallery'); }} />;
+            return <SideRow key={s} on={f.source === s} label={s} count={n} icon={<SourceMark source={s} size={18} />} onClick={() => { setF({ ...f, source: f.source === s ? null : s }); setView('gallery'); }} />;
           })}
         </Section>
 
@@ -769,7 +771,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                   <section className='flex gap-2.5 pt-1.5'>
                     {sources.map(({ s }) => (
                       <button key={s} type='button' onClick={() => onFilter({ source: s })} className='flex flex-col items-center gap-1.5 rounded-xl text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
-                        <span className='flex size-16 items-center justify-center rounded-2xl font-heading text-2xl font-bold text-white ring-1 ring-foreground/10' style={{ background: SOURCE_META[s][1] }}>{SOURCE_META[s][0]}</span>{s}
+                        <SourceMark source={s} size={64} className='rounded-2xl!' />{s}
                       </button>
                     ))}
                   </section>
@@ -874,7 +876,7 @@ function FirstRun() {
   return (
     <section aria-label='Get started' className='pd-rise flex flex-col items-center gap-7 px-6 pb-10 pt-[72px] text-center'>
       <div className='flex flex-col items-center gap-3'>
-        <span aria-hidden className='flex size-16 items-center justify-center rounded-3xl bg-primary text-primary-foreground'><Mark size={30} /></span>
+        <HeatLogo size={72} />
         <h2 className='m-0 mt-2 text-3xl font-semibold tracking-tight'>Your inspiration bank is empty</h2>
         <p className='m-0 max-w-[460px] text-[15px] leading-[22px] text-muted-foreground'>Save the first thing that catches your eye. It lands here, with its colours picked out, ready to search.</p>
       </div>
@@ -916,10 +918,10 @@ function FiltersPanel({ group, setGroup, f, setF, lib, all, matches, summary, on
           <div className='text-xs font-medium text-muted-foreground'>{{ source: 'Where you saved it from', coll: 'Collection', color: 'Dominant colour', bg: 'Theme of the image' }[group]}</div>
           <div className='flex flex-wrap gap-2'>
             {group === 'source' && SOURCES.map((s) => {
-              const on = f.source === s; const [mark, bg] = SOURCE_META[s];
+              const on = f.source === s;
               return (
                 <button key={s} type='button' aria-pressed={on} onClick={() => setF({ ...f, source: on ? null : s })} className='flex w-[76px] flex-col items-center gap-1.5 rounded-xl text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
-                  <span className={`flex size-14 items-center justify-center rounded-2xl font-heading text-xl font-bold ${on ? 'ring-2 ring-foreground ring-offset-2 ring-offset-card' : 'ring-1 ring-foreground/10'}`} style={{ background: bg }}>{mark}</span>
+                  <SourceMark source={s} size={56} className={`rounded-2xl! ${on ? 'ring-2! ring-foreground! ring-offset-2 ring-offset-card' : ''}`} />
                   <span>{s}</span><span className='-mt-1 text-xs text-muted-foreground'>{all.filter((i) => matches(i, 'source') && sourceOf(i) === s).length}</span>
                 </button>
               );
@@ -1008,7 +1010,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
         {/* viewer */}
         <div role='dialog' aria-modal='true' aria-label={it.title || 'Save'} className='relative flex min-w-0 max-w-[900px] flex-1 flex-col rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10'>
           <div className='flex items-center gap-1.5 pl-4 pr-3 pt-3'>
-            <span aria-hidden className='mr-1 flex size-8 items-center justify-center rounded-xl bg-muted font-heading text-[13px] font-bold'>{SOURCE_META[sourceOf(it)][0]}</span>
+            <SourceMark source={sourceOf(it)} size={32} className='mr-1' />
             <span className='font-heading text-base font-semibold tracking-tight'>{sourceOf(it) === 'Web' ? it.site : sourceOf(it)}</span>
             <span className='flex-1' />
             {it.image && <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label='Copy image' title='Copy image' onClick={copyImage}><CopyIcon /></Button>}
