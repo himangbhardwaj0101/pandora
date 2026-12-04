@@ -1,0 +1,11 @@
+@import '@fontsource-variable/inter';
+@import './globals.css';
+
+:root { --font-sans: 'Inter Variable', 'Inter', system-ui, 'Segoe UI', sans-serif; }
+html, body { font-family: var(--font-sans); font-feature-settings: "ss11" 1, "calt" 0, "liga" 0; -webkit-font-smoothing: antialiased; }
+.drag { -webkit-app-region: drag; }
+.no-drag { -webkit-app-region: no-drag; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--bg-soft-200); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+@keyframes pd-spin { to { transform: rotate(360deg); } }
+.pd-spin { animation: pd-spin .8s linear infinite; }
