@@ -29,6 +29,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react';
+import { spring } from './motion';
 import './styles.css';
 
 type Browse = 'all' | 'images' | 'links';
@@ -537,7 +539,7 @@ function Card({ it, index, fresh, dragging, collections, onOpen, onCopy, onToggl
       className={`pd-card pd-card-img group relative overflow-hidden rounded-2xl bg-card ring-1 ${fresh ? 'ring-2 ring-sidebar-primary/70' : 'ring-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
       <button type='button' onClick={onOpen} aria-label={`Open ${it.title || 'save'}`} title={named ? it.title : undefined}
         className='absolute inset-0 block size-full cursor-zoom-in outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/60'>
-        <Thumb it={it} />
+        <motion.div layoutId={`img-${it.id}`} transition={spring} className='size-full overflow-hidden'><Thumb it={it} /></motion.div>
       </button>
       {it.text === null && (
         <Badge variant='secondary' className={`pointer-events-none absolute bottom-2.5 left-2.5 h-7 gap-1.5 bg-background/80 pl-2 pr-2.5 backdrop-blur-md transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>
@@ -609,11 +611,13 @@ function Masonry<T extends Item>({ items, render, lead }: { items: T[]; render: 
   (lead || []).forEach((node) => put(node, 250));
   items.forEach((it, k) => {
     const ratio = it.width && it.height ? it.height / it.width : 0.75;
-    put(render(it, k), Math.min(colW * ratio, 420));
+    put(<motion.div key={it.id} layoutId={`c-${it.id}`} layout='position' transition={spring}>{render(it, k)}</motion.div>, Math.min(colW * ratio, 420));
   });
   return (
     <div ref={ref} className='flex items-start gap-4'>
-      {cols.map((c, k) => <div key={k} className='flex min-w-0 flex-1 flex-col gap-4'>{c}</div>)}
+      <LayoutGroup>
+        {cols.map((c, k) => <div key={k} className='flex min-w-0 flex-1 flex-col gap-4'><AnimatePresence mode='popLayout' initial={false}>{c}</AnimatePresence></div>)}
+      </LayoutGroup>
     </div>
   );
 }
@@ -1007,12 +1011,15 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
   const canCreate = !!popQ.trim() && !lib.collections.some((c) => c.toLowerCase() === popQ.trim().toLowerCase()) && popQ.trim().toLowerCase() !== UNSORTED.toLowerCase();
   const createAndAdd = async () => { try { const n = await api.addCollection(popQ.trim(), true); await api.setInCollection(it.id, n, true); setPopQ(''); } catch (e) { showToast({ kind: 'bad', text: errText(e) }); } };
   const ratio = it.width && it.height ? `${it.width} / ${it.height}` : '4 / 3';
+  // The picture zooms out of (and back into) the card you clicked; stepping
+  // to the next save just swaps it in place.
+  const zoomId = React.useRef(it.id);
   const shape = !it.width || !it.height ? '—' : Math.abs(it.width / it.height - 1) < 0.08 ? 'Square' : it.width > it.height ? `Landscape · ${it.width} × ${it.height}` : `Portrait · ${it.width} × ${it.height}`;
 
   return (
     <div className='fixed inset-0 z-20 flex items-center justify-center p-6'>
       <button type='button' aria-label='Close preview' onClick={onClose} className={`${leaving ? 'pd-fade-out' : 'pd-fade-in'} absolute inset-0 cursor-default bg-black/50 backdrop-blur-sm`} />
-      <div className={`${leaving ? 'pd-pop-out' : 'pd-pop-in'} relative flex max-h-full w-full max-w-[1280px] items-stretch justify-center gap-2`}>
+      <div className={`${leaving ? 'pd-fade-out' : 'pd-fade-in'} relative flex max-h-full w-full max-w-[1280px] items-stretch justify-center gap-2`}>
         {/* viewer */}
         <div role='dialog' aria-modal='true' aria-label={it.title || 'Save'} className='relative flex min-w-0 max-w-[900px] flex-1 flex-col rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10'>
           <div className='flex items-center gap-1.5 pl-4 pr-3 pt-3'>
@@ -1027,9 +1034,9 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
           <div className='relative flex flex-1 items-center justify-center px-4 pb-4 pt-3'>
             <Button variant='secondary' size='icon-lg' onClick={() => onStep(-1)} aria-label='Previous save' className='absolute left-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronLeftIcon className='size-5' /></Button>
             <Button variant='secondary' size='icon-lg' onClick={() => onStep(1)} aria-label='Next save' className='absolute right-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronRightIcon className='size-5' /></Button>
-            <div className='relative max-w-full overflow-hidden rounded-2xl bg-background' style={{ height: 'min(560px, calc(100vh - 220px))', aspectRatio: ratio }}>
-              {it.image ? <img key={it.id} src={imgSrc(it)!} alt={it.title} className='pd-fade-in size-full object-contain' /> : <Thumb key={it.id} it={it} full />}
-            </div>
+            <motion.div layoutId={it.id === zoomId.current ? `img-${it.id}` : undefined} transition={spring} className='relative max-w-full overflow-hidden rounded-2xl bg-background' style={{ height: 'min(560px, calc(100vh - 220px))', aspectRatio: ratio }}>
+              {it.image ? <img key={it.id} src={imgSrc(it)!} alt={it.title} className='size-full object-contain' /> : <Thumb key={it.id} it={it} full />}
+            </motion.div>
           </div>
           <div className='flex items-center gap-3 px-4 pb-4'>
             <div className='flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap text-sm text-muted-foreground max-[1180px]:invisible'>
@@ -1389,4 +1396,4 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
   );
 }
 
-createRoot(document.getElementById('root')!).render(<Gallery />);
+createRoot(document.getElementById('root')!).render(<MotionConfig reducedMotion='user'><Gallery /></MotionConfig>);
