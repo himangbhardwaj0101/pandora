@@ -9,6 +9,8 @@ export const LOGO_PALETTES: Record<string, LogoPalette> = {
   magma: { colors: ['#422236', '#FFAAAA', '#F7156A', '#FF3250', '#FFAC32', '#FFF3B0'], faint: '#F7156A', still: ['#FFF3B0', '#FFAC32', '#F7156A'] },
   // Jade (preset b69sOHG4Xa): Himang's green Form export
   jade: { colors: ['#063B28', '#0DCF74', '#99FF32', '#E8FFC1'], faint: '#0DCF74', still: ['#E8FFC1', '#99FF32', '#0DCF74'] },
+  // Pink (preset b6BkWiRRYo)
+  pink: { colors: ['#F482F4', '#870C98', '#DE4BF3', '#FF80FF'], faint: '#DE4BF3', still: ['#FF80FF', '#DE4BF3', '#870C98'] },
 };
 const current = (): LogoPalette => LOGO_PALETTES[document.documentElement.dataset.theme || 'default'] || LOGO_PALETTES.default;
 export function useLogoPalette(): LogoPalette {
