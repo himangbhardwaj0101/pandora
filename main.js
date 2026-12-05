@@ -136,7 +136,9 @@ function openGallery(focusId) {
   const gbOk = gb && screen.getAllDisplays().some((d) => gb.x < d.workArea.x + d.workArea.width - 80 && gb.x + gb.width > d.workArea.x + 80 && gb.y >= d.workArea.y - 10 && gb.y < d.workArea.y + d.workArea.height - 80);
   gallery = new BrowserWindow({
     ...(gbOk ? { x: gb.x, y: gb.y, width: gb.width, height: gb.height } : { width: 1360, height: 880 }),
-    minWidth: 760, minHeight: 540, frame: false, // Pandora draws its own title bar (renderer/src/titlebar.tsx)
+    // 640 x 480: half of a 1080p screen at 150% scaling, so Snap halves fit. Every screen
+    // is checked down to this size by test/layout (docs/any-window-size.md).
+    minWidth: 640, minHeight: 480, frame: false, // Pandora draws its own title bar (renderer/src/titlebar.tsx)
     backgroundColor: '#0F0F0F', icon: appIcon(), title: 'Pandora', autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });

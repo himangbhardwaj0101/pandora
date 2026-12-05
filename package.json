@@ -12,7 +12,8 @@
     "start": "npm run build:ui && electron .",
     "test": "node test/run.js",
     "dist": "npm run build:ui && electron-builder --win nsis portable --publish never",
-    "release": "npm run build:ui && electron-builder --win nsis portable --publish always"
+    "release": "npm run build:ui && electron-builder --win nsis portable --publish always",
+    "test:layout": "npm run build:ui && electron --no-sandbox test/layout/sweep.js layout-out"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",

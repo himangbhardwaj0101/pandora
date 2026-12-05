@@ -21,6 +21,7 @@ import { HeatTick, HeatCross } from './HeatIcons';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { spring, soft, quick, swap, inner } from './motion';
 import './styles.css';
+import './autotitle';
 
 // idle: just the icon · open: waiting for a paste · drag: image held over it
 // fetching: link resolving · preview: ready to save · failed: link had no image

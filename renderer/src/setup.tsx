@@ -66,14 +66,28 @@ function Blueprint({ onSolid }: { onSolid: () => void }) {
 // The one logo that lives through the whole setup. It never unmounts: it only
 // moves and resizes, so it reads as the same object from the blueprint to the end.
 const HERO = 320;
+// Where the logo sits, from the top of the window. Designed at 880 px tall
+// (big P 130 px above the middle, small P 150 px from the top); short windows
+// (a laptop at 150% scaling is 720 px, the smallest window 540 px) pull both up
+// so the words and buttons below always fit.
+const STEP_P = (h: number) => Math.max(72, Math.min(150, h / 2 - 290));
+const BIG_P = (h: number) => Math.max(120, h / 2 - 130);
+const WORDS_BELOW_P = 102;
+const FOOT = (h: number) => 40 + Math.max(20, Math.min(48, (h - 540) * 0.16 + 20)); // footer: button row + space under it // from the big P's middle to the heading
+function useWinHeight() {
+  const [h, setH] = React.useState(() => window.innerHeight);
+  React.useEffect(() => { const on = () => setH(window.innerHeight); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
+  return h;
+}
 function Hero({ step, solid, still }: { step: Step; solid: boolean; still?: boolean }) {
+  const h = useWinHeight();
   const pos = {
-    intro: { scale: 1, y: 0 },
-    welcome: { scale: 128 / HERO, y: -130 },
-    library: { scale: 56 / HERO, y: -290 },
-    theme: { scale: 56 / HERO, y: -290 },
-    shortcut: { scale: 56 / HERO, y: -290 },
-    ready: { scale: 128 / HERO, y: -130 },
+    intro: { scale: Math.min(1, (h - 120) / HERO), y: 0 },
+    welcome: { scale: 128 / HERO, y: BIG_P(h) - h / 2 },
+    library: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
+    theme: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
+    shortcut: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
+    ready: { scale: 128 / HERO, y: BIG_P(h) - h / 2 },
   }[step];
   const heat = step !== 'intro' || solid;
   return (
@@ -107,10 +121,11 @@ function Chromatic({ onClick, children }: { onClick: () => void; children: React
 }
 
 function Welcome({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
+  const h = useWinHeight();
   return (
-    <div className='flex flex-col items-center gap-3 pt-[412px] text-center'>
+    <div className='flex max-w-[calc(100%-48px)] flex-col items-center gap-3 text-center' style={{ paddingTop: BIG_P(h) + WORDS_BELOW_P }}>
       <motion.h1 {...rise(0.15)} className='m-0 font-heading text-4xl font-semibold tracking-tight'>Welcome to Pandora</motion.h1>
-      <motion.p {...rise(0.24)} className='m-0 whitespace-nowrap text-[15px] leading-6 text-muted-foreground'>A private box for everything that catches your eye.</motion.p>
+      <motion.p {...rise(0.24)} className='m-0 text-balance text-[15px] leading-6 text-muted-foreground'>A private box for everything that catches your eye.</motion.p>
       <div className='mt-6 flex flex-col items-center gap-3'>
         <Chromatic onClick={onStart}>Get started</Chromatic>
         <motion.div {...rise(0.5)}><Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onSkip}>Skip, use the defaults</Button></motion.div>
@@ -124,7 +139,7 @@ function StepHead({ n, title, body }: { n: number; title: string; body?: React.R
     <div className='flex flex-col items-center gap-2 text-center'>
       <span className='text-xs font-semibold uppercase tracking-wider text-muted-foreground'>Step {n} of 3</span>
       <h2 className='m-0 font-heading text-3xl font-semibold tracking-tight'>{title}</h2>
-      {body && <p className='m-0 whitespace-nowrap text-sm leading-[22px] text-muted-foreground'>{body}</p>}
+      {body && <p className='m-0 text-balance text-sm leading-[22px] text-muted-foreground'>{body}</p>}
     </div>
   );
 }
@@ -183,12 +198,12 @@ function Theme({ theme, setTheme }: { theme: ThemeName; setTheme: (t: ThemeName)
   return (
     <div className='flex w-full flex-col gap-5'>
       <StepHead n={2} title='Pick a look' />
-      <div role='radiogroup' aria-label='Theme' className='grid grid-cols-2 gap-3'>
+      <div role='radiogroup' aria-label='Theme' className='pd-fit-grid gap-3 [--pd-col:200px]'>
         {THEMES.map((t) => (
           <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => setTheme(t.id)}
-            className={`flex flex-col gap-2 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
+            className={`flex min-w-0 flex-col gap-2 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
             {/* each theme shows its own P (Himang's Form export for that theme) */}
-            <span className='relative flex h-28 items-center justify-center overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+            <span className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
               <HeatLogo size={64} theme={t.id} />
               <span className='absolute bottom-2 right-2 h-3.5 w-9 rounded-full' style={{ background: t.swatch[2] }} />
             </span>
@@ -258,10 +273,11 @@ function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
 }
 
 function Ready({ onOpen, returning }: { onOpen: () => void; returning: boolean }) {
+  const h = useWinHeight();
   return (
-    <div className='flex flex-col items-center gap-3 pt-[412px] text-center'>
+    <div className='flex max-w-[calc(100%-48px)] flex-col items-center gap-3 text-center' style={{ paddingTop: BIG_P(h) + WORDS_BELOW_P }}>
       <motion.h1 {...rise(0.15)} className='m-0 font-heading text-4xl font-semibold tracking-tight'>Your box is ready</motion.h1>
-      <motion.p {...rise(0.24)} className='m-0 whitespace-nowrap text-[15px] leading-6 text-muted-foreground'>{returning ? 'Everything you saved is right where you left it.' : 'Save the first thing that catches your eye. We’ll show you around.'}</motion.p>
+      <motion.p {...rise(0.24)} className='m-0 text-balance text-[15px] leading-6 text-muted-foreground'>{returning ? 'Everything you saved is right where you left it.' : 'Save the first thing that catches your eye. We’ll show you around.'}</motion.p>
       <div className='mt-6'><Chromatic onClick={onOpen}>Open the box</Chromatic></div>
     </div>
   );
@@ -385,6 +401,7 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
     return () => ids.forEach((i) => window.clearTimeout(i));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const h = useWinHeight();
   const idx = ORDER.indexOf(step);
   const inSteps = idx >= 0;
   return (
@@ -395,17 +412,19 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
         {step === 'welcome' && <motion.div key='w' className='absolute inset-0 flex justify-center' exit={{ opacity: 0, transition: base }}><Welcome onStart={() => go('library')} onSkip={skip} /></motion.div>}
         {step === 'ready' && <motion.div key='r' className='absolute inset-0 flex justify-center'><Ready onOpen={open} returning={!!box && choice === 'use'} /></motion.div>}
         {inSteps && (
-          <motion.div key={step} custom={dir} className='absolute inset-x-0 top-[226px] mx-auto flex w-[560px] justify-center'
+          <motion.div key={step} custom={dir} className='pd-thin absolute inset-x-0 flex justify-center overflow-y-auto overflow-x-hidden px-6' style={{ top: STEP_P(h) + 40, bottom: FOOT(h) + 8 }}
             initial={{ opacity: 0, x: dir * 48 }} animate={{ opacity: 1, x: 0, transition: { ...soft, delay: 0.08 } }} exit={{ opacity: 0, x: dir * -48, transition: quick }}>
+            <div className='flex h-fit w-full max-w-[560px] justify-center pb-2' style={{ paddingTop: Math.max(8, Math.min(76, (h - 720) * 0.5 + 8)) }}>
             {step === 'library' && <Library box={box} path={path} choice={choice} setChoice={setChoice} onChange={changeFolder} err={libErr} />}
             {step === 'theme' && <Theme theme={theme} setTheme={setTheme} />}
             {step === 'shortcut' && <Shortcut tried={tried} keyName={keyName} recording={recording} setRecording={(v) => { setRecording(v); setKeyErr(''); }} keyErr={keyErr} o={o} set={setO} />}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
       <AnimatePresence>
         {inSteps && (
-          <motion.footer key='f' className='absolute inset-x-0 bottom-0 mx-auto flex w-[560px] items-center justify-between pb-12'
+          <motion.footer key='f' className='absolute inset-x-0 bottom-0 mx-auto flex w-[min(560px,calc(100%-48px))] items-center justify-between' style={{ paddingBottom: FOOT(h) - 40 }}
             initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: soft }} exit={{ opacity: 0, transition: quick }}>
             <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={() => (idx === 0 ? setStep('welcome') : go(ORDER[idx - 1]))}>Back</Button>
             <Dots at={idx} />

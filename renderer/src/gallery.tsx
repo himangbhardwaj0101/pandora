@@ -41,6 +41,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, type Variants } from 'motion/react';
 import { spring, soft, quick, slide } from './motion';
 import './styles.css';
+import './autotitle';
 
 type Browse = 'all' | 'images' | 'links';
 type Sort = 'recent' | 'oldest' | 'az' | 'colour';
@@ -1092,7 +1093,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
         )}
 
         <div className='flex min-h-0 flex-1 pl-6 pt-1.5'>
-          <nav aria-label='Search sections' className='flex w-[216px] flex-none flex-col gap-0.5 border-r border-border pb-4 pr-3 pt-1.5'>
+          <nav aria-label='Search sections' className='pd-thin flex w-[216px] flex-none flex-col gap-0.5 overflow-y-auto border-r border-border pb-4 pr-3 pt-1.5 max-[820px]:w-[176px] [&>*]:flex-none'>
             {navs.map(([k, label, Icon]) => (
               <Button key={k} variant='ghost' size='lg' aria-pressed={!query && sec === k} onClick={() => { setSec(k); setHover(0); setQ(''); }}
                 className='h-10 justify-start gap-3 rounded-xl px-3 text-sm text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground'>
@@ -1105,8 +1106,8 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
             {query ? (
               <>
                 {(collHits.length > 0 || colourHits.length > 0) && (
-                  <div className='flex flex-wrap gap-2 pt-1.5'>
-                    {collHits.map((c) => <Button key={c} variant='secondary' className={`${chip} pl-1.5`} onClick={() => onFilter({ coll: c })}><span className='size-5 rounded-md' style={{ background: collArt(c) }} /><span className='text-muted-foreground'>Collection</span>{c}</Button>)}
+                  <div className='flex flex-wrap gap-2 pt-1.5 [&>*]:max-w-full'>
+                    {collHits.map((c) => <Button key={c} variant='secondary' className={`${chip} pl-1.5`} onClick={() => onFilter({ coll: c })}><span className='size-5 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='text-muted-foreground'>Collection</span><span className='truncate'>{c}</span></Button>)}
                     {colourHits.map(([n, hex]) => <Button key={n} variant='secondary' className={`${chip} pl-1.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full' style={{ background: hex }} /><span className='text-muted-foreground'>Colour</span>{n}</Button>)}
                   </div>
                 )}
@@ -1124,13 +1125,13 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                       </div>
                     </div>
                   ) : (
-                    <div className='grid grid-cols-3 gap-3'>
+                    <div className='pd-fit-grid [--pd-col:150px] [--pd-cols:3]'>
                       {hits.slice(0, 12).map((i) => {
                         const w = why(i);
                         return (
                           <button key={i.id} type='button' onClick={() => { remember(q); onOpenItem(i.id); }} className='flex min-w-0 flex-col gap-1.5 rounded-2xl p-1 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'>
                             <span className='block aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted'><Thumb it={i} /></span>
-                            <span className='truncate px-0.5 text-sm font-medium'>{i.title || 'Untitled'}</span>
+                            <span className='line-clamp-2 px-0.5 text-sm font-medium [overflow-wrap:anywhere]' title={i.title || undefined}>{i.title || 'Untitled'}</span>
                             {w && <span className='truncate px-0.5 text-xs text-muted-foreground'><span className='text-highlight'>{w.label}</span> · {w.text}</span>}
                           </button>
                         );
@@ -1156,14 +1157,14 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
             ) : (
               <>
                 {sources.length > 0 && (
-                  <section className='flex gap-2.5 pt-1.5'>
+                  <section className='flex flex-wrap gap-2.5 pt-1.5'>
                     {sources.map(({ s, n }) => <SourceChip key={s} source={s} n={n} on={false} onClick={() => onFilter({ source: s })} />)}
                   </section>
                 )}
                 {lib.collections.length > 0 && (
                   <section>
                     {head('Your collections')}
-                    <div className='grid grid-cols-4 gap-2.5'>
+                    <div className='pd-fit-grid [--pd-col:120px] [--pd-cols:4] [--pd-gap:0.625rem]'>
                       {lib.collections.slice(0, 4).map((c) => {
                         const f3 = fan(c);
                         return (
@@ -1186,7 +1187,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                 )}
                 <section>
                   {head('Browse by')}
-                  <div className='grid grid-cols-4 gap-2.5'>
+                  <div className='pd-fit-grid [--pd-col:130px] [--pd-cols:4] [--pd-gap:0.625rem]'>
                     {([['Screenshots', ImageIcon, () => onApply('', 'images')], ['Links', LinkIcon, () => onApply('', 'links')], ['Light backgrounds', ThemeIcon, () => onFilter({ bg: 'light' })], ['Dark backgrounds', ThemeIcon, () => onFilter({ bg: 'dark' })]] as [string, React.ElementType, () => void][]).map(([label, Icon, act]) => (
                       <button key={label} type='button' onClick={act} className='flex h-[120px] flex-col justify-between rounded-2xl bg-muted p-4 text-left font-heading text-base font-semibold leading-5 outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50'>
                         {label}<Icon className='size-5 text-muted-foreground' />
@@ -1258,8 +1259,8 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
         {t.icon === 'download' ? <HeatDownload size={16} /> : t.kind === 'ok' ? <HeatTick size={14} on /> : t.kind === 'bad' ? <HeatCross size={14} /> : <DeleteIcon className='size-3.5' />}
       </span>
       <span className='flex min-w-0 flex-col'>
-        <span className='truncate text-sm font-semibold'>{t.text}</span>
-        {t.sub && <span className='truncate text-xs text-muted-foreground'>{t.sub}</span>}
+        <span className='line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere]'>{t.text}</span>
+        {t.sub && <span className='line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]'>{t.sub}</span>}
       </span>
       {t.action && <Button className='rounded-full' onClick={t.act}>{t.action}</Button>}
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' onClick={onClose} aria-label='Dismiss'><CloseIcon /></Button>
@@ -1282,7 +1283,7 @@ function FirstRun() {
         <p className='m-0 max-w-[460px] text-sm leading-5.5 text-muted-foreground'>Pandora’s box was really a jar. Fill this one with what catches your eye.</p>
         <KeyBand unit={10} className='mt-1 max-w-[220px] text-foreground/15' />
       </div>
-      <ol className='m-0 grid w-full max-w-[860px] list-none grid-cols-3 gap-4 p-0 text-left'>
+      <ol className='pd-fit-grid m-0 w-full max-w-[860px] list-none p-0 text-left [--pd-col:200px] [--pd-cols:3] [--pd-gap:1rem]'>
         {steps.map(([title, body], k) => (
           <li key={title} className='flex flex-col gap-1.5 rounded-2xl bg-card p-4 border border-foreground/10'>
             <span className='flex size-7 items-center justify-center rounded-full bg-muted text-sm font-semibold'>{k + 1}</span>
@@ -1330,7 +1331,7 @@ function FiltersPanel({ group, setGroup, f, setF, lib, all, matches, summary, on
       initial={{ opacity: 0, scale: 0.97, y: -10 }} animate={{ opacity: 1, scale: 1, y: 0, transition: soft }} exit={{ opacity: 0, scale: 0.98, y: -6, transition: quick }}
       className='flex flex-col overflow-hidden rounded-3xl bg-card border border-foreground/10'>
       <div className='flex min-h-[200px]'>
-        <nav aria-label='Filter groups' className='flex w-[200px] flex-none flex-col gap-0.5 border-r border-border p-1.5'>
+        <nav aria-label='Filter groups' className='flex w-[200px] flex-none flex-col gap-0.5 border-r border-border p-1.5 max-[880px]:w-[168px]'>
           {groups.map(([k, label, Icon, on]) => (
             <Button key={k} variant='ghost' size='lg' onClick={() => setGroup(k)} aria-pressed={group === k} className='justify-start rounded-2xl aria-pressed:bg-muted'>
               <Icon data-icon='inline-start' /><span className='flex-1 text-left'>{label}</span>{on && <span className='size-1.5 rounded-full bg-sidebar-primary' />}
@@ -1348,8 +1349,8 @@ function FiltersPanel({ group, setGroup, f, setF, lib, all, matches, summary, on
             })}
             {group === 'coll' && [...lib.collections, UNSORTED].map((c) => {
               const on = f.coll === c;
-              return <Button key={c} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} className='rounded-full' onClick={() => setF({ ...f, coll: on ? null : c })}>
-                <span className='size-4 rounded-md' style={{ background: collArt(c) }} />{c}<span className={cnt(on)}>{all.filter((i) => matches(i, 'coll') && memberOf(i, c)).length}</span></Button>;
+              return <Button key={c} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} className='max-w-full rounded-full' onClick={() => setF({ ...f, coll: on ? null : c })}>
+                <span className='size-4 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='truncate'>{c}</span><span className={cnt(on)}>{all.filter((i) => matches(i, 'coll') && memberOf(i, c)).length}</span></Button>;
             })}
             {group === 'color' && COLOR_SWATCHES.map(([n, hex]) => {
               const on = f.color === n;
@@ -1364,8 +1365,8 @@ function FiltersPanel({ group, setGroup, f, setF, lib, all, matches, summary, on
           </div>
         </div>
       </div>
-      <div className='flex items-center gap-2 border-t border-border py-3 pl-5 pr-3'>
-        <span className='flex-1 text-sm text-muted-foreground'>{summary}</span>
+      <div className='flex flex-wrap items-center justify-end gap-2 border-t border-border py-3 pl-5 pr-3'>
+        <span className='min-w-[120px] flex-1 text-sm text-muted-foreground'>{summary}</span>
         <Button variant='ghost' size='lg' className='rounded-full' onClick={onClear}>Clear all</Button>
         <Button size='lg' className='rounded-full' onClick={onDone}>Show <span key={all.filter((i) => matches(i)).length} className='pd-tick inline-block tabular-nums'>{all.filter((i) => matches(i)).length}</span> saves</Button>
       </div>
@@ -1465,11 +1466,11 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
           </div>
           <div className='flex items-center gap-3 px-4 pb-4'>
             <div className='flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap text-sm text-muted-foreground max-[1180px]:invisible'>
-              {it.collections.length ? <>Found in <Badge variant='secondary' className='h-7 rounded-full px-2.5 text-sm text-foreground'>{it.collections[0]}</Badge>{it.collections.length > 1 && <span>+{it.collections.length - 1}</span>}</> : <span>Unsorted</span>}
+              {it.collections.length ? <><span className='flex-none'>Found in</span><Badge variant='secondary' className='h-7 min-w-0 shrink justify-start rounded-full px-2.5 text-sm text-foreground'><span className='truncate'>{it.collections[0]}</span></Badge>{it.collections.length > 1 && <span className='flex-none'>+{it.collections.length - 1}</span>}</> : <span>Unsorted</span>}
             </div>
             <div className='flex items-center gap-2'>
-              {it.image && <Button size='lg' onClick={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}>Download<DownloadIcon data-icon='inline-end' /></Button>}
-              <Button variant='secondary' size='lg' disabled={!link} onClick={() => link && api.openExternal(link)} title={link || 'Add where it is from to open it in the browser'}>Open in browser<ExternalIcon data-icon='inline-end' /></Button>
+              {it.image && <Button size='lg' title='Download' onClick={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}><span className='max-[960px]:sr-only'>Download</span><DownloadIcon data-icon='inline-end' /></Button>}
+              <Button variant='secondary' size='lg' disabled={!link} onClick={() => link && api.openExternal(link)} title={link ? 'Open in browser' : 'Add where it is from to open it in the browser'}><span className='max-[960px]:sr-only'>Open in browser</span><ExternalIcon data-icon='inline-end' /></Button>
             </div>
             <div className='flex min-w-0 flex-1 flex-col items-end gap-0.5 text-sm'>
               <span className='text-muted-foreground'>{it.width ? `${it.width} × ${it.height}` : ''}</span>
@@ -1479,7 +1480,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
         </div>
 
         {/* details */}
-        <aside aria-label='Details' className='relative w-[320px] flex-none overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10'>
+        <aside aria-label='Details' className='relative w-[clamp(264px,30vw,320px)] flex-none overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10'>
           <div key={it.id} ref={asideRef} className='pd-section-in pd-thin absolute inset-0 flex flex-col gap-6 overflow-y-auto px-5 pb-0 pt-4'>
             <div className='flex min-h-9 items-center gap-2'>
               <span className='font-heading text-base font-semibold'>Details</span><span className='flex-1' /><TypePill it={it} />
@@ -1526,7 +1527,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
             {it.palette.length > 0 && (
               <div className='flex flex-col gap-2.5'>
                 <div className='flex items-center'><span className='flex-1 text-xs text-muted-foreground'>Colours</span><span className='text-xs text-muted-foreground'>click to copy</span></div>
-                <div className='grid grid-cols-5 gap-1'>
+                <div className='pd-fit-grid [--pd-col:52px] [--pd-cols:5] [--pd-gap:0.25rem]'>
                   {it.palette.map((hex) => (
                     <button key={hex} type='button' onClick={() => { copyText(hex); flash(hex); }} title={`Copy ${hex}`} aria-label={`Copy ${hex}`} className='flex flex-col items-center gap-1.5 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
                       <span className={`flex size-9 items-center justify-center rounded-full ${copied === hex ? 'ring-2 ring-foreground ring-offset-2 ring-offset-popover' : 'ring-1 ring-foreground/15'}`} style={{ background: hex }}>
@@ -1812,7 +1813,7 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
               <DialogHeader className='flex-row items-center gap-3'>
                 <span aria-hidden className='size-12 flex-none rounded-2xl border border-foreground/10' style={{ background: collArt(confirm) }} />
                 <div className='flex min-w-0 flex-col gap-1.5'>
-                  <DialogTitle className='truncate text-xl font-semibold'>Delete “{confirm}”?</DialogTitle>
+                  <DialogTitle className='text-xl font-semibold [overflow-wrap:anywhere]'>Delete “{confirm}”?</DialogTitle>
                   <DialogDescription>{confirmInfo.n === 0 ? 'Empty collection' : `${saves(confirmInfo.n)} inside`}</DialogDescription>
                 </div>
               </DialogHeader>
