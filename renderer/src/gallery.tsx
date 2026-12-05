@@ -19,7 +19,7 @@ import { SourceMark } from './SourceMark';
 import { ChromaticButton } from './components/chromatic-button';
 import { SettingsDialog, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, UploadCard, FolderAsk, type Upload } from './screens';
 import { SettingsIcon, ZipIcon, FolderOpenIcon2, PlayIcon } from './icons';
-import { KeyBand, KeyNotch } from './GreekKey';
+import { KeyBand } from './GreekKey';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -769,8 +769,8 @@ function Section({ id, title, extra, children, collapsed, setCollapsed }: {
 function SideRow({ on, label, count, icon, onClick }: { on: boolean; label: string; count: number; icon?: React.ReactNode; onClick: () => void }) {
   return (
     <button type='button' onClick={onClick}
-      className={`relative flex h-8 items-center gap-2.5 rounded-xl pl-3 pr-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}>
-      {on && <KeyNotch />}{icon}<span className='flex-1 truncate text-left'>{label}</span><span key={count} className='pd-tick text-xs tabular-nums text-muted-foreground'>{count}</span>
+      className={`flex h-8 items-center gap-2.5 rounded-xl px-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}>
+      {icon}<span className='flex-1 truncate text-left'>{label}</span><span key={count} className='pd-tick text-xs tabular-nums text-muted-foreground'>{count}</span>
     </button>
   );
 }

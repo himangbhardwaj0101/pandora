@@ -10,7 +10,7 @@ import {
 } from './icons';
 import { api, collArt, errText, relTime, UNSORTED, type Item, type Settings } from './api';
 import { HeatLogo } from './HeatLogo';
-import { KeyBand, KeyNotch } from './GreekKey';
+import { KeyBand } from './GreekKey';
 import { TimerPicker } from './trash';
 import { Mark } from './Mark';
 import { Button } from '@/components/ui/button';
@@ -233,8 +233,8 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
           <DialogTitle className='px-3 pb-3 pt-2 text-lg font-semibold'>Settings</DialogTitle>
           {PAGES.map((p) => (
             <button key={p.id} type='button' data-page={p.id} aria-current={page === p.id ? 'page' : undefined} tabIndex={page === p.id ? 0 : -1} onClick={() => setPage(p.id)}
-              className={`relative flex h-9 items-center gap-2.5 rounded-xl px-3 text-left text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring/60 [&_svg]:size-[18px] ${page === p.id ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}>
-              {page === p.id && <KeyNotch />}{p.icon}{p.name}
+              className={`flex h-9 items-center gap-2.5 rounded-xl px-3 text-left text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring/60 [&_svg]:size-[18px] ${page === p.id ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}>
+              {p.icon}{p.name}
             </button>
           ))}
           <span className='flex-1' />

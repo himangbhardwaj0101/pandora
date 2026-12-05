@@ -47,7 +47,7 @@ export function WindowBar({ onSettings }: { onSettings: () => void }) {
     <header style={drag} onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('button')) return; win('toggle-max'); }}
       className={`fixed inset-x-0 top-0 z-[70] flex h-11 select-none transition-opacity duration-200 ${focused ? '' : '[&_.pd-dim]:opacity-55'}`}>
       <div className='flex w-[240px] flex-none items-center gap-2.5 border-r border-sidebar-border bg-sidebar pl-5 pr-3 text-sidebar-foreground'>
-        <span className='pd-dim flex items-center gap-2.5 transition-opacity'><HeatLogo size={22} /><span className='font-heading text-[15px] font-semibold tracking-tight'>Pandora</span></span>
+        <span className='pd-dim flex items-center gap-2.5 transition-opacity'><HeatLogo size={22} /><span className='font-heading text-[15px] font-medium tracking-tight'>Pandora</span></span>
         <span className='flex-1' />
         <Button style={noDrag} variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground' aria-label='Settings' title='Settings (Ctrl ,)' onClick={onSettings}><SettingsIcon /></Button>
       </div>
