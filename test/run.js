@@ -325,5 +325,24 @@ function mockFetch(routes) {
     fsx.rmSync(dir, { recursive: true, force: true });
   });
 
+  await t('missing picture sizes are filled in once, after the backup hook', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-size-'));
+    const lib = new Library(dir);
+    const a = lib.addItem({ kind: 'image', title: 'old', ext: 'png' }, Buffer.from('x'));
+    const b = lib.addItem({ kind: 'image', title: 'sized', ext: 'png', width: 10, height: 20 }, Buffer.from('y'));
+    const l = lib.addItem({ kind: 'link', url: 'https://a.b/', title: 'link' });
+    let backups = 0;
+    const n = lib.backfillSizes((f) => (f.endsWith(a.image) ? { width: 1600, height: 400 } : null), () => backups++);
+    assert.strictEqual(n, 1); assert.strictEqual(backups, 1);
+    const again = new Library(dir);
+    const A = again.data.items.find((i) => i.id === a.id);
+    assert.deepStrictEqual([A.width, A.height], [1600, 400]);
+    assert.deepStrictEqual([again.data.items.find((i) => i.id === b.id).width], [10]);
+    assert.strictEqual(again.data.items.find((i) => i.id === l.id).width, null);
+    assert.strictEqual(again.backfillSizes(() => ({ width: 1, height: 1 }), () => backups++), 0);
+    assert.strictEqual(backups, 1);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
   console.log(`\n${pass} passed${process.exitCode ? ', some failed' : ''}`);
 })();
