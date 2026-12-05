@@ -59,6 +59,45 @@ function boundsFor(w, h) {
   return { x: Math.round(a.right - w), y: Math.round(a.bottom - h), width: Math.round(w), height: Math.round(h) };
 }
 
+// ---- launch splash ----
+// A small square that draws the blueprint P while Pandora starts. It only
+// appears when loading takes longer than ~400 ms (a fast start never flashes
+// it), fades the moment the app is ready, and is skipped on the silent
+// start with Windows and on the very first run (the setup plays the P there).
+let splash = null;
+function createSplash() {
+  if (process.argv.includes('--hidden') || !settings.welcomed || process.env.PANDORA_OCR_SELFTEST) return;
+  const size = 168;
+  const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const s = splash = new BrowserWindow({
+    x: Math.round(wa.x + (wa.width - size) / 2), y: Math.round(wa.y + (wa.height - size) / 2), width: size, height: size,
+    frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
+    skipTaskbar: true, alwaysOnTop: true, focusable: false, show: false, hasShadow: false,
+    backgroundColor: '#00000000', icon: appIcon(), title: 'Pandora',
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false }
+  });
+  s.loadFile(path.join(__dirname, 'dist-renderer', 'splash.html'), { query: { theme: settings.theme || 'default' } });
+  let painted = false, due = false;
+  const maybeShow = () => { if (painted && due && splash === s && !s.isDestroyed()) { s.showInactive(); s.shownAt = Date.now(); } };
+  s.once('ready-to-show', () => { painted = true; maybeShow(); });
+  s.dueTimer = setTimeout(() => { due = true; maybeShow(); }, 400);
+  s.safety = setTimeout(finishSplash, 15000); // never outstays a stuck start
+}
+function finishSplash() {
+  const s = splash; splash = null;
+  if (!s || s.isDestroyed()) return;
+  clearTimeout(s.dueTimer); clearTimeout(s.safety);
+  if (!s.isVisible()) { s.destroy(); return; }
+  // once it's up, keep it a beat (300 ms) so it never blinks, then fade
+  const wait = Math.max(0, 300 - (Date.now() - (s.shownAt || 0)));
+  setTimeout(() => {
+    if (s.isDestroyed()) return;
+    const kill = () => { if (!s.isDestroyed()) s.destroy(); };
+    s.webContents.executeJavaScript('window.finish && window.finish()').then(kill, kill);
+    setTimeout(kill, 800);
+  }, wait);
+}
+
 function createWidget() {
   widget = new BrowserWindow({
     ...boundsFor(widgetSize.w, widgetSize.h),
@@ -69,7 +108,7 @@ function createWidget() {
   });
   if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
   widget.loadFile(path.join(__dirname, 'dist-renderer', 'widget.html'));
-  widget.once('ready-to-show', () => { if (!process.argv.includes('--hidden') && settings.widgetCorner !== false) widget.showInactive(); refreshTray(); });
+  widget.once('ready-to-show', () => { if (!process.argv.includes('--gallery')) finishSplash(); if (!process.argv.includes('--hidden') && settings.widgetCorner !== false) widget.showInactive(); refreshTray(); });
   widget.on('blur', () => { if (!widget.isDestroyed()) widget.webContents.send('widget:blur'); });
   widget.on('close', (e) => { if (!app.isQuitting) { e.preventDefault(); widget.hide(); } });
 }
@@ -95,7 +134,7 @@ function openGallery(focusId) {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   gallery.loadFile(path.join(__dirname, 'dist-renderer', 'gallery.html'));
-  gallery.once('ready-to-show', () => { if (settings.galleryMaximized) gallery.maximize(); gallery.show(); if (focusId) gallery.webContents.send('gallery:focus', focusId); });
+  gallery.once('ready-to-show', () => { finishSplash(); if (settings.galleryMaximized) gallery.maximize(); gallery.show(); if (focusId) gallery.webContents.send('gallery:focus', focusId); });
   const keep = () => {
     if (!gallery || gallery.isDestroyed()) return;
     settings.galleryMaximized = gallery.isMaximized();
@@ -568,6 +607,7 @@ function registerIpc() {
 
 app.whenReady().then(() => {
   loadSettings();
+  createSplash();
   const libRoot = settings.libraryPath || path.join(app.getPath('documents'), 'Pandora');
   // A library that used to exist but is gone (deleted or moved) gets a
   // recovery screen in the gallery instead of silently starting empty.
