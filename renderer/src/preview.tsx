@@ -16,6 +16,8 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { HeatLogo } from './HeatLogo';
+import { THEMES } from './theme';
+const MOTION_NOTE: Record<string, string> = { default: 'Calm. The jar breathes.', magma: 'The forge. Flicker and sparks.', jade: 'Hope. Light grows upward.', pink: 'Grace. A sheen sweeps across.' };
 import { Mark } from './Mark';
 import { HeatTick, HeatCross, HeatSpinner, HeatPlus, HeatArrow, HeatDownload, HeatEmpty } from './HeatIcons';
 import { AnimatePresence, motion } from 'motion/react';
@@ -422,6 +424,17 @@ function App() {
   if (screen === 'logo') return (
     <div className="grid size-[240px] place-items-center rounded-3xl bg-background">
       <HeatLogo size={160} />
+    </div>
+  );
+  if (screen === 'themes') return (
+    // Each theme's P with its own motion, side by side (canvas recordings).
+    <div className='grid w-[1280px] grid-cols-4 gap-4 bg-background p-6'>
+      {THEMES.map((t) => (
+        <div key={t.id} className='flex flex-col items-center gap-4 rounded-3xl px-4 pb-6 pt-10 ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+          <HeatLogo size={200} theme={t.id} />
+          <span className='flex flex-col items-center gap-0.5'><span className='font-heading text-lg font-semibold text-white'>{t.name}</span><span className='text-sm text-white/60'>{MOTION_NOTE[t.id]}</span></span>
+        </div>
+      ))}
     </div>
   );
   if (screen === 'icons') {

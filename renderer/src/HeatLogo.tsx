@@ -34,12 +34,15 @@ function now(speed: number, calm: boolean) {
 const rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.slice(1).substr(i, 2), 16) / 255);
 
 // `theme` pins the logo to one theme's colours (theme pickers); otherwise it follows the app's theme.
-export function HeatLogo({ size = 28, speed = 1.5, glow = 0.41, edge = 0.46, className = '', theme }: { size?: number; speed?: number; glow?: number; edge?: number; className?: string; theme?: string }) {
+export function HeatLogo({ size = 28, className = '', theme, ...over }: { size?: number; speed?: number; glow?: number; edge?: number; className?: string; theme?: string }) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const [live, setLive] = React.useState(false);
   const appPalette = useLogoPalette();
   const palette = (theme && LOGO_PALETTES[theme]) || appPalette;
   const colors = palette.colors.join(',');
+  // Each theme moves in its own way; props can still override for one spot.
+  const { mode, angle } = palette.motion;
+  const speed = over.speed ?? palette.motion.speed, glow = over.glow ?? palette.motion.glow, edge = over.edge ?? palette.motion.edge;
   React.useEffect(() => {
     const view = ref.current; if (!view) return;
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -66,8 +69,8 @@ export function HeatLogo({ size = 28, speed = 1.5, glow = 0.41, edge = 0.46, cla
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
       uni = {};
-      ['u_image', 'u_res', 'u_time', 'u_colors', 'u_colorsCount', 'u_angle', 'u_innerGlow', 'u_contour'].forEach((n) => { uni[n] = g.getUniformLocation(prog, n); });
-      g.uniform1i(uni.u_image, 0); g.uniform1f(uni.u_angle, 306);
+      ['u_image', 'u_res', 'u_time', 'u_colors', 'u_colorsCount', 'u_angle', 'u_innerGlow', 'u_contour', 'u_mode'].forEach((n) => { uni[n] = g.getUniformLocation(prog, n); });
+      g.uniform1i(uni.u_image, 0); g.uniform1f(uni.u_angle, angle); g.uniform1f(uni.u_mode, mode);
       const cs = colors.split(','); g.uniform1f(uni.u_colorsCount, cs.length);
       g.uniform4fv(uni.u_colors, new Float32Array([0, 1, 2, 3, 4, 5].flatMap((i) => [...rgb(cs[Math.min(i, cs.length - 1)]), 1])));
       return true;
@@ -103,7 +106,7 @@ export function HeatLogo({ size = 28, speed = 1.5, glow = 0.41, edge = 0.46, cla
       stopped = true; halt(); seen.disconnect(); document.removeEventListener('visibilitychange', onVis);
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
     };
-  }, [size, speed, glow, edge, colors]);
+  }, [size, speed, glow, edge, colors, mode, angle]);
   return (
     <span className={`relative inline-block flex-none ${className}`} style={{ width: size, height: size }}>
       {/* Before the first frame (or without WebGL2): the full static P. Once live, a faint P stays
