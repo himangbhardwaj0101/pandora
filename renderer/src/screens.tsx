@@ -34,14 +34,13 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
   const setS = (v: Settings) => { setS0(v); onChanged?.(v); };
   const [recording, setRecording] = React.useState(false);
   const [keyErr, setKeyErr] = React.useState('');
-  const [orbOn, setOrbOn] = React.useState(() => { try { return localStorage.getItem('pd-orb') === '1'; } catch { return false; } });
   React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [busy, setBusy] = React.useState<'' | 'backup' | 'restore'>('');
   const [trashOpen, setTrashOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<ThemeName>(getTheme());
   React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
-  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'widgetLocked', v: boolean | string | number) => {
+  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner', v: boolean | string | number) => {
     try { setS(await api.setSetting(key, v)); setKeyErr(''); return true; }
     catch (e) { setKeyErr(errText(e)); return false; }
   };
@@ -139,12 +138,9 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
                 {recording ? <span className='pd-pulse'>Press keys…</span> : <>{keys(s.shortcut).split(' ').map((k) => <Kbd key={k} className='h-6 min-w-6 px-1.5'>{k}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></>}
               </button>
             </div>
+            <div className={row}>{label('Show the P in the corner', 'Off: no P on screen. Drop or paste straight into this window, or press the shortcut when you want the save card.', 'st-corner')}<Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} /></div>
             <div className={row}>{label('Keep on top', 'The P stays above other windows.', 'st-top')}<Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} /></div>
             <div className={row}>{label('Lock the P in place', 'Stops the P from being dragged by accident.', 'st-lock')}<Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} /></div>
-            <div className={row}>
-              {label('Glass orb animations', 'The P shows the glass orb while saving, then a tick or a cross.', 'st-orb')}
-              <Switch id='st-orb' checked={orbOn} onCheckedChange={(v) => { setOrbOn(v); try { localStorage.setItem('pd-orb', v ? '1' : '0'); } catch { /* ignore */ } }} />
-            </div>
             <div className={row}>
               {label('Widget position', 'Lost the P off-screen? Put it back in the bottom-right corner.')}
               <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Widget is back in the corner', ms: 2400 }); }}>Reset</Button>
@@ -153,16 +149,19 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
 
             {head('Look')}
             <div className='flex flex-col gap-3 py-3'>
-              {label('Theme', 'Changes the greys and buttons. Your saves and the heat colours stay the same.')}
+              {label('Theme', 'Changes the greys, the buttons and the P. Your saves stay the same.')}
               <div role='radiogroup' aria-label='Theme' className={`grid gap-3 ${THEMES.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
                 {THEMES.map((t) => (
                   <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
                     className={`flex flex-col gap-2 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
-                    <span className='flex h-14 overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
-                      <span className='w-1/3' style={{ background: t.swatch[1] }} />
-                      <span className='flex flex-1 items-end justify-end p-2'><span className='h-4 w-10 rounded-full' style={{ background: t.swatch[2] }} /></span>
+                    {/* each theme shows its own P (Himang's Form export for that theme), as in first-run setup */}
+                    <span className='relative flex h-20 w-full items-center justify-center self-stretch overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+                      <HeatLogo size={44} theme={t.id} />
+                      <span className='absolute bottom-2 right-2 h-3 w-8 rounded-full' style={{ background: t.swatch[2] }} />
                     </span>
-                    <span className='text-sm font-semibold'>{t.name}</span>
+                    <span className='flex items-center gap-2'>
+                      <span className='text-sm font-semibold'>{t.name}</span>
+                    </span>
                     <span className='text-xs leading-4 text-muted-foreground'>{t.note}</span>
                   </button>
                 ))}
@@ -506,7 +505,7 @@ export function UploadCard({ u, onCancel }: { u: Upload; onCancel: () => void })
       initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 16, transition: quick }}
       className='fixed bottom-7 right-7 z-[79] flex w-[320px] flex-col gap-3 rounded-3xl bg-popover p-4 text-popover-foreground shadow-xl ring-1 ring-foreground/10'>
       <div className='flex items-center gap-3'>
-        <span className='pd-heat-spinner flex size-9 flex-none items-center justify-center rounded-full bg-muted'><HeatLogo size={24} /></span>
+        <span className='pd-heat-spinner flex size-9 flex-none items-center justify-center rounded-full bg-muted'><HeatLogo size={20} /></span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>Saving <span key={u.done} className='pd-tick tabular-nums'>{Math.min(u.done + 1, u.total)}</span> of {u.total}</span>
           <span className='truncate text-xs text-muted-foreground' title={u.current}>{u.current}{u.big ? ` · ${mb(u.size)}, this one takes a moment` : ''}</span>

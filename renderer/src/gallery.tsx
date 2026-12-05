@@ -1,4 +1,4 @@
-import './theme';
+import { useAccent } from './theme';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -229,6 +229,11 @@ function Gallery() {
     showToast({ kind: 'info', text: `Deleted ${ids.length} saves`, sub: `Moved to Trash. It stays there for ${trashDays} days.`, action: 'Undo',
       act: () => { window.clearTimeout(deleteTimers.current[key]); delete deleteTimers.current[key]; setHidden((h) => h.filter((x) => !ids.includes(x))); } });
   };
+  // Undo a save straight from its toast: it goes to Trash and can be put back.
+  const undoSave = (ids: string[]) => {
+    ids.forEach((id) => api.deleteItem(id));
+    showToast({ kind: 'info', text: ids.length > 1 ? `Took ${ids.length} out of the box` : 'Took it out of the box', sub: `It’s in Trash for ${trashDays} days.`, action: 'Put back', act: () => { api.restoreFromTrash(ids); } });
+  };
   const toggleSel = (id: string, range: boolean) => {
     if (range && selAnchor.current) {
       const a = visible.findIndex((i) => i.id === selAnchor.current), b = visible.findIndex((i) => i.id === id);
@@ -260,23 +265,27 @@ function Gallery() {
     try {
       const { item, warning } = await api.quickSaveLink(text, intoColl);
       markFresh(item.id);
-      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, sub: warning || 'Colours are picked out automatically', action: 'View', act: () => { setOpenId(item.id); } });
+      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, sub: warning || 'Colours are picked out automatically', action: 'Undo', act: () => undoSave([item.id]) });
     } catch (e) {
       showToast({ kind: 'bad', text: 'Couldn\'t save that link', sub: errText(e), action: 'Retry', act: () => { quickLink(text); } });
     } finally { setSaving((n) => n - 1); }
   };
   const quickLinkInto = async (text: string, coll: string) => {
     setSaving((n) => n + 1);
-    try { const { item, warning } = await api.quickSaveLink(text, coll); markFresh(item.id); showToast({ kind: 'ok', text: `Saved to ${coll}`, sub: warning || undefined, action: 'View', act: () => setOpenId(item.id) }); }
+    try { const { item, warning } = await api.quickSaveLink(text, coll); markFresh(item.id); showToast({ kind: 'ok', text: `Saved to ${coll}`, sub: warning || undefined, action: 'Undo', act: () => undoSave([item.id]) }); }
     catch (e) { showToast({ kind: 'bad', text: "Couldn't save that link", sub: errText(e) }); }
     finally { setSaving((n) => n - 1); }
   };
   const quickFile = async (file: File, target: string | null = intoColl) => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // Same screenshot pasted twice: say so instead of saving a copy.
+    const dup = await api.findDuplicateImage(bytes).catch(() => null);
+    if (dup) { showToast({ kind: 'info', text: 'Already in your box', sub: `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${dup.collections[0]}` : ''}`, action: 'View', act: () => setOpenId(dup.id) }); return; }
     setSaving((n) => n + 1);
     try {
-      const item = await api.quickSaveImage(new Uint8Array(await file.arrayBuffer()), fileExt(file.type), target);
+      const item = await api.quickSaveImage(bytes, fileExt(file.type), target);
       markFresh(item.id);
-      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, action: 'View', act: () => { setOpenId(item.id); } });
+      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, action: 'Undo', act: () => undoSave([item.id]) });
     } catch (e) {
       showToast({ kind: 'bad', text: 'Couldn\'t save that image', sub: errText(e) });
     } finally { setSaving((n) => n - 1); }
@@ -324,7 +333,7 @@ function Gallery() {
       return quickFile(imgs[0], target);
     }
     cancelUpload.current = false;
-    let saved = 0, dupes = 0, failed = 0, last: string | null = null;
+    let saved = 0, dupes = 0, failed = 0; const ids: string[] = [];
     for (let k = 0; k < imgs.length; k++) {
       if (cancelUpload.current) break;
       const f = imgs[k];
@@ -333,14 +342,14 @@ function Gallery() {
         const bytes = new Uint8Array(await f.arrayBuffer());
         if (await api.findDuplicateImage(bytes)) { dupes++; continue; }
         setSaving((n) => n + 1);
-        try { const item = await api.quickSaveImage(bytes, fileExt(f.type), target); markFresh(item.id); last = item.id; saved++; }
+        try { const item = await api.quickSaveImage(bytes, fileExt(f.type), target); markFresh(item.id); ids.push(item.id); saved++; }
         finally { setSaving((n) => n - 1); }
       } catch { failed++; }
     }
     setUpload(null);
     const parts = [dupes && `${dupes} already saved, skipped`, failed && `${failed} couldn't be read`, others.length && `skipped ${others.length} other ${others.length === 1 ? 'file' : 'files'}`].filter(Boolean);
     const stopped = cancelUpload.current ? ' (stopped)' : '';
-    if (saved) showToast({ kind: 'ok', text: `Saved ${saved} to ${target || UNSORTED}${stopped}`, sub: parts.join(' · ') || undefined, action: last ? 'View' : undefined, act: last ? () => { const id = last!; setOpenId(id); } : undefined, ms: 6000 });
+    if (saved) showToast({ kind: 'ok', text: `Saved ${saved} to ${target || UNSORTED}${stopped}`, sub: parts.join(' · ') || undefined, action: 'Undo', act: () => undoSave(ids), ms: 6000 });
     else showToast({ kind: dupes ? 'info' : 'bad', text: dupes ? `All ${dupes} were already saved` : `Nothing was saved${stopped}`, sub: parts.join(' · ') || undefined });
   };
   // A dropped folder: read the images inside (and in its sub-folders), then ask first.
@@ -923,6 +932,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   lib: Library; all: Item[]; initial: string; browse: Browse; leaving: boolean;
   onClose: () => void; onApply: (q: string, browse: Browse) => void; onOpenItem: (id: string) => void; onFilter: (f: Partial<Filters>) => void;
 }) {
+  const accent = useAccent();
   const [q, setQ] = React.useState(initial);
   const [type, setType] = React.useState<Browse>(browse);
   // The dialog grows out of the search bar it was opened from.
@@ -1155,7 +1165,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
           <div className='flex flex-none items-center gap-3 border-t border-border px-6 py-3'>
             <span className='flex-1 text-sm text-muted-foreground'>Press <Kbd>Enter</Kbd> to filter the gallery by “{q.trim()}”</span>
             <ChromaticButton onClick={go}
-              color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
+              color={accent} colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
               intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
               entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
               Show {hits.length} in gallery
@@ -1204,6 +1214,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
 }
 
 function FirstRun() {
+  const accent = useAccent();
   const steps: [string, React.ReactNode][] = [
     ['Open the widget', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click the P in the corner of your screen.</>],
     ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
@@ -1226,7 +1237,7 @@ function FirstRun() {
         ))}
       </ol>
       <ChromaticButton onClick={() => api.showWidget()} title='Shows the widget in the corner of your screen'
-        color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
+        color={accent} colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
         intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
         entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
         Get started

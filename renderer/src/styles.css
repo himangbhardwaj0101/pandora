@@ -84,7 +84,7 @@
   --success-foreground: oklch(0.2 0.04 152);
 }
 
-/* Magma: preset b6BRBQM5ac's .dark values (orange theme on taupe). The heat stays the same. */
+/* Magma: preset b6BRBQM5ac's .dark values (orange theme on taupe). */
 :root[data-theme='magma'] {
   --background: oklch(0.147 0.004 49.3);
   --foreground: oklch(0.986 0.002 67.8);
@@ -106,19 +106,27 @@
   --sidebar-primary: oklch(0.705 0.213 47.604);
   --sidebar-accent: oklch(0.268 0.011 36.5);
   --highlight: oklch(0.8 0.15 60);
+  /* the theme's own heat: rings, ticks, spinners, drop zones and toasts follow it */
+  --heat-1: oklch(0.553 0.195 38.402);
+  --heat-2: oklch(0.705 0.213 47.604);
+  --heat-3: oklch(0.837 0.128 66.29);
 }
 
 /* Jade: preset b69sOHG4Xa's .dark values. Same cool grey as Default, with
-   emerald buttons and a green highlight. The heat stays the same. */
+   emerald buttons and a green highlight. */
 :root[data-theme='jade'] {
   --primary: oklch(0.432 0.095 166.913);
   --primary-foreground: oklch(0.979 0.021 166.113);
   --ring: oklch(0.56 0.021 213.5);
   --sidebar-primary: oklch(0.696 0.17 162.48);
   --highlight: oklch(0.845 0.143 164.978);
+  /* the theme's own heat: rings, ticks, spinners, drop zones and toasts follow it */
+  --heat-1: oklch(0.508 0.118 165.612);
+  --heat-2: oklch(0.696 0.17 162.48);
+  --heat-3: oklch(0.845 0.143 164.978);
 }
 
-/* Pink: preset b6BkWiRRYo's .dark values (pink buttons on mauve). The heat stays the same. */
+/* Pink: preset b6BkWiRRYo's .dark values (pink buttons on mauve). */
 :root[data-theme='pink'] {
   --background: oklch(0.145 0.008 326);
   --foreground: oklch(0.985 0 0);
@@ -140,6 +148,10 @@
   --sidebar-primary: oklch(0.656 0.241 354.308);
   --sidebar-accent: oklch(0.263 0.024 320.12);
   --highlight: oklch(0.823 0.12 346.018);
+  /* the theme's own heat: rings, ticks, spinners, drop zones and toasts follow it */
+  --heat-1: oklch(0.525 0.223 3.958);
+  --heat-2: oklch(0.656 0.241 354.308);
+  --heat-3: oklch(0.823 0.12 346.018);
 }
 
 @layer base {

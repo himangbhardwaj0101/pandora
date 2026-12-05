@@ -7,7 +7,7 @@ import * as React from 'react';
 import mapUrl from './assets/heat-map.png';
 import { HEAT } from './heat.glsl';
 import { Mark } from './Mark';
-import { useLogoPalette, LOGO_PALETTES } from './logoPalette';
+import { LOGO_PALETTES, useLogoPalette } from './logoPalette';
 
 const VERT = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID<<1&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}';
 let mapImg: HTMLImageElement | null = null;

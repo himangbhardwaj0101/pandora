@@ -1,5 +1,6 @@
 import * as React from 'react';
-// The P logo's colours follow the theme. Each palette is one of Himang's Form
+// The P logo's colours follow the theme (ids: default = Pithos, magma = Hephaestus,
+// jade = Elpis, pink = Aphrodite). Each palette is one of Himang's Form
 // exports: same shape and motion, only the colours change. `faint` is the
 // P that always sits under the animation; `still` is the static P's gradient.
 export type LogoPalette = { colors: string[]; faint: string; still: string[] };
@@ -7,9 +8,9 @@ export type LogoPalette = { colors: string[]; faint: string; still: string[] };
 export const LOGO_PALETTES: Record<string, LogoPalette> = {
   default: { colors: ['#241069', '#7735FF', '#D44DFF', '#F1CBFF'], faint: '#7735FF', still: ['#F1CBFF', '#D44DFF', '#7735FF'] },
   magma: { colors: ['#422236', '#FFAAAA', '#F7156A', '#FF3250', '#FFAC32', '#FFF3B0'], faint: '#F7156A', still: ['#FFF3B0', '#FFAC32', '#F7156A'] },
-  // Jade (preset b69sOHG4Xa): Himang's green Form export
+  // jade = Elpis (preset b69sOHG4Xa): Himang's green Form export
   jade: { colors: ['#063B28', '#0DCF74', '#99FF32', '#E8FFC1'], faint: '#0DCF74', still: ['#E8FFC1', '#99FF32', '#0DCF74'] },
-  // Pink (preset b6BkWiRRYo)
+  // pink = Aphrodite (preset b6BkWiRRYo)
   pink: { colors: ['#F482F4', '#870C98', '#DE4BF3', '#FF80FF'], faint: '#DE4BF3', still: ['#FF80FF', '#DE4BF3', '#870C98'] },
 };
 const current = (): LogoPalette => LOGO_PALETTES[document.documentElement.dataset.theme || 'default'] || LOGO_PALETTES.default;

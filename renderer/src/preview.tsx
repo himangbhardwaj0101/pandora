@@ -7,7 +7,7 @@ import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   AddIcon, ArrowUpRightIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, CopyIcon, FolderIcon,
-  GridIcon, ImageIcon, SettingsIcon, SnipIcon, ExtensionsIcon, PadlockIcon, CropAreaIcon, PowerOnIcon, QuitIcon, PinTopIcon, HideIcon, RetryIcon,
+  GridIcon, ImageIcon, SettingsIcon, SnipIcon, ExtensionsIcon, PadlockIcon, CropAreaIcon, PowerOnIcon, QuitIcon, PinTopIcon, HideIcon, RetryIcon, UndoIcon,
 } from './icons';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -17,8 +17,6 @@ import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { HeatLogo } from './HeatLogo';
 import { Mark } from './Mark';
-import { type LiquidGlassOrbState } from './components/liquid-glass-orb';
-import { PandoraOrb } from './PandoraOrb';
 import { HeatTick, HeatCross, HeatSpinner, HeatPlus, HeatArrow, HeatDownload, HeatEmpty } from './HeatIcons';
 import { AnimatePresence, motion } from 'motion/react';
 import { spring, soft, quick } from './motion';
@@ -102,7 +100,7 @@ function Tray() {
         <span className='flex size-8 items-center justify-center text-muted-foreground'><ChevronDownIcon className='size-4 rotate-180' /></span>
         <motion.button type='button' key={press} aria-label='Pandora in the tray' onClick={() => { setPress((n) => n + 1); setOpen(!open); }}
           initial={{ scale: 0.82 }} animate={{ scale: 1 }} transition={spring}
-          className={`pointer-events-auto flex size-8 items-center justify-center rounded-md transition-colors ${open ? 'bg-foreground/15' : 'bg-muted'}`}><HeatLogo size={20} /></motion.button>
+          className={`pointer-events-auto flex size-8 items-center justify-center rounded-md transition-colors ${open ? 'bg-foreground/15' : 'bg-muted'}`}><HeatLogo size={18} /></motion.button>
         <span className='flex flex-col items-end px-1.5 text-[11px] leading-[15px] text-muted-foreground'><span>14:28</span><span>04-12-2026</span></span>
       </div>
     </div>
@@ -239,7 +237,7 @@ function Popup({ initial = 'page' as View }) {
       {view === 'offline' && (
         <div className='flex flex-1 flex-col items-center justify-center gap-4 px-8 pb-8 text-center'>
           <span className='relative'>
-            <span className='flex size-16 items-center justify-center rounded-3xl bg-muted'><HeatLogo size={40} /></span>
+            <span className='flex size-16 items-center justify-center rounded-3xl bg-muted'><HeatLogo size={36} /></span>
             <span className='absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-destructive text-xs font-bold text-background ring-2 ring-popover'>!</span>
           </span>
           <div className='flex flex-col gap-1.5'>
@@ -304,7 +302,7 @@ function Page({ mode, view }: { mode: Mode; view: View }) {
         <ChevronLeftIcon className='size-4 text-[#5C5C5C]' /><ChevronRightIcon className='size-4 text-[#C2C2C2]' /><RetryIcon className='size-4 text-[#5C5C5C]' />
         <div className='mx-2 flex h-8 flex-1 items-center gap-2 rounded-full bg-[#F1F3F4] px-3.5 text-[13px]'><PadlockIcon className='size-3.5 text-[#5C5C5C]' />inspo.gallery<span className='text-[#8C8C8C]'>/board/dashboards</span></div>
         <ExtensionsIcon className='size-[18px] text-[#5C5C5C]' />
-        <span className={`flex size-8 items-center justify-center rounded-full ${mode === 'popup' ? 'bg-[#E8E0FF]' : ''}`}><HeatLogo size={22} /></span>
+        <span className={`flex size-8 items-center justify-center rounded-full ${mode === 'popup' ? 'bg-[#E8E0FF]' : ''}`}><HeatLogo size={18} /></span>
         <span className='flex size-7 items-center justify-center rounded-full bg-[#7735FF] text-xs font-semibold text-white'>H</span>
       </div>
       {/* fictional site */}
@@ -403,13 +401,14 @@ function Page({ mode, view }: { mode: Mode; view: View }) {
           className='dark absolute bottom-6 right-6 flex w-[400px] items-center gap-3 rounded-2xl bg-popover/95 p-2.5 pr-3 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl'>
           <span className='relative size-12 flex-none'>
             <span className='block size-12 overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: DASH }} />
-            <span className='pd-badge pd-heat absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full ring-2 ring-popover'><HeatTick size={12} on /></span>
+            <span className='pd-badge pd-heat absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full ring-2 ring-popover'><HeatTick size={10} on /></span>
           </span>
           <span className='flex min-w-0 flex-1 flex-col'>
             <span className='truncate text-sm font-semibold'>Saved to Dashboards I love</span>
             <span className='truncate text-xs text-muted-foreground'>With a link back to inspo.gallery</span>
           </span>
           <Button variant='ghost' size='sm' className='rounded-full'>Change</Button>
+          <Button variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground hover:text-foreground' aria-label='Undo, take it out' title='Undo'><UndoIcon /></Button>
           <Button variant='secondary' size='icon-sm' className='rounded-full' aria-label='View'><ArrowUpRightIcon /></Button>
         </motion.div>
       )}
@@ -425,8 +424,6 @@ function App() {
       <HeatLogo size={160} />
     </div>
   );
-  // ?screen=orb&state=idle|listening|thinking|... · the Liquid Glass Orb with Himang's settings
-  if (screen === 'orb') return <div className='grid size-[400px] place-items-center'><PandoraOrb state={(q.get('state') as LiquidGlassOrbState) || 'listening'} {...(q.get('o') ? JSON.parse(q.get('o')!) : {})} /></div>;
   if (screen === 'icons') {
     const set: [string, React.ReactNode][] = [['Saved', <HeatTick size={40} />], ['Failed', <HeatCross size={40} />], ['Saving', <HeatSpinner size={40} />], ['New collection', <HeatPlus size={40} />], ['Open', <HeatArrow size={40} />], ['Download', <HeatDownload size={40} />], ['Empty', <HeatEmpty size={56} />]];
     return (
