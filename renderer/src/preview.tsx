@@ -81,7 +81,7 @@ function Tray() {
       <motion.div role='menu' aria-label='Pandora' key='tray'
         variants={trayMenu} initial='hidden' animate='show' exit='exit'
         style={{ transformOrigin: '85% 100%' }}
-        className='absolute bottom-[60px] right-4 flex w-[300px] flex-col rounded-3xl bg-popover/95 p-1.5 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl [&>*]:will-change-transform'>
+        className='absolute bottom-[60px] right-4 flex w-[300px] flex-col rounded-3xl bg-popover/95 p-1.5 text-popover-foreground shadow-2xl border border-foreground/10 backdrop-blur-xl [&>*]:will-change-transform'>
         <motion.div variants={trayItem} className='flex items-center gap-2.5 px-2.5 pb-2.5 pt-2'>
           <HeatLogo size={32} />
           <span className='flex min-w-0 flex-col'><span className='font-heading text-sm font-semibold'>Pandora</span><span className='truncate text-xs text-muted-foreground'>312 saves · Documents\Pandora</span></span>
@@ -128,7 +128,7 @@ function Popup({ initial = 'page' as View }) {
     </Button>
   );
   return (
-    <div className='flex h-[560px] w-[380px] flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground ring-1 ring-foreground/10'>
+    <div className='flex h-[560px] w-[380px] flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground border border-foreground/10'>
       <header className='flex flex-none items-center gap-2.5 px-4 pb-3 pt-4'>
         <HeatLogo size={28} />
         <span className='flex min-w-0 flex-1 flex-col'>
@@ -164,7 +164,7 @@ function Popup({ initial = 'page' as View }) {
               </div>
             )}
             {menu && (
-              <div role='listbox' className='pd-pop-in absolute inset-0 z-[2] flex flex-col overflow-hidden rounded-2xl bg-popover/95 shadow-lg ring-1 ring-foreground/10 backdrop-blur-xl'>
+              <div role='listbox' className='pd-pop-in absolute inset-0 z-[2] flex flex-col overflow-hidden rounded-2xl bg-popover/95 shadow-lg border border-foreground/10 backdrop-blur-xl'>
                 <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1'>
                   <div className='flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground'><span className='text-highlight'><Mark size={12} /></span>Suggested · looks like a dashboard</div>
                   {COLLS.slice(0, 1).concat(COLLS.slice(1)).map(([n], k) => (
@@ -204,7 +204,7 @@ function Popup({ initial = 'page' as View }) {
             <span className='flex-1'><b className='font-semibold text-foreground'>{sel.length}</b> of 14 selected · small icons hidden</span>
             <Button variant='ghost' size='xs' onClick={() => setSel(sel.length === 9 ? [] : [0, 1, 2, 3, 4, 5, 6, 7, 8])}>{sel.length === 9 ? 'Clear' : 'Select all'}</Button>
           </div>
-          <div className='pd-thin grid min-h-0 flex-1 grid-cols-3 content-start gap-2 overflow-y-auto'>
+          <div className='pd-thin grid min-h-0 flex-1 grid-cols-3 content-start gap-2 overflow-y-auto p-1'>
             {TILES.slice(0, 9).map(([bg], k) => {
               const on = sel.includes(k); const saved = k === 4;
               return (
@@ -384,7 +384,7 @@ function Page({ mode, view }: { mode: Mode; view: View }) {
             {['-left-1.5 -top-1.5', '-right-1.5 -top-1.5', '-left-1.5 -bottom-1.5', '-right-1.5 -bottom-1.5'].map((p) => <span key={p} className={`absolute size-3 rounded-full bg-white ring-2 ring-[#7735FF] ${p}`} />)}
             <Badge className='dark absolute -top-8 left-0 h-6 bg-background/90 text-foreground'>612 × 388</Badge>
           </motion.div>
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0, transition: { ...soft, delay: 1.1 } }} style={{ x: '-50%' }} className='dark absolute bottom-8 left-1/2 flex items-center gap-2.5 rounded-full bg-popover/95 py-1.5 pl-4 pr-1.5 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl'>
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0, transition: { ...soft, delay: 1.1 } }} style={{ x: '-50%' }} className='dark absolute bottom-8 left-1/2 flex items-center gap-2.5 rounded-full bg-popover/95 py-1.5 pl-4 pr-1.5 text-popover-foreground shadow-2xl border border-foreground/10 backdrop-blur-xl'>
             <CropAreaIcon className='size-4 text-muted-foreground' />
             <span className='text-sm text-muted-foreground'>Drag to adjust · <Kbd>Esc</Kbd> to cancel</span>
             <Separator orientation='vertical' className='mx-1 h-5' />
@@ -400,9 +400,9 @@ function Page({ mode, view }: { mode: Mode; view: View }) {
       <AnimatePresence>
       {toasting && (
         <motion.div key='toast' role='status' initial={{ opacity: 0, x: 48, scale: 0.96 }} animate={{ opacity: 1, x: 0, scale: 1, transition: spring }} exit={{ opacity: 0, x: 32, transition: quick }}
-          className='dark absolute bottom-6 right-6 flex w-[400px] items-center gap-3 rounded-2xl bg-popover/95 p-2.5 pr-3 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl'>
+          className='dark absolute bottom-6 right-6 flex w-[400px] items-center gap-3 rounded-2xl bg-popover/95 p-2.5 pr-3 text-popover-foreground shadow-2xl border border-foreground/10 backdrop-blur-xl'>
           <span className='relative size-12 flex-none'>
-            <span className='block size-12 overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: DASH }} />
+            <span className='block size-12 overflow-hidden rounded-xl border border-foreground/10' style={{ background: DASH }} />
             <span className='pd-badge pd-heat absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full ring-2 ring-popover'><HeatTick size={10} on /></span>
           </span>
           <span className='flex min-w-0 flex-1 flex-col'>
@@ -430,7 +430,7 @@ function App() {
     // Each theme's P with its own motion, side by side (canvas recordings).
     <div className='grid w-[1280px] grid-cols-4 gap-4 bg-background p-6'>
       {THEMES.map((t) => (
-        <div key={t.id} className='flex flex-col items-center gap-4 rounded-3xl px-4 pb-6 pt-10 ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+        <div key={t.id} className='flex flex-col items-center gap-4 rounded-3xl px-4 pb-6 pt-10 border border-foreground/10' style={{ background: t.swatch[0] }}>
           <HeatLogo size={200} theme={t.id} />
           <span className='flex flex-col items-center gap-0.5'><span className='font-heading text-lg font-semibold text-white'>{t.name}</span><span className='text-sm text-white/60'>{MOTION_NOTE[t.id]}</span></span>
         </div>
@@ -441,7 +441,7 @@ function App() {
     const set: [string, React.ReactNode][] = [['Saved', <HeatTick size={40} />], ['Failed', <HeatCross size={40} />], ['Saving', <HeatSpinner size={40} />], ['New collection', <HeatPlus size={40} />], ['Open', <HeatArrow size={40} />], ['Download', <HeatDownload size={40} />], ['Empty', <HeatEmpty size={56} />]];
     return (
       <div key={q.get('k') || ''} className='grid w-[880px] grid-cols-7 gap-3 bg-background p-6'>
-        {set.map(([n, el]) => <div key={n} className='flex flex-col items-center gap-3 rounded-3xl bg-card px-2 pb-4 pt-6 ring-1 ring-foreground/10'><span className='grid size-16 place-items-center'>{el}</span><span className='text-xs text-muted-foreground'>{n}</span></div>)}
+        {set.map(([n, el]) => <div key={n} className='flex flex-col items-center gap-3 rounded-3xl bg-card px-2 pb-4 pt-6 border border-foreground/10'><span className='grid size-16 place-items-center'>{el}</span><span className='text-xs text-muted-foreground'>{n}</span></div>)}
       </div>
     );
   }
