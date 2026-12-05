@@ -34,7 +34,6 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
   const setS = (v: Settings) => { setS0(v); onChanged?.(v); };
   const [recording, setRecording] = React.useState(false);
   const [keyErr, setKeyErr] = React.useState('');
-  const [orbOn, setOrbOn] = React.useState(() => { try { return localStorage.getItem('pd-orb') === '1'; } catch { return false; } });
   React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [busy, setBusy] = React.useState<'' | 'backup' | 'restore'>('');
@@ -141,10 +140,6 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
             </div>
             <div className={row}>{label('Keep on top', 'The P stays above other windows.', 'st-top')}<Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} /></div>
             <div className={row}>{label('Lock the P in place', 'Stops the P from being dragged by accident.', 'st-lock')}<Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} /></div>
-            <div className={row}>
-              {label('Glass orb animations', 'The P shows the glass orb while saving, then a tick or a cross.', 'st-orb')}
-              <Switch id='st-orb' checked={orbOn} onCheckedChange={(v) => { setOrbOn(v); try { localStorage.setItem('pd-orb', v ? '1' : '0'); } catch { /* ignore */ } }} />
-            </div>
             <div className={row}>
               {label('Widget position', 'Lost the P off-screen? Put it back in the bottom-right corner.')}
               <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Widget is back in the corner', ms: 2400 }); }}>Reset</Button>

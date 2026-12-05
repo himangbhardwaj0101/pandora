@@ -17,7 +17,6 @@ import { Separator } from '@/components/ui/separator';
 import { api, collArt, errText, fileExt, shortDate, UNSORTED, type Library, type Pending } from './api';
 import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
-import { PandoraOrb } from './PandoraOrb';
 import { HeatTick, HeatCross } from './HeatIcons';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { spring, soft, quick, swap, inner } from './motion';
@@ -33,7 +32,7 @@ type Step = 'idle' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'save
 
 const SIZES: Record<Step, [number, number]> = {
   idle: [56, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [360, 56], savefail: [360, 56],
-  quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300], menu: [264, 304],
+  quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300], menu: [264, 268],
 };
 
 const PILLS: Step[] = ['saved', 'savefail', 'quick', 'dupe', 'empty'];
@@ -71,17 +70,7 @@ function Widget() {
   const [onTop, setOnTop] = React.useState(true);
   const [locked, setLocked] = React.useState(false); // star can't be dragged
   const lockedRef = React.useRef(locked); lockedRef.current = locked;
-  // Option: the star stays the heat logo at rest, but saving shows the glass
-  // orb thinking, then its success tick or error cross, before the pill opens.
-  const [orbOn, setOrbOn] = React.useState(() => { try { return localStorage.getItem('pd-orb') === '1'; } catch { return false; } });
-  const [orbFx, setOrbFx] = React.useState<null | 'thinking' | 'success' | 'error'>(null);
-  const orbRef = React.useRef(orbFx); orbRef.current = orbFx;
-  const orbOnRef = React.useRef(orbOn); orbOnRef.current = orbOn;
-  const finish = (next: 'saved' | 'savefail', then?: () => void) => {
-    if (orbRef.current !== 'thinking') { setStep(next); then?.(); return; }
-    setOrbFx(next === 'saved' ? 'success' : 'error');
-    window.setTimeout(() => { setOrbFx(null); setStep(next); then?.(); }, 1400);
-  };
+  const finish = (next: 'saved' | 'savefail', then?: () => void) => { setStep(next); then?.(); };
   const [shortcut, setShortcut] = React.useState('Ctrl Shift P');
   const stepRef = React.useRef(step); stepRef.current = step;
   const resetRef = React.useRef<() => void>(() => {});
@@ -95,9 +84,7 @@ function Widget() {
     api.getLibrary().then(setLib);
     api.getOnTop().then(setOnTop);
     api.getSettings().then((st) => setLocked(!!st.widgetLocked)).catch(() => {});
-    // Settings in the gallery can switch the orb or the lock while the star is up.
-    const onStore = (e: StorageEvent) => { if (e.key === 'pd-orb') setOrbOn(e.newValue === '1'); };
-    window.addEventListener('storage', onStore);
+    // Settings in the gallery can switch the lock while the star is up.
     const onFocus = () => api.getSettings().then((st) => setLocked(!!st.widgetLocked)).catch(() => {});
     window.addEventListener('focus', onFocus);
     api.info().then((i) => setShortcut(i.shortcut.replace(/\+/g, ' ')));
@@ -192,20 +179,19 @@ function Widget() {
   const pasteFromStar = async () => {
     if (grabbing) return;
     setGrabbing(true);
-    const orb = orbOnRef.current; if (orb) setOrbFx('thinking');
     try {
       let r: Pending & { needsLink?: string };
-      try { r = await api.pasteClipboard(); } catch { setOrbFx(null); setStep('empty'); return; }
+      try { r = await api.pasteClipboard(); } catch { setStep('empty'); return; }
       discard();
       if (r.needsLink) {
         setQuickNote(`Getting the picture from ${hostOf(/^https?:/i.test(r.needsLink) ? r.needsLink : `https://${r.needsLink}`)}…`);
-        if (!orb) setStep('quick');
+        setStep('quick');
         try { r = await api.pasteLink(r.needsLink); } catch (e) { setSaveError(errText(e)); setPending(null); finish('savefail'); return; }
       }
       setPending(r);
       const to = autoColl(r); setColl(to);
-      if (r.duplicate) { setOrbFx(null); setStep('dupe'); return; }
-      if (!orb) { setQuickNote('Saving…'); setStep('quick'); }
+      if (r.duplicate) { setStep('dupe'); return; }
+      setQuickNote('Saving…'); setStep('quick');
       await commit(r, to);
     } finally { setGrabbing(false); }
   };
@@ -220,18 +206,17 @@ function Widget() {
     if (!files.length && !url) { setStep(e.dataTransfer.files.length ? 'savefail' : 'empty'); if (e.dataTransfer.files.length) setSaveError('Pandora saves images only'); return; }
     if (grabbing) return;
     setGrabbing(true);
-    const orb = orbOnRef.current; if (orb) setOrbFx('thinking');
     try {
       if (!files.length) {
-        if (!orb) { setQuickNote(`Getting the picture from ${hostOf(url)}…`); setStep('quick'); }
+        setQuickNote(`Getting the picture from ${hostOf(url)}…`); setStep('quick');
         const r = await api.pasteLink(url); setPending(r);
         const to = autoColl(r); setColl(to);
-        if (r.duplicate) { setOrbFx(null); setStep('dupe'); return; }
+        if (r.duplicate) { setStep('dupe'); return; }
         await commit(r, to); return;
       }
       let first: { id: string; preview: string | null } | null = null; let n = 0; let skipped = 0; let to: string | null = null;
       for (const f of files) {
-        if (!orb) { setQuickNote(files.length > 1 ? `Saving ${n + skipped + 1} of ${files.length}…` : 'Saving…'); setStep('quick'); }
+        setQuickNote(files.length > 1 ? `Saving ${n + skipped + 1} of ${files.length}…` : 'Saving…'); setStep('quick');
         const bytes = new Uint8Array(await f.arrayBuffer());
         if (await api.findDuplicateImage(bytes)) { skipped++; continue; }
         const p = await api.pasteImage(bytes, fileExt(f.type), f.name && !/^image\.\w+$/.test(f.name) ? f.name : null);
@@ -362,9 +347,7 @@ function Widget() {
         onDrop={dropOnStar}
         onContextMenu={(e) => { e.preventDefault(); drag.current = null; setStep('menu'); }}
       >
-        {orbFx ? (
-          <span className='flex size-14 items-center justify-center'><PandoraOrb size={56} state={orbFx} audioLevel={0} grain={0.08} /></span>
-        ) : grabbing ? (
+        {grabbing ? (
           <span className='pd-heat-spinner flex size-10 items-center justify-center rounded-full'><HeatLogo size={34} /></span>
         ) : (
           <span className='flex transition-[transform,filter] duration-300 [transition-timing-function:var(--pd-spring)] group-hover:scale-110 group-hover:brightness-125'><HeatLogo size={40} /></span>
@@ -380,7 +363,7 @@ function Widget() {
   if (step === 'menu') {
     const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
     return (
-      <div role='menu' aria-label='Pandora' className='flex h-[304px] w-[264px] flex-col p-1.5'>
+      <div role='menu' aria-label='Pandora' className='flex h-[268px] w-[264px] flex-col p-1.5'>
         <div className='flex items-center gap-2.5 px-2.5 pb-2.5 pt-2'>
           <HeatLogo size={32} />
           <span className='flex min-w-0 flex-col'>
@@ -404,10 +387,6 @@ function Widget() {
         <button type='button' role='menuitemcheckbox' aria-checked={locked} className={item} onClick={() => { const v = !locked; setLocked(v); api.setSetting('widgetLocked', v).catch(() => {}); }}>
           <PadlockIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Lock position</span>
           <Switch checked={locked} tabIndex={-1} className='pointer-events-none' aria-hidden />
-        </button>
-        <button type='button' role='menuitemcheckbox' aria-checked={orbOn} className={item} onClick={() => { const v = !orbOn; setOrbOn(v); try { localStorage.setItem('pd-orb', v ? '1' : '0'); } catch { /* ignore */ } }}>
-          <span className='pd-heat size-4 rounded-full' /><span className='flex-1 text-left'>Glass orb animations</span>
-          <Switch checked={orbOn} tabIndex={-1} className='pointer-events-none' aria-hidden />
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.hideWidget(); }}>
           <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span>

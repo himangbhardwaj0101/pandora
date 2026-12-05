@@ -11,8 +11,6 @@ const { writeZip, readZip } = require('./lib/zip');
 const crypto = require('crypto');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
-// The glass orb draws with WebGL. On PCs where the GPU is blocked, let Chromium fall back to software so it still shows.
-app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 app.setAppUserModelId('com.himang.pandora');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
