@@ -149,14 +149,15 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
 
             {head('Look')}
             <div className='flex flex-col gap-3 py-3'>
-              {label('Theme', 'Changes the greys and buttons. Your saves and the heat colours stay the same.')}
+              {label('Theme', 'Changes the greys, the buttons and the P. Your saves stay the same.')}
               <div role='radiogroup' aria-label='Theme' className={`grid gap-3 ${THEMES.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
                 {THEMES.map((t) => (
                   <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
                     className={`flex flex-col gap-2 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
-                    <span className='flex h-14 overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
-                      <span className='w-1/3' style={{ background: t.swatch[1] }} />
-                      <span className='flex flex-1 items-end justify-end p-2'><span className='h-4 w-10 rounded-full' style={{ background: t.swatch[2] }} /></span>
+                    {/* each theme shows its own P (Himang's Form export for that theme), as in first-run setup */}
+                    <span className='relative flex h-20 w-full items-center justify-center self-stretch overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+                      <HeatLogo size={44} theme={t.id} />
+                      <span className='absolute bottom-2 right-2 h-3 w-8 rounded-full' style={{ background: t.swatch[2] }} />
                     </span>
                     <span className='flex items-center gap-2'>
                       <span className='text-sm font-semibold'>{t.name}</span>
