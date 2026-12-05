@@ -18,7 +18,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standar
 let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true };
+let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true, setupDone: undefined };
 let shortcutTaken = false; // another app owned the shortcut when Pandora started
 let libraryMissing = null; // the folder Pandora expected but couldn't find
 let widgetSize = { w: 56, h: 56 };
@@ -69,7 +69,8 @@ function createWidget() {
   });
   if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
   widget.loadFile(path.join(__dirname, 'dist-renderer', 'widget.html'));
-  widget.once('ready-to-show', () => { if (!process.argv.includes('--hidden') && settings.widgetCorner !== false) widget.showInactive(); refreshTray(); });
+  // During first-run setup the P waits: it appears when setup finishes (or the shortcut is tried).
+  widget.once('ready-to-show', () => { if (!process.argv.includes('--hidden') && settings.widgetCorner !== false && settings.setupDone) widget.showInactive(); refreshTray(); });
   widget.on('blur', () => { if (!widget.isDestroyed()) widget.webContents.send('widget:blur'); });
   widget.on('close', (e) => { if (!app.isQuitting) { e.preventDefault(); widget.hide(); } });
 }
@@ -120,6 +121,8 @@ function showWidget(open = true) {
 // Ctrl+Shift+P: opens the card if the widget is hidden or resting as the star;
 // pressed again while the card has focus, it hides the widget.
 function toggleWidget() {
+  // first-run setup's "try it now" listens for the real shortcut
+  if (!settings.setupDone && gallery && !gallery.isDestroyed()) gallery.webContents.send('shortcut:pressed');
   if (widget && !widget.isDestroyed() && widget.isVisible() && widget.isFocused()) { widget.hide(); refreshTray(); return; }
   showWidget(true);
 }
@@ -420,7 +423,7 @@ function registerIpc() {
     libraryPath: lib.root, shortcut: settings.shortcut.replace('CommandOrControl', 'Ctrl'), alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: app.getLoginItemSettings().openAtLogin, version: app.getVersion(), libraryMissing,
     autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
-    trashDays: settings.trashDays, theme: settings.theme, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, shortcutTaken,
+    trashDays: settings.trashDays, theme: settings.theme, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, shortcutTaken,
   });
   ipcMain.handle('settings:get', () => settingsSnap());
   ipcMain.handle('settings:set', (_e, key, value) => {
@@ -429,6 +432,12 @@ function registerIpc() {
     else if (key === 'trashDays') { const d = Number(value); if (![30, 45, 60, 90].includes(d)) throw new Error('Pick 30, 45, 60 or 90 days'); settings.trashDays = d; saveSettings(); purgeTrash(); }
     else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.setIcon(appIcon()); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
+    else if (key === 'setupDone') {
+      // First-run setup finished: the P takes its place in the corner (unless it was switched off).
+      settings.setupDone = !!value; saveSettings();
+      if (value && settings.widgetCorner !== false) { if (!widget || widget.isDestroyed()) createWidget(); else widget.showInactive(); }
+      refreshTray();
+    }
     else if (key === 'widgetLocked') { settings.widgetLocked = !!value; saveSettings(); }
     else if (key === 'widgetMini') { settings.widgetMini = !!value; saveSettings(); }
     else if (key === 'widgetCorner') {
@@ -466,6 +475,15 @@ function registerIpc() {
     if (!dir) return null;
     if (!fs.existsSync(path.join(dir, 'pandora.json'))) throw new Error('That folder has no pandora.json in it. Pick the folder that holds pandora.json and images.');
     return useLibrary(dir);
+  });
+  // First-run setup's "Start a fresh box": a new, empty library next to the old one ("Pandora 2", "Pandora 3"…).
+  ipcMain.handle('library:fresh', () => {
+    const parent = path.dirname(lib.root), base = path.basename(lib.root);
+    let n = 2, dir;
+    do { dir = path.join(parent, `${base} ${n++}`); } while (fs.existsSync(dir));
+    fs.mkdirSync(path.join(dir, 'images', 'thumbs'), { recursive: true });
+    useLibrary(dir);
+    return dir;
   });
   ipcMain.handle('library:startNew', () => { libraryMissing = null; settings.hadLibrary = false; saveSettings(); return settingsSnap(); });
   ipcMain.handle('library:change', async () => {
@@ -594,13 +612,16 @@ app.whenReady().then(() => {
   }
   // Saves made before the tour existed belong to someone who's used Pandora: no tour after an update.
   if (settings.tourDone === undefined || settings.tourDone === null) { settings.tourDone = !!(settings.welcomed || lib.data.items.length); saveSettings(); }
+  // First-run setup is for new installs only: anyone who has opened Pandora before skips it.
+  if (settings.setupDone === undefined || settings.setupDone === null) { settings.setupDone = !!settings.welcomed; saveSettings(); }
   registerIpc();
   createWidget();
   purgeTrash();
   setInterval(purgeTrash, 6 * 3600 * 1000);
   setTimeout(analyzeOldSaves, 1500);
   autoBackupSoon(60 * 1000);
-  if (!settings.welcomed) { settings.welcomed = true; saveSettings(); if (!lib.data.items.length) setTimeout(() => openGallery(), 800); }
+  if (!settings.setupDone) { settings.welcomed = true; saveSettings(); setTimeout(() => openGallery(), 300); } // the gallery opens on setup
+  else if (!settings.welcomed) { settings.welcomed = true; saveSettings(); if (!lib.data.items.length) setTimeout(() => openGallery(), 800); }
 
   tray = new Tray(trayIcon());
   tray.setToolTip('Pandora');

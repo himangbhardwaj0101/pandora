@@ -1,0 +1,418 @@
+// First-run setup: shown once, the first time Pandora opens (existing users skip it).
+// Himang's Grid Shaper blueprint P draws itself once, and the solid P turns into the
+// live heat logo in the same spot. Then three quick choices (where the box lives,
+// the look, the shortcut + widget options) and "Your box is ready", which hands over
+// to the empty gallery and the first-save tour.
+// The design preview (startup.html) renders the same component with a pretend backend.
+import * as React from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
+import { Switch } from '@/components/ui/switch';
+import { getTheme, applyTheme, THEMES, useAccent, type ThemeName } from './theme';
+import { ChromaticButton } from './components/chromatic-button';
+import { HeatLogo } from './HeatLogo';
+import { HeatTick } from './HeatIcons';
+import { FolderIcon } from './icons';
+import { soft, base, quick, ease } from './motion';
+import construct from './assets/p-construct.svg?raw';
+
+// What setup needs from the app. The real app passes window.pandora through
+// realBackend(); the design preview passes a pretend one.
+export type SetupBox = { count: number; collections: number; last: string | null; covers: string[] };
+export type SetupBackend = {
+  libraryPath(): Promise<string>;
+  existing(): Promise<SetupBox | null>;             // a library that already has saves
+  changeFolder(): Promise<string | null>;           // pick another folder; returns its path
+  freshBox(): Promise<string>;                      // a new, empty library next to the old one
+  shortcut(): Promise<string>;                      // e.g. "Ctrl+Shift+P"
+  setShortcut(acc: string): Promise<void>;          // throws with a message when taken
+  onShortcutPressed(fn: () => void): () => void;    // the real global shortcut fired
+  finish(o: { showP: boolean; onTop: boolean; login: boolean }): Promise<void>;
+  win(a: 'min' | 'toggle-max' | 'close'): void;
+};
+
+export type Step = 'intro' | 'welcome' | 'library' | 'theme' | 'shortcut' | 'ready';
+const ORDER: Step[] = ['library', 'theme', 'shortcut'];
+
+// The construction runs 3692 ms in the export; the P is solid ink at 81.04 %.
+const SOLID_AT = 2992;
+
+// Dark-mode colours for the blueprint: ink in the foreground colour, guides in
+// a quiet grey, handle dots punched out of the background. The viewBox is cut
+// to the same square HeatLogo draws in, so the solid P sits exactly on the heat P.
+const blueprint = construct
+  .replace(/viewBox="[^"]*"/, 'viewBox="166.67 166.67 466.66 466.66"')
+  .replace(/width="800" height="1000"/, 'width="100%" height="100%"')
+  .replace(/<rect x="77.42"[^>]*\/>/, '')
+  .replace(/#151413/g, 'currentColor')
+  .replace(/#B9B4AD/g, '#5b6369')
+  .replace(/#FFFFFF/g, '#0b0d0f')
+  // drawn smaller than the export, so the hairlines get a little heavier to stay crisp
+  .replace(/stroke-width="([\d.]+)"/g, (_: string, w: string) => `stroke-width="${(+w * 1.5).toFixed(2)}"`);
+
+function Blueprint({ onSolid }: { onSolid: () => void }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const host = ref.current; if (!host) return;
+    const anims = () => host.getAnimations({ subtree: true });
+    anims().forEach((a) => { a.currentTime = 0; a.play(); });
+    const t = window.setTimeout(() => { anims().forEach((a) => { a.pause(); a.currentTime = SOLID_AT; }); onSolid(); }, SOLID_AT);
+    return () => window.clearTimeout(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div ref={ref} aria-hidden className='absolute inset-0 text-foreground [&_svg]:block' dangerouslySetInnerHTML={{ __html: blueprint }} />;
+}
+
+// The one logo that lives through the whole setup. It never unmounts: it only
+// moves and resizes, so it reads as the same object from the blueprint to the end.
+const HERO = 320;
+function Hero({ step, solid, still }: { step: Step; solid: boolean; still?: boolean }) {
+  const pos = {
+    intro: { scale: 1, y: 0 },
+    welcome: { scale: 128 / HERO, y: -130 },
+    library: { scale: 56 / HERO, y: -290 },
+    theme: { scale: 56 / HERO, y: -290 },
+    shortcut: { scale: 56 / HERO, y: -290 },
+    ready: { scale: 128 / HERO, y: -130 },
+  }[step];
+  const heat = step !== 'intro' || solid;
+  return (
+    <motion.div className='pointer-events-none absolute left-1/2 top-1/2 z-10' style={{ width: HERO, height: HERO, marginLeft: -HERO / 2, marginTop: -HERO / 2 }}
+      initial={false} animate={pos} transition={{ type: 'spring', bounce: 0.12, visualDuration: 0.7 }}>
+      {step === 'intro' && !still && (
+        <motion.div className='absolute inset-0' animate={{ opacity: solid ? 0 : 1 }} transition={{ duration: 0.55, ease, delay: 0.05 }}>
+          <Blueprint onSolid={() => {}} />
+        </motion.div>
+      )}
+      <motion.div className='absolute inset-0' initial={{ opacity: heat ? 1 : 0, scale: heat ? 1 : 0.985 }} animate={{ opacity: heat ? 1 : 0, scale: heat ? 1 : 0.985 }} transition={{ duration: 0.6, ease }}>
+        <HeatLogo size={HERO} />
+      </motion.div>
+    </motion.div>
+  );
+}
+
+const rise = (d: number) => ({ initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0, transition: { ...soft, delay: d } } });
+
+// The animated button, in the theme's own colour (same settings as the empty gallery's "Get started").
+function Chromatic({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  const accent = useAccent();
+  return (
+    <ChromaticButton onClick={onClick}
+      color={accent} colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
+      intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
+      entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
+      {children}
+    </ChromaticButton>
+  );
+}
+
+function Welcome({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
+  return (
+    <div className='flex flex-col items-center gap-3 pt-[412px] text-center'>
+      <motion.h1 {...rise(0.15)} className='m-0 font-heading text-4xl font-semibold tracking-tight'>Welcome to Pandora</motion.h1>
+      <motion.p {...rise(0.24)} className='m-0 whitespace-nowrap text-[15px] leading-6 text-muted-foreground'>A private box for everything that catches your eye.</motion.p>
+      <div className='mt-6 flex flex-col items-center gap-3'>
+        <Chromatic onClick={onStart}>Get started</Chromatic>
+        <motion.div {...rise(0.5)}><Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onSkip}>Skip, use the defaults</Button></motion.div>
+      </div>
+    </div>
+  );
+}
+
+function StepHead({ n, title, body }: { n: number; title: string; body?: React.ReactNode }) {
+  return (
+    <div className='flex flex-col items-center gap-2 text-center'>
+      <span className='text-xs font-semibold uppercase tracking-wider text-muted-foreground'>Step {n} of 3</span>
+      <h2 className='m-0 font-heading text-3xl font-semibold tracking-tight'>{title}</h2>
+      {body && <p className='m-0 whitespace-nowrap text-sm leading-[22px] text-muted-foreground'>{body}</p>}
+    </div>
+  );
+}
+
+const tile = (icon: React.ReactNode) => <span className='flex size-10 flex-none items-center justify-center rounded-xl bg-muted'>{icon}</span>;
+const shortDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+// "C:\Users\x\Documents\Pandora" → "Documents\Pandora"
+const shortPath = (p: string) => { const parts = p.split(/[\\/]/).filter(Boolean); return parts.slice(-2).join('\\'); };
+
+function Library({ box, path, choice, setChoice, onChange, err }: {
+  box: SetupBox | null; path: string; choice: 'use' | 'fresh'; setChoice: (c: 'use' | 'fresh') => void; onChange: () => void; err: string;
+}) {
+  if (box) {
+    const opt = (id: 'use' | 'fresh', title: string, body: React.ReactNode, extra?: React.ReactNode) => (
+      <button type='button' role='radio' aria-checked={choice === id} onClick={() => setChoice(id)}
+        className={`flex w-full items-start gap-3 rounded-3xl p-4 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${choice === id ? 'bg-accent ring-2 ring-foreground/70' : 'bg-card ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
+        <span className='flex min-w-0 flex-1 flex-col gap-1'>
+          <span className='text-sm font-semibold'>{title}</span>
+          <span className='text-sm leading-5 text-muted-foreground'>{body}</span>
+          {extra}
+        </span>
+      </button>
+    );
+    return (
+      <div className='flex w-full flex-col gap-5'>
+        <StepHead n={1} title='Welcome back' body='There’s already a box here. Pick it up, or start fresh.' />
+        <div role='radiogroup' aria-label='Library' className='flex flex-col gap-3'>
+          {opt('use', 'Use this box', <>{plural(box.count, 'save')} in {plural(box.collections, 'collection')}{box.last ? <>, last one on {shortDay(box.last)}</> : null}.</>,
+            box.covers.length ? <span className='mt-2 flex gap-1.5'>{box.covers.slice(0, 5).map((c, i) => <img key={i} src={c} alt='' className='size-9 rounded-lg object-cover ring-1 ring-foreground/10' />)}</span> : undefined)}
+          {opt('fresh', 'Start a fresh box', 'A new, empty library next to it. The old one isn’t touched.')}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className='flex w-full flex-col gap-5'>
+      <StepHead n={1} title='Where should your box live?' body='Plain files in one folder on this PC. Nothing is uploaded.' />
+      <div className='flex flex-col gap-3 rounded-3xl bg-card p-5 ring-1 ring-foreground/10'>
+        <div className='flex items-center gap-3'>
+          {tile(<FolderIcon className='size-5' />)}
+          <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+            <span className='flex items-center gap-2 text-sm font-semibold'>{shortPath(path)}{/Documents[\\/]Pandora$/i.test(path) && <span className='rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground'>Suggested</span>}</span>
+            <span className='truncate font-mono text-xs text-muted-foreground' title={path}>{path}</span>
+          </div>
+          <Button variant='secondary' className='rounded-full' onClick={onChange}>Change…</Button>
+        </div>
+      </div>
+      {err ? <p role='alert' className='m-0 text-center text-sm text-destructive'>{err}</p>
+        : <p className='m-0 text-center text-sm leading-[22px] text-muted-foreground'>Tip: a folder in OneDrive or Dropbox backs your box up for free.</p>}
+    </div>
+  );
+}
+
+function Theme({ theme, setTheme }: { theme: ThemeName; setTheme: (t: ThemeName) => void }) {
+  return (
+    <div className='flex w-full flex-col gap-5'>
+      <StepHead n={2} title='Pick a look' />
+      <div role='radiogroup' aria-label='Theme' className='grid grid-cols-2 gap-3'>
+        {THEMES.map((t) => (
+          <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => setTheme(t.id)}
+            className={`flex flex-col gap-2 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
+            {/* each theme shows its own P (Himang's Form export for that theme) */}
+            <span className='relative flex h-28 items-center justify-center overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+              <HeatLogo size={64} theme={t.id} />
+              <span className='absolute bottom-2 right-2 h-3.5 w-9 rounded-full' style={{ background: t.swatch[2] }} />
+            </span>
+            <span className='text-sm font-semibold'>{t.name}</span>
+            <span className='text-xs leading-4 text-muted-foreground'>{t.note}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type Toggles = { showP: boolean; onTop: boolean; login: boolean };
+function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
+  tried: boolean; keyName: string; recording: boolean; setRecording: (v: boolean) => void; keyErr: string; o: Toggles; set: (o: Toggles) => void;
+}) {
+  const row = 'flex items-center gap-4 py-3';
+  const label = (t: string, d: string, id: string) => (
+    <label htmlFor={id} className='flex min-w-0 flex-1 flex-col gap-1'>
+      <span className='text-sm font-medium leading-5'>{t}</span>
+      <span className='text-sm leading-5 text-muted-foreground'>{d}</span>
+    </label>
+  );
+  return (
+    <div className='flex w-full flex-col gap-5'>
+      <StepHead n={3} title='Open it from anywhere' body='Snip or copy, press the shortcut in any app, paste. Saved.' />
+      <div className='flex items-center gap-5 rounded-3xl bg-card p-5 ring-1 ring-foreground/10'>
+        {/* a tiny screen: the P pops up in its corner when the shortcut is pressed */}
+        <span className='relative h-[92px] w-[148px] flex-none overflow-hidden rounded-xl bg-background ring-1 ring-foreground/10'>
+          <span className='absolute inset-x-3 top-3 h-2 w-16 rounded-full bg-muted' />
+          <span className='absolute inset-x-3 top-7 h-2 w-24 rounded-full bg-muted/70' />
+          <AnimatePresence>
+            {tried && (
+              <motion.span key='w' className='absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-full bg-card py-1 pl-1 pr-2.5 ring-1 ring-foreground/15'
+                initial={{ opacity: 0, scale: 0.6, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: 'spring', bounce: 0.3, visualDuration: 0.4 }}>
+                <HeatLogo size={18} /><span className='text-[10px] font-medium'>Paste</span>
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </span>
+        <div className='flex min-w-0 flex-1 flex-col gap-2'>
+          <span className='flex items-center gap-1.5' aria-live='polite'>
+            {recording ? <span className='pd-pulse flex h-8 items-center rounded-xl bg-primary px-3 text-sm text-primary-foreground'>Press the new keys…</span>
+              : keyName.split('+').map((k) => <Kbd key={k} className='h-8 min-w-8 rounded-xl px-2.5 text-sm text-foreground'>{k}</Kbd>)}
+            <Button variant='ghost' size='sm' className='ml-1 rounded-full text-muted-foreground' onClick={() => setRecording(!recording)}>{recording ? 'Cancel' : 'Change'}</Button>
+          </span>
+          <AnimatePresence mode='wait' initial={false}>
+            {keyErr ? (
+              <motion.span key='err' role='alert' className='text-sm text-destructive' initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0, transition: base }} exit={{ opacity: 0, transition: quick }}>{keyErr}</motion.span>
+            ) : tried ? (
+              <motion.span key='ok' className='flex items-center gap-2 text-sm' initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0, transition: base }} exit={{ opacity: 0, transition: quick }}>
+                <HeatTick size={20} />That's it. The widget opens in the corner.
+              </motion.span>
+            ) : (
+              <motion.span key='try' className='pd-pulse text-sm text-muted-foreground' exit={{ opacity: 0, transition: quick }}>Try it now: press the keys.</motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+      <div className='flex flex-col px-1'>
+        <div className={row}>{label('Show the P on screen', 'Off? Drop things straight into Pandora. The shortcut still works.', 'su-show')}<Switch id='su-show' checked={o.showP} onCheckedChange={(v) => set({ ...o, showP: v })} /></div>
+        <div className={`${row} transition-opacity ${o.showP ? '' : 'opacity-50'}`}>{label('Keep the P on top', 'The P stays above other windows, ready for a drop.', 'su-top')}<Switch id='su-top' disabled={!o.showP} checked={o.onTop && o.showP} onCheckedChange={(v) => set({ ...o, onTop: v })} /></div>
+        <div className={row}>{label('Start with Windows', 'Pandora waits quietly in the tray when you sign in.', 'su-login')}<Switch id='su-login' checked={o.login} onCheckedChange={(v) => set({ ...o, login: v })} /></div>
+      </div>
+    </div>
+  );
+}
+
+function Ready({ onOpen, returning }: { onOpen: () => void; returning: boolean }) {
+  return (
+    <div className='flex flex-col items-center gap-3 pt-[412px] text-center'>
+      <motion.h1 {...rise(0.15)} className='m-0 font-heading text-4xl font-semibold tracking-tight'>Your box is ready</motion.h1>
+      <motion.p {...rise(0.24)} className='m-0 whitespace-nowrap text-[15px] leading-6 text-muted-foreground'>{returning ? 'Everything you saved is right where you left it.' : 'Save the first thing that catches your eye. We’ll show you around.'}</motion.p>
+      <div className='mt-6'><Chromatic onClick={onOpen}>Open the box</Chromatic></div>
+    </div>
+  );
+}
+
+function Dots({ at }: { at: number }) {
+  return (
+    <span className='flex items-center gap-1.5' aria-hidden>
+      {[0, 1, 2].map((i) => <motion.span key={i} className={`h-1.5 rounded-full ${i === at ? 'bg-foreground' : i < at ? 'bg-foreground/50' : 'bg-foreground/15'}`} animate={{ width: i === at ? 20 : 6 }} transition={soft} />)}
+    </span>
+  );
+}
+
+// The window bar during setup: a drag area with the same thin Windows controls as
+// the gallery's bar. No logo on the left: the P is the hero of the page.
+const drag = { WebkitAppRegion: 'drag' } as React.CSSProperties;
+const noDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties;
+function Bar({ win }: { win: SetupBackend['win'] }) {
+  const G = ({ d }: { d: React.ReactNode }) => <svg width='10' height='10' viewBox='0 0 10 10' fill='none' stroke='currentColor' strokeWidth='1' aria-hidden>{d}</svg>;
+  const c = 'flex h-full w-[46px] items-center justify-center text-muted-foreground outline-none transition-colors duration-150 focus-visible:bg-foreground/10';
+  return (
+    <header style={drag} onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button')) win('toggle-max'); }} className='fixed inset-x-0 top-0 z-[70] flex h-11 select-none justify-end'>
+      <button type='button' style={noDrag} aria-label='Minimise' title='Minimise' onClick={() => win('min')} className={`${c} hover:bg-foreground/[0.07] hover:text-foreground`}><G d={<path d='M0 5.5h10' />} /></button>
+      <button type='button' style={noDrag} aria-label='Maximise' title='Maximise' onClick={() => win('toggle-max')} className={`${c} hover:bg-foreground/[0.07] hover:text-foreground`}><G d={<rect x='0.5' y='0.5' width='9' height='9' rx='1.5' />} /></button>
+      <button type='button' style={noDrag} aria-label='Close' title='Close' onClick={() => win('close')} className={`${c} hover:bg-[#c42b1c] hover:text-white`}><G d={<path d='M.5.5l9 9M9.5.5l-9 9' />} /></button>
+    </header>
+  );
+}
+
+// Preview-only knobs (design canvas recordings): start step, a found library, autoplay.
+export type SetupPreview = { step?: Step; found?: boolean; tried?: boolean; hidden?: boolean; play?: boolean; stillHeat?: boolean };
+
+export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onDone: (o: { fresh: boolean }) => void; preview?: SetupPreview }) {
+  const start = preview?.step || 'intro';
+  const [step, setStep] = React.useState<Step>(start);
+  const [solid, setSolid] = React.useState(start !== 'intro');
+  const [dir, setDir] = React.useState(1);
+  const [theme, setTheme0] = React.useState<ThemeName>(getTheme());
+  const [box, setBox] = React.useState<SetupBox | null>(null);
+  const [path, setPath] = React.useState('');
+  const [libErr, setLibErr] = React.useState('');
+  const [choice, setChoice] = React.useState<'use' | 'fresh'>('use');
+  const [tried, setTried] = React.useState(!!preview?.tried);
+  const [keyName, setKeyName] = React.useState('Ctrl+Shift+P');
+  const [recording, setRecording] = React.useState(false);
+  const [keyErr, setKeyErr] = React.useState('');
+  const [o, setO] = React.useState<Toggles>({ showP: !preview?.hidden, onTop: true, login: true });
+  const [closing, setClosing] = React.useState(false);
+
+  React.useEffect(() => {
+    backend.libraryPath().then(setPath).catch(() => {});
+    backend.existing().then(setBox).catch(() => {});
+    backend.shortcut().then(setKeyName).catch(() => {});
+    return backend.onShortcutPressed(() => setTried(true));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setTheme = (t: ThemeName) => { setTheme0(t); applyTheme(t); };
+  const go = (s: Step) => { setDir(ORDER.indexOf(s) >= ORDER.indexOf(step) ? 1 : -1); setStep(s); };
+  const changeFolder = async () => {
+    setLibErr('');
+    try { const p = await backend.changeFolder(); if (p) { setPath(p); setBox(await backend.existing()); } }
+    catch (e) { setLibErr(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : 'Couldn’t use that folder'); }
+  };
+  // Leaving step 1 with "Start a fresh box" makes the new library right away.
+  const next = async () => {
+    const idx = ORDER.indexOf(step);
+    if (step === 'library' && box && choice === 'fresh') {
+      try { setPath(await backend.freshBox()); setBox(null); } catch (e) { setLibErr(String(e)); return; }
+    }
+    if (idx === 2) { await backend.finish(o).catch(() => {}); setStep('ready'); return; }
+    go(ORDER[idx + 1]);
+  };
+  const skip = async () => { await backend.finish(o).catch(() => {}); setStep('ready'); };
+  const open = () => { setClosing(true); window.setTimeout(() => onDone({ fresh: !box }), 380); };
+
+  // The intro: blueprint (3 s), ink turns to heat, then the logo lifts and Welcome rises.
+  React.useEffect(() => {
+    if (step !== 'intro') return;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const a = window.setTimeout(() => setSolid(true), calm ? 0 : SOLID_AT);
+    const b = window.setTimeout(() => setStep('welcome'), calm ? 300 : SOLID_AT + 1300);
+    // a click or any key skips straight to Welcome
+    const skipIntro = (e: Event) => { if ((e.target as HTMLElement)?.closest?.('header')) return; window.clearTimeout(a); window.clearTimeout(b); setSolid(true); setStep('welcome'); };
+    if (!preview?.play) { window.addEventListener('pointerdown', skipIntro); window.addEventListener('keydown', skipIntro); }
+    return () => { window.clearTimeout(a); window.clearTimeout(b); window.removeEventListener('pointerdown', skipIntro); window.removeEventListener('keydown', skipIntro); };
+  }, [step === 'intro']); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Recording a new shortcut: same rules as Settings.
+  React.useEffect(() => {
+    if (!recording) return;
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === 'Escape') { setRecording(false); return; }
+      if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+      const k = e.key.length === 1 ? e.key.toUpperCase() : '';
+      if (!k || !/[A-Z0-9]/.test(k) || !(e.ctrlKey || e.altKey)) { setKeyErr('Use Ctrl or Alt, plus a letter or number'); return; }
+      const acc = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+');
+      backend.setShortcut(acc).then(() => { setKeyName(acc); setKeyErr(''); setRecording(false); setTried(false); },
+        (err) => setKeyErr(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : 'Another app already uses that shortcut'));
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [recording]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Autoplay for the design canvas recordings.
+  React.useEffect(() => {
+    if (!preview?.play) return;
+    const at: [number, () => void][] = [];
+    let t = SOLID_AT + 1300 + 2600;
+    const add = (wait: number, f: () => void) => { t += wait; at.push([t, f]); };
+    add(0, () => go('library'));
+    add(2600, () => setStep('theme'));
+    add(1500, () => setTheme('magma'));
+    add(1300, () => setTheme('jade'));
+    add(1300, () => setTheme('pink'));
+    add(1300, () => setTheme('default'));
+    add(1600, () => setStep('shortcut'));
+    add(1800, () => setTried(true));
+    add(2400, () => setStep('ready'));
+    const ids = at.map(([ms, f]) => window.setTimeout(f, ms));
+    return () => ids.forEach((i) => window.clearTimeout(i));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const idx = ORDER.indexOf(step);
+  const inSteps = idx >= 0;
+  return (
+    <motion.div role='dialog' aria-modal='true' aria-label='Set up Pandora' className='fixed inset-0 z-[80] overflow-hidden bg-background text-foreground' animate={{ opacity: closing ? 0 : 1 }} transition={base}>
+      <Bar win={backend.win} />
+      <Hero step={step} solid={solid} still={preview?.stillHeat} />
+      <AnimatePresence mode='wait' custom={dir}>
+        {step === 'welcome' && <motion.div key='w' className='absolute inset-0 flex justify-center' exit={{ opacity: 0, transition: base }}><Welcome onStart={() => go('library')} onSkip={skip} /></motion.div>}
+        {step === 'ready' && <motion.div key='r' className='absolute inset-0 flex justify-center'><Ready onOpen={open} returning={!!box && choice === 'use'} /></motion.div>}
+        {inSteps && (
+          <motion.div key={step} custom={dir} className='absolute inset-x-0 top-[226px] mx-auto flex w-[560px] justify-center'
+            initial={{ opacity: 0, x: dir * 48 }} animate={{ opacity: 1, x: 0, transition: { ...soft, delay: 0.08 } }} exit={{ opacity: 0, x: dir * -48, transition: quick }}>
+            {step === 'library' && <Library box={box} path={path} choice={choice} setChoice={setChoice} onChange={changeFolder} err={libErr} />}
+            {step === 'theme' && <Theme theme={theme} setTheme={setTheme} />}
+            {step === 'shortcut' && <Shortcut tried={tried} keyName={keyName} recording={recording} setRecording={(v) => { setRecording(v); setKeyErr(''); }} keyErr={keyErr} o={o} set={setO} />}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {inSteps && (
+          <motion.footer key='f' className='absolute inset-x-0 bottom-0 mx-auto flex w-[560px] items-center justify-between pb-12'
+            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: soft }} exit={{ opacity: 0, transition: quick }}>
+            <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={() => (idx === 0 ? setStep('welcome') : go(ORDER[idx - 1]))}>Back</Button>
+            <Dots at={idx} />
+            <Button className='h-10 rounded-full px-5' onClick={next}>{idx === 2 ? 'Finish' : 'Continue'}</Button>
+          </motion.footer>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
