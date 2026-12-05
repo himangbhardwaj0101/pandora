@@ -11,10 +11,12 @@
     "dev:ui": "vite build --watch --config renderer/vite.config.mts",
     "start": "npm run build:ui && electron .",
     "test": "node test/run.js",
-    "dist": "npm run build:ui && electron-builder --win nsis portable --publish never"
+    "dist": "npm run build:ui && electron-builder --win nsis portable --publish never",
+    "release": "npm run build:ui && electron-builder --win nsis portable --publish always"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
+    "electron-updater": "^6.8.11",
     "motion": "^12.43.0",
     "tesseract.js": "^5.1.1"
   },
@@ -81,9 +83,19 @@
       "artifactName": "Pandora-Portable-${version}.exe"
     },
     "afterPack": "scripts/after-pack.js",
-    "publish": null,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "himangbhardwaj0101",
+        "repo": "pandora",
+        "releaseType": "draft"
+      }
+    ],
     "asarUnpack": [
       "node_modules/**"
-    ]
+    ],
+    "releaseInfo": {
+      "releaseNotesFile": "release-notes.md"
+    }
   }
 }

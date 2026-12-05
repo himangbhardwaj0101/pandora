@@ -26,7 +26,8 @@ The look follows the **Align UI** tokens: Inter, #335CFF primary, neutral greys,
   - Drag a card onto a collection in the sidebar to add it there.
   - **Ctrl+V** or dropping a file in the gallery saves straight into the collection you have open.
   - **All collections:** create, rename, show or hide in the widget, and delete. Deleting a collection never deletes saves: any that were only in it move to **Unsorted**, and Undo puts it back.
-- **Tray menu:** open gallery, show or hide the widget, keep it on top, start with Windows, open the library folder, quit.
+- **Tray menu:** open gallery, show or hide the widget, keep it on top, start with Windows, open the library folder, check for updates, quit.
+- **Updates:** Settings › About › **Check for updates**. If a newer Pandora is out, it shows the patch notes for every version since yours, then **Update now** downloads it and **Restart to update** installs it (your library isn't touched). Pandora also takes a quiet look at start and twice a day, and only speaks up when there's news (switch that off in the same place). The portable exe can't replace itself, so it links to the release instead.
 
 ## Where your saves live
 
@@ -41,8 +42,20 @@ npm install
 npm start        # builds the UI, then runs the app
 npm test         # library, colour and link-fetcher tests
 npm run dist     # Windows installer + portable exe into dist/
+npm run release  # the same, uploaded to a draft GitHub release (needs GH_TOKEN)
 ```
 
+### Release an update
+
+Updates come from [GitHub Releases](https://github.com/himangbhardwaj0101/pandora/releases). The release notes are the patch notes people see in Settings.
+
+1. Bump `version` in `package.json` (for example `1.3.1`) and write what changed in `release-notes.md`.
+2. Make a GitHub token that can write to this repository's contents, then double-click `release.bat` and paste it when asked (or set `GH_TOKEN` first and run `npm run release`).
+3. That builds the installer and uploads it, with `latest.yml`, to a **draft** release named after the version. Check the notes on GitHub, then press **Publish release**. From then on every installed Pandora sees it.
+
+Only releases with `latest.yml` can update in place. Drafts and pre-releases are never offered.
+
+- `lib/updater.js` looks for newer releases (and their notes) on GitHub and installs them with `electron-updater`. `renderer/src/updates.tsx` is the Updates panel, the patch notes and the banner.
 - `main.js` handles the tray, windows, paste and save over IPC, and the `pandora://` image protocol.
 - `lib/library.js` handles storage; `lib/analyze.js` picks out colours and light/dark; `lib/ocr.js` reads text from images with Tesseract (English data ships with the app). All of it runs locally.
 - `lib/fetcher.js` turns links into images, using Open Graph tags and the Pinterest oEmbed fallback.

@@ -325,5 +325,21 @@ function mockFetch(routes) {
     fsx.rmSync(dir, { recursive: true, force: true });
   });
 
+  await t('updates: only newer, published releases, newest first, with their notes', () => {
+    const { pickReleases, newer, parseVersion } = require('../lib/updater');
+    assert.ok(newer('1.4.0', '1.3.0') && newer('v1.3.10', '1.3.9') && newer('2.0.0', '1.99.99'));
+    assert.ok(!newer('1.3.0', '1.3.0') && !newer('1.2.9', '1.3.0') && !newer('banana', '1.0.0'));
+    assert.strictEqual(parseVersion('v1.2'), null);
+    const rel = (tag, extra = {}) => ({ tag_name: tag, name: `Pandora ${tag}`, body: `notes ${tag}`, html_url: `https://x/${tag}`, published_at: '2026-12-05T00:00:00Z', assets: [{ name: 'latest.yml' }], ...extra });
+    const list = [rel('v1.3.1'), rel('v1.5.0', { draft: true }), rel('v1.4.0-beta.1'), rel('v1.4.0', { assets: [] }), rel('v1.2.0'), rel('website-2'), rel('v1.3.0'), rel('v1.6.0', { prerelease: true })];
+    const got = pickReleases(list, '1.3.0');
+    assert.deepStrictEqual(got.map((r) => r.version), ['1.4.0', '1.3.1']);
+    assert.strictEqual(got[0].installable, false); // no latest.yml: link instead of Update now
+    assert.strictEqual(got[1].installable, true);
+    assert.strictEqual(got[1].notes, 'notes v1.3.1');
+    assert.deepStrictEqual(pickReleases(list, '1.4.0'), []);
+    assert.deepStrictEqual(pickReleases(null, '1.0.0'), []);
+  });
+
   console.log(`\n${pass} passed${process.exitCode ? ', some failed' : ''}`);
 })();

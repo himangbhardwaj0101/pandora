@@ -9,6 +9,7 @@ const ocr = require('./lib/ocr');
 const { resolveLink, normalizeUrl } = require('./lib/fetcher');
 const { writeZip, readZip } = require('./lib/zip');
 const crypto = require('crypto');
+const { createUpdater } = require('./lib/updater');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 app.setAppUserModelId('com.himang.pandora');
@@ -18,11 +19,15 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standar
 let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true };
+let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true, autoUpdate: true };
 let shortcutTaken = false; // another app owned the shortcut when Pandora started
 let libraryMissing = null; // the folder Pandora expected but couldn't find
 let widgetSize = { w: 56, h: 56 };
 let moveStart = null;
+// Updates: one state, sent to every window and reflected in the tray.
+const updates = createUpdater({ broadcast: (st) => { for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('update:state', st); refreshTray(); } });
+// Opens Settings › About and looks for a newer box there.
+function checkForUpdatesFromTray() { openGallery('settings:about'); updates.check(); }
 
 function loadSettings() {
   try { settings = { ...settings, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch {}
@@ -135,8 +140,18 @@ function refreshTray() {
     { label: 'Start with Windows', type: 'checkbox', checked: login, click: (m) => app.setLoginItemSettings({ openAtLogin: m.checked, args: ['--hidden'] }) },
     { label: 'Open library folder', click: () => shell.openPath(lib.root) },
     { type: 'separator' },
+    updateTrayItem(),
     { label: 'Quit Pandora', click: () => { app.isQuitting = true; app.quit(); } }
   ]));
+}
+
+// The tray follows the update: ready to restart, a new version to look at, or a plain check.
+function updateTrayItem() {
+  const u = updates.get();
+  if (u.phase === 'ready') return { label: `Restart to update to ${u.version}`, click: () => updates.install() };
+  if (u.phase === 'available') return { label: `See what's new in ${u.version}…`, click: () => openGallery('settings:about') };
+  if (u.phase === 'downloading') return { label: `Downloading ${u.version}… ${u.percent || 0}%`, enabled: false };
+  return { label: 'Check for updates…', click: checkForUpdatesFromTray };
 }
 
 function setOnTop(on) {
@@ -399,6 +414,7 @@ function registerIpc() {
       { label: 'Open gallery', click: () => openGallery() },
       { label: 'Keep on top', type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
       { type: 'separator' },
+      ...(['available', 'ready'].includes(updates.get().phase) ? [updateTrayItem(), { type: 'separator' }] : []),
       { label: 'Hide widget', accelerator: settings.shortcut, click: () => { widget.hide(); refreshTray(); } }
     ]).popup({ window: widget });
   });
@@ -420,14 +436,19 @@ function registerIpc() {
     libraryPath: lib.root, shortcut: settings.shortcut.replace('CommandOrControl', 'Ctrl'), alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: app.getLoginItemSettings().openAtLogin, version: app.getVersion(), libraryMissing,
     autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
-    trashDays: settings.trashDays, theme: settings.theme, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, shortcutTaken,
+    trashDays: settings.trashDays, theme: settings.theme, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, shortcutTaken, autoUpdate: settings.autoUpdate !== false,
   });
   ipcMain.handle('settings:get', () => settingsSnap());
+  ipcMain.handle('update:get', () => updates.get());
+  ipcMain.handle('update:check', () => updates.check());
+  ipcMain.handle('update:download', () => updates.download());
+  ipcMain.on('app:restartToUpdate', () => updates.install());
   ipcMain.handle('settings:set', (_e, key, value) => {
     if (key === 'alwaysOnTop') setOnTop(!!value);
     else if (key === 'autoBackup') { settings.autoBackup = !!value; saveSettings(); if (value) autoBackupSoon(5000); }
     else if (key === 'trashDays') { const d = Number(value); if (![30, 45, 60, 90].includes(d)) throw new Error('Pick 30, 45, 60 or 90 days'); settings.trashDays = d; saveSettings(); purgeTrash(); }
     else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.setIcon(appIcon()); }
+    else if (key === 'autoUpdate') { settings.autoUpdate = !!value; saveSettings(); if (value) updates.check({ quiet: true }); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
     else if (key === 'widgetLocked') { settings.widgetLocked = !!value; saveSettings(); }
     else if (key === 'widgetMini') { settings.widgetMini = !!value; saveSettings(); }
@@ -600,6 +621,10 @@ app.whenReady().then(() => {
   setInterval(purgeTrash, 6 * 3600 * 1000);
   setTimeout(analyzeOldSaves, 1500);
   autoBackupSoon(60 * 1000);
+  // A quiet look for updates a little after start, then twice a day. Only news is shown.
+  const quietCheck = () => { if (settings.autoUpdate !== false) updates.check({ quiet: true }); };
+  setTimeout(quietCheck, 45 * 1000);
+  setInterval(quietCheck, 12 * 3600 * 1000);
   if (!settings.welcomed) { settings.welcomed = true; saveSettings(); if (!lib.data.items.length) setTimeout(() => openGallery(), 800); }
 
   tray = new Tray(trayIcon());
