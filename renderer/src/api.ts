@@ -78,7 +78,7 @@ type Api = {
   restartToUpdate(): void;
 };
 export type Settings = { libraryPath: string; shortcut: string; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
-  trashDays: number; theme: 'default' | 'magma' | 'jade'; tourDone: boolean; widgetLocked: boolean; shortcutTaken: boolean };
+  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; tourDone: boolean; widgetLocked: boolean; shortcutTaken: boolean };
 
 declare global { interface Window { pandora: Api } }
 export const api = window.pandora;

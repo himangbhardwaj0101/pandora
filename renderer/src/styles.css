@@ -118,6 +118,30 @@
   --highlight: oklch(0.845 0.143 164.978);
 }
 
+/* Pink: preset b6BkWiRRYo's .dark values (pink buttons on mauve). The heat stays the same. */
+:root[data-theme='pink'] {
+  --background: oklch(0.145 0.008 326);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.212 0.019 322.12);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.212 0.019 322.12);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.459 0.187 3.815);
+  --primary-foreground: oklch(0.971 0.014 343.198);
+  --secondary: oklch(0.263 0.024 320.12);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.263 0.024 320.12);
+  --muted-foreground: oklch(0.711 0.019 323.02);
+  --accent: oklch(0.263 0.024 320.12);
+  --accent-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.542 0.034 322.5);
+  --sidebar: oklch(0.178 0.013 324);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.656 0.241 354.308);
+  --sidebar-accent: oklch(0.263 0.024 320.12);
+  --highlight: oklch(0.823 0.12 346.018);
+}
+
 @layer base {
   * { @apply border-border outline-ring/50; }
   html { @apply font-sans; color-scheme: dark; }
