@@ -5,7 +5,7 @@ import {
   Delete02Icon, Download04Icon, FilterHorizontalIcon, LinkSquare02Icon, Copy01Icon, Folder01Icon, GridViewIcon,
   Link01Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, SentIcon, Upload04Icon, PaintBoardIcon,
   ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon, TextIcon, ChartIncreaseIcon, Globe02Icon, Layers01Icon, Settings02Icon, PowerIcon, PuzzleIcon, LockIcon, CropIcon, ArrowShrink02Icon,
-  KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon, DeletePutBackIcon, Clock01Icon, Delete04Icon, PlayIcon as PlayI
+  KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon, DeletePutBackIcon, Clock01Icon, Delete04Icon, PlayIcon as PlayI, Undo02Icon, ArrowMoveDownRightIcon
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -20,6 +20,8 @@ export const CheckIcon = make(Tick02Icon);
 export const CloseIcon = make(Cancel01Icon);
 export const DeleteIcon = make(Delete02Icon);
 export const RestoreIcon = make(DeletePutBackIcon);
+export const UndoIcon = make(Undo02Icon);
+export const ResetPositionIcon = make(ArrowMoveDownRightIcon);
 export const TimerIcon = make(Clock01Icon);
 export const DeleteForeverIcon = make(Delete04Icon);
 export const DownloadIcon = make(Download04Icon);
