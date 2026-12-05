@@ -11,7 +11,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
-import { ChromaticButton } from './components/chromatic-button';
 import { HeatLogo } from './HeatLogo';
 import { HeatTick } from './HeatIcons';
 import { CheckIcon, FolderIcon } from './icons';
@@ -79,7 +78,7 @@ function Hero({ step, solid }: { step: Step; solid: boolean }) {
   );
 }
 
-const rise = (d: number) => ({ initial: { opacity: 0, y: 14, filter: 'blur(6px)' }, animate: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { ...soft, delay: d } } });
+const rise = (d: number) => ({ initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0, transition: { ...soft, delay: d } } });
 
 function Welcome({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
   return (
@@ -87,24 +86,19 @@ function Welcome({ onStart, onSkip }: { onStart: () => void; onSkip: () => void 
       <motion.h1 {...rise(0.15)} className='m-0 font-heading text-4xl font-semibold tracking-tight'>Welcome to Pandora</motion.h1>
       <motion.p {...rise(0.24)} className='m-0 max-w-[440px] text-[15px] leading-6 text-muted-foreground'>A private box for everything that catches your eye. Three quick choices and it's ready.</motion.p>
       <div className='mt-6 flex flex-col items-center gap-3'>
-        <ChromaticButton onClick={onStart}
-          color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
-          intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
-          entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
-          Get started
-        </ChromaticButton>
+        <motion.div {...rise(0.36)}><Button size='lg' className='h-11 rounded-full px-6' onClick={onStart}>Get started</Button></motion.div>
         <motion.div {...rise(0.5)}><Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onSkip}>Skip, use the defaults</Button></motion.div>
       </div>
     </div>
   );
 }
 
-function StepHead({ n, title, body }: { n: number; title: string; body: React.ReactNode }) {
+function StepHead({ n, title, body }: { n: number; title: string; body?: React.ReactNode }) {
   return (
     <div className='flex flex-col items-center gap-2 text-center'>
       <span className='text-xs font-semibold uppercase tracking-wider text-muted-foreground'>Step {n} of 3</span>
       <h2 className='m-0 font-heading text-3xl font-semibold tracking-tight'>{title}</h2>
-      <p className='m-0 max-w-[460px] text-sm leading-[22px] text-muted-foreground'>{body}</p>
+      {body && <p className='m-0 max-w-[460px] text-sm leading-[22px] text-muted-foreground'>{body}</p>}
     </div>
   );
 }
@@ -156,14 +150,15 @@ function Library({ found, choice, setChoice }: { found: boolean; choice: 'use' |
 function Theme({ theme, setTheme }: { theme: ThemeName; setTheme: (t: ThemeName) => void }) {
   return (
     <div className='flex w-full flex-col gap-5'>
-      <StepHead n={2} title='Pick a look' body='The P, the greys and the buttons change together. You can switch any time in Settings.' />
+      <StepHead n={2} title='Pick a look' />
       <div role='radiogroup' aria-label='Theme' className='grid grid-cols-2 gap-3'>
         {THEMES.map((t) => (
           <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => setTheme(t.id)}
             className={`flex flex-col gap-2 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
-            <span className='flex h-16 overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
-              <span className='w-1/3' style={{ background: t.swatch[1] }} />
-              <span className='flex flex-1 items-end justify-end p-2'><span className='h-4 w-10 rounded-full' style={{ background: t.swatch[2] }} /></span>
+            {/* each theme shows its own P (Himang's Form export for that theme) */}
+            <span className='relative flex h-28 items-center justify-center overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+              <HeatLogo size={64} theme={t.id} />
+              <span className='absolute bottom-2 right-2 h-3.5 w-9 rounded-full' style={{ background: t.swatch[2] }} />
             </span>
             <span className='flex items-center gap-2'>
               <span className='text-sm font-semibold'>{t.name}</span>
@@ -232,12 +227,7 @@ function Ready({ onOpen }: { onOpen: () => void }) {
       <motion.h1 {...rise(0.15)} className='m-0 font-heading text-4xl font-semibold tracking-tight'>Your box is ready</motion.h1>
       <motion.p {...rise(0.24)} className='m-0 max-w-[460px] text-[15px] leading-6 text-muted-foreground'>Save the first thing that catches your eye. We'll show you around once it lands.</motion.p>
       <div className='mt-6'>
-        <ChromaticButton onClick={onOpen}
-          color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
-          intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
-          entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
-          Open the box
-        </ChromaticButton>
+        <motion.div {...rise(0.36)}><Button size='lg' className='h-11 rounded-full px-6' onClick={onOpen}>Open the box</Button></motion.div>
       </div>
     </div>
   );
@@ -326,7 +316,7 @@ function App() {
       <Bar />
       <Hero step={step} solid={solid} />
       <AnimatePresence mode='wait' custom={dir}>
-        {step === 'welcome' && <motion.div key='w' className='absolute inset-0 flex justify-center' exit={{ opacity: 0, filter: 'blur(6px)', transition: base }}><Welcome onStart={() => go('library')} onSkip={() => setStep('ready')} /></motion.div>}
+        {step === 'welcome' && <motion.div key='w' className='absolute inset-0 flex justify-center' exit={{ opacity: 0, transition: base }}><Welcome onStart={() => go('library')} onSkip={() => setStep('ready')} /></motion.div>}
         {step === 'ready' && <motion.div key='r' className='absolute inset-0 flex justify-center' initial={{ opacity: 1 }} animate={{ opacity: 1 }}><Ready onOpen={() => {}} /></motion.div>}
         {inSteps && (
           <motion.div key={step} custom={dir} className='absolute inset-x-0 top-[226px] mx-auto flex w-[560px] justify-center'

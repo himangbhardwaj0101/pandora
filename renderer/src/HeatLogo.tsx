@@ -7,7 +7,7 @@ import * as React from 'react';
 import mapUrl from './assets/heat-map.png';
 import { HEAT } from './heat.glsl';
 import { Mark } from './Mark';
-import { useLogoPalette } from './logoPalette';
+import { useLogoPalette, LOGO_PALETTES } from './logoPalette';
 
 const VERT = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID<<1&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}';
 let mapImg: HTMLImageElement | null = null;
@@ -33,10 +33,12 @@ function now(speed: number, calm: boolean) {
 }
 const rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.slice(1).substr(i, 2), 16) / 255);
 
-export function HeatLogo({ size = 28, speed = 1.5, glow = 0.41, edge = 0.46, className = '' }: { size?: number; speed?: number; glow?: number; edge?: number; className?: string }) {
+// `theme` pins the logo to one theme's colours (theme pickers); otherwise it follows the app's theme.
+export function HeatLogo({ size = 28, speed = 1.5, glow = 0.41, edge = 0.46, className = '', theme }: { size?: number; speed?: number; glow?: number; edge?: number; className?: string; theme?: string }) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const [live, setLive] = React.useState(false);
-  const palette = useLogoPalette();
+  const appPalette = useLogoPalette();
+  const palette = (theme && LOGO_PALETTES[theme]) || appPalette;
   const colors = palette.colors.join(',');
   React.useEffect(() => {
     const view = ref.current; if (!view) return;
