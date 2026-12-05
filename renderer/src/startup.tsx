@@ -11,9 +11,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
+import { ChromaticButton } from './components/chromatic-button';
 import { HeatLogo } from './HeatLogo';
 import { HeatTick } from './HeatIcons';
-import { CheckIcon, FolderIcon } from './icons';
+import { FolderIcon } from './icons';
 import { soft, base, quick, ease } from './motion';
 import construct from './assets/p-construct.svg?raw';
 import './styles.css';
@@ -86,7 +87,12 @@ function Welcome({ onStart, onSkip }: { onStart: () => void; onSkip: () => void 
       <motion.h1 {...rise(0.15)} className='m-0 font-heading text-4xl font-semibold tracking-tight'>Welcome to Pandora</motion.h1>
       <motion.p {...rise(0.24)} className='m-0 max-w-[440px] text-[15px] leading-6 text-muted-foreground'>A private box for everything that catches your eye. Three quick choices and it's ready.</motion.p>
       <div className='mt-6 flex flex-col items-center gap-3'>
-        <motion.div {...rise(0.36)}><Button size='lg' className='h-11 rounded-full px-6' onClick={onStart}>Get started</Button></motion.div>
+        <ChromaticButton onClick={onStart}
+          color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
+          intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
+          entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
+          Get started
+        </ChromaticButton>
         <motion.div {...rise(0.5)}><Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onSkip}>Skip, use the defaults</Button></motion.div>
       </div>
     </div>
@@ -110,7 +116,6 @@ function Library({ found, choice, setChoice }: { found: boolean; choice: 'use' |
     const opt = (id: 'use' | 'fresh', title: string, body: React.ReactNode, extra?: React.ReactNode) => (
       <button type='button' role='radio' aria-checked={choice === id} onClick={() => setChoice(id)}
         className={`flex w-full items-start gap-3 rounded-3xl p-4 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${choice === id ? 'bg-accent ring-2 ring-foreground/70' : 'bg-card ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
-        <span className={`mt-0.5 flex size-5 flex-none items-center justify-center rounded-full ring-1 ${choice === id ? 'bg-foreground text-background ring-foreground' : 'ring-foreground/30'}`}>{choice === id && <CheckIcon className='size-3.5' />}</span>
         <span className='flex min-w-0 flex-1 flex-col gap-1'>
           <span className='text-sm font-semibold'>{title}</span>
           <span className='text-sm leading-5 text-muted-foreground'>{body}</span>
@@ -160,10 +165,7 @@ function Theme({ theme, setTheme }: { theme: ThemeName; setTheme: (t: ThemeName)
               <HeatLogo size={64} theme={t.id} />
               <span className='absolute bottom-2 right-2 h-3.5 w-9 rounded-full' style={{ background: t.swatch[2] }} />
             </span>
-            <span className='flex items-center gap-2'>
-              <span className='text-sm font-semibold'>{t.name}</span>
-              {theme === t.id && <CheckIcon className='size-4 text-foreground' />}
-            </span>
+            <span className='text-sm font-semibold'>{t.name}</span>
             <span className='text-xs leading-4 text-muted-foreground'>{t.note}</span>
           </button>
         ))}
@@ -227,7 +229,12 @@ function Ready({ onOpen }: { onOpen: () => void }) {
       <motion.h1 {...rise(0.15)} className='m-0 font-heading text-4xl font-semibold tracking-tight'>Your box is ready</motion.h1>
       <motion.p {...rise(0.24)} className='m-0 max-w-[460px] text-[15px] leading-6 text-muted-foreground'>Save the first thing that catches your eye. We'll show you around once it lands.</motion.p>
       <div className='mt-6'>
-        <motion.div {...rise(0.36)}><Button size='lg' className='h-11 rounded-full px-6' onClick={onOpen}>Open the box</Button></motion.div>
+        <ChromaticButton onClick={onOpen}
+          color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
+          intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
+          entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
+          Open the box
+        </ChromaticButton>
       </div>
     </div>
   );

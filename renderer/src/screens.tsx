@@ -162,10 +162,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
                       <span className='w-1/3' style={{ background: t.swatch[1] }} />
                       <span className='flex flex-1 items-end justify-end p-2'><span className='h-4 w-10 rounded-full' style={{ background: t.swatch[2] }} /></span>
                     </span>
-                    <span className='flex items-center gap-2'>
-                      <span className='text-sm font-semibold'>{t.name}</span>
-                      {theme === t.id && <CheckIcon className='size-4 text-foreground' />}
-                    </span>
+                    <span className='text-sm font-semibold'>{t.name}</span>
                     <span className='text-xs leading-4 text-muted-foreground'>{t.note}</span>
                   </button>
                 ))}
