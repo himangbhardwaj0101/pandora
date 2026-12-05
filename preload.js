@@ -66,6 +66,7 @@ contextBridge.exposeInMainWorld('pandora', {
   onMaximized: (fn) => ipcRenderer.on('win:max', (_e, v) => fn(v)),
   onNav: (fn) => ipcRenderer.on('nav', (_e, dir) => fn(dir)),
   onTheme: (fn) => ipcRenderer.on('theme', (_e, t) => fn(t)),
+  onCorner: (fn) => ipcRenderer.on('widget:corner', (_e, on) => fn(on)),
   onUpdate: (fn) => ipcRenderer.on('app:update', (_e, info) => fn(info)),
   restartToUpdate: () => ipcRenderer.send('app:restartToUpdate')
 });

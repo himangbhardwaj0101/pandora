@@ -40,7 +40,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
   const [trashOpen, setTrashOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<ThemeName>(getTheme());
   React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
-  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'widgetLocked', v: boolean | string | number) => {
+  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner', v: boolean | string | number) => {
     try { setS(await api.setSetting(key, v)); setKeyErr(''); return true; }
     catch (e) { setKeyErr(errText(e)); return false; }
   };
@@ -138,6 +138,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
                 {recording ? <span className='pd-pulse'>Press keys…</span> : <>{keys(s.shortcut).split(' ').map((k) => <Kbd key={k} className='h-6 min-w-6 px-1.5'>{k}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></>}
               </button>
             </div>
+            <div className={row}>{label('Show the star in the corner', 'Off: no star on screen. Drop or paste straight into this window, or press the shortcut when you want the save card.', 'st-corner')}<Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} /></div>
             <div className={row}>{label('Keep on top', 'The star stays above other windows.', 'st-top')}<Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} /></div>
             <div className={row}>{label('Lock the star in place', 'Stops the star from being dragged by accident.', 'st-lock')}<Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} /></div>
             <div className={row}>

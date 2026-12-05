@@ -99,7 +99,7 @@ export function HeatLogo({ size = 28, speed = 0.75, glow = 0.71, edge = 0.54, cl
   }, [size, speed, glow, edge]);
   return (
     <span className={`relative inline-block flex-none ${className}`} style={{ width: size, height: size }}>
-      {!live && <span className='absolute inset-[18%] text-[#7735FF]'><Mark size={Math.round(size * 0.64)} /></span>}
+      {!live && <span className='absolute inset-[18%] text-[color:var(--heat-1)]'><Mark size={Math.round(size * 0.64)} /></span>}
       <canvas ref={ref} role='img' aria-label='Pandora' className='absolute inset-0 block size-full' />
     </span>
   );

@@ -1,4 +1,4 @@
-import './theme';
+import { useAccent } from './theme';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -272,9 +272,13 @@ function Gallery() {
     finally { setSaving((n) => n - 1); }
   };
   const quickFile = async (file: File, target: string | null = intoColl) => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // Same screenshot pasted twice: say so instead of saving a copy.
+    const dup = await api.findDuplicateImage(bytes).catch(() => null);
+    if (dup) { showToast({ kind: 'info', text: 'Already in your box', sub: `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${dup.collections[0]}` : ''}`, action: 'View', act: () => setOpenId(dup.id) }); return; }
     setSaving((n) => n + 1);
     try {
-      const item = await api.quickSaveImage(new Uint8Array(await file.arrayBuffer()), fileExt(file.type), target);
+      const item = await api.quickSaveImage(bytes, fileExt(file.type), target);
       markFresh(item.id);
       showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, action: 'View', act: () => { setOpenId(item.id); } });
     } catch (e) {
@@ -923,6 +927,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   lib: Library; all: Item[]; initial: string; browse: Browse; leaving: boolean;
   onClose: () => void; onApply: (q: string, browse: Browse) => void; onOpenItem: (id: string) => void; onFilter: (f: Partial<Filters>) => void;
 }) {
+  const accent = useAccent();
   const [q, setQ] = React.useState(initial);
   const [type, setType] = React.useState<Browse>(browse);
   // The dialog grows out of the search bar it was opened from.
@@ -1155,7 +1160,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
           <div className='flex flex-none items-center gap-3 border-t border-border px-6 py-3'>
             <span className='flex-1 text-sm text-muted-foreground'>Press <Kbd>Enter</Kbd> to filter the gallery by “{q.trim()}”</span>
             <ChromaticButton onClick={go}
-              color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
+              color={accent} colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
               intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
               entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
               Show {hits.length} in gallery
@@ -1204,6 +1209,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
 }
 
 function FirstRun() {
+  const accent = useAccent();
   const steps: [string, React.ReactNode][] = [
     ['Open the widget', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click the star in the corner of your screen.</>],
     ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
@@ -1226,7 +1232,7 @@ function FirstRun() {
         ))}
       </ol>
       <ChromaticButton onClick={() => api.showWidget()} title='Shows the widget in the corner of your screen'
-        color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
+        color={accent} colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
         intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
         entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
         Get started
