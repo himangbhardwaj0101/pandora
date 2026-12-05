@@ -1,5 +1,5 @@
 // Pandora — main process
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, clipboard, shell, screen, globalShortcut, protocol, net, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, clipboard, shell, screen, globalShortcut, protocol, net, dialog, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -7,18 +7,19 @@ const { Library, suggestCollection } = require('./lib/library');
 const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
 const { resolveLink, normalizeUrl } = require('./lib/fetcher');
-const { writeZip } = require('./lib/zip');
+const { writeZip, readZip } = require('./lib/zip');
 const crypto = require('crypto');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 app.setAppUserModelId('com.himang.pandora');
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false };
+let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true };
+let shortcutTaken = false; // another app owned the shortcut when Pandora started
 let libraryMissing = null; // the folder Pandora expected but couldn't find
 let widgetSize = { w: 56, h: 56 };
 let moveStart = null;
@@ -63,13 +64,13 @@ function createWidget() {
   });
   if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
   widget.loadFile(path.join(__dirname, 'dist-renderer', 'widget.html'));
-  widget.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) widget.showInactive(); refreshTray(); });
+  widget.once('ready-to-show', () => { if (!process.argv.includes('--hidden') && settings.widgetCorner !== false) widget.showInactive(); refreshTray(); });
   widget.on('blur', () => { if (!widget.isDestroyed()) widget.webContents.send('widget:blur'); });
   widget.on('close', (e) => { if (!app.isQuitting) { e.preventDefault(); widget.hide(); } });
 }
 
 function sizeWidget(w, h) {
-  widgetSize = { w: Math.max(40, Math.min(480, w)), h: Math.max(40, Math.min(760, h)) };
+  widgetSize = { w: Math.max(20, Math.min(480, w)), h: Math.max(20, Math.min(760, h)) };
   if (widget && !widget.isDestroyed()) widget.setBounds(boundsFor(widgetSize.w, widgetSize.h));
 }
 
@@ -84,7 +85,7 @@ function openGallery(focusId) {
   const gbOk = gb && screen.getAllDisplays().some((d) => gb.x < d.workArea.x + d.workArea.width - 80 && gb.x + gb.width > d.workArea.x + 80 && gb.y >= d.workArea.y - 10 && gb.y < d.workArea.y + d.workArea.height - 80);
   gallery = new BrowserWindow({
     ...(gbOk ? { x: gb.x, y: gb.y, width: gb.width, height: gb.height } : { width: 1360, height: 880 }),
-    minWidth: 760, minHeight: 540,
+    minWidth: 760, minHeight: 540, frame: false, // Pandora draws its own title bar (renderer/src/titlebar.tsx)
     backgroundColor: '#0F0F0F', icon: ICON, title: 'Pandora', autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
@@ -96,7 +97,11 @@ function openGallery(focusId) {
     if (!gallery.isMaximized() && !gallery.isMinimized()) settings.galleryBounds = gallery.getBounds();
     saveSettings();
   };
+  const sendMax = () => { if (gallery && !gallery.isDestroyed()) gallery.webContents.send('win:max', gallery.isMaximized()); };
   gallery.on('resized', keep); gallery.on('moved', keep); gallery.on('maximize', keep); gallery.on('unmaximize', keep);
+  gallery.on('maximize', sendMax); gallery.on('unmaximize', sendMax);
+  // Mouse back/forward buttons and touchpad swipes (Windows sends these as app commands)
+  gallery.on('app-command', (_e, cmd) => { if (cmd === 'browser-backward' || cmd === 'browser-forward') gallery.webContents.send('nav', cmd === 'browser-backward' ? 'back' : 'forward'); });
   gallery.on('close', keep);
   gallery.on('closed', () => { gallery = null; });
 }
@@ -166,7 +171,48 @@ function makeThumb(it) {
   } catch {}
 }
 
+// ---------- backups: the whole library (pandora.json + images + thumbnails) in one .zip ----------
+const backupDir = () => path.join(app.getPath('documents'), 'Pandora backups');
+const stamp = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+function libraryFiles(root) {
+  const out = [];
+  const walk = (dir, rel) => {
+    if (!fs.existsSync(dir)) return;
+    for (const f of fs.readdirSync(dir)) {
+      const full = path.join(dir, f); const r = rel ? rel + '/' + f : f;
+      const st = fs.statSync(full);
+      if (st.isDirectory()) walk(full, r); else out.push({ name: r, file: full });
+    }
+  };
+  walk(path.join(root, 'images'), 'images');
+  return out;
+}
+function writeBackup(file) {
+  if (!fs.existsSync(lib.file)) throw new Error('There\'s nothing saved yet to back up');
+  const info = { app: 'Pandora', version: app.getVersion(), createdAt: new Date().toISOString(), items: lib.data.items.length, collections: lib.data.collections.length };
+  const entries = [{ name: 'pandora-backup.json', data: Buffer.from(JSON.stringify(info, null, 2)) }, { name: 'pandora.json', file: lib.file }, ...libraryFiles(lib.root)];
+  const tmp = file + '.part';
+  try { writeZip(tmp, entries); fs.renameSync(tmp, file); } catch (e) { try { fs.unlinkSync(tmp); } catch {} throw e; }
+  settings.lastBackup = info.createdAt; saveSettings();
+  return { path: file, count: info.items, bytes: fs.statSync(file).size };
+}
+// Weekly, when switched on: into Documents\Pandora backups, keeping the newest 4.
+let autoTimer = null;
+function autoBackupSoon(ms) { clearTimeout(autoTimer); autoTimer = setTimeout(runAutoBackup, ms); }
+function runAutoBackup() {
+  autoBackupSoon(6 * 3600 * 1000);
+  if (!settings.autoBackup || libraryMissing || !fs.existsSync(lib.file)) return;
+  if (settings.lastBackup && Date.now() - Date.parse(settings.lastBackup) < 7 * 24 * 3600 * 1000) return;
+  try {
+    fs.mkdirSync(backupDir(), { recursive: true });
+    writeBackup(path.join(backupDir(), `Pandora backup ${stamp()}.zip`));
+    const old = fs.readdirSync(backupDir()).filter((f) => /^Pandora backup .*\.zip$/.test(f)).sort().reverse().slice(4);
+    for (const f of old) { try { fs.unlinkSync(path.join(backupDir(), f)); } catch {} }
+  } catch (e) { console.error('auto backup failed', e && e.message); }
+}
+
 const textQueue = [];
+const rereads = new Set(); // older saves read again with the better text cleaner
 let reading = false;
 function queueText(id) { if (!textQueue.includes(id)) textQueue.push(id); pumpText(); }
 async function pumpText() {
@@ -175,7 +221,7 @@ async function pumpText() {
   while (textQueue.length) {
     const id = textQueue.shift();
     const it = lib.data.items.find((i) => i.id === id);
-    if (!it || !it.image || typeof it.text === 'string') continue;
+    if (!it || !it.image || (typeof it.text === 'string' && !rereads.has(id))) continue;
     let text = '';
     try {
       let img = nativeImage.createFromPath(lib.imagePath(it.image));
@@ -188,6 +234,7 @@ async function pumpText() {
       }
     } catch (e) { console.error('read text failed', e && e.message); }
     lib.setMeta(id, { text });
+    if (rereads.delete(id) && !rereads.size) { settings.textVersion = 2; saveSettings(); }
     broadcastSoon();
     await new Promise((r) => setTimeout(r, 150)); // stay gentle on the CPU
   }
@@ -203,7 +250,18 @@ function previewFromImage(buffer, ext, title) {
   const meta = { kind: 'image', title: title || 'Screenshot', site: 'Screenshot', width: size.width, height: size.height, ext, ...analyzeImage(img) };
   pending.set(token, { buffer, ext, meta });
   const snap = lib.snapshot();
-  return { token, ...meta, preview: dataUrl(buffer, ext), suggested: title ? suggestCollection(title, snap.collections) : null, lastCollection: snap.lastCollection, duplicate: null };
+  return { token, ...meta, preview: dataUrl(buffer, ext), suggested: title ? suggestCollection(title, snap.collections) : null, lastCollection: snap.lastCollection, duplicate: dupBytes(buffer) };
+}
+
+// Same image bytes as a save already in the library (screenshots pasted twice).
+function dupBytes(buf) {
+  const h = crypto.createHash('sha1').update(buf).digest('hex');
+  for (const it of lib.data.items) {
+    if (!it.image) continue;
+    if (!it._hash) { try { Object.defineProperty(it, '_hash', { value: crypto.createHash('sha1').update(fs.readFileSync(lib.imagePath(it.image))).digest('hex'), enumerable: false, writable: true }); } catch { continue; } }
+    if (it._hash === h) return { id: it.id, title: it.title, collections: it.collections, createdAt: it.createdAt };
+  }
+  return null;
 }
 
 function dupInfo(url) {
@@ -223,8 +281,8 @@ function registerIpc() {
     const token = newToken();
     let width, height, analysis = {};
     if (r.image) { const s = nativeImage.createFromBuffer(r.image.buffer); if (!s.isEmpty()) ({ width, height } = s.getSize()); analysis = analyzeImage(s); }
-    const meta = { kind: 'link', url: r.url, site: r.site, title: r.title || r.site, width, height, ext: r.image ? r.image.ext : null, ...analysis };
-    pending.set(token, { buffer: r.image ? r.image.buffer : null, ext: meta.ext, meta });
+    const meta = { kind: 'link', url: r.url, site: r.site, title: r.title || r.site, width, height, ext: r.image ? r.image.ext : null, isVideo: r.isVideo, ...analysis };
+    pending.set(token, { buffer: r.image ? r.image.buffer : null, ext: meta.ext, meta, video: r.video });
     const snap = lib.snapshot();
     return {
       token, ...meta, warning: r.warning,
@@ -258,7 +316,7 @@ function registerIpc() {
   ipcMain.handle('save', (_e, token, collections, title) => {
     const p = pending.get(token);
     if (!p) throw new Error('Nothing to save — paste again');
-    const item = lib.addItem({ ...p.meta, collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, ext: p.ext }, p.buffer);
+    const item = lib.addItem({ ...p.meta, collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, ext: p.ext }, p.buffer, p.video);
     pending.delete(token);
     afterSave(item);
     return { item, total: lib.data.items.length };
@@ -278,7 +336,7 @@ function registerIpc() {
     let width, height, analysis = {};
     if (r.image) { const s = nativeImage.createFromBuffer(r.image.buffer); if (!s.isEmpty()) ({ width, height } = s.getSize()); analysis = analyzeImage(s); }
     const target = collection || suggestCollection(`${r.title} ${r.url}`, lib.data.collections) || null;
-    const item = lib.addItem({ kind: 'link', url: r.url, site: r.site, title: r.title || r.site, width, height, ext: r.image && r.image.ext, collections: target ? [target] : [], ...analysis }, r.image && r.image.buffer);
+    const item = lib.addItem({ kind: 'link', url: r.url, site: r.site, title: r.title || r.site, width, height, ext: r.image && r.image.ext, isVideo: r.isVideo, collections: target ? [target] : [], ...analysis }, r.image && r.image.buffer, r.video);
     afterSave(item);
     return { item, warning: r.warning };
   });
@@ -286,6 +344,18 @@ function registerIpc() {
   ipcMain.handle('discard', (_e, token) => { pending.delete(token); });
   ipcMain.handle('item:update', (_e, id, patch) => { const r = lib.updateItem(id, patch); broadcast(); return r; });
   ipcMain.handle('item:delete', (_e, id) => { lib.deleteItem(id); broadcast(); });
+  ipcMain.handle('trash:restore', (_e, ids) => { const n = lib.restoreItems(ids); broadcast(); return n; });
+  ipcMain.handle('trash:purge', (_e, ids) => { const n = lib.purgeItems(ids); broadcast(); return n; });
+
+  // ---- the gallery's own title bar ----
+  ipcMain.on('win', (e, action) => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (!w || w !== gallery) return;
+    if (action === 'min') w.minimize();
+    else if (action === 'toggle-max') { if (w.isMaximized()) w.unmaximize(); else w.maximize(); }
+    else if (action === 'close') w.close();
+  });
+  ipcMain.handle('win:isMax', (e) => { const w = BrowserWindow.fromWebContents(e.sender); return !!(w && w.isMaximized()); });
   ipcMain.handle('item:copy', (_e, id) => {
     const it = lib.data.items.find((i) => i.id === id);
     if (it && it.image) { const img = nativeImage.createFromPath(lib.imagePath(it.image)); if (!img.isEmpty()) { clipboard.writeImage(img); return 'image'; } }
@@ -316,6 +386,7 @@ function registerIpc() {
   ipcMain.on('widget:hide', () => { widget && widget.hide(); refreshTray(); });
   ipcMain.on('app:quit', () => { app.isQuitting = true; app.quit(); });
   ipcMain.on('widget:size', (_e, w, h) => sizeWidget(Number(w) || 56, Number(h) || 56));
+  ipcMain.on('widget:grow', (e, w, h) => { sizeWidget(Number(w) || 56, Number(h) || 56); e.returnValue = true; });
   ipcMain.on('widget:show', () => showWidget(true));
   ipcMain.on('widget:menu', () => {
     if (!widget || widget.isDestroyed()) return;
@@ -343,21 +414,35 @@ function registerIpc() {
   const settingsSnap = () => ({
     libraryPath: lib.root, shortcut: settings.shortcut.replace('CommandOrControl', 'Ctrl'), alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: app.getLoginItemSettings().openAtLogin, version: app.getVersion(), libraryMissing,
+    autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
+    trashDays: settings.trashDays, theme: settings.theme, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, shortcutTaken,
   });
   ipcMain.handle('settings:get', () => settingsSnap());
   ipcMain.handle('settings:set', (_e, key, value) => {
     if (key === 'alwaysOnTop') setOnTop(!!value);
+    else if (key === 'autoBackup') { settings.autoBackup = !!value; saveSettings(); if (value) autoBackupSoon(5000); }
+    else if (key === 'trashDays') { const d = Number(value); if (![30, 45, 60, 90].includes(d)) throw new Error('Pick 30, 45, 60 or 90 days'); settings.trashDays = d; saveSettings(); purgeTrash(); }
+    else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); }
+    else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
+    else if (key === 'widgetLocked') { settings.widgetLocked = !!value; saveSettings(); }
+    else if (key === 'widgetMini') { settings.widgetMini = !!value; saveSettings(); }
+    else if (key === 'widgetCorner') {
+      // Off: no star in the corner. Ctrl+Shift+P still brings up the save card, which goes away again after.
+      settings.widgetCorner = !!value; saveSettings();
+      if (widget && !widget.isDestroyed()) { widget.webContents.send('widget:corner', settings.widgetCorner); if (settings.widgetCorner) showWidget(false); else widget.hide(); }
+      refreshTray();
+    }
     else if (key === 'openAtLogin') { app.setLoginItemSettings({ openAtLogin: !!value, args: ['--hidden'] }); refreshTray(); }
     else if (key === 'shortcut') {
       const acc = String(value || '').replace(/^Ctrl\b/, 'CommandOrControl');
       if (!/^(CommandOrControl|Alt|Shift)(\+(CommandOrControl|Alt|Shift))*\+[A-Z0-9]$/.test(acc)) throw new Error('Use Ctrl, Alt or Shift plus a letter or number');
       globalShortcut.unregister(settings.shortcut);
       if (!globalShortcut.register(acc, toggleWidget)) { globalShortcut.register(settings.shortcut, toggleWidget); throw new Error('Another app already uses that shortcut'); }
-      settings.shortcut = acc; saveSettings(); refreshTray();
+      settings.shortcut = acc; shortcutTaken = false; saveSettings(); refreshTray();
     }
     return settingsSnap();
   });
-  ipcMain.handle('widget:resetPosition', () => { settings.widgetAnchor = null; saveSettings(); sizeWidget(widgetSize.w, widgetSize.h); showWidget(false); });
+  ipcMain.handle('widget:resetPosition', () => { settings.widgetAnchor = null; saveSettings(); sizeWidget(widgetSize.w, widgetSize.h); if (settings.widgetCorner !== false) showWidget(false); });
   ipcMain.handle('library:open', () => shell.openPath(lib.root));
 
   // ---- library folder: change, locate a moved one, or start fresh ----
@@ -391,6 +476,47 @@ function registerIpc() {
       if (fs.existsSync(lib.file)) fs.copyFileSync(lib.file, path.join(dir, 'pandora.json'));
     }
     return useLibrary(dir);
+  });
+
+  // ---- backup and restore ----
+  ipcMain.handle('library:backup', async () => {
+    const owner = gallery && !gallery.isDestroyed() ? gallery : undefined;
+    fs.mkdirSync(backupDir(), { recursive: true });
+    const r = await dialog.showSaveDialog(owner, { title: 'Back up your library', defaultPath: path.join(backupDir(), `Pandora backup ${stamp()}.zip`), filters: [{ name: 'Zip', extensions: ['zip'] }] });
+    if (r.canceled || !r.filePath) return null;
+    return writeBackup(r.filePath);
+  });
+  ipcMain.handle('library:restore', async () => {
+    const owner = gallery && !gallery.isDestroyed() ? gallery : undefined;
+    const r = await dialog.showOpenDialog(owner, { title: 'Restore from a backup', defaultPath: backupDir(), properties: ['openFile'], filters: [{ name: 'Pandora backup', extensions: ['zip'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const files = readZip(r.filePaths[0]);
+    const json = files.find((f) => f.name === 'pandora.json');
+    if (!json) throw new Error('That zip isn\'t a Pandora backup (no pandora.json inside)');
+    let data; try { data = JSON.parse(json.data.toString('utf8')); } catch { throw new Error('The backup\'s pandora.json is damaged'); }
+    if (!Array.isArray(data.items)) throw new Error('The backup\'s pandora.json is damaged');
+    for (const f of files) if (f.name !== 'pandora.json' && f.name !== 'pandora-backup.json' && (!/^images(\/[^/\\]+)+$/.test(f.name) || f.name.split('/').includes('..'))) throw new Error('The backup has an unexpected file in it: ' + f.name);
+    const info = files.find((f) => f.name === 'pandora-backup.json');
+    let when = ''; try { when = info ? new Date(JSON.parse(info.data.toString('utf8')).createdAt).toLocaleString() : ''; } catch {}
+    const now = lib.data.items.length;
+    const ok = await dialog.showMessageBox(owner, {
+      type: 'question', buttons: ['Restore', 'Cancel'], defaultId: 0, cancelId: 1, noLink: true,
+      message: `Restore ${data.items.length} saves${when ? ' from ' + when : ''}?`,
+      detail: `Your current library${now ? ` (${now} saves)` : ''} is kept in a folder next to it, so nothing is lost.`,
+    });
+    if (ok.response !== 0) return null;
+    const root = lib.root; let keptAt = null;
+    if (fs.existsSync(root) && fs.readdirSync(root).length) {
+      keptAt = `${root} (before restore ${stamp()})`;
+      try { fs.renameSync(root, keptAt); } catch { fs.cpSync(root, keptAt, { recursive: true }); fs.rmSync(path.join(root, 'images'), { recursive: true, force: true }); try { fs.unlinkSync(path.join(root, 'pandora.json')); } catch {} }
+    }
+    for (const f of files) {
+      if (f.name === 'pandora-backup.json') continue;
+      const dest = path.join(root, ...f.name.split('/'));
+      fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, f.data);
+    }
+    useLibrary(root);
+    return { count: data.items.length, keptAt };
   });
 
   // ---- several at once, and export ----
@@ -432,15 +558,7 @@ function registerIpc() {
   ipcMain.handle('path:reveal', (_e, p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); });
 
   // ---- duplicates when dropping image files: same bytes as a save already in the library ----
-  ipcMain.handle('image:duplicate', (_e, bytes) => {
-    const h = crypto.createHash('sha1').update(Buffer.from(bytes)).digest('hex');
-    for (const it of lib.data.items) {
-      if (!it.image) continue;
-      if (!it._hash) { try { Object.defineProperty(it, '_hash', { value: crypto.createHash('sha1').update(fs.readFileSync(lib.imagePath(it.image))).digest('hex'), enumerable: false, writable: true }); } catch { continue; } }
-      if (it._hash === h) return { id: it.id, title: it.title, collections: it.collections, createdAt: it.createdAt };
-    }
-    return null;
-  });
+  ipcMain.handle('image:duplicate', (_e, bytes) => dupBytes(Buffer.from(bytes)));
 }
 
 app.whenReady().then(() => {
@@ -469,9 +587,14 @@ app.whenReady().then(() => {
       .finally(() => { app.isQuitting = true; app.exit(0); });
     return;
   }
+  // Saves made before the tour existed belong to someone who's used Pandora: no tour after an update.
+  if (settings.tourDone === undefined || settings.tourDone === null) { settings.tourDone = !!(settings.welcomed || lib.data.items.length); saveSettings(); }
   registerIpc();
   createWidget();
+  purgeTrash();
+  setInterval(purgeTrash, 6 * 3600 * 1000);
   setTimeout(analyzeOldSaves, 1500);
+  autoBackupSoon(60 * 1000);
   if (!settings.welcomed) { settings.welcomed = true; saveSettings(); if (!lib.data.items.length) setTimeout(() => openGallery(), 800); }
 
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png')));
@@ -480,9 +603,22 @@ app.whenReady().then(() => {
   tray.on('double-click', () => openGallery());
   refreshTray();
 
-  globalShortcut.register(settings.shortcut, toggleWidget);
+  // If another app already owns the shortcut, say so instead of failing quietly.
+  if (!globalShortcut.register(settings.shortcut, toggleWidget)) {
+    shortcutTaken = true;
+    const keys = settings.shortcut.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' ');
+    if (Notification.isSupported()) {
+      const n = new Notification({ title: `${keys} is taken`, body: 'Another app already uses this shortcut. Click to pick a new one in Pandora\'s settings.', icon: ICON });
+      n.on('click', () => openGallery('settings')); n.show();
+    }
+  }
   if (process.argv.includes('--gallery')) openGallery();
 });
+
+function purgeTrash() {
+  if (!lib || libraryMissing) return;
+  try { if (lib.purgeExpired(settings.trashDays)) broadcast(); } catch (e) { console.error('trash purge failed', e && e.message); }
+}
 
 // Saves made before colour analysis existed get their palette filled in once.
 function analyzeOldSaves() {
@@ -499,7 +635,13 @@ function analyzeOldSaves() {
     const batch = missing.splice(0, 8);
     batch.forEach(makeThumb);
     if (batch.length) { broadcastSoon(); setTimeout(step, 30); }
-    else lib.data.items.filter((i) => i.image && typeof i.text !== 'string').forEach((i) => queueText(i.id));
+    else {
+      lib.data.items.filter((i) => i.image && typeof i.text !== 'string').forEach((i) => queueText(i.id));
+      // Text read before the junk filter and duplicate merge (1.3) is read again, quietly, keeping the old text until then.
+      if ((settings.textVersion || 1) < 2) {
+        lib.data.items.filter((i) => i.image && typeof i.text === 'string').forEach((i) => { rereads.add(i.id); queueText(i.id); });
+      }
+    }
   };
   step();
 }

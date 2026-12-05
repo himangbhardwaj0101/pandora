@@ -4,8 +4,8 @@ import {
   Add01Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUpRight01Icon, Tick02Icon, Cancel01Icon,
   Delete02Icon, Download04Icon, FilterHorizontalIcon, LinkSquare02Icon, Copy01Icon, Folder01Icon, GridViewIcon,
   Link01Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, SentIcon, Upload04Icon, PaintBoardIcon,
-  ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon, TextIcon, ChartIncreaseIcon, Globe02Icon, Layers01Icon, Settings02Icon, PowerIcon, PuzzleIcon, LockIcon, CropIcon,
-  KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon
+  ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon, TextIcon, ChartIncreaseIcon, Globe02Icon, Layers01Icon, Settings02Icon, PowerIcon, PuzzleIcon, LockIcon, CropIcon, ArrowShrink02Icon,
+  KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon, DeletePutBackIcon, Clock01Icon, Delete04Icon, PlayIcon as PlayI
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -19,6 +19,9 @@ export const ArrowUpRightIcon = make(ArrowUpRight01Icon);
 export const CheckIcon = make(Tick02Icon);
 export const CloseIcon = make(Cancel01Icon);
 export const DeleteIcon = make(Delete02Icon);
+export const RestoreIcon = make(DeletePutBackIcon);
+export const TimerIcon = make(Clock01Icon);
+export const DeleteForeverIcon = make(Delete04Icon);
 export const DownloadIcon = make(Download04Icon);
 export const DropIcon = make(Download01Icon);
 export const FiltersIcon = make(FilterHorizontalIcon);
@@ -41,6 +44,7 @@ export const RetryIcon = make(RefreshIcon);
 export const SnipIcon = make(Scissor01Icon);
 export const PinTopIcon = make(PinIcon);
 export const HideIcon = make(ViewOffSlashIcon);
+export const MinimizeIcon = make(ArrowShrink02Icon);
 export const QuitIcon = make(Logout03Icon);
 export const TextInIcon = make(TextIcon);
 export const TrendIcon = make(ChartIncreaseIcon);
@@ -60,3 +64,4 @@ export const RestartIcon = make(RotateClockwiseIcon);
 export const InfoIcon = make(InformationCircleIcon);
 export const NewFolderIcon = make(FolderAddIcon);
 export const SelectIcon = make(CheckListIcon);
+export const PlayIcon = make(PlayI);

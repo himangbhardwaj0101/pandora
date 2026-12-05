@@ -5,36 +5,42 @@ import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
-  LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, SelectIcon, FolderOpenIcon2, InfoIcon,
+  LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
 } from './icons';
-import { api, collArt, errText, UNSORTED, type Item, type Settings } from './api';
+import { api, collArt, errText, relTime, UNSORTED, type Item, type Settings } from './api';
 import { HeatLogo } from './HeatLogo';
+import { TimerPicker } from './trash';
 import { Mark } from './Mark';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
+import { THEMES, getTheme, applyTheme, type ThemeName } from './theme';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuCheckboxItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { spring, soft, quick } from './motion';
+import { spring, soft, quick, base } from './motion';
 
 type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number }) => void;
 
 const keys = (s: string) => s.split(/[+ ]/).filter(Boolean).join(' ');
 
 // ---------------- settings ----------------
-export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onTour }: {
-  open: boolean; onOpenChange: (o: boolean) => void; showToast: ToastFn; onShortcuts: () => void; onTour: () => void;
+export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onTour, onChanged }: {
+  open: boolean; onOpenChange: (o: boolean) => void; showToast: ToastFn; onShortcuts: () => void; onTour: () => void; onChanged?: (s: Settings) => void;
 }) {
-  const [s, setS] = React.useState<Settings | null>(null);
+  const [s, setS0] = React.useState<Settings | null>(null);
+  const setS = (v: Settings) => { setS0(v); onChanged?.(v); };
   const [recording, setRecording] = React.useState(false);
   const [keyErr, setKeyErr] = React.useState('');
-  const [orbOn, setOrbOn] = React.useState(() => { try { return localStorage.getItem('pd-orb') === '1'; } catch { return false; } });
-  React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); } }, [open]);
+  React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut', v: boolean | string) => {
+  const [busy, setBusy] = React.useState<'' | 'backup' | 'restore'>('');
+  const [trashOpen, setTrashOpen] = React.useState(false);
+  const [theme, setTheme] = React.useState<ThemeName>(getTheme());
+  React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
+  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner', v: boolean | string | number) => {
     try { setS(await api.setSetting(key, v)); setKeyErr(''); return true; }
     catch (e) { setKeyErr(errText(e)); return false; }
   };
@@ -54,75 +60,127 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
     return () => window.removeEventListener('keydown', onKey, true);
   }, [recording]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // One rhythm everywhere: 16px between rows, 12px from an icon to its text,
+  // and actions that don't fit beside a row sit under its text, lined up with it.
   const row = 'flex items-center gap-4 py-3';
   const label = (t: string, d: React.ReactNode, id?: string) => (
-    <label htmlFor={id} className='flex min-w-0 flex-1 flex-col gap-0.5'>
-      <span className='text-sm font-medium'>{t}</span>
+    <label htmlFor={id} className='flex min-w-0 flex-1 flex-col gap-1'>
+      <span className='text-sm font-medium leading-5'>{t}</span>
       <span className='text-sm leading-5 text-muted-foreground'>{d}</span>
     </label>
   );
-  const head = (t: string) => <h3 className='m-0 pt-4 font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground first:pt-0'>{t}</h3>;
+  const head = (t: string) => <h3 className='m-0 pb-1 pt-6 font-heading text-xs font-semibold uppercase leading-4 tracking-wider text-muted-foreground first:pt-1'>{t}</h3>;
+  const tile = (icon: React.ReactNode) => <span className='flex size-9 flex-none items-center justify-center rounded-xl bg-muted'>{icon}</span>;
+  const path = (p: string) => <span className='break-all font-mono text-xs leading-[18px] text-muted-foreground' title={p}>{p}</span>;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='max-h-[calc(100vh-64px)] overflow-y-auto sm:max-w-[560px]'>
-        <DialogHeader>
+      <DialogContent className='flex max-h-[calc(100vh-64px)] flex-col gap-4 overflow-hidden p-0 sm:max-w-[560px]'>
+        <DialogHeader className='px-6 pt-6'>
           <DialogTitle className='text-xl font-semibold'>Settings</DialogTitle>
           <DialogDescription>Everything stays on this PC. Nothing is uploaded anywhere.</DialogDescription>
         </DialogHeader>
         {s && (
-          <div className='pd-section-in flex flex-col'>
+          <div className='pd-section-in pd-thin flex min-h-0 flex-col overflow-y-auto overflow-x-hidden px-6 pb-6'>
             {head('Library')}
-            <div className={row}>
-              <span className='flex size-10 flex-none items-center justify-center rounded-xl bg-muted'><FolderIcon className='size-[18px]' /></span>
-              <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                <span className='text-sm font-medium'>Library folder</span>
-                <span className='truncate font-mono text-xs text-muted-foreground' title={s.libraryPath}>{s.libraryPath}</span>
+            <div className='flex gap-3 py-3'>
+              {tile(<FolderIcon className='size-[18px]' />)}
+              <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                <span className='text-sm font-medium leading-5'>Library folder</span>
+                {path(s.libraryPath)}
+                <span className='text-xs leading-[18px] text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> plus an <span className='text-foreground'>images</span> folder. Put it in OneDrive or Dropbox to back it up.</span>
+                <div className='mt-2 flex flex-wrap gap-2'>
+                  <Button variant='outline' className='rounded-full' onClick={() => api.openLibraryFolder()}>Open</Button>
+                  <Button variant='secondary' className='rounded-full' onClick={async () => {
+                    try { const r = await api.changeLibrary(); if (r) { setS(r); showToast({ kind: 'ok', text: 'Library moved', sub: 'Everything was copied. The old folder is kept as a backup.' }); } }
+                    catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t use that folder', sub: errText(e) }); }
+                  }}>Change…</Button>
+                </div>
               </div>
-              <Button variant='outline' className='rounded-full' onClick={() => api.openLibraryFolder()}>Open</Button>
-              <Button variant='secondary' className='rounded-full' onClick={async () => {
-                try { const r = await api.changeLibrary(); if (r) { setS(r); showToast({ kind: 'ok', text: 'Library moved', sub: 'Everything was copied. The old folder is kept as a backup.' }); } }
-                catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t use that folder', sub: errText(e) }); }
-              }}>Change…</Button>
             </div>
-            <p className='m-0 -mt-1 pb-1 pl-14 text-xs leading-[18px] text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> plus an <span className='text-foreground'>images</span> folder. Put it in OneDrive or Dropbox to back it up.</p>
-            <Separator className='mt-2' />
+            <div className='flex gap-3 py-3'>
+              {tile(<ZipIcon className='size-[18px]' />)}
+              <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                <span className='text-sm font-medium leading-5'>Backup</span>
+                <span className='text-sm leading-5 text-muted-foreground'>{s.lastBackup ? <>Last backup {relTime(s.lastBackup)}. </> : null}One .zip with every save, collection, note and detected text.</span>
+                <div className='mt-2 flex flex-wrap gap-2'>
+                  <Button variant='secondary' className='rounded-full' disabled={!!busy} onClick={async () => {
+                    setBusy('backup');
+                    try { const r = await api.backupLibrary(); if (r) { setS(await api.getSettings()); showToast({ kind: 'ok', text: `Backed up ${r.count} ${r.count === 1 ? 'save' : 'saves'}`, sub: `${(r.bytes / 1048576).toFixed(1)} MB, one .zip file`, action: 'Show', act: () => api.revealPath(r.path), ms: 6000 }); } }
+                    catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t back up', sub: errText(e) }); }
+                    setBusy('');
+                  }}>{busy === 'backup' ? <span className='pd-pulse'>Backing up…</span> : 'Back up now…'}</Button>
+                  <Button variant='outline' className='rounded-full' disabled={!!busy} onClick={async () => {
+                    setBusy('restore');
+                    try { const r = await api.restoreLibrary(); if (r) { setS(await api.getSettings()); showToast({ kind: 'ok', text: `Restored ${r.count} ${r.count === 1 ? 'save' : 'saves'}`, sub: r.keptAt ? 'Your previous library is kept next to it.' : undefined, action: r.keptAt ? 'Show' : undefined, act: r.keptAt ? () => api.revealPath(r.keptAt!) : undefined, ms: 7000 }); } }
+                    catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t restore that backup', sub: errText(e) }); }
+                    setBusy('');
+                  }}>{busy === 'restore' ? <span className='pd-pulse'>Restoring…</span> : 'Restore from backup…'}</Button>
+                </div>
+              </div>
+            </div>
+            <div className={row}>
+              {label('Back up every week', <>Keeps the newest 4 in {path(s.backupDir)}</>, 'st-backup')}
+              <Switch id='st-backup' checked={s.autoBackup} onCheckedChange={(v) => set('autoBackup', v)} />
+            </div>
+            <div className={row}>
+              {label('Empty Trash automatically', 'Deleted saves wait in Trash this long, then they\'re deleted for good.')}
+              <TimerPicker compact days={s.trashDays || 30} onPick={(d) => { setTrashOpen(false); set('trashDays', d).then((ok) => ok && showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 })); }} open={trashOpen} onOpenChange={setTrashOpen} />
+            </div>
+            <Separator className='mt-3' />
 
             {head('Widget')}
             <div className={row}>
-              {label('Show or hide the widget', keyErr ? <span className='text-destructive'>{keyErr}</span> : 'Works from any app.')}
-              <Button variant={recording ? 'default' : 'outline'} className='min-w-[132px] rounded-full' aria-live='polite' onClick={() => { setRecording(!recording); setKeyErr(''); }}>
-                {recording ? <span className='pd-pulse'>Press keys…</span> : <Kbd>{keys(s.shortcut)}</Kbd>}
-              </Button>
+              {label('Show or hide the widget', keyErr ? <span className='text-destructive'>{keyErr}</span> : s.shortcutTaken ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : 'Works from any app.')}
+              <button type='button' aria-live='polite' title='Click, then press the new keys'
+                onClick={() => { setRecording(!recording); setKeyErr(''); }}
+                className={`flex h-9 flex-none items-center gap-1 rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${recording ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}>
+                {recording ? <span className='pd-pulse'>Press keys…</span> : <>{keys(s.shortcut).split(' ').map((k) => <Kbd key={k} className='h-6 min-w-6 px-1.5'>{k}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></>}
+              </button>
             </div>
+            <div className={row}>{label('Show the star in the corner', 'Off: no star on screen. Drop or paste straight into this window, or press the shortcut when you want the save card.', 'st-corner')}<Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} /></div>
             <div className={row}>{label('Keep on top', 'The star stays above other windows.', 'st-top')}<Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} /></div>
-            <div className={row}>
-              {label('Glass orb animations', 'The star shows the glass orb while saving, then a tick or a cross.', 'st-orb')}
-              <Switch id='st-orb' checked={orbOn} onCheckedChange={(v) => { setOrbOn(v); try { localStorage.setItem('pd-orb', v ? '1' : '0'); } catch { /* ignore */ } }} />
-            </div>
+            <div className={row}>{label('Lock the star in place', 'Stops the star from being dragged by accident.', 'st-lock')}<Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} /></div>
             <div className={row}>
               {label('Widget position', 'Lost the star off-screen? Put it back in the bottom-right corner.')}
               <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Widget is back in the corner', ms: 2400 }); }}>Reset</Button>
             </div>
-            <Separator className='mt-1' />
+            <Separator className='mt-3' />
+
+            {head('Look')}
+            <div className='flex flex-col gap-3 py-3'>
+              {label('Theme', 'Changes the greys and buttons. Your saves and the heat colours stay the same.')}
+              <div role='radiogroup' aria-label='Theme' className={`grid gap-3 ${THEMES.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                {THEMES.map((t) => (
+                  <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
+                    className={`flex flex-col gap-2 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
+                    <span className='flex h-14 overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+                      <span className='w-1/3' style={{ background: t.swatch[1] }} />
+                      <span className='flex flex-1 items-end justify-end p-2'><span className='h-4 w-10 rounded-full' style={{ background: t.swatch[2] }} /></span>
+                    </span>
+                    <span className='flex items-center gap-2'>
+                      <span className='text-sm font-semibold'>{t.name}</span>
+                    </span>
+                    <span className='text-xs leading-4 text-muted-foreground'>{t.note}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Separator className='mt-3' />
 
             {head('Windows')}
             <div className={row}>{label('Start with Windows', 'Pandora opens quietly in the tray when you sign in.', 'st-login')}<Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} /></div>
-            <div className={row}>
-              {label('Theme', 'Pandora is dark only, so the colours in your saves read true. A light theme may come later.')}
-              <span className='flex gap-1.5' aria-hidden><span className='size-5 rounded-full bg-background ring-2 ring-foreground' /><span className='size-5 rounded-full bg-[#f4f4f5] opacity-40 ring-1 ring-foreground/20' /></span>
-            </div>
-            <Separator className='mt-1' />
+            <Separator className='mt-3' />
 
             {head('About')}
-            <div className={row}>
-              <HeatLogo size={40} />
+            <div className='flex items-center gap-3 py-3'>
+              <HeatLogo size={36} />
               <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
                 <span className='font-heading text-sm font-semibold'>Pandora {s.version}</span>
                 <span className='text-sm text-muted-foreground'>A private Pinterest for your desktop.</span>
               </div>
             </div>
-            <div className='flex flex-wrap gap-2 pb-1'>
+            <div className='flex flex-wrap gap-2 pt-1'>
               <Button variant='secondary' className='rounded-full' onClick={() => { onOpenChange(false); onShortcuts(); }}><KeyboardIcon data-icon='inline-start' />Keyboard shortcuts</Button>
               <Button variant='ghost' className='rounded-full' onClick={() => { onOpenChange(false); onTour(); }}>Replay the tour</Button>
             </div>
@@ -242,54 +300,98 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
 }
 
 // ---------------- three-step tour ----------------
-const TOUR: { sel: string; title: string; body: React.ReactNode; action?: [string, () => void] }[] = [
+// sel finds the thing to point at; box (optional) picks the outline around it
+// that people actually see, e.g. the whole search bar rather than its button.
+const TOUR: { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] }[] = [
   { sel: '[data-tour="widget"]', title: 'The star is your quick save', body: <>It sits in the corner of your screen. Copy something, then click the star, or press <Kbd>Ctrl Shift P</Kbd> to open it.</>, action: ['Show me the star', () => api.showWidget()] },
   { sel: '[aria-label="Add to Pandora"]', title: 'Or paste right here', body: <>Press <Kbd>Ctrl V</Kbd> anywhere in the gallery, paste a link below, or drop images in. With a collection open, saves go straight into it.</> },
-  { sel: '[aria-label="Search saves"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
+  { sel: '[aria-label="Search saves"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
 ];
 
+const EDGE = 12; // nothing in the tour gets closer than this to the window edge
+const PAD = 6;   // gap between the highlighted thing and the ring
+
 export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: number) => void; onDone: () => void }) {
-  const [rect, setRect] = React.useState<DOMRect | null>(null);
+  const [rect, setRect] = React.useState<{ left: number; top: number; width: number; height: number; radius: number } | null>(null);
+  const [size, setSize] = React.useState({ w: 360, h: 240 });
+  const [view, setView] = React.useState({ w: window.innerWidth, h: window.innerHeight });
+  const cardRef = React.useRef<HTMLDivElement>(null);
   const t = TOUR[step];
+
+  // Measure the target, and keep measuring while anything moves: the sidebar
+  // scrolling it into view, the window resizing, the target itself changing size.
   React.useLayoutEffect(() => {
-    const el = document.querySelector(t.sel) as HTMLElement | null;
-    el?.scrollIntoView({ block: 'nearest' });
-    const measure = () => setRect(el ? el.getBoundingClientRect() : null);
-    measure(); window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    const found = document.querySelector(t.sel) as HTMLElement | null;
+    const el = (found && t.box ? found.closest(t.box) as HTMLElement | null : null) || found;
+    if (!el) { setRect(null); return; }
+    el.scrollIntoView({ block: 'nearest' });
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      const css = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 12;
+      const left = Math.max(EDGE / 2, r.left - PAD), top = Math.max(EDGE / 2, r.top - PAD);
+      const right = Math.min(window.innerWidth - EDGE / 2, r.right + PAD), bottom = Math.min(window.innerHeight - EDGE / 2, r.bottom + PAD);
+      setRect({ left, top, width: right - left, height: bottom - top, radius: Math.min(css + PAD, (bottom - top) / 2) });
+      setView({ w: window.innerWidth, h: window.innerHeight });
+    };
+    measure();
+    let n = 0, raf = 0;
+    const settle = () => { measure(); if (++n < 20) raf = requestAnimationFrame(settle); }; // ~⅓ s while scroll settles
+    raf = requestAnimationFrame(settle);
+    const ro = new ResizeObserver(measure); ro.observe(el);
+    window.addEventListener('resize', measure);
+    document.addEventListener('scroll', measure, true);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('resize', measure); document.removeEventListener('scroll', measure, true); };
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The card's real height, so placement never guesses.
+  React.useLayoutEffect(() => {
+    const c = cardRef.current; if (!c) return;
+    const ro = new ResizeObserver(() => setSize({ w: c.offsetWidth, h: c.offsetHeight }));
+    ro.observe(c); return () => ro.disconnect();
+  }, [rect !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onDone(); if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); step < TOUR.length - 1 ? onStep(step + 1) : onDone(); } };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
   if (!rect) return null;
-  const pad = 8;
-  const hole = { left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 };
-  // card goes right of the hole when there's room, otherwise below it
-  const right = hole.left + hole.width + 360 < window.innerWidth;
-  const card = right
-    ? { left: hole.left + hole.width + 16, top: Math.min(Math.max(16, hole.top), window.innerHeight - 260) }
-    : { left: Math.min(Math.max(16, hole.left), window.innerWidth - 356), top: hole.top + hole.height + 16 };
+
+  // Card: to the right of the ring when it fits, else below, else above.
+  // Always kept fully inside the window.
+  const gap = 16;
+  const clampX = (x: number) => Math.min(Math.max(EDGE, x), view.w - size.w - EDGE);
+  const clampY = (y: number) => Math.min(Math.max(EDGE, y), view.h - size.h - EDGE);
+  const card = rect.left + rect.width + gap + size.w + EDGE <= view.w
+    ? { left: rect.left + rect.width + gap, top: clampY(rect.top) }
+    : rect.top + rect.height + gap + size.h + EDGE <= view.h
+      ? { left: clampX(rect.left + rect.width - size.w), top: rect.top + rect.height + gap }
+      : { left: clampX(rect.left + rect.width - size.w), top: clampY(rect.top - gap - size.h) };
+
   return (
     <div className='fixed inset-0 z-[85]' role='dialog' aria-label={`Tour, step ${step + 1} of ${TOUR.length}`}>
-      <motion.div aria-hidden className='pointer-events-none fixed rounded-3xl shadow-[0_0_0_9999px_rgb(0_0_0/0.6)] ring-2 ring-[color:var(--heat-2)]'
-        initial={false} animate={hole} transition={spring} />
-      <AnimatePresence mode='wait'>
-        <motion.div key={step} className='fixed flex w-[340px] flex-col gap-3 rounded-3xl bg-popover p-5 text-popover-foreground shadow-xl ring-1 ring-foreground/10'
-          initial={{ opacity: 0, y: 10, scale: 0.97, ...card }} animate={{ opacity: 1, y: 0, scale: 1, ...card, transition: soft }} exit={{ opacity: 0, scale: 0.98, transition: quick }}>
-          <span className='flex items-center gap-2 text-xs font-medium text-muted-foreground'><span className='text-highlight'><Mark size={12} /></span>Step {step + 1} of {TOUR.length}</span>
-          <h3 className='m-0 font-heading text-lg font-semibold'>{t.title}</h3>
-          <p className='m-0 text-sm leading-[21px] text-muted-foreground'>{t.body}</p>
-          <div className='flex items-center gap-2 pt-1'>
-            <span className='flex flex-1 gap-1.5' aria-hidden>{TOUR.map((_, k) => <span key={k} className={`h-1.5 rounded-full transition-all duration-300 ${k === step ? 'w-5 bg-foreground' : 'w-1.5 bg-foreground/25'}`} />)}</span>
-            {t.action && <Button variant='ghost' className='rounded-full' onClick={t.action[1]}>{t.action[0]}</Button>}
-            {step < TOUR.length - 1
-              ? <><Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onDone}>Skip</Button><Button className='rounded-full' autoFocus onClick={() => onStep(step + 1)}>Next</Button></>
-              : <Button className='rounded-full' autoFocus onClick={onDone}>Got it</Button>}
-          </div>
-        </motion.div>
-      </AnimatePresence>
+      <motion.div aria-hidden className='pointer-events-none fixed left-0 top-0 shadow-[0_0_0_9999px_rgb(0_0_0/0.6)] ring-2 ring-[color:var(--heat-2)]'
+        initial={{ x: rect.left, y: rect.top, width: rect.width, height: rect.height, borderRadius: rect.radius, opacity: 0 }}
+        animate={{ x: rect.left, y: rect.top, width: rect.width, height: rect.height, borderRadius: rect.radius, opacity: 1 }} transition={spring} />
+      {/* One card that glides between steps; only its words cross-fade. */}
+      <motion.div ref={cardRef} className='fixed left-0 top-0 flex w-[360px] flex-col gap-3 rounded-3xl bg-popover p-6 text-popover-foreground shadow-xl ring-1 ring-foreground/10'
+        initial={{ x: card.left, y: card.top + 8, opacity: 0, scale: 0.97 }}
+        animate={{ x: card.left, y: card.top, opacity: 1, scale: 1 }} transition={spring}>
+        <AnimatePresence mode='popLayout' initial={false}>
+          <motion.div key={step} className='flex flex-col gap-3'
+            initial={{ opacity: 0, filter: 'blur(4px)' }} animate={{ opacity: 1, filter: 'blur(0px)', transition: base }} exit={{ opacity: 0, filter: 'blur(4px)', transition: quick }}>
+            <span className='flex items-center gap-2 text-xs font-medium text-muted-foreground'><span className='text-highlight'><Mark size={12} /></span>Step {step + 1} of {TOUR.length}</span>
+            <h3 className='m-0 font-heading text-lg font-semibold'>{t.title}</h3>
+            <p className='m-0 text-sm leading-[21px] text-muted-foreground'>{t.body}</p>
+            {t.action && <Button variant='secondary' className='self-start rounded-full' onClick={t.action[1]}>{t.action[0]}</Button>}
+          </motion.div>
+        </AnimatePresence>
+        <div className='mt-2 flex items-center gap-2 border-t border-border/60 pt-4'>
+          <span className='flex flex-1 gap-1.5' aria-hidden>{TOUR.map((_, k) => <span key={k} className={`h-1.5 rounded-full transition-all duration-300 ${k === step ? 'w-5 bg-foreground' : 'w-1.5 bg-foreground/25'}`} />)}</span>
+          {step < TOUR.length - 1 && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onDone}>Skip</Button>}
+          <Button className='rounded-full' autoFocus onClick={() => (step < TOUR.length - 1 ? onStep(step + 1) : onDone())}>{step < TOUR.length - 1 ? 'Next' : 'Got it'}</Button>
+        </div>
+      </motion.div>
     </div>
   );
 }

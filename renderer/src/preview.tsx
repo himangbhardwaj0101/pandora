@@ -2,6 +2,7 @@
 // Windows tray menu and the 2.0 browser extension. Built from the same shadcn
 // components and tokens as the app so they can be lifted straight in later.
 // Open with ?screen=tray | page&mode=hover|menu|popup|snip|toast | popup&view=...
+import './theme';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -16,8 +17,6 @@ import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { HeatLogo } from './HeatLogo';
 import { Mark } from './Mark';
-import { type LiquidGlassOrbState } from './components/liquid-glass-orb';
-import { PandoraOrb } from './PandoraOrb';
 import { HeatTick, HeatCross, HeatSpinner, HeatPlus, HeatArrow, HeatDownload, HeatEmpty } from './HeatIcons';
 import { AnimatePresence, motion } from 'motion/react';
 import { spring, soft, quick } from './motion';
@@ -424,8 +423,6 @@ function App() {
       <HeatLogo size={160} />
     </div>
   );
-  // ?screen=orb&state=idle|listening|thinking|... · the Liquid Glass Orb with Himang's settings
-  if (screen === 'orb') return <div className='grid size-[400px] place-items-center'><PandoraOrb state={(q.get('state') as LiquidGlassOrbState) || 'listening'} {...(q.get('o') ? JSON.parse(q.get('o')!) : {})} /></div>;
   if (screen === 'icons') {
     const set: [string, React.ReactNode][] = [['Saved', <HeatTick size={40} />], ['Failed', <HeatCross size={40} />], ['Saving', <HeatSpinner size={40} />], ['New collection', <HeatPlus size={40} />], ['Open', <HeatArrow size={40} />], ['Download', <HeatDownload size={40} />], ['Empty', <HeatEmpty size={56} />]];
     return (

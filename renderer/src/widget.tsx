@@ -1,8 +1,9 @@
+import './theme';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, FolderIcon,
-  ImageIcon, LinkIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, QuitIcon,
+  ImageIcon, LinkIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, MinimizeIcon, QuitIcon, PadlockIcon,
 } from './icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,7 +17,6 @@ import { Separator } from '@/components/ui/separator';
 import { api, collArt, errText, fileExt, shortDate, UNSORTED, type Library, type Pending } from './api';
 import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
-import { PandoraOrb } from './PandoraOrb';
 import { HeatTick, HeatCross } from './HeatIcons';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { spring, soft, quick, swap, inner } from './motion';
@@ -28,16 +28,16 @@ import './styles.css';
 // quick: the star is saving what was copied · dupe: that was saved before
 // empty: nothing copied · move: picking another collection for what was just saved
 // menu: right-click on the resting star
-type Step = 'idle' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dupe' | 'empty' | 'move' | 'menu';
+type Step = 'idle' | 'mini' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dupe' | 'empty' | 'move' | 'menu';
 
 const SIZES: Record<Step, [number, number]> = {
-  idle: [56, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [360, 56], savefail: [360, 56],
-  quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300], menu: [264, 268],
+  idle: [56, 56], mini: [22, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [360, 56], savefail: [360, 56],
+  quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300], menu: [264, 304],
 };
 
 const PILLS: Step[] = ['saved', 'savefail', 'quick', 'dupe', 'empty'];
 const CARD: Step[] = ['open', 'drag', 'fetching', 'preview', 'failed'];
-const radiusOf = (s: Step) => (s === 'idle' || PILLS.includes(s) ? 28 : 24);
+const radiusOf = (s: Step) => (s === 'mini' ? 11 : s === 'idle' || PILLS.includes(s) ? 28 : 24);
 // Which shape is on screen. Steps that share a key keep the same content
 // mounted (the card stays put while its inside changes).
 const shapeOf = (s: Step) => (CARD.includes(s) ? 'card' : s);
@@ -68,17 +68,13 @@ function Widget() {
   const [bar, setBar] = React.useState({ ms: 0, at: 0 }); // the saved pill's countdown line
   const [clipEmpty, setClipEmpty] = React.useState(false); // clicked with nothing to paste
   const [onTop, setOnTop] = React.useState(true);
-  // Option: the star stays the heat logo at rest, but saving shows the glass
-  // orb thinking, then its success tick or error cross, before the pill opens.
-  const [orbOn, setOrbOn] = React.useState(() => { try { return localStorage.getItem('pd-orb') === '1'; } catch { return false; } });
-  const [orbFx, setOrbFx] = React.useState<null | 'thinking' | 'success' | 'error'>(null);
-  const orbRef = React.useRef(orbFx); orbRef.current = orbFx;
-  const orbOnRef = React.useRef(orbOn); orbOnRef.current = orbOn;
-  const finish = (next: 'saved' | 'savefail', then?: () => void) => {
-    if (orbRef.current !== 'thinking') { setStep(next); then?.(); return; }
-    setOrbFx(next === 'saved' ? 'success' : 'error');
-    window.setTimeout(() => { setOrbFx(null); setStep(next); then?.(); }, 1400);
-  };
+  const [locked, setLocked] = React.useState(false); // star can't be dragged
+  const lockedRef = React.useRef(locked); lockedRef.current = locked;
+  // Where the widget rests: the star, or a slim tab when minimized.
+  const restRef = React.useRef<'idle' | 'mini'>('idle');
+  // Off in Settings: no star in the corner; the card still opens with the shortcut and goes away after.
+  const cornerRef = React.useRef(true);
+  const finish = (next: 'saved' | 'savefail', then?: () => void) => { setStep(next); then?.(); };
   const [shortcut, setShortcut] = React.useState('Ctrl Shift P');
   const stepRef = React.useRef(step); stepRef.current = step;
   const resetRef = React.useRef<() => void>(() => {});
@@ -91,8 +87,16 @@ function Widget() {
     api.onLibrary(setLib);
     api.getLibrary().then(setLib);
     api.getOnTop().then(setOnTop);
+    api.getSettings().then((st) => {
+      setLocked(!!st.widgetLocked); cornerRef.current = st.widgetCorner !== false;
+      if (st.widgetMini) { restRef.current = 'mini'; if (stepRef.current === 'idle') setStep('mini'); }
+    }).catch(() => {});
+    api.onCorner((on) => { cornerRef.current = on; });
+    // Settings in the gallery can switch the lock while the star is up.
+    const onFocus = () => api.getSettings().then((st) => { setLocked(!!st.widgetLocked); cornerRef.current = st.widgetCorner !== false; }).catch(() => {});
+    window.addEventListener('focus', onFocus);
     api.info().then((i) => setShortcut(i.shortcut.replace(/\+/g, ' ')));
-    api.onWidgetOpen(() => { if (['idle', 'saved', 'savefail', 'dupe', 'empty'].includes(stepRef.current)) setStep('open'); });
+    api.onWidgetOpen(() => { if (['idle', 'mini', 'saved', 'savefail', 'dupe', 'empty'].includes(stepRef.current)) setStep('open'); });
     api.onWidgetBlur(() => { if (['open', 'move', 'empty', 'menu'].includes(stepRef.current)) { setMenu(false); resetRef.current(); } });
   }, []);
 
@@ -102,8 +106,12 @@ function Widget() {
   React.useLayoutEffect(() => {
     const [w, h] = SIZES[step];
     const [cw, ch] = win.current;
-    if (w > cw || h > ch) { win.current = [Math.max(w, cw), Math.max(h, ch)]; api.sizeWidget(...win.current); }
+    if (w > cw || h > ch) { win.current = [Math.max(w, cw), Math.max(h, ch)]; api.growWidget(...win.current); }
   }, [step]);
+  React.useEffect(() => {
+    if ((step === 'idle' || step === 'mini') && !cornerRef.current) { const t = window.setTimeout(() => { if (!cornerRef.current && (stepRef.current === 'idle' || stepRef.current === 'mini')) api.hideWidget(); }, 450); return () => window.clearTimeout(t); }
+  }, [step]);
+  const minimize = (on: boolean) => { restRef.current = on ? 'mini' : 'idle'; api.setSetting('widgetMini', on).catch(() => {}); setStep(restRef.current); };
   const settle = () => {
     const [w, h] = SIZES[stepRef.current];
     if (w !== win.current[0] || h !== win.current[1]) { win.current = [w, h]; api.sizeWidget(w, h); }
@@ -133,8 +141,9 @@ function Widget() {
   const reset = () => {
     window.clearTimeout(timer.current);
     discard(); setPending(null); setMenu(false); setNaming(false); setSourceLink(''); setLinkText(''); setClipEmpty(false);
-    if (stepRef.current === 'idle') return;
-    setLeaving(false); setStep('idle');
+    const rest = restRef.current;
+    if (stepRef.current === rest) return;
+    setLeaving(false); setStep(rest);
   };
 
   resetRef.current = reset;
@@ -183,20 +192,19 @@ function Widget() {
   const pasteFromStar = async () => {
     if (grabbing) return;
     setGrabbing(true);
-    const orb = orbOnRef.current; if (orb) setOrbFx('thinking');
     try {
       let r: Pending & { needsLink?: string };
-      try { r = await api.pasteClipboard(); } catch { setOrbFx(null); setStep('empty'); return; }
+      try { r = await api.pasteClipboard(); } catch { setStep('empty'); return; }
       discard();
       if (r.needsLink) {
         setQuickNote(`Getting the picture from ${hostOf(/^https?:/i.test(r.needsLink) ? r.needsLink : `https://${r.needsLink}`)}…`);
-        if (!orb) setStep('quick');
+        setStep('quick');
         try { r = await api.pasteLink(r.needsLink); } catch (e) { setSaveError(errText(e)); setPending(null); finish('savefail'); return; }
       }
       setPending(r);
       const to = autoColl(r); setColl(to);
-      if (r.duplicate) { setOrbFx(null); setStep('dupe'); return; }
-      if (!orb) { setQuickNote('Saving…'); setStep('quick'); }
+      if (r.duplicate) { setStep('dupe'); return; }
+      setQuickNote('Saving…'); setStep('quick');
       await commit(r, to);
     } finally { setGrabbing(false); }
   };
@@ -211,18 +219,17 @@ function Widget() {
     if (!files.length && !url) { setStep(e.dataTransfer.files.length ? 'savefail' : 'empty'); if (e.dataTransfer.files.length) setSaveError('Pandora saves images only'); return; }
     if (grabbing) return;
     setGrabbing(true);
-    const orb = orbOnRef.current; if (orb) setOrbFx('thinking');
     try {
       if (!files.length) {
-        if (!orb) { setQuickNote(`Getting the picture from ${hostOf(url)}…`); setStep('quick'); }
+        setQuickNote(`Getting the picture from ${hostOf(url)}…`); setStep('quick');
         const r = await api.pasteLink(url); setPending(r);
         const to = autoColl(r); setColl(to);
-        if (r.duplicate) { setOrbFx(null); setStep('dupe'); return; }
+        if (r.duplicate) { setStep('dupe'); return; }
         await commit(r, to); return;
       }
       let first: { id: string; preview: string | null } | null = null; let n = 0; let skipped = 0; let to: string | null = null;
       for (const f of files) {
-        if (!orb) { setQuickNote(files.length > 1 ? `Saving ${n + skipped + 1} of ${files.length}…` : 'Saving…'); setStep('quick'); }
+        setQuickNote(files.length > 1 ? `Saving ${n + skipped + 1} of ${files.length}…` : 'Saving…'); setStep('quick');
         const bytes = new Uint8Array(await f.arrayBuffer());
         if (await api.findDuplicateImage(bytes)) { skipped++; continue; }
         const p = await api.pasteImage(bytes, fileExt(f.type), f.name && !/^image\.\w+$/.test(f.name) ? f.name : null);
@@ -315,6 +322,22 @@ function Widget() {
   };
 
   const view = ((): React.ReactNode => {
+  // ---------- minimized: a slim tab in the corner; click brings the star back ----------
+  if (step === 'mini') {
+    return (
+      <button type='button' aria-label='Show the star' title='Show the star · right-click for options · drop images here to save'
+        className={`group flex h-14 w-[22px] items-center justify-center outline-none focus-visible:bg-foreground/10 ${hot ? 'bg-foreground/10' : ''}`}
+        onClick={() => minimize(false)}
+        onContextMenu={(e) => { e.preventDefault(); setStep('menu'); }}
+        onDragEnter={(e) => { e.preventDefault(); setHot(true); }}
+        onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
+        onDragLeave={() => setHot(false)}
+        onDrop={dropOnStar}>
+        <span className='pd-heat h-7 w-1 rounded-full opacity-80 transition-[height,opacity] duration-200 group-hover:h-9 group-hover:opacity-100' />
+      </button>
+    );
+  }
+
   // ---------- idle icon (click opens, drag moves) ----------
   if (step === 'idle') {
     return (
@@ -325,28 +348,35 @@ function Widget() {
         animate={{ scale: hot ? 1.14 : 1 }}
         transition={spring}
         aria-busy={grabbing}
-        title='Click to paste what you copied · drag to move · right-click for options'
+        title={locked ? 'Click to paste what you copied · right-click for options' : 'Click to paste what you copied · drag to move · right-click for options'}
         className={`group relative flex size-14 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/30 ${hot ? 'pd-heat-field' : ''}`}
-        onPointerDown={(e) => { if (e.button !== 0) return; try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* synthetic events */ } drag.current = { x: e.screenX, y: e.screenY, moved: false }; api.moveStart(); }}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
+          drag.current = { x: e.screenX, y: e.screenY, moved: false };
+          if (!lockedRef.current) api.moveStart();
+        }}
         onPointerMove={(e) => {
-          const d = drag.current; if (!d) return;
+          const d = drag.current; if (!d || lockedRef.current) return;
           const dx = e.screenX - d.x, dy = e.screenY - d.y;
           if (!d.moved && Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
           if (d.moved) api.moveBy(dx, dy);
         }}
-        onPointerUp={() => {
+        onPointerUp={(e) => {
+          // Only a plain left click saves. A right-click opens the menu and nothing else.
           const d = drag.current; drag.current = null;
-          if (d?.moved) api.moveEnd(); else pasteFromStar();
+          if (e.button !== 0 || !d) return;
+          if (d.moved) api.moveEnd(); else pasteFromStar();
         }}
+        onPointerCancel={() => { if (drag.current?.moved) api.moveEnd(); drag.current = null; }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pasteFromStar(); } }}
         onDragEnter={(e) => { e.preventDefault(); setHot(true); }}
         onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
         onDragLeave={() => setHot(false)}
         onDrop={dropOnStar}
         onContextMenu={(e) => { e.preventDefault(); drag.current = null; setStep('menu'); }}
       >
-        {orbFx ? (
-          <span className='flex size-14 items-center justify-center'><PandoraOrb size={56} state={orbFx} audioLevel={0} grain={0.08} /></span>
-        ) : grabbing ? (
+        {grabbing ? (
           <span className='pd-heat-spinner flex size-10 items-center justify-center rounded-full'><HeatLogo size={34} /></span>
         ) : (
           <span className='flex transition-[transform,filter] duration-300 [transition-timing-function:var(--pd-spring)] group-hover:scale-110 group-hover:brightness-125'><HeatLogo size={40} /></span>
@@ -362,7 +392,7 @@ function Widget() {
   if (step === 'menu') {
     const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
     return (
-      <div role='menu' aria-label='Pandora' className='flex h-[268px] w-[264px] flex-col p-1.5'>
+      <div role='menu' aria-label='Pandora' className='flex h-[304px] w-[264px] flex-col p-1.5'>
         <div className='flex items-center gap-2.5 px-2.5 pb-2.5 pt-2'>
           <HeatLogo size={32} />
           <span className='flex min-w-0 flex-col'>
@@ -378,14 +408,18 @@ function Widget() {
           <GridIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open gallery</span>
         </button>
         <Separator className='my-1' />
-        <label className={`${item} cursor-pointer`}>
-          <PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Keep on top</span>
-          <Switch checked={onTop} onCheckedChange={(v) => { setOnTop(v); api.setOnTop(v); }} />
-        </label>
-        <label className={`${item} cursor-pointer`}>
-          <span className='pd-heat size-4 rounded-full' /><span className='flex-1'>Glass orb animations</span>
-          <Switch checked={orbOn} onCheckedChange={(v) => { setOrbOn(v); try { localStorage.setItem('pd-orb', v ? '1' : '0'); } catch { /* ignore */ } }} />
-        </label>
+        {/* A whole row toggles. The switch only shows the state, so one click can't flip it twice. */}
+        <button type='button' role='menuitemcheckbox' aria-checked={onTop} className={item} onClick={() => { setOnTop(!onTop); api.setOnTop(!onTop); }}>
+          <PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Keep on top</span>
+          <Switch checked={onTop} tabIndex={-1} className='pointer-events-none' aria-hidden />
+        </button>
+        <button type='button' role='menuitemcheckbox' aria-checked={locked} className={item} onClick={() => { const v = !locked; setLocked(v); api.setSetting('widgetLocked', v).catch(() => {}); }}>
+          <PadlockIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Lock position</span>
+          <Switch checked={locked} tabIndex={-1} className='pointer-events-none' aria-hidden />
+        </button>
+        <button type='button' role='menuitem' className={item} onClick={() => minimize(restRef.current !== 'mini')}>
+          <MinimizeIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{restRef.current === 'mini' ? 'Restore the star' : 'Minimize widget'}</span>
+        </button>
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.hideWidget(); }}>
           <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span>
         </button>
@@ -667,8 +701,9 @@ function Widget() {
 
   const [w, h] = SIZES[step];
   const tone = step === 'saved' ? 'ring-transparent pd-heat-ring' : step === 'savefail' ? 'ring-destructive/45'
-    : step === 'idle' ? 'ring-border hover:ring-ring' : 'ring-border';
-  const glass = step === 'menu' || step === 'move' ? 'bg-popover/95 text-popover-foreground backdrop-blur-xl' : 'bg-card text-card-foreground';
+    : step === 'idle' || step === 'mini' ? 'ring-border hover:ring-ring' : 'ring-border';
+  // Solid: a transparent window has nothing behind it to blur, so a see-through menu just shows the taskbar.
+  const glass = step === 'menu' || step === 'move' ? 'bg-popover text-popover-foreground' : 'bg-card text-card-foreground';
   return (
     <MotionConfig reducedMotion='user'>
       <motion.div

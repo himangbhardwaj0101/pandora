@@ -18,6 +18,17 @@ function withMap(done: (i: HTMLImageElement) => void) {
   im.onload = () => { mapImg = im; waiters.splice(0).forEach((f) => f(im)); };
   im.src = mapUrl;
 }
+// One clock for every logo, so a logo that remounts (the star coming back after
+// the menu closes) carries on where it was instead of replaying the dim start.
+// It starts on the fully lit frame.
+const FULL = 56.5;
+let clock = FULL, clockAt = 0;
+function now(speed: number, calm: boolean) {
+  const t = performance.now();
+  if (clockAt && !calm) clock += Math.min(0.2, (t - clockAt) / 1000) * speed;
+  clockAt = t;
+  return calm ? FULL : clock;
+}
 const rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.slice(1).substr(i, 2), 16) / 255);
 
 export function HeatLogo({ size = 28, speed = 0.75, glow = 0.71, edge = 0.54, className = '' }: { size?: number; speed?: number; glow?: number; edge?: number; className?: string }) {
@@ -26,7 +37,7 @@ export function HeatLogo({ size = 28, speed = 0.75, glow = 0.71, edge = 0.54, cl
   React.useEffect(() => {
     const view = ref.current; if (!view) return;
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    let gl: WebGL2RenderingContext | null = null, raf = 0, shown = true, last = 0, time = 53.98, stopped = false;
+    let gl: WebGL2RenderingContext | null = null, raf = 0, shown = true, last = 0, stopped = false;
     let uni: Record<string, WebGLUniformLocation | null> = {};
     const buf = document.createElement('canvas');
     const paint = view.getContext('2d');
@@ -54,9 +65,8 @@ export function HeatLogo({ size = 28, speed = 0.75, glow = 0.71, edge = 0.54, cl
       g.uniform4fv(uni.u_colors, new Float32Array(COLORS.flatMap((c) => [...rgb(c), 1])));
       return true;
     };
-    const draw = (now: number) => {
-      const g = gl!; const dt = Math.min(0.2, (now - last) / 1000); last = now;
-      if (!calm.matches) time += dt * speed;
+    const draw = (at: number) => {
+      const g = gl!; last = at; const time = now(speed, calm.matches);
       const w = Math.max(2, Math.round((view.clientWidth || size) * Math.min(devicePixelRatio || 1, 2)));
       if (view.width !== w) { view.width = w; view.height = w; }
       if (buf.width !== w) { buf.width = w; buf.height = w; }
@@ -89,7 +99,7 @@ export function HeatLogo({ size = 28, speed = 0.75, glow = 0.71, edge = 0.54, cl
   }, [size, speed, glow, edge]);
   return (
     <span className={`relative inline-block flex-none ${className}`} style={{ width: size, height: size }}>
-      {!live && <span className='absolute inset-[18%] text-[#7735FF]'><Mark size={Math.round(size * 0.64)} /></span>}
+      {!live && <span className='absolute inset-[18%] text-[color:var(--heat-1)]'><Mark size={Math.round(size * 0.64)} /></span>}
       <canvas ref={ref} role='img' aria-label='Pandora' className='absolute inset-0 block size-full' />
     </span>
   );

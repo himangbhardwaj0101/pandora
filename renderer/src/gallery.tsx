@@ -1,3 +1,4 @@
+import { useAccent } from './theme';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -7,16 +8,17 @@ import {
   PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon,
 } from './icons';
 import {
-  api, collArt, COLOR_SWATCHES, errText, fileExt, imgSrc, relTime, shortDate, sourceOf, SOURCE_META, thumbSrc, UNSORTED,
+  api, collArt, COLOR_SWATCHES, errText, fileExt, imgSrc, relTime, shortDate, sourceOf, SOURCE_META, thumbSrc, videoSrc, UNSORTED,
   type Item, type Library,
 } from './api';
 import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
+import { WindowBar } from './titlebar';
 import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { ChromaticButton } from './components/chromatic-button';
 import { SettingsDialog, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, UploadCard, FolderAsk, type Upload } from './screens';
-import { SettingsIcon, ZipIcon, FolderOpenIcon2 } from './icons';
+import { SettingsIcon, ZipIcon, FolderOpenIcon2, PlayIcon } from './icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -31,6 +33,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuTrigger, DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu';
+import { TrashView } from './trash';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, type Variants } from 'motion/react';
@@ -63,7 +66,7 @@ function memberOf(i: Item, coll: string) { return coll === UNSORTED ? i.collecti
 function Gallery() {
   const [lib, setLib] = React.useState<Library>({ collections: [], widgetHidden: [], items: [], lastCollection: '' });
   const [loaded, setLoaded] = React.useState(false);
-  const [view, setView] = React.useState<'gallery' | 'collections'>('gallery');
+  const [view, setView] = React.useState<'gallery' | 'collections' | 'trash'>(new URLSearchParams(location.search).get('view') === 'trash' ? 'trash' : 'gallery');
   const [f, setF] = React.useState<Filters>(NO_FILTERS);
   const [q, setQ] = React.useState('');
   const [sort, setSort] = React.useState<Sort>('recent');
@@ -92,6 +95,8 @@ function Gallery() {
   const [offline, setOffline] = React.useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [missing, setMissing] = React.useState<string | null>(null);
   const [widgetKey, setWidgetKey] = React.useState('Ctrl+Shift+P');
+  const [trashDays, setTrashDays] = React.useState(30);
+  const tourDone = React.useRef(true); // main says whether this person has used Pandora before
   const [upload, setUpload] = React.useState<Upload | null>(null);
   const cancelUpload = React.useRef(false);
   const [folderAsk, setFolderAsk] = React.useState<{ name: string; files: File[]; into: string | null } | null>(null);
@@ -108,22 +113,26 @@ function Gallery() {
   React.useEffect(() => {
     api.onLibrary(setLib);
     api.getLibrary().then((l) => { setLib(l); setLoaded(true); });
-    api.onFocusItem((id) => { setView('gallery'); setOpenId(id); });
-    api.getSettings?.().then((st) => { setMissing(st.libraryMissing); setWidgetKey(st.shortcut); }).catch(() => {});
+    api.onFocusItem((id) => { if (id === 'settings') { setSettingsOpen(true); return; } setView('gallery'); setOpenId(id); });
+    api.getSettings?.().then((st) => {
+      setMissing(st.libraryMissing); setWidgetKey(st.shortcut); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
+      if (st.shortcutTaken) showToast({ kind: 'bad', text: `${st.shortcut.replace(/\+/g, ' ')} is taken by another app`, sub: 'Pick a new shortcut so the widget opens from anywhere.', action: 'Change', act: () => setSettingsOpen(true), ms: 12000 });
+    }).catch(() => {});
     api.onUpdate?.((info) => setUpdate(info));
     const on = () => setOffline(false), off = () => setOffline(true);
     window.addEventListener('online', on); window.addEventListener('offline', off);
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, []);
-  // The tour runs once, right after the very first save lands.
+  // The tour runs once, right after a new person's very first save lands.
+  // Anyone who had saves before (an update) never sees it unless they ask.
   const hadItems = React.useRef<boolean | null>(null);
   React.useEffect(() => {
     if (!loaded) return;
     const has = lib.items.length > 0;
-    if (hadItems.current === false && has) { let done = true; try { done = localStorage.getItem('pd-tour') === 'done'; } catch { /* ignore */ } if (!done) window.setTimeout(() => setTourStep(0), 900); }
+    if (hadItems.current === false && has && !tourDone.current) window.setTimeout(() => setTourStep(0), 900);
     hadItems.current = has;
   }, [loaded, lib.items.length]);
-  const endTour = () => { setTourStep(null); try { localStorage.setItem('pd-tour', 'done'); } catch { /* ignore */ } };
+  const endTour = () => { setTourStep(null); tourDone.current = true; api.setSetting('tourDone', true).catch(() => {}); };
 
   // Toasts stack (newest at the bottom, at most three). Each one runs its
   // own timer; ones with an action show it as a line that shrinks.
@@ -145,7 +154,46 @@ function Gallery() {
   const closeDetails = () => { setDetailsLeaving(true); window.setTimeout(() => { setOpenId(null); setDetailsLeaving(false); }, 150); };
   const closeSearch = () => { setSearchLeaving(true); window.setTimeout(() => { setSearchOpen(false); setSearchLeaving(false); }, 150); };
 
+  // Back and forward, like a browser: mouse side buttons, Windows app commands and
+  // a two-finger sideways swipe on a touchpad. Back closes an open save first.
+  type Place = { view: typeof view; f: Filters };
+  const nav = React.useRef<{ back: Place[]; fwd: Place[]; cur: Place; moving: boolean }>({ back: [], fwd: [], cur: { view, f }, moving: false });
+  React.useEffect(() => {
+    const n = nav.current;
+    if (n.cur.view === view && n.cur.f === f) return;
+    if (!n.moving) { n.back.push(n.cur); n.back = n.back.slice(-50); n.fwd = []; }
+    n.moving = false; n.cur = { view, f };
+  }, [view, f]);
+  const goRef = React.useRef<(dir: 'back' | 'forward') => void>(() => {});
+  goRef.current = (dir) => {
+    const n = nav.current;
+    if (dir === 'back' && openId) { closeDetails(); return; }
+    if (dir === 'back' && searchOpen) { closeSearch(); return; }
+    const to = dir === 'back' ? n.back.pop() : n.fwd.pop();
+    if (!to) return;
+    (dir === 'back' ? n.fwd : n.back).push(n.cur);
+    n.moving = true; setView(to.view); setF(to.f);
+  };
+  React.useEffect(() => {
+    api.onNav?.((d) => goRef.current(d));
+    const onMouse = (e: MouseEvent) => { if (e.button === 3 || e.button === 4) { e.preventDefault(); goRef.current(e.button === 3 ? 'back' : 'forward'); } };
+    let acc = 0, last = 0, cool = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.5 || e.ctrlKey) return;
+      // leave sideways scrolling to anything that can actually scroll sideways
+      for (let el = e.target as HTMLElement | null; el && el !== document.body; el = el.parentElement) if (el.scrollWidth > el.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) return;
+      const now = performance.now();
+      if (now - last > 250) acc = 0;
+      last = now; if (now < cool) return;
+      acc += e.deltaX;
+      if (Math.abs(acc) > 160) { goRef.current(acc < 0 ? 'back' : 'forward'); acc = 0; cool = now + 700; }
+    };
+    window.addEventListener('mouseup', onMouse); window.addEventListener('wheel', onWheel, { passive: true });
+    return () => { window.removeEventListener('mouseup', onMouse); window.removeEventListener('wheel', onWheel); };
+  }, []);
+
   const all = React.useMemo(() => lib.items.filter((i) => !hidden.includes(i.id)), [lib.items, hidden]);
+  const trash = lib.trash || [];
   const nameQ = q.trim().toLowerCase();
 
   const matches = (i: Item, skip?: keyof Filters | 'q') =>
@@ -170,7 +218,7 @@ function Gallery() {
     setHidden((h) => [...h, it.id]);
     if (openId === it.id) setOpenId(null);
     deleteTimers.current[it.id] = window.setTimeout(() => { api.deleteItem(it.id); delete deleteTimers.current[it.id]; }, 5200);
-    showToast({ kind: 'info', text: `Deleted “${it.title || 'Untitled'}”`, sub: 'Removed from your library and Documents\\Pandora', action: 'Undo',
+    showToast({ kind: 'info', text: `Deleted “${it.title || 'Untitled'}”`, sub: `Moved to Trash. It stays there for ${trashDays} days.`, action: 'Undo',
       act: () => { window.clearTimeout(deleteTimers.current[it.id]); delete deleteTimers.current[it.id]; setHidden((h) => h.filter((x) => x !== it.id)); } });
   };
   const deleteMany = (ids: string[]) => {
@@ -178,7 +226,7 @@ function Gallery() {
     setHidden((h) => [...h, ...ids]); setSelected([]);
     const key = ids.join(',');
     deleteTimers.current[key] = window.setTimeout(() => { ids.forEach((id) => api.deleteItem(id)); delete deleteTimers.current[key]; }, 5200);
-    showToast({ kind: 'info', text: `Deleted ${ids.length} saves`, sub: 'Removed from your library and Documents\\Pandora', action: 'Undo',
+    showToast({ kind: 'info', text: `Deleted ${ids.length} saves`, sub: `Moved to Trash. It stays there for ${trashDays} days.`, action: 'Undo',
       act: () => { window.clearTimeout(deleteTimers.current[key]); delete deleteTimers.current[key]; setHidden((h) => h.filter((x) => !ids.includes(x))); } });
   };
   const toggleSel = (id: string, range: boolean) => {
@@ -224,9 +272,13 @@ function Gallery() {
     finally { setSaving((n) => n - 1); }
   };
   const quickFile = async (file: File, target: string | null = intoColl) => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // Same screenshot pasted twice: say so instead of saving a copy.
+    const dup = await api.findDuplicateImage(bytes).catch(() => null);
+    if (dup) { showToast({ kind: 'info', text: 'Already in your box', sub: `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${dup.collections[0]}` : ''}`, action: 'View', act: () => setOpenId(dup.id) }); return; }
     setSaving((n) => n + 1);
     try {
-      const item = await api.quickSaveImage(new Uint8Array(await file.arrayBuffer()), fileExt(file.type), target);
+      const item = await api.quickSaveImage(bytes, fileExt(file.type), target);
       markFresh(item.id);
       showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, action: 'View', act: () => { setOpenId(item.id); } });
     } catch (e) {
@@ -362,7 +414,7 @@ function Gallery() {
 
   return (
     <div
-      className='pd-window-in relative flex min-h-screen flex-wrap bg-background text-foreground'
+      className='pd-window-in relative flex min-h-screen flex-wrap bg-background pt-11 text-foreground'
       onDragOver={(e) => {
         if (dragId) return;
         const types = [...e.dataTransfer.types];
@@ -372,19 +424,15 @@ function Gallery() {
       onDrop={onWindowDrop}
     >
       {/* ---------------- sidebar ---------------- */}
-      <nav aria-label='Library' className='pd-thin sticky top-0 flex h-screen w-[240px] max-w-full flex-none flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar px-3 pb-4 pt-5 text-sidebar-foreground'>
-        <div className='flex items-center gap-2.5 pl-2'>
-          <HeatLogo size={28} />
-          <span className='flex-1 font-heading text-base font-semibold tracking-tight'>Pandora</span>
-          <Button variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground' aria-label='Settings' title='Settings (Ctrl ,)' onClick={() => setSettingsOpen(true)}><SettingsIcon /></Button>
-        </div>
-
+      <WindowBar onSettings={() => setSettingsOpen(true)} />
+      <nav aria-label='Library' className='pd-thin sticky top-11 flex h-[calc(100vh-2.75rem)] w-[240px] max-w-full flex-none flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar px-3 pb-4 pt-3 text-sidebar-foreground'>
         <Section id='browse' title='Browse' collapsed={collapsed} setCollapsed={setCollapsed}>
           {([['all', 'Everything'], ['images', 'Screenshots'], ['links', 'Links']] as [Browse, string][]).map(([k, label]) => (
             <SideRow key={k} on={view === 'gallery' && f.browse === k} label={label}
               count={count((i) => k === 'all' || (k === 'images' ? i.kind === 'image' : i.kind === 'link'), 'browse')}
               onClick={() => { setF({ ...f, browse: k }); setView('gallery'); }} />
           ))}
+          <SideRow on={view === 'trash'} label='Trash' count={trash.length} icon={<DeleteIcon className='size-4 text-muted-foreground' />} onClick={() => setView('trash')} />
         </Section>
 
         <Section id='colls' title='Collections' collapsed={collapsed} setCollapsed={setCollapsed}
@@ -486,6 +534,8 @@ function Gallery() {
         </AnimatePresence>
         {missing ? (
           <LibraryMissing path={missing} onResolved={() => { setMissing(null); api.getLibrary().then(setLib); }} />
+        ) : view === 'trash' ? (
+          <TrashView items={trash} days={trashDays} onDays={(d) => { setTrashDays(d); api.setSetting('trashDays', d).catch(() => {}); }} showToast={showToast} />
         ) : view === 'collections' ? (
           <CollectionsView lib={lib} all={all} onOpen={(name) => { setF({ ...NO_FILTERS, coll: name }); setView('gallery'); }} showToast={showToast} />
         ) : (
@@ -666,7 +716,7 @@ function Gallery() {
 
       {folderAsk && <FolderAsk name={folderAsk.name} count={folderAsk.files.length} into={folderAsk.into && folderAsk.into !== UNSORTED ? folderAsk.into : intoColl}
         onNo={() => setFolderAsk(null)} onYes={() => { const a = folderAsk; setFolderAsk(null); saveFiles(a.files, a.into); }} />}
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} showToast={showToast} onShortcuts={() => setKeysOpen(true)} onTour={() => { setView('gallery'); setTourStep(0); }} />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} showToast={showToast} onShortcuts={() => setKeysOpen(true)} onTour={() => { setView('gallery'); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setWidgetKey(st.shortcut); }} />
       <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} widgetKey={widgetKey} />
       {tourStep !== null && !missing && <Tour step={tourStep} onStep={setTourStep} onDone={endTour} />}
 
@@ -725,10 +775,10 @@ function TypePill({ it }: { it: Item }) {
     : <Badge className='bg-success/15 text-success'>Screenshot</Badge>;
 }
 
-function Thumb({ it, className = '', full = false }: { it: Item; className?: string; full?: boolean }) {
+function Thumb({ it, className = '', full = false, fit = 'cover' }: { it: Item; className?: string; full?: boolean; fit?: 'cover' | 'contain' }) {
   const src = full ? imgSrc(it) : thumbSrc(it);
   const [loaded, setLoaded] = React.useState(false);
-  if (src) return <img src={src} alt='' loading='lazy' decoding='async' draggable={false} onLoad={() => setLoaded(true)} className={`pd-img-load block size-full object-cover transition-opacity duration-300 ${loaded ? 'pd-loaded' : ''} ${className}`} />;
+  if (src) return <img src={src} alt='' loading='lazy' decoding='async' draggable={false} onLoad={() => setLoaded(true)} className={`pd-img-load block size-full ${fit === 'contain' ? 'object-contain p-3' : 'object-cover'} transition-opacity duration-300 ${loaded ? 'pd-loaded' : ''} ${className}`} />;
   return (
     <div className={`flex size-full flex-col items-center justify-center gap-1.5 bg-primary/15 text-highlight ${className}`}>
       <LinkIcon className='size-6' /><span className='max-w-[80%] truncate text-xs'>{it.site || 'Link'}</span>
@@ -746,7 +796,10 @@ function Card({ it, index, fresh, dragging, collections, selected = false, selec
   onOpen: (e: React.MouseEvent) => void; onMenu?: (e: React.MouseEvent) => void; onCopy: () => void; onToggleColl: (name: string, on: boolean) => void;
   onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
 }) {
-  const ratio = it.width && it.height ? `${it.width} / ${it.height}` : '4 / 3';
+  // Very wide strips (a thin screenshot of a bar) would make a card too short
+  // for its buttons, so cards stop at 2:1 and show the whole strip inside.
+  const wide = !!(it.width && it.height && it.width / it.height > 2);
+  const ratio = it.width && it.height ? (wide ? '2 / 1' : `${it.width} / ${it.height}`) : '4 / 3';
   const [menu, setMenu] = React.useState(false);
   const link = it.url || null;
   const host = (() => { try { return link ? new URL(link).hostname.replace(/^www\./, '') : it.site || ''; } catch { return it.site || ''; } })();
@@ -755,12 +808,17 @@ function Card({ it, index, fresh, dragging, collections, selected = false, selec
   const chip = 'h-9 rounded-full border-0 bg-background/80 px-3 text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
   return (
     <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu} aria-selected={selecting ? selected : undefined}
-      style={{ '--d': `${Math.min(index, 14) * 28}ms`, aspectRatio: ratio, maxHeight: 420 } as React.CSSProperties}
+      style={{ '--d': `${Math.min(index, 14) * 28}ms`, aspectRatio: ratio, maxHeight: 420, minHeight: 132 } as React.CSSProperties}
       className={`pd-card pd-card-img ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card ring-1 transition-[box-shadow] ${selected ? 'ring-0 pd-heat-ring' : fresh ? 'ring-0 pd-heat-ring' : 'ring-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
       <button type='button' onClick={onOpen} aria-label={selecting ? `${selected ? 'Unselect' : 'Select'} ${it.title || 'save'}` : `Open ${it.title || 'save'}`} title={named ? it.title : undefined}
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/60 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
-        <motion.div layoutId={`img-${it.id}`} transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className='size-full overflow-hidden'><Thumb it={it} /></motion.div>
+        <motion.div layoutId={`img-${it.id}`} transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'pd-dots bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
       </button>
+      {it.isVideo && (
+        <span aria-label='Video' className={`pointer-events-none absolute left-1/2 top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground ring-1 ring-foreground/15 backdrop-blur-md transition-opacity ${selecting ? 'opacity-0' : ''}`}>
+          <PlayIcon className='ml-0.5 size-5' />
+        </span>
+      )}
       <AnimatePresence>
         {selecting && (
           <motion.span key='sel' aria-hidden initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1, transition: spring }} exit={{ opacity: 0, scale: 0.6, transition: quick }}
@@ -869,6 +927,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   lib: Library; all: Item[]; initial: string; browse: Browse; leaving: boolean;
   onClose: () => void; onApply: (q: string, browse: Browse) => void; onOpenItem: (id: string) => void; onFilter: (f: Partial<Filters>) => void;
 }) {
+  const accent = useAccent();
   const [q, setQ] = React.useState(initial);
   const [type, setType] = React.useState<Browse>(browse);
   // The dialog grows out of the search bar it was opened from.
@@ -1039,11 +1098,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
               <>
                 {sources.length > 0 && (
                   <section className='flex gap-2.5 pt-1.5'>
-                    {sources.map(({ s }) => (
-                      <button key={s} type='button' onClick={() => onFilter({ source: s })} className='flex flex-col items-center gap-1.5 rounded-xl text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
-                        <SourceMark source={s} size={64} className='rounded-2xl!' />{s}
-                      </button>
-                    ))}
+                    {sources.map(({ s, n }) => <SourceChip key={s} source={s} n={n} on={false} onClick={() => onFilter({ source: s })} />)}
                   </section>
                 )}
                 {lib.collections.length > 0 && (
@@ -1105,7 +1160,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
           <div className='flex flex-none items-center gap-3 border-t border-border px-6 py-3'>
             <span className='flex-1 text-sm text-muted-foreground'>Press <Kbd>Enter</Kbd> to filter the gallery by “{q.trim()}”</span>
             <ChromaticButton onClick={go}
-              color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
+              color={accent} colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
               intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
               entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
               Show {hits.length} in gallery
@@ -1154,6 +1209,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
 }
 
 function FirstRun() {
+  const accent = useAccent();
   const steps: [string, React.ReactNode][] = [
     ['Open the widget', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click the star in the corner of your screen.</>],
     ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
@@ -1176,13 +1232,27 @@ function FirstRun() {
         ))}
       </ol>
       <ChromaticButton onClick={() => api.showWidget()} title='Shows the widget in the corner of your screen'
-        color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
+        color={accent} colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
         intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
         entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
         Get started
       </ChromaticButton>
       <p className='m-0 text-sm text-muted-foreground'>Everything is stored as plain files in <span className='text-foreground'>Documents\Pandora</span>, so it's easy to back up.</p>
     </section>
+  );
+}
+
+// A source as its icon, with how many saves came from it in a bubble on the corner.
+function SourceChip({ source, n, on, onClick }: { source: string; n: number; on: boolean; onClick: () => void }) {
+  return (
+    <button type='button' aria-pressed={on} aria-label={`${source}, ${n} ${n === 1 ? 'save' : 'saves'}`} title={`${source} · ${n}`} onClick={onClick}
+      className={`group/src flex w-[76px] flex-col items-center gap-2 rounded-xl pt-2 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${n ? '' : 'opacity-55 hover:opacity-80'}`}>
+      <span className='relative'>
+        <SourceMark source={source} size={52} className={`rounded-2xl! transition-transform duration-200 group-hover/src:scale-105 ${on ? 'ring-2! ring-foreground! ring-offset-2 ring-offset-card' : ''}`} />
+        <span key={n} className={`pd-tick absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ring-[3px] ring-card ${n ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground'}`}>{n > 99 ? '99+' : n}</span>
+      </span>
+      <span className='leading-4'>{source}</span>
+    </button>
   );
 }
 
@@ -1213,10 +1283,7 @@ function FiltersPanel({ group, setGroup, f, setF, lib, all, matches, summary, on
             {group === 'source' && SOURCES.map((s) => {
               const on = f.source === s;
               return (
-                <button key={s} type='button' aria-pressed={on} onClick={() => setF({ ...f, source: on ? null : s })} className='flex w-[76px] flex-col items-center gap-1.5 rounded-xl text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
-                  <SourceMark source={s} size={56} className={`rounded-2xl! ${on ? 'ring-2! ring-foreground! ring-offset-2 ring-offset-card' : ''}`} />
-                  <span>{s}</span><span className='-mt-1 text-xs text-muted-foreground'>{all.filter((i) => matches(i, 'source') && sourceOf(i) === s).length}</span>
-                </button>
+                <SourceChip key={s} source={s} on={on} n={all.filter((i) => matches(i, 'source') && sourceOf(i) === s).length} onClick={() => setF({ ...f, source: on ? null : s })} />
               );
             })}
             {group === 'coll' && [...lib.collections, UNSORTED].map((c) => {
@@ -1312,10 +1379,11 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
             <SourceMark source={sourceOf(it)} size={32} className='mr-1' />
             <span className='font-heading text-base font-semibold tracking-tight'>{sourceOf(it) === 'Web' ? it.site : sourceOf(it)}</span>
             <span className='flex-1' />
-            {it.image && <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label='Copy image' title='Copy image' onClick={copyImage}><CopyIcon /></Button>}
-            <Button variant='ghost' size='icon-lg' className='rounded-full text-destructive hover:bg-destructive/15 hover:text-destructive' aria-label='Delete save' title='Delete save' onClick={onDelete}><DeleteIcon /></Button>
-            <Separator orientation='vertical' className='mx-1 h-5' />
-            <Button variant='secondary' size='icon-lg' className='rounded-full' onClick={onClose} aria-label='Close'><CloseIcon /></Button>
+            <div className='flex items-center gap-1'>
+              {it.image && <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label='Copy image' title='Copy image' onClick={copyImage}><CopyIcon /></Button>}
+              <Button variant='ghost' size='icon-lg' className='rounded-full text-destructive hover:bg-destructive/15 hover:text-destructive' aria-label='Delete save' title='Move to Trash' onClick={onDelete}><DeleteIcon /></Button>
+              <Button variant='secondary' size='icon-lg' className='ml-2 rounded-full' onClick={onClose} aria-label='Close'><CloseIcon /></Button>
+            </div>
           </div>
           <div className='relative flex flex-1 items-center justify-center px-4 pb-4 pt-3'>
             <Button variant='secondary' size='icon-lg' onClick={() => step(-1)} aria-label='Previous save' className='absolute left-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronLeftIcon className='size-5' /></Button>
@@ -1323,7 +1391,14 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
             <motion.div layout layoutId={it.id === zoomId.current ? `img-${it.id}` : undefined} transition={spring} className='relative max-w-full overflow-hidden rounded-2xl bg-background' style={{ height: 'min(560px, calc(100vh - 220px))', aspectRatio: ratio }}>
               <AnimatePresence initial={false} custom={dir} mode='popLayout'>
                 <motion.div key={it.id} custom={dir} variants={slide} initial='initial' animate='animate' exit='exit' className='absolute inset-0'>
-                  {it.image ? <img src={imgSrc(it)!} alt={it.title} className='size-full object-contain' /> : <Thumb it={it} full />}
+                  {it.video ? <video src={videoSrc(it)!} poster={imgSrc(it) || undefined} controls autoPlay loop playsInline className='size-full bg-black object-contain' />
+                    : it.image ? <img src={imgSrc(it)!} alt={it.title} className='size-full object-contain' /> : <Thumb it={it} full />}
+                  {it.isVideo && !it.video && link && (
+                    <button type='button' onClick={() => api.openExternal(link)} className='absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/25 text-white outline-none transition-colors hover:bg-black/35 focus-visible:bg-black/35'>
+                      <span className='flex size-16 items-center justify-center rounded-full bg-background/80 text-foreground ring-1 ring-foreground/15 backdrop-blur-md'><PlayIcon className='ml-1 size-7' /></span>
+                      <span className='rounded-full bg-background/80 px-3 py-1.5 text-sm font-medium text-foreground backdrop-blur-md'>Play on {sourceOf(it) === 'Web' ? (it.site || 'the site') : sourceOf(it)}</span>
+                    </button>
+                  )}
                 </motion.div>
               </AnimatePresence>
             </motion.div>
@@ -1391,13 +1466,13 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
             {it.palette.length > 0 && (
               <div className='flex flex-col gap-2.5'>
                 <div className='flex items-center'><span className='flex-1 text-xs text-muted-foreground'>Colours</span><span className='text-xs text-muted-foreground'>click to copy</span></div>
-                <div className='flex gap-3'>
+                <div className='grid grid-cols-5 gap-1'>
                   {it.palette.map((hex) => (
                     <button key={hex} type='button' onClick={() => { copyText(hex); flash(hex); }} title={`Copy ${hex}`} aria-label={`Copy ${hex}`} className='flex flex-col items-center gap-1.5 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
                       <span className={`flex size-9 items-center justify-center rounded-full ${copied === hex ? 'ring-2 ring-foreground ring-offset-2 ring-offset-popover' : 'ring-1 ring-foreground/15'}`} style={{ background: hex }}>
                         {copied === hex && <CheckIcon className='size-4' style={{ color: isLight(hex) ? '#0F0F0F' : '#FFFFFF' }} />}
                       </span>
-                      <span className={`font-mono text-xs ${copied === hex ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{copied === hex ? 'Copied' : hex}</span>
+                      <span className={`font-mono text-[11px] ${copied === hex ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{copied === hex ? 'Copied' : hex}</span>
                     </button>
                   ))}
                 </div>
@@ -1502,7 +1577,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
               )}
             </div>
 
-            <div className='sticky bottom-0 z-[1] -mx-5 mt-auto border-t border-border bg-popover px-5 pb-5 pt-3'>
+            <div className='sticky bottom-0 z-[1] -mx-5 mt-auto border-t border-border bg-popover px-5 py-4'>
               <label htmlFor='note-input' className='sr-only'>Add a comment</label>
               <InputGroup className='h-11 rounded-full'>
                 <InputGroupInput id='note-input' value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') post(); }} placeholder='Add a comment…' className='pl-3.5' />
