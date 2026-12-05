@@ -772,7 +772,7 @@ function Gallery() {
         </motion.div>
       )}
 
-      <ol aria-label='Notifications' className='pointer-events-none fixed inset-x-0 bottom-7 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-48px)] list-none flex-col items-center gap-2 p-0'>
+      <ol aria-label='Notifications' className='pointer-events-none fixed bottom-7 left-[240px] right-0 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-288px)] list-none flex-col items-center gap-2 p-0'>
         <AnimatePresence initial={false}>
           {toasts.map((t, k) => <ToastView key={t.id} t={t} depth={toasts.length - 1 - k} onClose={() => dismiss(t.id)} />)}
         </AnimatePresence>

@@ -528,7 +528,7 @@ export function SelectionBar({ count, total, collections, onMove, onDownload, on
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
       initial={{ opacity: 0, y: 32, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 24, scale: 0.97, transition: quick }}
-      className='fixed inset-x-0 bottom-7 z-[78] mx-auto flex w-fit items-center gap-1.5 rounded-full bg-popover/92 py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
+      className='fixed bottom-7 left-[240px] right-0 z-[78] mx-auto flex w-fit items-center gap-1.5 rounded-full bg-popover/92 py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Clear selection' onClick={onClear}><CloseIcon /></Button>
       <span className='pr-2 text-sm font-semibold tabular-nums'><span key={count} className='pd-tick'>{count}</span> selected</span>
       {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}>Select all {total}</Button>}

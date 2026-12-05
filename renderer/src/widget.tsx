@@ -416,7 +416,7 @@ function Widget() {
     return (
       <div role='menu' aria-label='Pandora' className='flex h-[318px] w-[min(264px,100vw)] flex-col p-1.5'>
         <button type='button' role='menuitem' autoFocus className={item} onClick={() => setStep('open')}>
-          <PaletteIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open popover</span><Kbd>{shortcut}</Kbd>
+          <PaletteIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open quick save</span><Kbd>{shortcut}</Kbd>
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => { api.openGallery(); reset(); }}>
           <GridIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open gallery</span>
@@ -428,14 +428,14 @@ function Widget() {
           <Switch checked={onTop} tabIndex={-1} className='pointer-events-none' aria-hidden />
         </button>
         <button type='button' role='menuitemcheckbox' aria-checked={locked} className={item} onClick={() => { const v = !locked; setLocked(v); api.setSetting('widgetLocked', v).catch(() => {}); }}>
-          <PadlockIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Lock position</span>
+          <PadlockIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Lock the P in place</span>
           <Switch checked={locked} tabIndex={-1} className='pointer-events-none' aria-hidden />
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.resetWidgetPosition(); }}>
           <ResetPositionIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Reset position</span>
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => minimize(restRef.current !== 'mini')}>
-          <MinimizeIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{restRef.current === 'mini' ? 'Restore the P' : 'Minimize widget'}</span>
+          <MinimizeIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{restRef.current === 'mini' ? 'Restore the P' : 'Shrink the P'}</span>
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.hideWidget(); }}>
           <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span>

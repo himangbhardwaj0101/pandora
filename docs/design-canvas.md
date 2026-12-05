@@ -4,6 +4,7 @@ The designs for Pandora live on the **Pandora · Redesign** design canvas (owner
 
 The canvas reads top to bottom, newest first. Each section has a title on the canvas; boards never overlap.
 
+0. 1.3.0 · Screen check, fixes the visual tests found (before left, after right) · PR 13
 1. 1.3.0 · Padding and consistency pass (before top, after bottom) · PR 11
 2. 1.3.0 · Popup borders fixed (before left, after right) · PR 9
 3. 1.3.0 · Settings, one wide window with categories, always below the title bar

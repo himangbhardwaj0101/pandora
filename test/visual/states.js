@@ -93,7 +93,7 @@ const MISSING = [
 
 // The quick-save widget sizes itself, so it's captured once per scale.
 const wbtn = (w) => w.locator('button[aria-label="Paste into Pandora"]');
-const widgetOpen = async (w) => { await w.evaluate(() => document.querySelector('button[aria-label="Paste into Pandora"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))); await settle(w, 800); await w.getByRole('menuitem', { name: /Open popover/ }).click(); await settle(w, 1000); };
+const widgetOpen = async (w) => { await w.evaluate(() => document.querySelector('button[aria-label="Paste into Pandora"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))); await settle(w, 800); await w.getByRole('menuitem', { name: /Open quick save/ }).click(); await settle(w, 1000); };
 // A new picture (not in the library), or one that's already saved (the duplicate warning).
 const pasteImage = async (w, c, dup = false) => {
   const fs = require('fs'), path = require('path');
