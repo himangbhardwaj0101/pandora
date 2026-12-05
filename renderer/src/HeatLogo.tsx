@@ -7,9 +7,9 @@ import * as React from 'react';
 import mapUrl from './assets/heat-map.png';
 import { HEAT } from './heat.glsl';
 import { Mark } from './Mark';
+import { useLogoPalette } from './logoPalette';
 
 const VERT = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID<<1&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}';
-const COLORS = ['#241069', '#7735FF', '#D44DFF', '#F1CBFF'];
 let mapImg: HTMLImageElement | null = null;
 const waiters: ((i: HTMLImageElement) => void)[] = [];
 function withMap(done: (i: HTMLImageElement) => void) {
@@ -36,6 +36,8 @@ const rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.slice(1).substr(i, 2)
 export function HeatLogo({ size = 28, speed = 1.5, glow = 0.41, edge = 0.46, className = '' }: { size?: number; speed?: number; glow?: number; edge?: number; className?: string }) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const [live, setLive] = React.useState(false);
+  const palette = useLogoPalette();
+  const colors = palette.colors.join(',');
   React.useEffect(() => {
     const view = ref.current; if (!view) return;
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -62,9 +64,10 @@ export function HeatLogo({ size = 28, speed = 1.5, glow = 0.41, edge = 0.46, cla
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
       uni = {};
-      ['u_image', 'u_res', 'u_time', 'u_colors', 'u_angle', 'u_innerGlow', 'u_contour'].forEach((n) => { uni[n] = g.getUniformLocation(prog, n); });
+      ['u_image', 'u_res', 'u_time', 'u_colors', 'u_colorsCount', 'u_angle', 'u_innerGlow', 'u_contour'].forEach((n) => { uni[n] = g.getUniformLocation(prog, n); });
       g.uniform1i(uni.u_image, 0); g.uniform1f(uni.u_angle, 306);
-      g.uniform4fv(uni.u_colors, new Float32Array(COLORS.flatMap((c) => [...rgb(c), 1])));
+      const cs = colors.split(','); g.uniform1f(uni.u_colorsCount, cs.length);
+      g.uniform4fv(uni.u_colors, new Float32Array([0, 1, 2, 3, 4, 5].flatMap((i) => [...rgb(cs[Math.min(i, cs.length - 1)]), 1])));
       return true;
     };
     const draw = (at: number) => {
@@ -98,12 +101,12 @@ export function HeatLogo({ size = 28, speed = 1.5, glow = 0.41, edge = 0.46, cla
       stopped = true; halt(); seen.disconnect(); document.removeEventListener('visibilitychange', onVis);
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
     };
-  }, [size, speed, glow, edge]);
+  }, [size, speed, glow, edge, colors]);
   return (
     <span className={`relative inline-block flex-none ${className}`} style={{ width: size, height: size }}>
       {/* Before the first frame (or without WebGL2): the full static P. Once live, a faint P stays
           underneath so the logo never disappears during the shader's dim phase. */}
-      <span className={`absolute inset-0 grid place-items-center transition-opacity duration-500 ${live ? 'opacity-30' : ''}`}>{live ? <Mark size={size} color='#7735FF' pad /> : <Mark size={size} heat />}</span>
+      <span className={`absolute inset-0 grid place-items-center transition-opacity duration-500 ${live ? 'opacity-30' : ''}`}>{live ? <Mark size={size} color={palette.faint} pad /> : <Mark size={size} heat={palette.still} />}</span>
       <canvas ref={ref} role='img' aria-label='Pandora' className='absolute inset-0 block size-full' />
     </span>
   );

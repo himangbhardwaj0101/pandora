@@ -34,6 +34,8 @@ function saveSettings() {
 }
 
 const ICON = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+// The tray P follows the theme: assets/tray-<theme>.png (+ @2x) when there is one, else the purple tray.png.
+const trayIcon = () => { const own = path.join(__dirname, 'assets', `tray-${settings.theme}.png`); return nativeImage.createFromPath(settings.theme !== 'default' && fs.existsSync(own) ? own : path.join(__dirname, 'assets', 'tray.png')); };
 
 function broadcast() {
   if (!settings.hadLibrary && fs.existsSync(lib.file)) { settings.hadLibrary = true; saveSettings(); }
@@ -413,7 +415,7 @@ function registerIpc() {
     if (key === 'alwaysOnTop') setOnTop(!!value);
     else if (key === 'autoBackup') { settings.autoBackup = !!value; saveSettings(); if (value) autoBackupSoon(5000); }
     else if (key === 'trashDays') { const d = Number(value); if (![30, 45, 60, 90].includes(d)) throw new Error('Pick 30, 45, 60 or 90 days'); settings.trashDays = d; saveSettings(); purgeTrash(); }
-    else if (key === 'theme') { settings.theme = value === 'magma' ? 'magma' : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); }
+    else if (key === 'theme') { settings.theme = value === 'magma' ? 'magma' : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
     else if (key === 'widgetLocked') { settings.widgetLocked = !!value; saveSettings(); }
     else if (key === 'openAtLogin') { app.setLoginItemSettings({ openAtLogin: !!value, args: ['--hidden'] }); refreshTray(); }
@@ -589,7 +591,7 @@ app.whenReady().then(() => {
   autoBackupSoon(60 * 1000);
   if (!settings.welcomed) { settings.welcomed = true; saveSettings(); if (!lib.data.items.length) setTimeout(() => openGallery(), 800); }
 
-  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png')));
+  tray = new Tray(trayIcon());
   tray.setToolTip('Pandora');
   tray.on('click', toggleWidget);
   tray.on('double-click', () => openGallery());
