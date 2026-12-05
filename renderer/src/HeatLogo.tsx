@@ -101,7 +101,9 @@ export function HeatLogo({ size = 28, speed = 1.5, glow = 0.41, edge = 0.46, cla
   }, [size, speed, glow, edge]);
   return (
     <span className={`relative inline-block flex-none ${className}`} style={{ width: size, height: size }}>
-      {!live && <span className='absolute inset-0 grid place-items-center'><Mark size={size} heat /></span>}
+      {/* Before the first frame (or without WebGL2): the full static P. Once live, a faint P stays
+          underneath so the logo never disappears during the shader's dim phase. */}
+      <span className={`absolute inset-0 grid place-items-center transition-opacity duration-500 ${live ? 'opacity-30' : ''}`}>{live ? <Mark size={size} color='#7735FF' pad /> : <Mark size={size} heat />}</span>
       <canvas ref={ref} role='img' aria-label='Pandora' className='absolute inset-0 block size-full' />
     </span>
   );
