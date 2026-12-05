@@ -33,7 +33,10 @@ function saveSettings() {
   try { fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)); } catch {}
 }
 
-const ICON = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+// Window, taskbar and notification icons follow the theme: assets/icon-<theme>.ico/.png
+// when there is one, else the default purple. (Pandora.exe and the installer keep the default.)
+const iconFor = (theme) => { const ext = process.platform === 'win32' ? 'ico' : 'png'; const own = path.join(__dirname, 'assets', `icon-${theme}.${ext}`); return theme && theme !== 'default' && fs.existsSync(own) ? own : path.join(__dirname, 'assets', `icon.${ext}`); };
+const appIcon = () => iconFor(settings.theme);
 // The tray P follows the theme: assets/tray-<theme>.png (+ @2x) when there is one, else the purple tray.png.
 const trayIcon = () => { const own = path.join(__dirname, 'assets', `tray-${settings.theme}.png`); return nativeImage.createFromPath(settings.theme !== 'default' && fs.existsSync(own) ? own : path.join(__dirname, 'assets', 'tray.png')); };
 
@@ -63,7 +66,7 @@ function createWidget() {
     ...boundsFor(widgetSize.w, widgetSize.h),
     frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
     skipTaskbar: true, alwaysOnTop: settings.alwaysOnTop, show: false, hasShadow: false,
-    backgroundColor: '#00000000', icon: ICON, title: 'Pandora',
+    backgroundColor: '#00000000', icon: appIcon(), title: 'Pandora',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
@@ -90,7 +93,7 @@ function openGallery(focusId) {
   gallery = new BrowserWindow({
     ...(gbOk ? { x: gb.x, y: gb.y, width: gb.width, height: gb.height } : { width: 1360, height: 880 }),
     minWidth: 760, minHeight: 540, frame: false, // Pandora draws its own title bar (renderer/src/titlebar.tsx)
-    backgroundColor: '#0F0F0F', icon: ICON, title: 'Pandora', autoHideMenuBar: true, show: false,
+    backgroundColor: '#0F0F0F', icon: appIcon(), title: 'Pandora', autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   gallery.loadFile(path.join(__dirname, 'dist-renderer', 'gallery.html'));
@@ -415,7 +418,7 @@ function registerIpc() {
     if (key === 'alwaysOnTop') setOnTop(!!value);
     else if (key === 'autoBackup') { settings.autoBackup = !!value; saveSettings(); if (value) autoBackupSoon(5000); }
     else if (key === 'trashDays') { const d = Number(value); if (![30, 45, 60, 90].includes(d)) throw new Error('Pick 30, 45, 60 or 90 days'); settings.trashDays = d; saveSettings(); purgeTrash(); }
-    else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); }
+    else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.setIcon(appIcon()); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
     else if (key === 'widgetLocked') { settings.widgetLocked = !!value; saveSettings(); }
     else if (key === 'openAtLogin') { app.setLoginItemSettings({ openAtLogin: !!value, args: ['--hidden'] }); refreshTray(); }
@@ -602,7 +605,7 @@ app.whenReady().then(() => {
     shortcutTaken = true;
     const keys = settings.shortcut.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' ');
     if (Notification.isSupported()) {
-      const n = new Notification({ title: `${keys} is taken`, body: 'Another app already uses this shortcut. Click to pick a new one in Pandora\'s settings.', icon: ICON });
+      const n = new Notification({ title: `${keys} is taken`, body: 'Another app already uses this shortcut. Click to pick a new one in Pandora\'s settings.', icon: appIcon() });
       n.on('click', () => openGallery('settings')); n.show();
     }
   }
