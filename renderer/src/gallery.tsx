@@ -721,7 +721,7 @@ function Gallery() {
 
       {folderAsk && <FolderAsk name={folderAsk.name} count={folderAsk.files.length} into={folderAsk.into && folderAsk.into !== UNSORTED ? folderAsk.into : intoColl}
         onNo={() => setFolderAsk(null)} onYes={() => { const a = folderAsk; setFolderAsk(null); saveFiles(a.files, a.into); }} />}
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} showToast={showToast} onShortcuts={() => setKeysOpen(true)} onTour={() => { setView('gallery'); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setWidgetKey(st.shortcut); }} />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} showToast={showToast} onTour={() => { setView('gallery'); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setWidgetKey(st.shortcut); }} />
       <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} widgetKey={widgetKey} />
       {tourStep !== null && !missing && <Tour step={tourStep} onStep={setTourStep} onDone={endTour} />}
 
@@ -1375,7 +1375,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
   const shape = !it.width || !it.height ? '—' : Math.abs(it.width / it.height - 1) < 0.08 ? 'Square' : it.width > it.height ? `Landscape · ${it.width} × ${it.height}` : `Portrait · ${it.width} × ${it.height}`;
 
   return (
-    <div className='fixed inset-0 z-20 flex items-center justify-center p-6'>
+    <div className='fixed inset-x-0 bottom-0 top-[var(--pd-bar,0px)] z-20 flex items-center justify-center p-6'>
       <button type='button' aria-label='Close preview' onClick={onClose} className={`${leaving ? 'pd-fade-out' : 'pd-fade-in'} absolute inset-0 cursor-default bg-black/50 backdrop-blur-sm`} />
       <div className={`${leaving ? 'pd-fade-out' : 'pd-fade-in'} relative flex max-h-full w-full max-w-[1280px] items-stretch justify-center gap-2`}>
         {/* viewer */}

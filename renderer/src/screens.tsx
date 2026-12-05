@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
   LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
+  PinTopIcon, PaletteIcon, PowerOnIcon, ResetPositionIcon,
 } from './icons';
 import { api, collArt, errText, relTime, UNSORTED, type Item, type Settings } from './api';
 import { HeatLogo } from './HeatLogo';
@@ -27,15 +28,32 @@ type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; ac
 const keys = (s: string) => s.split(/[+ ]/).filter(Boolean).join(' ');
 
 // ---------------- settings ----------------
-export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onTour, onChanged }: {
-  open: boolean; onOpenChange: (o: boolean) => void; showToast: ToastFn; onShortcuts: () => void; onTour: () => void; onChanged?: (s: Settings) => void;
+// A wide window with the categories on the left and one category on the
+// right, sized to fit under the title bar (the dialog base keeps every
+// dialog clear of it).
+export type SettingsPage = 'library' | 'backup' | 'widget' | 'shortcuts' | 'look' | 'windows' | 'about';
+const PAGES: { id: SettingsPage; name: string; sub: string; icon: React.ReactNode }[] = [
+  { id: 'library', name: 'Library', sub: 'Where your saves live on this PC.', icon: <FolderIcon /> },
+  { id: 'backup', name: 'Backup & Trash', sub: 'Keep a copy, and decide how long Trash waits.', icon: <ZipIcon /> },
+  { id: 'widget', name: 'Widget', sub: 'The P you drop and paste into.', icon: <PinTopIcon /> },
+  { id: 'shortcuts', name: 'Shortcuts', sub: 'Keys that work in the box and from any app.', icon: <KeyboardIcon /> },
+  { id: 'look', name: 'Look', sub: 'Changes the greys, the buttons and the P.', icon: <PaletteIcon /> },
+  { id: 'windows', name: 'Windows', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },
+  { id: 'about', name: 'About', sub: 'Pandora, version and the tour.', icon: <InfoIcon /> },
+];
+
+export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChanged, page: startPage }: {
+  open: boolean; onOpenChange: (o: boolean) => void; showToast: ToastFn; onShortcuts?: () => void; onTour: () => void; onChanged?: (s: Settings) => void; page?: SettingsPage;
 }) {
   const [s, setS0] = React.useState<Settings | null>(null);
   const setS = (v: Settings) => { setS0(v); onChanged?.(v); };
+  const [page, setPage] = React.useState<SettingsPage>(startPage || 'library');
   const [recording, setRecording] = React.useState(false);
   const [keyErr, setKeyErr] = React.useState('');
-  React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); if (startPage) setPage(startPage); } }, [open, startPage]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [count, setCount] = React.useState<{ saves: number; colls: number; trash: number } | null>(null);
+  React.useEffect(() => { if (open) api.getLibrary().then((l) => setCount({ saves: l.items.length, colls: l.collections.length, trash: l.trash?.length || 0 })).catch(() => {}); }, [open]);
   const [busy, setBusy] = React.useState<'' | 'backup' | 'restore'>('');
   const [trashOpen, setTrashOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<ThemeName>(getTheme());
@@ -59,137 +77,189 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [recording]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Arrow keys move through the categories when the list has focus.
+  const navKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const i = PAGES.findIndex((p) => p.id === page);
+    const next = PAGES[(i + (e.key === 'ArrowDown' ? 1 : PAGES.length - 1)) % PAGES.length];
+    setPage(next.id);
+    (e.currentTarget.querySelector(`[data-page="${next.id}"]`) as HTMLElement | null)?.focus();
+  };
 
-  // One rhythm everywhere: 16px between rows, 12px from an icon to its text,
-  // and actions that don't fit beside a row sit under its text, lined up with it.
-  const row = 'flex items-center gap-4 py-3';
-  const label = (t: string, d: React.ReactNode, id?: string) => (
-    <label htmlFor={id} className='flex min-w-0 flex-1 flex-col gap-1'>
-      <span className='text-sm font-medium leading-5'>{t}</span>
-      <span className='text-sm leading-5 text-muted-foreground'>{d}</span>
-    </label>
+  // One rhythm everywhere: rows sit in rounded groups, 16px inside, one line
+  // of muted text under each label, the control on the right.
+  const group = (children: React.ReactNode, title?: string) => (
+    <section className='flex flex-col gap-2'>
+      {title && <h3 className='m-0 px-1 font-heading text-xs font-semibold uppercase leading-4 tracking-wider text-muted-foreground'>{title}</h3>}
+      <div className='flex flex-col divide-y divide-border/60 rounded-2xl bg-card ring-1 ring-foreground/10'>{children}</div>
+    </section>
   );
-  const head = (t: string) => <h3 className='m-0 pb-1 pt-6 font-heading text-xs font-semibold uppercase leading-4 tracking-wider text-muted-foreground first:pt-1'>{t}</h3>;
-  const tile = (icon: React.ReactNode) => <span className='flex size-9 flex-none items-center justify-center rounded-xl bg-muted'>{icon}</span>;
-  const path = (p: string) => <span className='break-all font-mono text-xs leading-[18px] text-muted-foreground' title={p}>{p}</span>;
+  const row = (t: string, d: React.ReactNode, control: React.ReactNode, id?: string) => (
+    <div className='flex min-h-16 items-center gap-4 px-4 py-3'>
+      <label htmlFor={id} className='flex min-w-0 flex-1 flex-col gap-0.5'>
+        <span className='text-sm font-medium leading-5'>{t}</span>
+        <span className='truncate text-sm leading-5 text-muted-foreground'>{d}</span>
+      </label>
+      {control}
+    </div>
+  );
+  const path = (p: string) => <span className='truncate font-mono text-xs leading-5 text-muted-foreground' title={p}>{p}</span>;
+  const current = PAGES.find((p) => p.id === page)!;
+
+  const body = (s: Settings): React.ReactNode => {
+    switch (page) {
+      case 'library': return <>
+        {group(<>
+          <div className='flex items-center gap-4 px-4 py-4'>
+            <span className='flex size-10 flex-none items-center justify-center rounded-xl bg-muted'><FolderIcon className='size-5' /></span>
+            <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+              <span className='text-sm font-medium leading-5'>Library folder</span>
+              {path(s.libraryPath)}
+            </div>
+            <Button variant='outline' className='rounded-full' onClick={() => api.openLibraryFolder()}>Open</Button>
+            <Button variant='secondary' className='rounded-full' onClick={async () => {
+              try { const r = await api.changeLibrary(); if (r) { setS(r); showToast({ kind: 'ok', text: 'Library moved', sub: 'Everything was copied. The old folder is kept as a backup.' }); } }
+              catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t use that folder', sub: errText(e) }); }
+            }}>Change…</Button>
+          </div>
+        </>)}
+        {count && <div className='grid grid-cols-3 gap-3'>
+          {([['Saves', count.saves, null], ['Collections', count.colls, null], ['In Trash', count.trash, 'backup']] as const).map(([t, n, go]) => (
+            <button key={t} type='button' disabled={!go} onClick={() => go && setPage(go)} className='flex flex-col gap-1 rounded-2xl bg-card px-4 py-3.5 text-left ring-1 ring-foreground/10 outline-none transition-colors enabled:hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring'>
+              <span className='font-heading text-2xl font-semibold tabular-nums leading-8'>{n}</span>
+              <span className='text-sm text-muted-foreground'>{t}</span>
+            </button>
+          ))}
+        </div>}
+        <p className='m-0 px-1 text-sm leading-5 text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> and an <span className='text-foreground'>images</span> folder. Put it in OneDrive to sync it.</p>
+      </>;
+      case 'backup': return <>
+        {group(<>
+          {row('Back up now', s.lastBackup ? `Last backup ${relTime(s.lastBackup)}. One .zip with everything.` : 'One .zip with every save, collection and note.',
+            <div className='flex flex-none gap-2'>
+              <Button variant='outline' className='rounded-full' disabled={!!busy} onClick={async () => {
+                setBusy('restore');
+                try { const r = await api.restoreLibrary(); if (r) { setS(await api.getSettings()); showToast({ kind: 'ok', text: `Restored ${r.count} ${r.count === 1 ? 'save' : 'saves'}`, sub: r.keptAt ? 'Your previous library is kept next to it.' : undefined, action: r.keptAt ? 'Show' : undefined, act: r.keptAt ? () => api.revealPath(r.keptAt!) : undefined, ms: 7000 }); } }
+                catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t restore that backup', sub: errText(e) }); }
+                setBusy('');
+              }}>{busy === 'restore' ? <span className='pd-pulse'>Restoring…</span> : 'Restore…'}</Button>
+              <Button variant='secondary' className='rounded-full' disabled={!!busy} onClick={async () => {
+                setBusy('backup');
+                try { const r = await api.backupLibrary(); if (r) { setS(await api.getSettings()); showToast({ kind: 'ok', text: `Backed up ${r.count} ${r.count === 1 ? 'save' : 'saves'}`, sub: `${(r.bytes / 1048576).toFixed(1)} MB, one .zip file`, action: 'Show', act: () => api.revealPath(r.path), ms: 6000 }); } }
+                catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t back up', sub: errText(e) }); }
+                setBusy('');
+              }}>{busy === 'backup' ? <span className='pd-pulse'>Backing up…</span> : 'Back up now…'}</Button>
+            </div>)}
+          {row('Back up every week', <>Keeps the newest 4 in <span className='font-mono text-xs' title={s.backupDir}>{s.backupDir}</span></>,
+            <Switch id='st-backup' checked={s.autoBackup} onCheckedChange={(v) => set('autoBackup', v)} />, 'st-backup')}
+        </>, 'Backup')}
+        {group(row('Empty Trash automatically', 'Deleted saves wait this long, then they’re gone.',
+          <TimerPicker compact days={s.trashDays || 30} onPick={(d) => { setTrashOpen(false); set('trashDays', d).then((ok) => ok && showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 })); }} open={trashOpen} onOpenChange={setTrashOpen} />), 'Trash')}
+      </>;
+      case 'widget': return <>
+        {group(<>
+          {row('Show the P in the corner', 'Off: drop or paste straight into this window.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
+          {row('Keep on top', 'The P stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
+          {row('Lock the P in place', 'Stops it being dragged by accident.', <Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} />, 'st-lock')}
+          {row('Lost the P?', 'Puts it back in the bottom-right corner.',
+            <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Widget is back in the corner', ms: 2400 }); }}><ResetPositionIcon data-icon='inline-start' />Reset position</Button>)}
+        </>)}
+      </>;
+      case 'shortcuts': return <>
+        {group(row('Show or hide the widget',
+          keyErr ? <span className='text-destructive'>{keyErr}</span> : s.shortcutTaken ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : recording ? 'Press the new keys. Esc to cancel.' : 'Works from any app. Click to change.',
+          <button type='button' aria-live='polite' title='Click, then press the new keys'
+            onClick={() => { setRecording(!recording); setKeyErr(''); }}
+            className={`flex h-9 flex-none items-center gap-1 rounded-full px-3 text-sm outline-none ring-1 transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${recording ? 'bg-primary text-primary-foreground ring-primary' : 'ring-foreground/10 hover:bg-accent'}`}>
+            {recording ? <span className='pd-pulse'>Press keys…</span> : <>{keys(s.shortcut).split(' ').map((k) => <Kbd key={k} className='h-6 min-w-6 px-1.5'>{k}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></>}
+          </button>), 'Anywhere')}
+        {shortcutGroups(s.shortcut).slice(1).map(([g, rows]) => (
+          <React.Fragment key={g}>{group(rows.map(([what, ks]) => (
+            <div key={what} className='flex h-11 items-center gap-3 px-4 text-sm'>
+              <span className='flex-1'>{what}</span>
+              <span className='flex gap-1'>{ks.map((k) => <Kbd key={k}>{k}</Kbd>)}</span>
+            </div>
+          )), g)}</React.Fragment>
+        ))}
+      </>;
+      case 'look': return <>
+        <div role='radiogroup' aria-label='Theme' className='grid grid-cols-2 gap-3'>
+          {THEMES.map((t) => (
+            <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
+              className={`flex flex-col gap-2.5 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
+              {/* each theme shows its own P, as in first-run setup; highlight only, no tick */}
+              <span className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+                <HeatLogo size={56} theme={t.id} />
+                <span className='absolute bottom-2.5 right-2.5 h-3 w-9 rounded-full' style={{ background: t.swatch[2] }} />
+              </span>
+              <span className='flex flex-col gap-0.5 px-0.5'>
+                <span className='text-sm font-semibold'>{t.name}</span>
+                <span className='truncate text-xs leading-4 text-muted-foreground'>{t.note}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <p className='m-0 px-1 text-sm leading-5 text-muted-foreground'>Your saves stay exactly the same.</p>
+      </>;
+      case 'windows': return <>
+        {group(row('Start with Windows', 'Opens quietly in the tray when you sign in.', <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
+      </>;
+      case 'about': return <>
+        {group(<div className='flex items-center gap-4 px-4 py-4'>
+          <HeatLogo size={44} />
+          <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+            <span className='font-heading text-base font-semibold'>Pandora {s.version}</span>
+            <span className='text-sm text-muted-foreground'>A private box for everything you save.</span>
+          </div>
+        </div>)}
+        {group(<>
+          {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={() => { onOpenChange(false); onTour(); }}>Replay the tour</Button>)}
+          {row('Everything stays on this PC', 'Nothing is uploaded anywhere.', <span />)}
+        </>)}
+      </>;
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='flex max-h-[calc(100vh-64px)] flex-col gap-4 overflow-hidden p-0 sm:max-w-[560px]'>
-        <DialogHeader className='px-6 pt-6'>
-          <DialogTitle className='text-xl font-semibold'>Settings</DialogTitle>
-          <DialogDescription>Everything stays on this PC. Nothing is uploaded anywhere.</DialogDescription>
-        </DialogHeader>
-        {s && (
-          <div className='pd-section-in pd-thin flex min-h-0 flex-col overflow-y-auto overflow-x-hidden px-6 pb-6'>
-            {head('Library')}
-            <div className='flex gap-3 py-3'>
-              {tile(<FolderIcon className='size-[18px]' />)}
-              <div className='flex min-w-0 flex-1 flex-col gap-1'>
-                <span className='text-sm font-medium leading-5'>Library folder</span>
-                {path(s.libraryPath)}
-                <span className='text-xs leading-[18px] text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> plus an <span className='text-foreground'>images</span> folder. Put it in OneDrive or Dropbox to back it up.</span>
-                <div className='mt-2 flex flex-wrap gap-2'>
-                  <Button variant='outline' className='rounded-full' onClick={() => api.openLibraryFolder()}>Open</Button>
-                  <Button variant='secondary' className='rounded-full' onClick={async () => {
-                    try { const r = await api.changeLibrary(); if (r) { setS(r); showToast({ kind: 'ok', text: 'Library moved', sub: 'Everything was copied. The old folder is kept as a backup.' }); } }
-                    catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t use that folder', sub: errText(e) }); }
-                  }}>Change…</Button>
-                </div>
-              </div>
+      <DialogContent className='flex h-[min(640px,calc(100vh-var(--pd-bar,0px)-48px))] w-[min(920px,calc(100vw-48px))] flex-row gap-0 overflow-hidden p-0 sm:max-w-none'>
+        <nav aria-label='Settings' onKeyDown={navKey} className='flex w-[220px] flex-none flex-col gap-0.5 border-r border-border/60 bg-sidebar/60 p-3'>
+          <DialogTitle className='px-3 pb-3 pt-2 text-lg font-semibold'>Settings</DialogTitle>
+          {PAGES.map((p) => (
+            <button key={p.id} type='button' data-page={p.id} aria-current={page === p.id ? 'page' : undefined} tabIndex={page === p.id ? 0 : -1} onClick={() => setPage(p.id)}
+              className={`flex h-9 items-center gap-2.5 rounded-xl px-3 text-left text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring/60 [&_svg]:size-[18px] ${page === p.id ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}>
+              {p.icon}{p.name}
+            </button>
+          ))}
+          <span className='flex-1' />
+          <span className='px-3 pb-1 text-xs leading-4 text-muted-foreground'>Everything stays on this PC.</span>
+        </nav>
+        <div className='flex min-w-0 flex-1 flex-col'>
+          <header className='flex flex-col gap-0.5 px-8 pb-5 pr-16 pt-7'>
+            <h2 className='m-0 font-heading text-xl font-semibold tracking-tight'>{current.name}</h2>
+            <DialogDescription className='truncate'>{current.sub}</DialogDescription>
+          </header>
+          {s && (
+            <div key={page} className='pd-section-in pd-thin flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden px-8 pb-8'>
+              {body(s)}
             </div>
-            <div className='flex gap-3 py-3'>
-              {tile(<ZipIcon className='size-[18px]' />)}
-              <div className='flex min-w-0 flex-1 flex-col gap-1'>
-                <span className='text-sm font-medium leading-5'>Backup</span>
-                <span className='text-sm leading-5 text-muted-foreground'>{s.lastBackup ? <>Last backup {relTime(s.lastBackup)}. </> : null}One .zip with every save, collection, note and detected text.</span>
-                <div className='mt-2 flex flex-wrap gap-2'>
-                  <Button variant='secondary' className='rounded-full' disabled={!!busy} onClick={async () => {
-                    setBusy('backup');
-                    try { const r = await api.backupLibrary(); if (r) { setS(await api.getSettings()); showToast({ kind: 'ok', text: `Backed up ${r.count} ${r.count === 1 ? 'save' : 'saves'}`, sub: `${(r.bytes / 1048576).toFixed(1)} MB, one .zip file`, action: 'Show', act: () => api.revealPath(r.path), ms: 6000 }); } }
-                    catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t back up', sub: errText(e) }); }
-                    setBusy('');
-                  }}>{busy === 'backup' ? <span className='pd-pulse'>Backing up…</span> : 'Back up now…'}</Button>
-                  <Button variant='outline' className='rounded-full' disabled={!!busy} onClick={async () => {
-                    setBusy('restore');
-                    try { const r = await api.restoreLibrary(); if (r) { setS(await api.getSettings()); showToast({ kind: 'ok', text: `Restored ${r.count} ${r.count === 1 ? 'save' : 'saves'}`, sub: r.keptAt ? 'Your previous library is kept next to it.' : undefined, action: r.keptAt ? 'Show' : undefined, act: r.keptAt ? () => api.revealPath(r.keptAt!) : undefined, ms: 7000 }); } }
-                    catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t restore that backup', sub: errText(e) }); }
-                    setBusy('');
-                  }}>{busy === 'restore' ? <span className='pd-pulse'>Restoring…</span> : 'Restore from backup…'}</Button>
-                </div>
-              </div>
-            </div>
-            <div className={row}>
-              {label('Back up every week', <>Keeps the newest 4 in {path(s.backupDir)}</>, 'st-backup')}
-              <Switch id='st-backup' checked={s.autoBackup} onCheckedChange={(v) => set('autoBackup', v)} />
-            </div>
-            <div className={row}>
-              {label('Empty Trash automatically', 'Deleted saves wait in Trash this long, then they\'re deleted for good.')}
-              <TimerPicker compact days={s.trashDays || 30} onPick={(d) => { setTrashOpen(false); set('trashDays', d).then((ok) => ok && showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 })); }} open={trashOpen} onOpenChange={setTrashOpen} />
-            </div>
-            <Separator className='mt-3' />
-
-            {head('Widget')}
-            <div className={row}>
-              {label('Show or hide the widget', keyErr ? <span className='text-destructive'>{keyErr}</span> : s.shortcutTaken ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : 'Works from any app.')}
-              <button type='button' aria-live='polite' title='Click, then press the new keys'
-                onClick={() => { setRecording(!recording); setKeyErr(''); }}
-                className={`flex h-9 flex-none items-center gap-1 rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${recording ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}>
-                {recording ? <span className='pd-pulse'>Press keys…</span> : <>{keys(s.shortcut).split(' ').map((k) => <Kbd key={k} className='h-6 min-w-6 px-1.5'>{k}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></>}
-              </button>
-            </div>
-            <div className={row}>{label('Show the P in the corner', 'Off: no P on screen. Drop or paste straight into this window, or press the shortcut when you want the save card.', 'st-corner')}<Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} /></div>
-            <div className={row}>{label('Keep on top', 'The P stays above other windows.', 'st-top')}<Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} /></div>
-            <div className={row}>{label('Lock the P in place', 'Stops the P from being dragged by accident.', 'st-lock')}<Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} /></div>
-            <div className={row}>
-              {label('Widget position', 'Lost the P off-screen? Put it back in the bottom-right corner.')}
-              <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Widget is back in the corner', ms: 2400 }); }}>Reset</Button>
-            </div>
-            <Separator className='mt-3' />
-
-            {head('Look')}
-            <div className='flex flex-col gap-3 py-3'>
-              {label('Theme', 'Changes the greys, the buttons and the P. Your saves stay the same.')}
-              <div role='radiogroup' aria-label='Theme' className={`grid gap-3 ${THEMES.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                {THEMES.map((t) => (
-                  <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
-                    className={`flex flex-col gap-2 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
-                    {/* each theme shows its own P (Himang's Form export for that theme), as in first-run setup */}
-                    <span className='relative flex h-20 w-full items-center justify-center self-stretch overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
-                      <HeatLogo size={44} theme={t.id} />
-                      <span className='absolute bottom-2 right-2 h-3 w-8 rounded-full' style={{ background: t.swatch[2] }} />
-                    </span>
-                    <span className='flex items-center gap-2'>
-                      <span className='text-sm font-semibold'>{t.name}</span>
-                    </span>
-                    <span className='text-xs leading-4 text-muted-foreground'>{t.note}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <Separator className='mt-3' />
-
-            {head('Windows')}
-            <div className={row}>{label('Start with Windows', 'Pandora opens quietly in the tray when you sign in.', 'st-login')}<Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} /></div>
-            <Separator className='mt-3' />
-
-            {head('About')}
-            <div className='flex items-center gap-3 py-3'>
-              <HeatLogo size={36} />
-              <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                <span className='font-heading text-sm font-semibold'>Pandora {s.version}</span>
-                <span className='text-sm text-muted-foreground'>A private Pinterest for your desktop.</span>
-              </div>
-            </div>
-            <div className='flex flex-wrap gap-2 pt-1'>
-              <Button variant='secondary' className='rounded-full' onClick={() => { onOpenChange(false); onShortcuts(); }}><KeyboardIcon data-icon='inline-start' />Keyboard shortcuts</Button>
-              <Button variant='ghost' className='rounded-full' onClick={() => { onOpenChange(false); onTour(); }}>Replay the tour</Button>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );
+}
+
+// Shared by Settings › Shortcuts and the ? sheet, so both always match.
+function shortcutGroups(widgetKey: string): [string, [string, string[]][]][] {
+  return [
+    ['Anywhere', [['Show or hide the widget', [keys(widgetKey)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
+    ['Gallery', [['Search', ['/']], ['Save what you copied', ['Ctrl V']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']]]],
+    ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
+    ['A save', [['Previous / next', ['←', '→']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
+    ['Widget', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
+  ];
 }
 
 // ---------------- library folder missing ----------------
@@ -236,13 +306,7 @@ export function LibraryMissing({ path, onResolved }: { path: string; onResolved:
 
 // ---------------- keyboard shortcuts (press ?) ----------------
 export function ShortcutsSheet({ open, onOpenChange, widgetKey }: { open: boolean; onOpenChange: (o: boolean) => void; widgetKey: string }) {
-  const groups: [string, [string, string[]][]][] = [
-    ['Anywhere', [['Show or hide the widget', [keys(widgetKey)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
-    ['Gallery', [['Search', ['/']], ['Save what you copied', ['Ctrl V']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']]]],
-    ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
-    ['A save', [['Previous / next', ['←', '→']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
-    ['Widget', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
-  ];
+  const groups = shortcutGroups(widgetKey);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='sm:max-w-[720px]'>

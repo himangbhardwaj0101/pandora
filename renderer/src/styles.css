@@ -319,3 +319,6 @@ path.pd-draw { stroke-dasharray: 26; animation: pd-draw 420ms 120ms var(--pd-eas
 @keyframes pd-march { to { stroke-dashoffset: -28; } }
 .pd-march { animation: pd-march .9s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .pd-march { animation: none; } }
+
+/* The custom title bar (44px) sits above everything in the gallery; dialogs centre below it. */
+body.pd-gallery { --pd-bar: 44px; }
