@@ -67,6 +67,9 @@ contextBridge.exposeInMainWorld('pandora', {
   onNav: (fn) => ipcRenderer.on('nav', (_e, dir) => fn(dir)),
   onTheme: (fn) => ipcRenderer.on('theme', (_e, t) => fn(t)),
   onCorner: (fn) => ipcRenderer.on('widget:corner', (_e, on) => fn(on)),
-  onUpdate: (fn) => ipcRenderer.on('app:update', (_e, info) => fn(info)),
+  getUpdate: () => ipcRenderer.invoke('update:get'),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  onUpdate: (fn) => { const h = (_e, st) => fn(st); ipcRenderer.on('update:state', h); return () => ipcRenderer.removeListener('update:state', h); },
   restartToUpdate: () => ipcRenderer.send('app:restartToUpdate')
 });
