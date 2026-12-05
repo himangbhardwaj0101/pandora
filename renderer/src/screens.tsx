@@ -20,7 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuCheckboxItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { spring, soft, quick } from './motion';
+import { spring, soft, quick, base } from './motion';
 
 type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number }) => void;
 
@@ -76,9 +76,9 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='flex max-h-[calc(100vh-64px)] flex-col gap-4 overflow-hidden p-0 sm:max-w-[560px]'>
+      <DialogContent className='[&>[data-slot=dialog-close]]:top-6 flex max-h-[calc(100vh-64px)] flex-col gap-4 overflow-hidden p-0 sm:max-w-[560px]'>
         <DialogHeader className='px-6 pt-6'>
-          <DialogTitle className='text-xl font-semibold'>Settings</DialogTitle>
+          <DialogTitle className='pr-10 text-xl font-semibold'>Settings</DialogTitle>
           <DialogDescription>Everything stays on this PC. Nothing is uploaded anywhere.</DialogDescription>
         </DialogHeader>
         {s && (
@@ -305,54 +305,98 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
 }
 
 // ---------------- three-step tour ----------------
-const TOUR: { sel: string; title: string; body: React.ReactNode; action?: [string, () => void] }[] = [
+// sel finds the thing to point at; box (optional) picks the outline around it
+// that people actually see, e.g. the whole search bar rather than its button.
+const TOUR: { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] }[] = [
   { sel: '[data-tour="widget"]', title: 'The star is your quick save', body: <>It sits in the corner of your screen. Copy something, then click the star, or press <Kbd>Ctrl Shift P</Kbd> to open it.</>, action: ['Show me the star', () => api.showWidget()] },
   { sel: '[aria-label="Add to Pandora"]', title: 'Or paste right here', body: <>Press <Kbd>Ctrl V</Kbd> anywhere in the gallery, paste a link below, or drop images in. With a collection open, saves go straight into it.</> },
-  { sel: '[aria-label="Search saves"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
+  { sel: '[aria-label="Search saves"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
 ];
 
+const EDGE = 12; // nothing in the tour gets closer than this to the window edge
+const PAD = 6;   // gap between the highlighted thing and the ring
+
 export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: number) => void; onDone: () => void }) {
-  const [rect, setRect] = React.useState<DOMRect | null>(null);
+  const [rect, setRect] = React.useState<{ left: number; top: number; width: number; height: number; radius: number } | null>(null);
+  const [size, setSize] = React.useState({ w: 360, h: 240 });
+  const [view, setView] = React.useState({ w: window.innerWidth, h: window.innerHeight });
+  const cardRef = React.useRef<HTMLDivElement>(null);
   const t = TOUR[step];
+
+  // Measure the target, and keep measuring while anything moves: the sidebar
+  // scrolling it into view, the window resizing, the target itself changing size.
   React.useLayoutEffect(() => {
-    const el = document.querySelector(t.sel) as HTMLElement | null;
-    el?.scrollIntoView({ block: 'nearest' });
-    const measure = () => setRect(el ? el.getBoundingClientRect() : null);
-    measure(); window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    const found = document.querySelector(t.sel) as HTMLElement | null;
+    const el = (found && t.box ? found.closest(t.box) as HTMLElement | null : null) || found;
+    if (!el) { setRect(null); return; }
+    el.scrollIntoView({ block: 'nearest' });
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      const css = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 12;
+      const left = Math.max(EDGE / 2, r.left - PAD), top = Math.max(EDGE / 2, r.top - PAD);
+      const right = Math.min(window.innerWidth - EDGE / 2, r.right + PAD), bottom = Math.min(window.innerHeight - EDGE / 2, r.bottom + PAD);
+      setRect({ left, top, width: right - left, height: bottom - top, radius: Math.min(css + PAD, (bottom - top) / 2) });
+      setView({ w: window.innerWidth, h: window.innerHeight });
+    };
+    measure();
+    let n = 0, raf = 0;
+    const settle = () => { measure(); if (++n < 20) raf = requestAnimationFrame(settle); }; // ~⅓ s while scroll settles
+    raf = requestAnimationFrame(settle);
+    const ro = new ResizeObserver(measure); ro.observe(el);
+    window.addEventListener('resize', measure);
+    document.addEventListener('scroll', measure, true);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('resize', measure); document.removeEventListener('scroll', measure, true); };
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The card's real height, so placement never guesses.
+  React.useLayoutEffect(() => {
+    const c = cardRef.current; if (!c) return;
+    const ro = new ResizeObserver(() => setSize({ w: c.offsetWidth, h: c.offsetHeight }));
+    ro.observe(c); return () => ro.disconnect();
+  }, [rect !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onDone(); if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); step < TOUR.length - 1 ? onStep(step + 1) : onDone(); } };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
   if (!rect) return null;
-  const pad = 8;
-  const hole = { left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 };
-  // card goes right of the hole when there's room, otherwise below it
-  const right = hole.left + hole.width + 360 < window.innerWidth;
-  const card = right
-    ? { left: hole.left + hole.width + 16, top: Math.min(Math.max(16, hole.top), window.innerHeight - 300) }
-    : { left: Math.min(Math.max(16, hole.left), window.innerWidth - 376), top: hole.top + hole.height + 16 };
+
+  // Card: to the right of the ring when it fits, else below, else above.
+  // Always kept fully inside the window.
+  const gap = 16;
+  const clampX = (x: number) => Math.min(Math.max(EDGE, x), view.w - size.w - EDGE);
+  const clampY = (y: number) => Math.min(Math.max(EDGE, y), view.h - size.h - EDGE);
+  const card = rect.left + rect.width + gap + size.w + EDGE <= view.w
+    ? { left: rect.left + rect.width + gap, top: clampY(rect.top) }
+    : rect.top + rect.height + gap + size.h + EDGE <= view.h
+      ? { left: clampX(rect.left + rect.width - size.w), top: rect.top + rect.height + gap }
+      : { left: clampX(rect.left + rect.width - size.w), top: clampY(rect.top - gap - size.h) };
+
   return (
     <div className='fixed inset-0 z-[85]' role='dialog' aria-label={`Tour, step ${step + 1} of ${TOUR.length}`}>
-      <motion.div aria-hidden className='pointer-events-none fixed rounded-3xl shadow-[0_0_0_9999px_rgb(0_0_0/0.6)] ring-2 ring-[color:var(--heat-2)]'
-        initial={false} animate={hole} transition={spring} />
-      <AnimatePresence mode='wait'>
-        <motion.div key={step} className='fixed flex w-[360px] flex-col gap-3 rounded-3xl bg-popover p-6 text-popover-foreground shadow-xl ring-1 ring-foreground/10'
-          initial={{ opacity: 0, y: 10, scale: 0.97, ...card }} animate={{ opacity: 1, y: 0, scale: 1, ...card, transition: soft }} exit={{ opacity: 0, scale: 0.98, transition: quick }}>
-          <span className='flex items-center gap-2 text-xs font-medium text-muted-foreground'><span className='text-highlight'><Mark size={12} /></span>Step {step + 1} of {TOUR.length}</span>
-          <h3 className='m-0 font-heading text-lg font-semibold'>{t.title}</h3>
-          <p className='m-0 text-sm leading-[21px] text-muted-foreground'>{t.body}</p>
-          {t.action && <Button variant='secondary' className='self-start rounded-full' onClick={t.action[1]}>{t.action[0]}</Button>}
-          <div className='mt-2 flex items-center gap-2 border-t border-border/60 pt-4'>
-            <span className='flex flex-1 gap-1.5' aria-hidden>{TOUR.map((_, k) => <span key={k} className={`h-1.5 rounded-full transition-all duration-300 ${k === step ? 'w-5 bg-foreground' : 'w-1.5 bg-foreground/25'}`} />)}</span>
-            {step < TOUR.length - 1
-              ? <><Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onDone}>Skip</Button><Button className='rounded-full' autoFocus onClick={() => onStep(step + 1)}>Next</Button></>
-              : <Button className='rounded-full' autoFocus onClick={onDone}>Got it</Button>}
-          </div>
-        </motion.div>
-      </AnimatePresence>
+      <motion.div aria-hidden className='pointer-events-none fixed left-0 top-0 shadow-[0_0_0_9999px_rgb(0_0_0/0.6)] ring-2 ring-[color:var(--heat-2)]'
+        initial={{ x: rect.left, y: rect.top, width: rect.width, height: rect.height, borderRadius: rect.radius, opacity: 0 }}
+        animate={{ x: rect.left, y: rect.top, width: rect.width, height: rect.height, borderRadius: rect.radius, opacity: 1 }} transition={spring} />
+      {/* One card that glides between steps; only its words cross-fade. */}
+      <motion.div ref={cardRef} className='fixed left-0 top-0 flex w-[360px] flex-col gap-3 rounded-3xl bg-popover p-6 text-popover-foreground shadow-xl ring-1 ring-foreground/10'
+        initial={{ x: card.left, y: card.top + 8, opacity: 0, scale: 0.97 }}
+        animate={{ x: card.left, y: card.top, opacity: 1, scale: 1 }} transition={spring}>
+        <AnimatePresence mode='popLayout' initial={false}>
+          <motion.div key={step} className='flex flex-col gap-3'
+            initial={{ opacity: 0, filter: 'blur(4px)' }} animate={{ opacity: 1, filter: 'blur(0px)', transition: base }} exit={{ opacity: 0, filter: 'blur(4px)', transition: quick }}>
+            <span className='flex items-center gap-2 text-xs font-medium text-muted-foreground'><span className='text-highlight'><Mark size={12} /></span>Step {step + 1} of {TOUR.length}</span>
+            <h3 className='m-0 font-heading text-lg font-semibold'>{t.title}</h3>
+            <p className='m-0 text-sm leading-[21px] text-muted-foreground'>{t.body}</p>
+            {t.action && <Button variant='secondary' className='self-start rounded-full' onClick={t.action[1]}>{t.action[0]}</Button>}
+          </motion.div>
+        </AnimatePresence>
+        <div className='mt-2 flex items-center gap-2 border-t border-border/60 pt-4'>
+          <span className='flex flex-1 gap-1.5' aria-hidden>{TOUR.map((_, k) => <span key={k} className={`h-1.5 rounded-full transition-all duration-300 ${k === step ? 'w-5 bg-foreground' : 'w-1.5 bg-foreground/25'}`} />)}</span>
+          {step < TOUR.length - 1 && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onDone}>Skip</Button>}
+          <Button className='rounded-full' autoFocus onClick={() => (step < TOUR.length - 1 ? onStep(step + 1) : onDone())}>{step < TOUR.length - 1 ? 'Next' : 'Got it'}</Button>
+        </div>
+      </motion.div>
     </div>
   );
 }
