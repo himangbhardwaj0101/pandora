@@ -22,17 +22,17 @@ export function TimerPicker({ days, onPick, open, onOpenChange, compact = false 
       <PopoverTrigger render={<Button variant='outline' className={`rounded-full ${compact ? '' : 'h-10 px-4'}`} />}>
         <TimerIcon data-icon='inline-start' />Delete after {days} days<ChevronDownIcon data-icon='inline-end' className='text-muted-foreground' />
       </PopoverTrigger>
-      <PopoverContent align='end' className='w-[300px] p-1.5'>
+      <PopoverContent align='end' className='w-[300px] gap-0 rounded-2xl p-1'>
         <div className='px-2.5 pb-1.5 pt-2'>
           <div className='text-sm font-semibold'>Empty Trash automatically</div>
-          <div className='text-xs leading-[18px] text-muted-foreground'>Saves are deleted for good this long after you delete them.</div>
+          <div className='text-xs leading-4.5 text-muted-foreground'>Saves are deleted for good this long after you delete them.</div>
         </div>
         {TRASH_DAYS.map((d) => (
           <button key={d} type='button' onClick={() => onPick(d)}
-            className={`flex h-11 w-full items-center gap-3 rounded-xl px-2.5 text-left text-sm outline-none hover:bg-foreground/8 focus-visible:bg-foreground/8 ${d === days ? 'bg-foreground/6' : ''}`}>
+            className={`flex h-11 w-full items-center gap-3 rounded-xl px-2.5 text-left text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10 ${d === days ? 'bg-foreground/10' : ''}`}>
             <span className='flex-1'><span className='font-medium'>{d} days</span>{d === 30 && <span className='ml-2 text-xs text-muted-foreground'>Default</span>}</span>
             <span className='text-xs text-muted-foreground'>{d === 30 ? 'About a month' : d === 45 ? '6 weeks' : d === 60 ? '2 months' : '3 months'}</span>
-            <span className='w-4'>{d === days && <CheckIcon className='size-4 text-highlight' />}</span>
+            <span className='w-4'>{d === days && <CheckIcon className='size-4' />}</span>
           </button>
         ))}
       </PopoverContent>
@@ -57,7 +57,7 @@ function TrashCard({ t, days, selected, selecting, onSelect, onRestore, onForeve
       <span className={`pointer-events-none absolute left-2.5 top-2.5 flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium backdrop-blur-md ${soon ? 'bg-destructive/85 text-background' : 'bg-background/75 text-foreground'}`}>
         <TimerIcon className='size-3.5' />{n === 0 ? 'Deletes today' : n === 1 ? 'Deletes tomorrow' : `${n} days left`}
       </span>
-      {selecting && <span aria-hidden className={`absolute right-2.5 top-2.5 flex size-6 items-center justify-center rounded-full ring-2 ${selected ? 'bg-highlight text-background ring-highlight' : 'bg-background/60 ring-foreground/50'}`}>{selected && <CheckIcon className='size-3.5' />}</span>}
+      {selecting && <span aria-hidden className={`absolute right-2.5 top-2.5 flex size-6 items-center justify-center rounded-full ring-2 ${selected ? 'pd-heat ring-transparent' : 'bg-background/70 ring-foreground/40 backdrop-blur-sm'}`}>{selected && <CheckIcon className='size-3.5' />}</span>}
       {!selecting && (
         <div className={`absolute inset-x-2.5 bottom-2.5 flex gap-1.5 transition-opacity ${show}`}>
           <Button className='h-9 flex-1 rounded-full' onClick={onRestore}><RestoreIcon data-icon='inline-start' />Restore</Button>
@@ -124,14 +124,14 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
 
       {list.length > 0 && (
         <div className='flex items-center gap-3 rounded-2xl bg-muted/60 px-4 py-3 text-sm'>
-          <TimerIcon className='size-[18px] flex-none text-muted-foreground' />
+          <TimerIcon className='size-4 flex-none text-muted-foreground' />
           <span className='flex-1 text-muted-foreground'>Deleted saves stay here for <span className='font-medium text-foreground'>{days} days</span>, then they're gone for good. They don't show up in search, collections or the widget.</span>
           {soonest <= 3 && <span className='flex-none font-medium text-destructive'>{soonest === 0 ? 'Some go today' : `Next one goes in ${soonest} ${soonest === 1 ? 'day' : 'days'}`}</span>}
         </div>
       )}
 
       {list.length ? (
-        <motion.div layout className='grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]'>
+        <motion.div layout className='grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]'>
           <AnimatePresence initial={false}>
             {[...list].sort((a, b) => at(a) - at(b)).map((t) => (
               <TrashCard key={t.id} t={t} days={days} selected={selected.includes(t.id)} selecting={selecting}
@@ -151,9 +151,9 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
 
 
       <Dialog open={!!confirm} onOpenChange={(o) => { if (!o) setConfirm(null); }}>
-        <DialogContent className='[&>[data-slot=dialog-close]]:top-8 sm:max-w-[440px]'>
+        <DialogContent className='[&>[data-slot=dialog-close]]:top-7.5 sm:max-w-[440px]'>
           <DialogHeader>
-            <span className='mb-1 flex size-11 items-center justify-center rounded-2xl bg-destructive/15 text-destructive'><DeleteIcon className='size-5' /></span>
+            <span className='mb-1 flex size-12 items-center justify-center rounded-2xl bg-destructive/15 text-destructive'><DeleteIcon className='size-6' /></span>
             <DialogTitle className='text-xl font-semibold'>{confirm === 'all' ? `Empty Trash?` : `Delete ${toConfirm.length === 1 ? 'this save' : `${toConfirm.length} saves`} forever?`}</DialogTitle>
             <DialogDescription>{confirm === 'all' ? `All ${list.length} saves in Trash are deleted from this PC for good, images included. ` : 'The image and its notes are deleted from this PC for good. '}This can't be undone.</DialogDescription>
           </DialogHeader>

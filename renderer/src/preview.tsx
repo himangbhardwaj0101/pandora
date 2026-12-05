@@ -39,7 +39,7 @@ function Tray() {
     const a = window.setTimeout(seq, 500); const b = window.setInterval(seq, 4000);
     return () => { window.clearTimeout(a); window.clearInterval(b); };
   }, []);
-  const item = 'flex h-10 w-full items-center gap-3 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
+  const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
   return (
     <div className='relative h-[520px] w-[400px] overflow-hidden bg-background'>
       <AnimatePresence>
@@ -47,18 +47,18 @@ function Tray() {
       <motion.div role='menu' aria-label='Pandora' key='tray'
         variants={trayMenu} initial='hidden' animate='show' exit='exit'
         style={{ transformOrigin: '85% 100%' }}
-        className='absolute bottom-[60px] right-4 flex w-[300px] flex-col rounded-3xl bg-popover/95 p-1.5 text-popover-foreground shadow-2xl border border-foreground/10 backdrop-blur-xl [&>*]:will-change-transform'>
+        className='absolute bottom-[60px] right-4 flex w-[300px] flex-col rounded-2xl bg-popover/95 p-1 text-popover-foreground shadow-2xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl [&>*]:will-change-transform'>
         <motion.div variants={trayItem} className='flex items-center gap-2.5 px-2.5 pb-2.5 pt-2'>
           <HeatLogo size={32} />
           <span className='flex min-w-0 flex-col'><span className='font-heading text-sm font-semibold'>Pandora</span><span className='truncate text-xs text-muted-foreground'>312 saves · Documents\Pandora</span></span>
         </motion.div>
-        <Separator className='mb-1' />
+        <Separator className='-mx-1 mb-1 data-horizontal:w-auto' />
         <motion.button variants={trayItem} type='button' role='menuitem' className={item}><GridIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open gallery</span><span className='text-xs text-muted-foreground'>Double-click</span></motion.button>
         <motion.button variants={trayItem} type='button' role='menuitem' className={item}><HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span><Kbd>Ctrl Shift P</Kbd></motion.button>
-        <Separator className='my-1' />
+        <Separator className='-mx-1 my-1 data-horizontal:w-auto' />
         <motion.label variants={trayItem} className={`${item} cursor-pointer`}><PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Keep widget on top</span><Switch checked={top} onCheckedChange={setTop} /></motion.label>
         <motion.label variants={trayItem} className={`${item} cursor-pointer`}><PowerOnIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Start with Windows</span><Switch checked={start} onCheckedChange={setStart} /></motion.label>
-        <Separator className='my-1' />
+        <Separator className='-mx-1 my-1 data-horizontal:w-auto' />
         <motion.button variants={trayItem} type='button' role='menuitem' className={item}><FolderIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open library folder</span></motion.button>
         <motion.button variants={trayItem} type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15`}><QuitIcon className='size-4' /><span className='flex-1 text-left'>Quit Pandora</span></motion.button>
       </motion.div>
@@ -69,7 +69,7 @@ function Tray() {
         <motion.button type='button' key={press} aria-label='Pandora in the tray' onClick={() => { setPress((n) => n + 1); setOpen(!open); }}
           initial={{ scale: 0.82 }} animate={{ scale: 1 }} transition={spring}
           className={`pointer-events-auto flex size-8 items-center justify-center rounded-md transition-colors ${open ? 'bg-foreground/15' : 'bg-muted'}`}><HeatLogo size={18} /></motion.button>
-        <span className='flex flex-col items-end px-1.5 text-[11px] leading-[15px] text-muted-foreground'><span>14:28</span><span>04-12-2026</span></span>
+        <span className='flex flex-col items-end px-1.5 text-[11px] leading-4 text-muted-foreground'><span>14:28</span><span>04-12-2026</span></span>
       </div>
     </div>
   );
