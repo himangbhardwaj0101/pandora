@@ -659,7 +659,7 @@ function Widget() {
         {menu && (
           <motion.div key='picker' role='listbox' aria-label='Save to collection' style={{ transformOrigin: '30% 100%' }}
             initial={{ opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1, transition: soft }} exit={{ opacity: 0, y: 20, scale: 0.98, transition: quick }}
-            className='absolute inset-0 z-[3] flex flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10'>
+            className='absolute inset-0 z-[3] flex flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-lg border border-foreground/10'>
             <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1'>
               {suggestion && (
                 <>
@@ -732,8 +732,9 @@ function Widget() {
   })();
 
   const [w, h] = SIZES[step];
-  const tone = step === 'saved' ? 'ring-transparent pd-heat-ring' : step === 'savefail' ? 'ring-destructive/45'
-    : step === 'idle' || step === 'mini' ? 'ring-border hover:ring-ring' : 'ring-border';
+  // The edge is drawn on top (::after) so the views inside can never paint over it; an inset ring sat underneath them and broke.
+  const tone = step === 'saved' ? 'after:border-[color-mix(in_oklch,var(--heat-2)_60%,transparent)]' : step === 'savefail' ? 'after:border-destructive/45'
+    : step === 'idle' || step === 'mini' ? 'after:border-border hover:after:border-ring' : 'after:border-border';
   // Solid: a transparent window has nothing behind it to blur, so a see-through menu just shows the taskbar.
   const glass = step === 'menu' || step === 'move' ? 'bg-popover text-popover-foreground' : 'bg-card text-card-foreground';
   return (
@@ -743,7 +744,7 @@ function Widget() {
         animate={{ width: w, height: h, borderRadius: radiusOf(step) }}
         transition={spring}
         onAnimationComplete={settle}
-        className={`fixed bottom-0 right-0 overflow-hidden ring-1 ring-inset transition-[box-shadow,background-color] duration-300 ${tone} ${glass}`}
+        className={`fixed bottom-0 right-0 overflow-hidden transition-[background-color] duration-300 after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:border after:transition-colors after:duration-300 ${tone} ${glass}`}
       >
         <AnimatePresence initial={false} mode='popLayout'>
           <motion.div key={shapeOf(step)} variants={swap} initial='initial' animate='animate' exit='exit'

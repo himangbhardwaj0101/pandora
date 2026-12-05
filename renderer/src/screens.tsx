@@ -93,7 +93,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
   const group = (children: React.ReactNode, title?: string) => (
     <section className='flex flex-col gap-2'>
       {title && <h3 className='m-0 px-1 font-heading text-xs font-semibold uppercase leading-4 tracking-wider text-muted-foreground'>{title}</h3>}
-      <div className='flex flex-col divide-y divide-border/60 rounded-2xl bg-card ring-1 ring-foreground/10'>{children}</div>
+      <div className='flex flex-col divide-y divide-border/60 rounded-2xl bg-card border border-foreground/10'>{children}</div>
     </section>
   );
   const row = (t: string, d: React.ReactNode, control: React.ReactNode, id?: string) => (
@@ -127,7 +127,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         </>)}
         {count && <div className='grid grid-cols-3 gap-3'>
           {([['Saves', count.saves, null], ['Collections', count.colls, null], ['In Trash', count.trash, 'backup']] as const).map(([t, n, go]) => (
-            <button key={t} type='button' disabled={!go} onClick={() => go && setPage(go)} className='flex flex-col gap-1 rounded-2xl bg-card px-4 py-3.5 text-left ring-1 ring-foreground/10 outline-none transition-colors enabled:hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring'>
+            <button key={t} type='button' disabled={!go} onClick={() => go && setPage(go)} className='flex flex-col gap-1 rounded-2xl bg-card px-4 py-3.5 text-left border border-foreground/10 outline-none transition-colors enabled:hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring'>
               <span className='font-heading text-2xl font-semibold tabular-nums leading-8'>{n}</span>
               <span className='text-sm text-muted-foreground'>{t}</span>
             </button>
@@ -188,9 +188,9 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         <div role='radiogroup' aria-label='Theme' className='grid grid-cols-2 gap-3'>
           {THEMES.map((t) => (
             <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
-              className={`flex flex-col gap-2.5 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
+              className={`flex flex-col gap-2.5 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'border border-transparent bg-accent ring-2 ring-foreground/70' : 'border border-foreground/10 hover:bg-accent/60'}`}>
               {/* each theme shows its own P, as in first-run setup; highlight only, no tick */}
-              <span className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+              <span className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-xl border border-foreground/10' style={{ background: t.swatch[0] }}>
                 <HeatLogo size={56} theme={t.id} />
                 <span className='absolute bottom-2.5 right-2.5 h-3 w-9 rounded-full' style={{ background: t.swatch[2] }} />
               </span>
@@ -242,12 +242,12 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
           <span className='px-3 pb-1 text-xs leading-4 text-muted-foreground'>Nothing leaves the box.</span>
         </nav>
         <div className='flex min-w-0 flex-1 flex-col'>
-          <header className='flex flex-col gap-0.5 px-8 pb-5 pr-16 pt-7'>
+          <header className='flex flex-col gap-0.5 px-8 pb-4 pr-16 pt-7'>
             <h2 className='m-0 font-heading text-xl font-semibold tracking-tight'>{current.name}</h2>
             <DialogDescription className='truncate'>{current.sub}</DialogDescription>
           </header>
           {s && (
-            <div key={page} className='pd-section-in pd-thin flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden px-8 pb-8'>
+            <div key={page} className='pd-section-in pd-thin flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden px-8 pb-8 pt-1'>
               {body(s)}
             </div>
           )}
@@ -299,7 +299,7 @@ export function LibraryMissing({ path, onResolved }: { path: string; onResolved:
           ['Moved it yourself?', 'Click Find the folder and pick the one with pandora.json inside.'],
           ['Starting over?', 'A new, empty library is made. The old one isn’t touched.'],
         ].map(([t, d], k) => (
-          <li key={t} className='flex flex-col gap-1.5 rounded-3xl bg-card p-4 ring-1 ring-foreground/10'>
+          <li key={t} className='flex flex-col gap-1.5 rounded-3xl bg-card p-4 border border-foreground/10'>
             <span className='flex size-6 items-center justify-center rounded-full bg-muted text-xs font-semibold'>{k + 1}</span>
             <span className='text-sm font-semibold'>{t}</span>
             <span className='text-sm leading-5 text-muted-foreground'>{d}</span>
@@ -358,7 +358,7 @@ export function UpdateBanner({ version, onRestart, onLater }: { version: string;
 export function OfflineBanner({ onClose }: { onClose: () => void }) {
   return (
     <motion.div role='status' initial={{ opacity: 0, y: -12, height: 0 }} animate={{ opacity: 1, y: 0, height: 'auto', transition: soft }} exit={{ opacity: 0, y: -8, height: 0, transition: quick }} className='overflow-hidden'>
-      <div className='flex items-center gap-3 rounded-2xl bg-muted/70 py-2 pl-3 pr-2 ring-1 ring-foreground/10'>
+      <div className='flex items-center gap-3 rounded-2xl bg-muted/70 py-2 pl-3 pr-2 border border-foreground/10'>
         <span className='flex size-8 flex-none items-center justify-center rounded-full bg-background'><OfflineIcon className='size-4' /></span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>You're offline</span>
@@ -445,9 +445,9 @@ export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: numbe
         initial={{ x: rect.left, y: rect.top, width: rect.width, height: rect.height, borderRadius: rect.radius, opacity: 0 }}
         animate={{ x: rect.left, y: rect.top, width: rect.width, height: rect.height, borderRadius: rect.radius, opacity: 1 }} transition={spring} />
       {/* One card that glides between steps; only its words cross-fade. */}
-      <motion.div ref={cardRef} className='fixed left-0 top-0 flex w-[360px] flex-col gap-3 rounded-3xl bg-popover p-6 text-popover-foreground shadow-xl ring-1 ring-foreground/10'
-        initial={{ x: card.left, y: card.top + 8, opacity: 0, scale: 0.97 }}
-        animate={{ x: card.left, y: card.top, opacity: 1, scale: 1 }} transition={spring}>
+      <motion.div ref={cardRef} className='fixed left-0 top-0 flex w-[360px] flex-col gap-3 rounded-3xl bg-popover p-6 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10'
+        initial={{ x: Math.round(card.left), y: Math.round(card.top) + 8, opacity: 0, scale: 0.97 }}
+        animate={{ x: Math.round(card.left), y: Math.round(card.top), opacity: 1, scale: 1 }} transition={spring}>
         <AnimatePresence mode='popLayout' initial={false}>
           <motion.div key={step} className='flex flex-col gap-3'
             initial={{ opacity: 0, filter: 'blur(4px)' }} animate={{ opacity: 1, filter: 'blur(0px)', transition: base }} exit={{ opacity: 0, filter: 'blur(4px)', transition: quick }}>
@@ -500,7 +500,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
     <motion.div ref={ref} role='menu' aria-label={`Actions for ${it.title || 'save'}`}
       initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1, transition: soft }} exit={{ opacity: 0, scale: 0.97, transition: quick }}
       style={{ left: pos.left, top: pos.top, transformOrigin: pos.origin }}
-      className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover/85 p-1.5 text-popover-foreground shadow-xl ring-1 ring-foreground/10 backdrop-blur-xl'>
+      className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover/85 p-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
       <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span><Kbd>Enter</Kbd></button>
       <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{it.image ? 'Copy image' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
       {it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
@@ -511,7 +511,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
         <AnimatePresence>
           {sub && (
             <motion.div role='menu' aria-label='Collections' initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0, transition: soft }} exit={{ opacity: 0, x: -4, transition: quick }}
-              className={`absolute top-[-6px] flex w-52 flex-col rounded-2xl bg-popover/90 p-1.5 shadow-xl ring-1 ring-foreground/10 backdrop-blur-xl ${pos.origin.startsWith('100%') ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
+              className={`absolute top-[-6px] flex w-52 flex-col rounded-2xl bg-popover/90 p-1.5 shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl ${pos.origin.startsWith('100%') ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
               onKeyDown={(e) => { if (e.key === 'ArrowLeft') { setSub(false); (ref.current?.querySelector('[aria-haspopup]') as HTMLElement | null)?.focus(); } }}>
               {collections.map((c) => {
                 const on = it.collections.includes(c);
@@ -541,8 +541,7 @@ export function SelectionBar({ count, total, collections, onMove, onDownload, on
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
       initial={{ opacity: 0, y: 32, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 24, scale: 0.97, transition: quick }}
-      style={{ x: '-50%' }}
-      className='fixed bottom-7 left-1/2 z-[78] flex items-center gap-1.5 rounded-full bg-popover/90 py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl ring-1 ring-foreground/10 backdrop-blur-xl'>
+      className='fixed inset-x-0 bottom-7 z-[78] mx-auto flex w-fit items-center gap-1.5 rounded-full bg-popover/90 py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Clear selection' onClick={onClear}><CloseIcon /></Button>
       <span className='pr-2 text-sm font-semibold tabular-nums'><span key={count} className='pd-tick'>{count}</span> selected</span>
       {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}>Select all {total}</Button>}
@@ -573,7 +572,7 @@ export function UploadCard({ u, onCancel }: { u: Upload; onCancel: () => void })
   return (
     <motion.div role='status' aria-live='polite'
       initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 16, transition: quick }}
-      className='fixed bottom-7 right-7 z-[79] flex w-[320px] flex-col gap-3 rounded-3xl bg-popover p-4 text-popover-foreground shadow-xl ring-1 ring-foreground/10'>
+      className='fixed bottom-7 right-7 z-[79] flex w-[320px] flex-col gap-3 rounded-3xl bg-popover p-4 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10'>
       <div className='flex items-center gap-3'>
         <span className='pd-heat-spinner flex size-9 flex-none items-center justify-center rounded-full bg-muted'><HeatLogo size={20} /></span>
         <span className='flex min-w-0 flex-1 flex-col'>

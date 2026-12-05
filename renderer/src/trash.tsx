@@ -49,7 +49,7 @@ function TrashCard({ t, days, selected, selecting, onSelect, onRestore, onForeve
   const src = thumbSrc(t);
   return (
     <motion.article layout exit={{ opacity: 0, scale: 0.94, transition: quick }} transition={spring}
-      className={`group relative aspect-[4/3] overflow-hidden rounded-2xl bg-card ring-1 ${selected ? 'pd-heat-ring ring-0' : 'ring-foreground/10'}`}>
+      className={`group relative aspect-[4/3] overflow-hidden rounded-2xl bg-card border ${selected ? 'pd-heat-ring border-transparent' : 'border-foreground/10'}`}>
       <button type='button' onClick={onSelect} aria-label={`Select ${t.title || 'save'}`} className='absolute inset-0 outline-none'>
         {src ? <img src={src} alt='' className='size-full object-cover opacity-55 grayscale-[35%] transition-[opacity,filter] duration-300 group-hover:opacity-80 group-hover:grayscale-0' />
           : <div className='flex size-full items-center justify-center bg-primary/10 text-sm text-muted-foreground'>{t.site || 'Link'}</div>}

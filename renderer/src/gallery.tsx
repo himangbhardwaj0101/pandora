@@ -510,7 +510,7 @@ function Gallery() {
           })}
         </Section>
 
-        <section aria-label='Add to Pandora' className='mt-auto flex flex-col gap-3 rounded-2xl bg-card p-3 ring-1 ring-foreground/10'>
+        <section aria-label='Add to Pandora' className='mt-auto flex flex-col gap-3 rounded-2xl bg-card p-3 border border-foreground/10'>
           <div className='flex flex-col items-center gap-1.5 px-1 pt-1.5 text-center'>
             <span className='flex size-9 items-center justify-center rounded-full bg-muted'><UploadIcon className='size-[18px]' /></span>
             <div className='font-heading text-sm font-semibold'>{saving ? 'Saving…' : intoColl ? `Add to ${intoColl}` : 'Add to Pandora'}</div>
@@ -640,7 +640,7 @@ function Gallery() {
             {emptyColl && (
               <Empty className='pd-rise border border-border py-20'>
                 <EmptyHeader>
-                  <EmptyMedia><span aria-hidden className='block size-14 rounded-2xl ring-1 ring-foreground/10' style={{ background: collArt(f.coll!) }} /></EmptyMedia>
+                  <EmptyMedia><span aria-hidden className='block size-14 rounded-2xl border border-foreground/10' style={{ background: collArt(f.coll!) }} /></EmptyMedia>
                   <EmptyTitle>Nothing in {f.coll} yet</EmptyTitle>
                   <EmptyDescription>Drag saves onto it in the sidebar, or press <Kbd>Ctrl V</Kbd> while it's open to save straight in.</EmptyDescription>
                 </EmptyHeader>
@@ -690,7 +690,7 @@ function Gallery() {
           : 'Drop it in the box';
         return (
           <div className={`pd-fade-in pointer-events-none fixed inset-3 z-[70] flex items-center justify-center rounded-3xl border-2 border-dashed ${wrong ? 'border-destructive/60 bg-destructive/5' : 'pd-heat-field border-[color:var(--heat-2)] bg-background/40'}`}>
-            <div className={`flex items-center gap-3 rounded-full bg-popover px-5 py-3 font-heading text-base font-semibold shadow-lg ring-1 ${wrong ? 'pd-shake ring-destructive/45' : 'ring-foreground/10'}`}>
+            <div className={`flex items-center gap-3 rounded-full bg-popover px-5 py-3 font-heading text-base font-semibold shadow-lg border ${wrong ? 'pd-shake border-destructive/45' : 'border-foreground/10'}`}>
               <span className={`flex size-8 items-center justify-center rounded-full ${wrong ? 'bg-destructive/15' : 'pd-heat'}`}>{wrong ? <HeatCross size={16} /> : <UploadIcon className='size-4' />}</span>
               {label}{!wrong && intoColl ? ` into ${intoColl}` : ''}
               {fileOver.images > 1 && !wrong && <span className='pd-stack ml-1 flex' aria-hidden>{Array.from({ length: Math.min(fileOver.images, 4) }).map((_, k) => <span key={k} className='-ml-3 size-7 rounded-lg bg-muted ring-2 ring-popover first:ml-0' style={{ '--k': k } as React.CSSProperties} />)}</span>}
@@ -727,7 +727,7 @@ function Gallery() {
       {tourStep !== null && !missing && <Tour step={tourStep} onStep={setTourStep} onDone={endTour} />}
 
       {fly && (
-        <motion.div key={fly.key} aria-hidden className='pointer-events-none fixed z-[90] overflow-hidden bg-card shadow-xl ring-1 ring-foreground/10'
+        <motion.div key={fly.key} aria-hidden className='pointer-events-none fixed z-[90] overflow-hidden bg-card shadow-xl border border-foreground/10'
           initial={{ left: fly.from.left, top: fly.from.top, width: fly.from.width, height: fly.from.height, borderRadius: 16, opacity: 1 }}
           animate={{ left: fly.to.left + 8, top: fly.to.top + 8, width: 16, height: 16, borderRadius: 6, opacity: 0.4 }}
           transition={{ duration: 0.45, ease: [0.5, 0, 0.2, 1] }}
@@ -736,7 +736,7 @@ function Gallery() {
         </motion.div>
       )}
 
-      <ol aria-label='Notifications' className='pointer-events-none fixed bottom-7 left-1/2 z-[80] m-0 flex w-max max-w-[calc(100%-48px)] -translate-x-1/2 list-none flex-col items-center gap-2 p-0'>
+      <ol aria-label='Notifications' className='pointer-events-none fixed inset-x-0 bottom-7 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-48px)] list-none flex-col items-center gap-2 p-0'>
         <AnimatePresence initial={false}>
           {toasts.map((t, k) => <ToastView key={t.id} t={t} depth={toasts.length - 1 - k} onClose={() => dismiss(t.id)} />)}
         </AnimatePresence>
@@ -815,7 +815,7 @@ function Card({ it, index, fresh, dragging, collections, selected = false, selec
   return (
     <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu} aria-selected={selecting ? selected : undefined}
       style={{ '--d': `${Math.min(index, 14) * 28}ms`, aspectRatio: ratio, maxHeight: 420, minHeight: 132 } as React.CSSProperties}
-      className={`pd-card pd-card-img ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card ring-1 transition-[box-shadow] ${selected ? 'ring-0 pd-heat-ring' : fresh ? 'ring-0 pd-heat-ring' : 'ring-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
+      className={`pd-card pd-card-img ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-heat-ring' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
       <button type='button' onClick={onOpen} aria-label={selecting ? `${selected ? 'Unselect' : 'Select'} ${it.title || 'save'}` : `Open ${it.title || 'save'}`} title={named ? it.title : undefined}
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/60 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
         <motion.div layoutId={`img-${it.id}`} transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'pd-dots bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
@@ -1019,7 +1019,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
       <div className='relative'>
       <motion.div ref={dlg} role='dialog' aria-label='Search Pandora'
         initial={{ opacity: 0, scale: 0.9, y: -12 }} animate={leaving ? { opacity: 0, scale: 0.96, y: -8, transition: quick } : { opacity: 1, scale: 1, y: 0, transition: soft }}
-        className={`relative flex h-[min(700px,calc(100vh-124px))] w-[800px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10`}>
+        className={`relative flex h-[min(700px,calc(100vh-124px))] w-[800px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10`}>
         <div className='flex flex-none items-center gap-2 pb-1.5 pl-6 pr-5 pt-4'>
           <label htmlFor='sq' className='sr-only'>Search your saves</label>
           <input id='sq' autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }}
@@ -1048,7 +1048,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
             ))}
           </nav>
 
-          <div key={query ? 'q' : sec} className='pd-section-in pd-thin flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pb-6'>
+          <div key={query ? 'q' : sec} className='pd-section-in pd-thin flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pb-6 pt-1'>
             {query ? (
               <>
                 {(collHits.length > 0 || colourHits.length > 0) && (
@@ -1177,7 +1177,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
       {/* The preview card glides alongside the hovered row and cross-fades its pictures. */}
       <AnimatePresence>
       {!query && sec !== 'all' && cur && curPics.length > 0 && !leaving && (
-        <motion.div key={sec} aria-hidden className='pointer-events-none absolute left-[calc(100%+8px)] flex w-[300px] flex-col gap-3 rounded-3xl bg-popover p-3 shadow-xl ring-1 ring-foreground/10'
+        <motion.div key={sec} aria-hidden className='pointer-events-none absolute left-[calc(100%+8px)] flex w-[300px] flex-col gap-3 rounded-3xl bg-popover p-3 shadow-xl border ring-1 ring-black/50 border-foreground/10'
           initial={{ opacity: 0, x: -8, top: 118 + (recent.length ? 56 : 0) + hover * 42 }}
           animate={{ opacity: 1, x: 0, top: 118 + (recent.length ? 56 : 0) + hover * 42, transition: soft }}
           exit={{ opacity: 0, x: -6, transition: quick }}>
@@ -1199,7 +1199,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
     <motion.li role='status' layout='position'
       initial={{ opacity: 0, y: 24, scale: 0.94 }} animate={{ opacity: 1 - depth * 0.18, y: 0, scale: 1 - depth * 0.04, transition: spring }}
       exit={{ opacity: 0, scale: 0.9, filter: 'blur(4px)', transition: quick }}
-      className={`pointer-events-auto relative flex max-w-full items-center gap-3 overflow-hidden rounded-full bg-popover py-2 pl-3 pr-2 text-popover-foreground shadow-lg ring-1 ${t.kind === 'bad' ? 'ring-destructive/45' : 'ring-foreground/10'}`}>
+      className={`pointer-events-auto relative flex max-w-full items-center gap-3 overflow-hidden rounded-full bg-popover py-2 pl-3 pr-2 text-popover-foreground shadow-lg border ring-1 ring-black/50 ${t.kind === 'bad' ? 'border-destructive/45' : 'border-foreground/10'}`}>
       {t.action && <span aria-hidden className='pd-timer absolute inset-x-6 bottom-0 h-0.5 origin-left rounded-full bg-[linear-gradient(90deg,var(--heat-1),var(--heat-2))]' style={{ animationDuration: `${t.ms}ms` }} />}
       <span className={`flex size-7 flex-none items-center justify-center rounded-full ${t.kind === 'bad' ? 'bg-destructive/15' : t.kind === 'info' || t.icon ? 'bg-muted' : 'pd-heat'}`}>
         {t.icon === 'download' ? <HeatDownload size={16} /> : t.kind === 'ok' ? <HeatTick size={14} on /> : t.kind === 'bad' ? <HeatCross size={14} /> : <DeleteIcon className='size-3.5' />}
@@ -1231,7 +1231,7 @@ function FirstRun() {
       </div>
       <ol className='m-0 grid w-full max-w-[860px] list-none grid-cols-3 gap-4 p-0 text-left'>
         {steps.map(([title, body], k) => (
-          <li key={title} className='flex flex-col gap-2.5 rounded-3xl bg-card p-5 ring-1 ring-foreground/10'>
+          <li key={title} className='flex flex-col gap-2.5 rounded-3xl bg-card p-5 border border-foreground/10'>
             <span className='flex size-7 items-center justify-center rounded-full bg-muted text-sm font-semibold'>{k + 1}</span>
             <span className='font-heading text-base font-semibold'>{title}</span>
             <span className='text-sm leading-[21px] text-muted-foreground'>{body}</span>
@@ -1275,7 +1275,7 @@ function FiltersPanel({ group, setGroup, f, setF, lib, all, matches, summary, on
   return (
     <motion.section aria-label='Filters' style={{ transformOrigin: '100% 0%' }}
       initial={{ opacity: 0, scale: 0.97, y: -10 }} animate={{ opacity: 1, scale: 1, y: 0, transition: soft }} exit={{ opacity: 0, scale: 0.98, y: -6, transition: quick }}
-      className='flex flex-col overflow-hidden rounded-3xl bg-card ring-1 ring-foreground/10'>
+      className='flex flex-col overflow-hidden rounded-3xl bg-card border border-foreground/10'>
       <div className='flex min-h-[200px]'>
         <nav aria-label='Filter groups' className='flex w-[200px] flex-none flex-col gap-0.5 border-r border-border p-2'>
           {groups.map(([k, label, Icon, on]) => (
@@ -1381,7 +1381,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
       <button type='button' aria-label='Close preview' onClick={onClose} className={`${leaving ? 'pd-fade-out' : 'pd-fade-in'} absolute inset-0 cursor-default bg-black/50 backdrop-blur-sm`} />
       <div className={`${leaving ? 'pd-fade-out' : 'pd-fade-in'} relative flex max-h-full w-full max-w-[1280px] items-stretch justify-center gap-2`}>
         {/* viewer */}
-        <div role='dialog' aria-modal='true' aria-label={it.title || 'Save'} className='relative flex min-w-0 max-w-[900px] flex-1 flex-col rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10'>
+        <div role='dialog' aria-modal='true' aria-label={it.title || 'Save'} className='relative flex min-w-0 max-w-[900px] flex-1 flex-col rounded-3xl bg-popover text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10'>
           <div className='flex items-center gap-1.5 pl-4 pr-3 pt-3'>
             <SourceMark source={sourceOf(it)} size={32} className='mr-1' />
             <span className='font-heading text-base font-semibold tracking-tight'>{sourceOf(it) === 'Web' ? it.site : sourceOf(it)}</span>
@@ -1426,7 +1426,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
         </div>
 
         {/* details */}
-        <aside aria-label='Details' className='relative w-[320px] flex-none overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10'>
+        <aside aria-label='Details' className='relative w-[320px] flex-none overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10'>
           <div key={it.id} ref={asideRef} className='pd-section-in pd-thin absolute inset-0 flex flex-col gap-6 overflow-y-auto px-5 pb-0 pt-5'>
             <div className='flex min-h-9 items-center gap-2'>
               <span className='font-heading text-base font-semibold'>Details</span><span className='flex-1' /><TypePill it={it} />
@@ -1530,7 +1530,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                     className={`rounded-full ${pop ? '' : 'border-dashed text-muted-foreground'}`}><AddIcon data-icon='inline-start' />Add to collection</Button>
                 </div>
                 {pop && (
-                  <div role='group' aria-label='Collections for this save' className='pd-pop-in flex flex-col gap-0.5 rounded-2xl bg-popover p-1 shadow-lg ring-1 ring-foreground/10'>
+                  <div role='group' aria-label='Collections for this save' className='pd-pop-in flex flex-col gap-0.5 rounded-2xl bg-popover p-1 shadow-lg border border-foreground/10'>
                     <label htmlFor='pop-q' className='sr-only'>Find a collection</label>
                     <Input id='pop-q' autoFocus value={popQ} onChange={(e) => setPopQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && canCreate) createAndAdd(); }}
                       placeholder='Find or create…' className='mb-1 h-9' />
@@ -1687,7 +1687,7 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
             <motion.div key={c} layout transition={spring}
               initial={{ opacity: 0, scale: 0.92, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.88, filter: 'blur(6px)', transition: { duration: 0.22 } }}
               className='group relative flex min-w-0 flex-col gap-3 pd-rise' style={{ animationDelay: `${Math.min(shown.indexOf(c), 12) * 30}ms` }}>
-              <button type='button' onClick={() => onOpen(c)} aria-label={`Open ${c}`} className='relative h-[240px] overflow-hidden rounded-3xl bg-card ring-1 ring-foreground/10 outline-none transition-transform duration-300 [transition-timing-function:var(--pd-ease)] hover:-translate-y-1 focus-visible:ring-3 focus-visible:ring-ring/60'>
+              <button type='button' onClick={() => onOpen(c)} aria-label={`Open ${c}`} className='relative h-[240px] overflow-hidden rounded-3xl bg-card border border-foreground/10 outline-none transition-transform duration-300 [transition-timing-function:var(--pd-ease)] hover:-translate-y-1 focus-visible:ring-3 focus-visible:ring-ring/60'>
                 <span aria-hidden className='absolute inset-0' style={{ background: collArt(c) }} />
                 {covers.length > 0 && (
                   <span aria-hidden className='pd-fan absolute bottom-3 left-3 flex'>
@@ -1757,7 +1757,7 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
           {confirm && confirmInfo && (
             <>
               <DialogHeader className='flex-row items-center gap-3'>
-                <span aria-hidden className='size-12 flex-none rounded-2xl ring-1 ring-foreground/10' style={{ background: collArt(confirm) }} />
+                <span aria-hidden className='size-12 flex-none rounded-2xl border border-foreground/10' style={{ background: collArt(confirm) }} />
                 <div className='flex min-w-0 flex-col gap-1.5'>
                   <DialogTitle className='truncate text-lg font-semibold'>Delete “{confirm}”?</DialogTitle>
                   <DialogDescription>{confirmInfo.n === 0 ? 'Empty collection' : `${saves(confirmInfo.n)} inside`}</DialogDescription>
