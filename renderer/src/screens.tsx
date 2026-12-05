@@ -138,25 +138,26 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
                 {recording ? <span className='pd-pulse'>Press keys…</span> : <>{keys(s.shortcut).split(' ').map((k) => <Kbd key={k} className='h-6 min-w-6 px-1.5'>{k}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></>}
               </button>
             </div>
-            <div className={row}>{label('Show the star in the corner', 'Off: no star on screen. Drop or paste straight into this window, or press the shortcut when you want the save card.', 'st-corner')}<Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} /></div>
-            <div className={row}>{label('Keep on top', 'The star stays above other windows.', 'st-top')}<Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} /></div>
-            <div className={row}>{label('Lock the star in place', 'Stops the star from being dragged by accident.', 'st-lock')}<Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} /></div>
+            <div className={row}>{label('Show the P in the corner', 'Off: no P on screen. Drop or paste straight into this window, or press the shortcut when you want the save card.', 'st-corner')}<Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} /></div>
+            <div className={row}>{label('Keep on top', 'The P stays above other windows.', 'st-top')}<Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} /></div>
+            <div className={row}>{label('Lock the P in place', 'Stops the P from being dragged by accident.', 'st-lock')}<Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} /></div>
             <div className={row}>
-              {label('Widget position', 'Lost the star off-screen? Put it back in the bottom-right corner.')}
+              {label('Widget position', 'Lost the P off-screen? Put it back in the bottom-right corner.')}
               <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Widget is back in the corner', ms: 2400 }); }}>Reset</Button>
             </div>
             <Separator className='mt-3' />
 
             {head('Look')}
             <div className='flex flex-col gap-3 py-3'>
-              {label('Theme', 'Changes the greys and buttons. Your saves and the heat colours stay the same.')}
+              {label('Theme', 'Changes the greys, the buttons and the P. Your saves stay the same.')}
               <div role='radiogroup' aria-label='Theme' className={`grid gap-3 ${THEMES.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
                 {THEMES.map((t) => (
                   <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
                     className={`flex flex-col gap-2 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
-                    <span className='flex h-14 overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
-                      <span className='w-1/3' style={{ background: t.swatch[1] }} />
-                      <span className='flex flex-1 items-end justify-end p-2'><span className='h-4 w-10 rounded-full' style={{ background: t.swatch[2] }} /></span>
+                    {/* each theme shows its own P (Himang's Form export for that theme), as in first-run setup */}
+                    <span className='relative flex h-20 w-full items-center justify-center self-stretch overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+                      <HeatLogo size={44} theme={t.id} />
+                      <span className='absolute bottom-2 right-2 h-3 w-8 rounded-full' style={{ background: t.swatch[2] }} />
                     </span>
                     <span className='flex items-center gap-2'>
                       <span className='text-sm font-semibold'>{t.name}</span>
@@ -303,7 +304,7 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
 // sel finds the thing to point at; box (optional) picks the outline around it
 // that people actually see, e.g. the whole search bar rather than its button.
 const TOUR: { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] }[] = [
-  { sel: '[data-tour="widget"]', title: 'The star is your quick save', body: <>It sits in the corner of your screen. Copy something, then click the star, or press <Kbd>Ctrl Shift P</Kbd> to open it.</>, action: ['Show me the star', () => api.showWidget()] },
+  { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. Copy something, then click the P, or press <Kbd>Ctrl Shift P</Kbd> to open it.</>, action: ['Show me the P', () => api.showWidget()] },
   { sel: '[aria-label="Add to Pandora"]', title: 'Or paste right here', body: <>Press <Kbd>Ctrl V</Kbd> anywhere in the gallery, paste a link below, or drop images in. With a collection open, saves go straight into it.</> },
   { sel: '[aria-label="Search saves"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
 ];

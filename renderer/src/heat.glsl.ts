@@ -5,7 +5,8 @@ out vec4 fragColor;
 uniform sampler2D u_image;
 uniform vec2 u_res;
 uniform float u_time;
-uniform vec4 u_colors[4];
+uniform vec4 u_colors[6];
+uniform float u_colorsCount;
 uniform float u_angle;
 uniform float u_innerGlow;
 uniform float u_contour;
@@ -106,10 +107,11 @@ void main() {
   inner = min(1., inner);
   inner *= (1. - shape);
   inner = pow(max(inner, 0.), 1.2);
-  float mixer = clamp(inner, 0., 1.) * 4.;
+  float mixer = clamp(inner, 0., 1.) * u_colorsCount;
   vec4 grad = u_colors[0];
   float outer = 0.;
-  for (int i = 1; i < 5; i++) {
+  for (int i = 1; i < 7; i++) {
+    if (i > int(u_colorsCount)) break;
     float m = clamp(mixer - float(i - 1), 0., 1.);
     if (i == 1) outer = m;
     grad = mix(grad, u_colors[i - 1], m);
