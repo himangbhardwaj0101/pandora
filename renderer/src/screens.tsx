@@ -76,9 +76,9 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='[&>[data-slot=dialog-close]]:top-6 flex max-h-[calc(100vh-64px)] flex-col gap-4 overflow-hidden p-0 sm:max-w-[560px]'>
+      <DialogContent className='flex max-h-[calc(100vh-64px)] flex-col gap-4 overflow-hidden p-0 sm:max-w-[560px]'>
         <DialogHeader className='px-6 pt-6'>
-          <DialogTitle className='pr-10 text-xl font-semibold'>Settings</DialogTitle>
+          <DialogTitle className='text-xl font-semibold'>Settings</DialogTitle>
           <DialogDescription>Everything stays on this PC. Nothing is uploaded anywhere.</DialogDescription>
         </DialogHeader>
         {s && (

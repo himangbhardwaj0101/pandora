@@ -149,7 +149,7 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
 
 
       <Dialog open={!!confirm} onOpenChange={(o) => { if (!o) setConfirm(null); }}>
-        <DialogContent className='sm:max-w-[440px]'>
+        <DialogContent className='[&>[data-slot=dialog-close]]:top-8 sm:max-w-[440px]'>
           <DialogHeader>
             <span className='mb-1 flex size-11 items-center justify-center rounded-2xl bg-destructive/15 text-destructive'><DeleteIcon className='size-5' /></span>
             <DialogTitle className='text-xl font-semibold'>{confirm === 'all' ? `Empty Trash?` : `Delete ${toConfirm.length === 1 ? 'this save' : `${toConfirm.length} saves`} forever?`}</DialogTitle>
