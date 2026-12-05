@@ -154,7 +154,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
             {head('Look')}
             <div className='flex flex-col gap-3 py-3'>
               {label('Theme', 'Changes the greys and buttons. Your saves and the heat colours stay the same.')}
-              <div role='radiogroup' aria-label='Theme' className='grid grid-cols-3 gap-3'>
+              <div role='radiogroup' aria-label='Theme' className={`grid gap-3 ${THEMES.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
                 {THEMES.map((t) => (
                   <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
                     className={`flex flex-col gap-2 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>

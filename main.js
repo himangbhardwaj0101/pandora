@@ -413,7 +413,7 @@ function registerIpc() {
     if (key === 'alwaysOnTop') setOnTop(!!value);
     else if (key === 'autoBackup') { settings.autoBackup = !!value; saveSettings(); if (value) autoBackupSoon(5000); }
     else if (key === 'trashDays') { const d = Number(value); if (![30, 45, 60, 90].includes(d)) throw new Error('Pick 30, 45, 60 or 90 days'); settings.trashDays = d; saveSettings(); purgeTrash(); }
-    else if (key === 'theme') { settings.theme = ['magma', 'jade'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); }
+    else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
     else if (key === 'widgetLocked') { settings.widgetLocked = !!value; saveSettings(); }
     else if (key === 'openAtLogin') { app.setLoginItemSettings({ openAtLogin: !!value, args: ['--hidden'] }); refreshTray(); }
