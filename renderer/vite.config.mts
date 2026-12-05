@@ -14,6 +14,6 @@ export default defineConfig({
     outDir: path.resolve(__dirname, '../dist-renderer'),
     emptyOutDir: true,
     target: 'chrome128',
-    rollupOptions: { input: { widget: path.resolve(__dirname, 'widget.html'), gallery: path.resolve(__dirname, 'gallery.html'), preview: path.resolve(__dirname, 'preview.html'), startup: path.resolve(__dirname, 'startup.html') } }
+    rollupOptions: { input: { widget: path.resolve(__dirname, 'widget.html'), gallery: path.resolve(__dirname, 'gallery.html'), preview: path.resolve(__dirname, 'preview.html'), startup: path.resolve(__dirname, 'startup.html'), splash: path.resolve(__dirname, 'splash.html') } }
   }
 });

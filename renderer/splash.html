@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Pandora</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  /* The square: theme background, a hairline edge, no glow, no glass. */
+  #box { position: absolute; inset: 0; border-radius: 22px; background: var(--bg, #121416);
+         box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); display: grid; place-items: center;
+         transition: opacity 180ms cubic-bezier(.4,0,.2,1); }
+  #box.out { opacity: 0; }
+  #p { width: 64%; aspect-ratio: 1; }
+  #p svg { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="box"><div id="p" aria-hidden="true"></div></div>
+<script type="module" src="/src/splash.ts"></script>
+</body>
+</html>
