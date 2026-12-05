@@ -139,14 +139,14 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
                 {recording ? <span className='pd-pulse'>Press keys…</span> : <>{keys(s.shortcut).split(' ').map((k) => <Kbd key={k} className='h-6 min-w-6 px-1.5'>{k}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></>}
               </button>
             </div>
-            <div className={row}>{label('Keep on top', 'The star stays above other windows.', 'st-top')}<Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} /></div>
-            <div className={row}>{label('Lock the star in place', 'Stops the star from being dragged by accident.', 'st-lock')}<Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} /></div>
+            <div className={row}>{label('Keep on top', 'The P stays above other windows.', 'st-top')}<Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} /></div>
+            <div className={row}>{label('Lock the P in place', 'Stops the P from being dragged by accident.', 'st-lock')}<Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} /></div>
             <div className={row}>
-              {label('Glass orb animations', 'The star shows the glass orb while saving, then a tick or a cross.', 'st-orb')}
+              {label('Glass orb animations', 'The P shows the glass orb while saving, then a tick or a cross.', 'st-orb')}
               <Switch id='st-orb' checked={orbOn} onCheckedChange={(v) => { setOrbOn(v); try { localStorage.setItem('pd-orb', v ? '1' : '0'); } catch { /* ignore */ } }} />
             </div>
             <div className={row}>
-              {label('Widget position', 'Lost the star off-screen? Put it back in the bottom-right corner.')}
+              {label('Widget position', 'Lost the P off-screen? Put it back in the bottom-right corner.')}
               <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Widget is back in the corner', ms: 2400 }); }}>Reset</Button>
             </div>
             <Separator className='mt-3' />
@@ -308,7 +308,7 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
 // sel finds the thing to point at; box (optional) picks the outline around it
 // that people actually see, e.g. the whole search bar rather than its button.
 const TOUR: { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] }[] = [
-  { sel: '[data-tour="widget"]', title: 'The star is your quick save', body: <>It sits in the corner of your screen. Copy something, then click the star, or press <Kbd>Ctrl Shift P</Kbd> to open it.</>, action: ['Show me the star', () => api.showWidget()] },
+  { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. Copy something, then click the P, or press <Kbd>Ctrl Shift P</Kbd> to open it.</>, action: ['Show me the P', () => api.showWidget()] },
   { sel: '[aria-label="Add to Pandora"]', title: 'Or paste right here', body: <>Press <Kbd>Ctrl V</Kbd> anywhere in the gallery, paste a link below, or drop images in. With a collection open, saves go straight into it.</> },
   { sel: '[aria-label="Search saves"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
 ];

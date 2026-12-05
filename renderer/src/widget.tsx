@@ -554,7 +554,7 @@ function Widget() {
           <div className='pd-fade-in pd-heat-field pd-heat-dash absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-2xl'>
             <span className='pd-heat pd-ring flex size-11 items-center justify-center rounded-full'><DropIcon className='size-5' /></span>
             <span className='font-heading text-sm font-semibold'>Drop it in the box</span>
-            <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · drop several on the star to save them all</span>
+            <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · drop several on the P to save them all</span>
           </div>
         )}
 
@@ -620,7 +620,7 @@ function Widget() {
             <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1'>
               {suggestion && (
                 <>
-                  <div className='flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground'><Mark size={10} color='var(--highlight)' />Suggested</div>
+                  <div className='flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground'><Mark size={12} color='var(--highlight)' />Suggested</div>
                   <Row name={suggestion} on={coll === suggestion} onPick={() => { setColl(suggestion); setMenu(false); }} />
                 </>
               )}
@@ -665,7 +665,7 @@ function Widget() {
           title={isSuggested ? 'Suggested by Pandora — click to change' : pillDisabled ? 'Last used collection' : 'Collection'}
           className={`h-10 justify-start rounded-full pl-3.5 pr-3 ${withLink ? 'w-[168px] flex-none' : 'min-w-0 flex-1'} ${isSuggested ? 'border-highlight/40' : ''}`}
         >
-          {isSuggested ? <Mark size={14} color='var(--highlight)' /> : <FolderIcon className='size-3.5 text-muted-foreground' />}
+          {isSuggested ? <Mark size={12} color='var(--highlight)' /> : <FolderIcon className='size-3.5 text-muted-foreground' />}
           <span className='min-w-0 flex-1 truncate text-left'>{coll || UNSORTED}</span>
           <ChevronDownIcon className={`size-3.5 text-muted-foreground transition-transform ${menu ? 'rotate-180' : ''}`} />
         </Button>

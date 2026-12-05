@@ -166,7 +166,7 @@ function Popup({ initial = 'page' as View }) {
             {menu && (
               <div role='listbox' className='pd-pop-in absolute inset-0 z-[2] flex flex-col overflow-hidden rounded-2xl bg-popover/95 shadow-lg ring-1 ring-foreground/10 backdrop-blur-xl'>
                 <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1'>
-                  <div className='flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground'><span className='text-highlight'><Mark size={10} /></span>Suggested · looks like a dashboard</div>
+                  <div className='flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground'><span className='text-highlight'><Mark size={12} /></span>Suggested · looks like a dashboard</div>
                   {COLLS.slice(0, 1).concat(COLLS.slice(1)).map(([n], k) => (
                     <React.Fragment key={n}>
                       {k === 1 && <div className='px-2 py-1 text-xs text-muted-foreground'>Your collections</div>}

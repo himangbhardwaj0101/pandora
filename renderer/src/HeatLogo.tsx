@@ -1,6 +1,8 @@
-// Pandora's animated "heat" logo: the Form export (Paper Shaders heat,
-// Apache-2.0) drawn with WebGL2. Shows the static star until the first frame,
-// pauses when off screen, and holds still for reduced motion.
+// Pandora's animated "heat" logo, the square spiral P: the Form export (Paper
+// Shaders heat, Apache-2.0) drawn with WebGL2 from the bundled map, so nothing
+// loads from the network. Shows the static P until the first frame (and for good
+// if WebGL2 is missing), pauses when off screen, and holds still on the fully lit
+// frame for reduced motion.
 import * as React from 'react';
 import mapUrl from './assets/heat-map.png';
 import { HEAT } from './heat.glsl';
@@ -21,7 +23,7 @@ function withMap(done: (i: HTMLImageElement) => void) {
 // One clock for every logo, so a logo that remounts (the star coming back after
 // the menu closes) carries on where it was instead of replaying the dim start.
 // It starts on the fully lit frame.
-const FULL = 56.5;
+const FULL = 53.0;
 let clock = FULL, clockAt = 0;
 function now(speed: number, calm: boolean) {
   const t = performance.now();
@@ -31,7 +33,7 @@ function now(speed: number, calm: boolean) {
 }
 const rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.slice(1).substr(i, 2), 16) / 255);
 
-export function HeatLogo({ size = 28, speed = 0.75, glow = 0.71, edge = 0.54, className = '' }: { size?: number; speed?: number; glow?: number; edge?: number; className?: string }) {
+export function HeatLogo({ size = 28, speed = 1.5, glow = 0.41, edge = 0.46, className = '' }: { size?: number; speed?: number; glow?: number; edge?: number; className?: string }) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const [live, setLive] = React.useState(false);
   React.useEffect(() => {
@@ -61,7 +63,7 @@ export function HeatLogo({ size = 28, speed = 0.75, glow = 0.71, edge = 0.54, cl
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
       uni = {};
       ['u_image', 'u_res', 'u_time', 'u_colors', 'u_angle', 'u_innerGlow', 'u_contour'].forEach((n) => { uni[n] = g.getUniformLocation(prog, n); });
-      g.uniform1i(uni.u_image, 0); g.uniform1f(uni.u_angle, 181);
+      g.uniform1i(uni.u_image, 0); g.uniform1f(uni.u_angle, 306);
       g.uniform4fv(uni.u_colors, new Float32Array(COLORS.flatMap((c) => [...rgb(c), 1])));
       return true;
     };
@@ -82,7 +84,7 @@ export function HeatLogo({ size = 28, speed = 0.75, glow = 0.71, edge = 0.54, cl
     };
     const run = () => {
       if (stopped || raf || !shown || document.hidden) return;
-      if (!wake()) { withMap(() => run()); return; }
+      if (!wake()) { if (!mapImg) withMap(() => run()); return; } // no WebGL2: the static P stays
       last = performance.now(); draw(last);
       if (!calm.matches) raf = requestAnimationFrame(tick);
     };
@@ -99,7 +101,7 @@ export function HeatLogo({ size = 28, speed = 0.75, glow = 0.71, edge = 0.54, cl
   }, [size, speed, glow, edge]);
   return (
     <span className={`relative inline-block flex-none ${className}`} style={{ width: size, height: size }}>
-      {!live && <span className='absolute inset-[18%] text-[#7735FF]'><Mark size={Math.round(size * 0.64)} /></span>}
+      {!live && <span className='absolute inset-0 grid place-items-center'><Mark size={size} heat /></span>}
       <canvas ref={ref} role='img' aria-label='Pandora' className='absolute inset-0 block size-full' />
     </span>
   );
