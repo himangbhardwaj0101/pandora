@@ -229,6 +229,11 @@ function Gallery() {
     showToast({ kind: 'info', text: `Deleted ${ids.length} saves`, sub: `Moved to Trash. It stays there for ${trashDays} days.`, action: 'Undo',
       act: () => { window.clearTimeout(deleteTimers.current[key]); delete deleteTimers.current[key]; setHidden((h) => h.filter((x) => !ids.includes(x))); } });
   };
+  // Undo a save straight from its toast: it goes to Trash and can be put back.
+  const undoSave = (ids: string[]) => {
+    ids.forEach((id) => api.deleteItem(id));
+    showToast({ kind: 'info', text: ids.length > 1 ? `Took ${ids.length} out of the box` : 'Took it out of the box', sub: `It’s in Trash for ${trashDays} days.`, action: 'Put back', act: () => { api.restoreFromTrash(ids); } });
+  };
   const toggleSel = (id: string, range: boolean) => {
     if (range && selAnchor.current) {
       const a = visible.findIndex((i) => i.id === selAnchor.current), b = visible.findIndex((i) => i.id === id);
@@ -260,14 +265,14 @@ function Gallery() {
     try {
       const { item, warning } = await api.quickSaveLink(text, intoColl);
       markFresh(item.id);
-      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, sub: warning || 'Colours are picked out automatically', action: 'View', act: () => { setOpenId(item.id); } });
+      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, sub: warning || 'Colours are picked out automatically', action: 'Undo', act: () => undoSave([item.id]) });
     } catch (e) {
       showToast({ kind: 'bad', text: 'Couldn\'t save that link', sub: errText(e), action: 'Retry', act: () => { quickLink(text); } });
     } finally { setSaving((n) => n - 1); }
   };
   const quickLinkInto = async (text: string, coll: string) => {
     setSaving((n) => n + 1);
-    try { const { item, warning } = await api.quickSaveLink(text, coll); markFresh(item.id); showToast({ kind: 'ok', text: `Saved to ${coll}`, sub: warning || undefined, action: 'View', act: () => setOpenId(item.id) }); }
+    try { const { item, warning } = await api.quickSaveLink(text, coll); markFresh(item.id); showToast({ kind: 'ok', text: `Saved to ${coll}`, sub: warning || undefined, action: 'Undo', act: () => undoSave([item.id]) }); }
     catch (e) { showToast({ kind: 'bad', text: "Couldn't save that link", sub: errText(e) }); }
     finally { setSaving((n) => n - 1); }
   };
@@ -280,7 +285,7 @@ function Gallery() {
     try {
       const item = await api.quickSaveImage(bytes, fileExt(file.type), target);
       markFresh(item.id);
-      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, action: 'View', act: () => { setOpenId(item.id); } });
+      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, action: 'Undo', act: () => undoSave([item.id]) });
     } catch (e) {
       showToast({ kind: 'bad', text: 'Couldn\'t save that image', sub: errText(e) });
     } finally { setSaving((n) => n - 1); }
@@ -328,7 +333,7 @@ function Gallery() {
       return quickFile(imgs[0], target);
     }
     cancelUpload.current = false;
-    let saved = 0, dupes = 0, failed = 0, last: string | null = null;
+    let saved = 0, dupes = 0, failed = 0; const ids: string[] = [];
     for (let k = 0; k < imgs.length; k++) {
       if (cancelUpload.current) break;
       const f = imgs[k];
@@ -337,14 +342,14 @@ function Gallery() {
         const bytes = new Uint8Array(await f.arrayBuffer());
         if (await api.findDuplicateImage(bytes)) { dupes++; continue; }
         setSaving((n) => n + 1);
-        try { const item = await api.quickSaveImage(bytes, fileExt(f.type), target); markFresh(item.id); last = item.id; saved++; }
+        try { const item = await api.quickSaveImage(bytes, fileExt(f.type), target); markFresh(item.id); ids.push(item.id); saved++; }
         finally { setSaving((n) => n - 1); }
       } catch { failed++; }
     }
     setUpload(null);
     const parts = [dupes && `${dupes} already saved, skipped`, failed && `${failed} couldn't be read`, others.length && `skipped ${others.length} other ${others.length === 1 ? 'file' : 'files'}`].filter(Boolean);
     const stopped = cancelUpload.current ? ' (stopped)' : '';
-    if (saved) showToast({ kind: 'ok', text: `Saved ${saved} to ${target || UNSORTED}${stopped}`, sub: parts.join(' · ') || undefined, action: last ? 'View' : undefined, act: last ? () => { const id = last!; setOpenId(id); } : undefined, ms: 6000 });
+    if (saved) showToast({ kind: 'ok', text: `Saved ${saved} to ${target || UNSORTED}${stopped}`, sub: parts.join(' · ') || undefined, action: 'Undo', act: () => undoSave(ids), ms: 6000 });
     else showToast({ kind: dupes ? 'info' : 'bad', text: dupes ? `All ${dupes} were already saved` : `Nothing was saved${stopped}`, sub: parts.join(' · ') || undefined });
   };
   // A dropped folder: read the images inside (and in its sub-folders), then ask first.

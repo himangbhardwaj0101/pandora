@@ -3,7 +3,7 @@ import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, FolderIcon,
-  ImageIcon, LinkIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, MinimizeIcon, QuitIcon, PadlockIcon,
+  ImageIcon, LinkIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, MinimizeIcon, QuitIcon, PadlockIcon, UndoIcon, DeleteIcon, ResetPositionIcon,
 } from './icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,14 +28,14 @@ import './styles.css';
 // quick: the star is saving what was copied · dupe: that was saved before
 // empty: nothing copied · move: picking another collection for what was just saved
 // menu: right-click on the resting star
-type Step = 'idle' | 'mini' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dupe' | 'empty' | 'move' | 'menu';
+type Step = 'idle' | 'mini' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dupe' | 'empty' | 'undone' | 'move' | 'menu';
 
 const SIZES: Record<Step, [number, number]> = {
-  idle: [56, 56], mini: [22, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [360, 56], savefail: [360, 56],
-  quick: [360, 56], dupe: [360, 56], empty: [360, 56], move: [360, 300], menu: [264, 304],
+  idle: [56, 56], mini: [22, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [392, 56], savefail: [392, 56],
+  quick: [392, 56], dupe: [392, 56], empty: [392, 56], undone: [392, 56], move: [360, 300], menu: [264, 318],
 };
 
-const PILLS: Step[] = ['saved', 'savefail', 'quick', 'dupe', 'empty'];
+const PILLS: Step[] = ['saved', 'savefail', 'quick', 'dupe', 'empty', 'undone'];
 const CARD: Step[] = ['open', 'drag', 'fetching', 'preview', 'failed'];
 const radiusOf = (s: Step) => (s === 'mini' ? 11 : s === 'idle' || PILLS.includes(s) ? 28 : 24);
 // Which shape is on screen. Steps that share a key keep the same content
@@ -58,7 +58,7 @@ function Widget() {
   const [naming, setNaming] = React.useState(false);
   const [newName, setNewName] = React.useState('');
   const [sourceLink, setSourceLink] = React.useState('');
-  type Saved = { id: string; to: string; thumb: string | null; kind: 'image' | 'link'; note: string; count?: number };
+  type Saved = { id: string; ids: string[]; to: string; thumb: string | null; kind: 'image' | 'link'; note: string; count?: number };
   const [saved, setSaved] = React.useState<Saved | null>(null);
   const [quickNote, setQuickNote] = React.useState('');
   const [saveError, setSaveError] = React.useState('');
@@ -138,6 +138,11 @@ function Widget() {
     setBar({ ms, at: Date.now() });
     timer.current = window.setTimeout(() => { if (stepRef.current === 'saved') reset(); }, ms);
   };
+  const armUndone = () => {
+    window.clearTimeout(timer.current);
+    setBar({ ms: 4000, at: Date.now() });
+    timer.current = window.setTimeout(() => { if (stepRef.current === 'undone') reset(); }, 4000);
+  };
   const reset = () => {
     window.clearTimeout(timer.current);
     discard(); setPending(null); setMenu(false); setNaming(false); setSourceLink(''); setLinkText(''); setClipEmpty(false);
@@ -183,7 +188,7 @@ function Widget() {
       const { item } = await api.save(p.token, to ? [to] : [], p.title || '');
       setPending(null);
       setSaved({
-        id: item.id, to: to || UNSORTED, thumb: p.preview, kind: p.kind,
+        id: item.id, ids: [item.id], to: to || UNSORTED, thumb: p.preview, kind: p.kind,
         note: p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || hostOf(p.url)) : 'Link only · no picture found',
       });
       finish('saved', () => armSaved(3200));
@@ -227,7 +232,7 @@ function Widget() {
         if (r.duplicate) { setStep('dupe'); return; }
         await commit(r, to); return;
       }
-      let first: { id: string; preview: string | null } | null = null; let n = 0; let skipped = 0; let to: string | null = null;
+      let first: { id: string; preview: string | null } | null = null; const ids: string[] = []; let n = 0; let skipped = 0; let to: string | null = null;
       for (const f of files) {
         setQuickNote(files.length > 1 ? `Saving ${n + skipped + 1} of ${files.length}…` : 'Saving…'); setStep('quick');
         const bytes = new Uint8Array(await f.arrayBuffer());
@@ -236,10 +241,11 @@ function Widget() {
         if (to === null) to = autoColl(p);
         const { item } = await api.save(p.token, to ? [to] : [], p.title || '');
         if (!first) first = { id: item.id, preview: p.preview };
+        ids.push(item.id);
         n++;
       }
       if (!first) { setSaveError(skipped > 1 ? `All ${skipped} were already saved` : 'That image is already saved'); finish('savefail'); return; }
-      setSaved({ id: first.id, to: to || UNSORTED, thumb: first.preview, kind: 'image', count: n,
+      setSaved({ id: first.id, ids, to: to || UNSORTED, thumb: first.preview, kind: 'image', count: n,
         note: n > 1 ? `${n} images${skipped ? ` · ${skipped} already saved, skipped` : ''}` : skipped ? `${skipped} already saved, skipped` : 'Screenshot' });
       finish('saved', () => armSaved(3200));
     } catch (err) { setSaveError(errText(err)); finish('savefail'); }
@@ -247,9 +253,24 @@ function Widget() {
   };
   const moveTo = async (c: string) => {
     if (!saved) return;
-    try { await api.updateItem(saved.id, { collections: c ? [c] : [] }); setSaved({ ...saved, to: c || UNSORTED }); }
+    try { for (const id of saved.ids) await api.updateItem(id, { collections: c ? [c] : [] }); setSaved({ ...saved, to: c || UNSORTED }); }
     catch (e) { setSaveError(errText(e)); }
     setStep('saved'); armSaved(2200);
+  };
+
+  // Undo a save: it goes to Trash (so it can still come back), and the pill
+  // offers Put back for a few seconds.
+  const undoSave = async () => {
+    if (!saved) return;
+    window.clearTimeout(timer.current);
+    try { for (const id of saved.ids) await api.deleteItem(id); setStep('undone'); armUndone(); }
+    catch (e) { setSaveError(errText(e)); setStep('savefail'); }
+  };
+  const putBack = async () => {
+    if (!saved) return;
+    window.clearTimeout(timer.current);
+    try { await api.restoreFromTrash(saved.ids); setStep('saved'); armSaved(2200); }
+    catch (e) { setSaveError(errText(e)); setStep('savefail'); }
   };
 
   const fromClipboard = async () => {
@@ -272,7 +293,7 @@ function Widget() {
       const { item } = await api.save(p.token, coll ? [coll] : [], p.title || '');
       if (p.kind === 'image' && sourceLink.trim()) await api.updateItem(item.id, { url: sourceLink.trim() });
       setPending(null); setSourceLink('');
-      setSaved({ id: item.id, to: coll || UNSORTED, thumb: p.preview, kind: p.kind, note: p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || hostOf(p.url)) : 'Link only · no picture found' });
+      setSaved({ id: item.id, ids: [item.id], to: coll || UNSORTED, thumb: p.preview, kind: p.kind, note: p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || hostOf(p.url)) : 'Link only · no picture found' });
       setStep('saved'); armSaved(2200);
     } catch (e) {
       setSaveError(errText(e)); setStep('savefail');
@@ -386,21 +407,13 @@ function Widget() {
   }
 
   const pill = (tone: string, role: 'status' | 'alert', children: React.ReactNode) => (
-    <div role={role} data-tone={tone} className='relative flex h-14 w-[360px] items-center gap-2.5 pl-2 pr-2'>{children}</div>
+    <div role={role} data-tone={tone} className='relative flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>{children}</div>
   );
 
   if (step === 'menu') {
     const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
     return (
-      <div role='menu' aria-label='Pandora' className='flex h-[304px] w-[264px] flex-col p-1.5'>
-        <div className='flex items-center gap-2.5 px-2.5 pb-2.5 pt-2'>
-          <HeatLogo size={32} />
-          <span className='flex min-w-0 flex-col'>
-            <span className='font-heading text-sm font-semibold'>Pandora</span>
-            <span className='truncate text-xs text-muted-foreground'>{lib.items.length} saves · Documents\Pandora</span>
-          </span>
-        </div>
-        <Separator className='mb-1' />
+      <div role='menu' aria-label='Pandora' className='flex h-[318px] w-[min(264px,100vw)] flex-col p-1.5'>
         <button type='button' role='menuitem' autoFocus className={item} onClick={() => setStep('open')}>
           <PaletteIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open popover</span><Kbd>{shortcut}</Kbd>
         </button>
@@ -416,6 +429,9 @@ function Widget() {
         <button type='button' role='menuitemcheckbox' aria-checked={locked} className={item} onClick={() => { const v = !locked; setLocked(v); api.setSetting('widgetLocked', v).catch(() => {}); }}>
           <PadlockIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Lock position</span>
           <Switch checked={locked} tabIndex={-1} className='pointer-events-none' aria-hidden />
+        </button>
+        <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.resetWidgetPosition(); }}>
+          <ResetPositionIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Reset position</span>
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => minimize(restRef.current !== 'mini')}>
           <MinimizeIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{restRef.current === 'mini' ? 'Restore the star' : 'Minimize widget'}</span>
@@ -462,7 +478,7 @@ function Widget() {
     const d = pending.duplicate;
     return pill('border-border', 'status', <>
       <motion.span className='flex' animate={{ x: [0, -5, 5, -3, 2, 0], rotate: [0, -4, 4, -2, 1, 0] }} transition={{ duration: 0.5, delay: 0.35 }}>
-      {thumb(pending.preview, pending.kind, <span className='pd-badge absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card'><CopyIcon className='size-2.5' /></span>)}
+      {thumb(pending.preview, pending.kind, <span className='pd-badge absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card'><CopyIcon className='size-2.5' /></span>)}
       </motion.span>
       <span className='flex min-w-0 flex-1 flex-col'>
         <span className='text-sm font-semibold'>Already saved</span>
@@ -476,15 +492,16 @@ function Widget() {
   if (step === 'saved' && saved) {
     return pill('border-success/35', 'status', <>
       {thumb(saved.thumb, saved.kind, (
-        <span className='pd-badge pd-heat absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full ring-2 ring-card'>
-          <HeatTick size={12} on />
+        <span className='pd-badge pd-heat absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full ring-2 ring-card'>
+          <HeatTick size={10} on />
         </span>
       ))}
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='truncate text-sm font-semibold'>{saved.count && saved.count > 1 ? `Saved ${saved.count} to ${saved.to}` : `In the box · ${saved.to}`}</span>
-        <span className='truncate text-xs text-muted-foreground'>{saved.note}</span>
+        <span className='truncate text-sm font-semibold'>{saved.count && saved.count > 1 ? `${saved.count} in the box` : 'In the box'}</span>
+        <span className='truncate text-xs text-muted-foreground'>{saved.to} · {saved.note}</span>
       </span>
-      <Button variant='ghost' size='lg' className='rounded-full' onClick={() => { window.clearTimeout(timer.current); setStep('move'); }}>Change</Button>
+      <Button variant='ghost' size='lg' className='rounded-full px-3' onClick={() => { window.clearTimeout(timer.current); setStep('move'); }}>Change</Button>
+      <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground hover:text-foreground' aria-label={saved.ids.length > 1 ? 'Undo, take these out' : 'Undo, take it out'} title='Undo' onClick={undoSave}><UndoIcon /></Button>
       <Button variant='secondary' size='icon-lg' className='rounded-full' aria-label='View in Pandora' onClick={() => { api.openGallery(saved.id); reset(); }}><ArrowUpRightIcon /></Button>
       {bar.ms > 0 && (
         <motion.span key={bar.at} aria-hidden className='pd-heat absolute bottom-0 left-7 right-7 h-0.5 origin-left rounded-full'
@@ -493,10 +510,25 @@ function Widget() {
     </>);
   }
 
+  if (step === 'undone' && saved) {
+    return pill('border-border', 'status', <>
+      <span className='flex size-10 flex-none items-center justify-center rounded-full bg-secondary'><DeleteIcon className='size-[18px]' /></span>
+      <span className='flex min-w-0 flex-1 flex-col'>
+        <span className='truncate text-sm font-semibold'>{saved.ids.length > 1 ? `Took ${saved.ids.length} out of the box` : 'Took it out of the box'}</span>
+        <span className='truncate text-xs text-muted-foreground'>Still in Trash if you need it</span>
+      </span>
+      <Button size='lg' className='rounded-full' onClick={putBack}>Put back</Button>
+      {bar.ms > 0 && (
+        <motion.span key={bar.at} aria-hidden className='absolute bottom-0 left-7 right-7 h-0.5 origin-left rounded-full bg-muted-foreground/50'
+          initial={{ scaleX: 1 }} animate={{ scaleX: 0 }} transition={{ duration: bar.ms / 1000, ease: 'linear' }} />
+      )}
+    </>);
+  }
+
   if (step === 'move' && saved) {
     const cur = saved.to === UNSORTED ? '' : saved.to;
     return (
-      <div role='listbox' aria-label='Move to collection' className='flex h-[300px] w-[360px] flex-col'>
+      <div role='listbox' aria-label='Move to collection' className='flex h-[300px] w-[min(360px,100vw)] flex-col'>
         <div className='flex flex-none items-center gap-2.5 border-b border-border p-2'>
           {thumb(saved.thumb, saved.kind, null)}
           <span className='min-w-0 flex-1 font-heading text-sm font-semibold'>Move to…</span>
@@ -512,7 +544,7 @@ function Widget() {
 
   if (step === 'savefail') {
     return (
-      <div role='alert' className='flex h-14 w-[360px] items-center gap-2.5 pl-2 pr-2'>
+      <div role='alert' className='flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>
         <span className='flex size-10 flex-none items-center justify-center rounded-full bg-destructive/15'><HeatCross size={18} /></span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>Couldn't save</span>
@@ -537,7 +569,7 @@ function Widget() {
   );
 
   return (
-    <div className='flex h-[326px] w-[360px] flex-col gap-2.5 p-2.5'>
+    <div className='flex h-[326px] w-[min(360px,100vw)] flex-col gap-2.5 p-2.5'>
       <div
         className={`relative flex h-[200px] flex-none items-center justify-center overflow-hidden rounded-2xl transition-colors duration-300 ${step === 'preview' && !isShot ? 'bg-primary/15' : step === 'failed' ? 'bg-muted/60' : 'pd-dots bg-muted/60'}`}
         onDragOver={(e) => { e.preventDefault(); if (stepRef.current === 'open') setStep('drag'); }}

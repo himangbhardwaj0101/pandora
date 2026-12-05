@@ -7,7 +7,7 @@ import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   AddIcon, ArrowUpRightIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, CopyIcon, FolderIcon,
-  GridIcon, ImageIcon, SettingsIcon, SnipIcon, ExtensionsIcon, PadlockIcon, CropAreaIcon, PowerOnIcon, QuitIcon, PinTopIcon, HideIcon, RetryIcon,
+  GridIcon, ImageIcon, SettingsIcon, SnipIcon, ExtensionsIcon, PadlockIcon, CropAreaIcon, PowerOnIcon, QuitIcon, PinTopIcon, HideIcon, RetryIcon, UndoIcon,
 } from './icons';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -401,13 +401,14 @@ function Page({ mode, view }: { mode: Mode; view: View }) {
           className='dark absolute bottom-6 right-6 flex w-[400px] items-center gap-3 rounded-2xl bg-popover/95 p-2.5 pr-3 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl'>
           <span className='relative size-12 flex-none'>
             <span className='block size-12 overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: DASH }} />
-            <span className='pd-badge pd-heat absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full ring-2 ring-popover'><HeatTick size={12} on /></span>
+            <span className='pd-badge pd-heat absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full ring-2 ring-popover'><HeatTick size={10} on /></span>
           </span>
           <span className='flex min-w-0 flex-1 flex-col'>
             <span className='truncate text-sm font-semibold'>Saved to Dashboards I love</span>
             <span className='truncate text-xs text-muted-foreground'>With a link back to inspo.gallery</span>
           </span>
           <Button variant='ghost' size='sm' className='rounded-full'>Change</Button>
+          <Button variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground hover:text-foreground' aria-label='Undo, take it out' title='Undo'><UndoIcon /></Button>
           <Button variant='secondary' size='icon-sm' className='rounded-full' aria-label='View'><ArrowUpRightIcon /></Button>
         </motion.div>
       )}
