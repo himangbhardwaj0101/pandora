@@ -12,6 +12,8 @@ import { api, collArt, errText, relTime, UNSORTED, type Item, type Settings } fr
 import { HeatLogo } from './HeatLogo';
 import { KeyBand } from './GreekKey';
 import { TimerPicker } from './trash';
+import { UpdatePanel } from './updates';
+export { UpdateBanner } from './updates';
 import { Mark } from './Mark';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -40,7 +42,7 @@ const PAGES: { id: SettingsPage; name: string; sub: string; icon: React.ReactNod
   { id: 'shortcuts', name: 'Shortcuts', sub: 'Keys that work in the box and from any app.', icon: <KeyboardIcon /> },
   { id: 'look', name: 'Look', sub: 'Changes the greys, the buttons and the P.', icon: <PaletteIcon /> },
   { id: 'windows', name: 'Windows', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },
-  { id: 'about', name: 'About', sub: 'The box, its story and the tour.', icon: <InfoIcon /> },
+  { id: 'about', name: 'About', sub: 'The box, its story, the tour and updates.', icon: <InfoIcon /> },
 ];
 
 export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChanged, page: startPage }: {
@@ -59,7 +61,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
   const [trashOpen, setTrashOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<ThemeName>(getTheme());
   React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
-  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner', v: boolean | string | number) => {
+  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
     try { setS(await api.setSetting(key, v)); setKeyErr(''); return true; }
     catch (e) { setKeyErr(errText(e)); return false; }
   };
@@ -214,6 +216,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
             <span className='text-sm text-muted-foreground'>Keeps what catches your eye. Only on this PC.</span>
           </div>
         </div>)}
+        <UpdatePanel auto={s.autoUpdate !== false} onAuto={(v) => set('autoUpdate', v)} />
         <div className='flex flex-col gap-3 px-1'>
           <KeyBand unit={10} className='text-foreground/15' />
           <p className='m-0 text-sm leading-5.5 text-muted-foreground'>In the myth, Pandora was given a jar, a <span className='text-foreground'>pithos</span>, and told never to open it. Out came everything, and one thing stayed inside: <span className='text-foreground'>Elpis</span>, hope. The themes are named after the story: <span className='text-foreground'>Pithos</span> the jar, <span className='text-foreground'>Elpis</span> hope, <span className='text-foreground'>Aphrodite</span> who gave her grace, <span className='text-foreground'>Hephaestus</span> who made her.</p>
@@ -339,22 +342,6 @@ export function ShortcutsSheet({ open, onOpenChange, widgetKey }: { open: boolea
 }
 
 // ---------------- banners ----------------
-export function UpdateBanner({ version, onRestart, onLater }: { version: string; onRestart: () => void; onLater: () => void }) {
-  return (
-    <motion.div role='status' initial={{ opacity: 0, y: -12, height: 0 }} animate={{ opacity: 1, y: 0, height: 'auto', transition: soft }} exit={{ opacity: 0, y: -8, height: 0, transition: quick }} className='overflow-hidden'>
-      <div className='pd-heat-ring flex items-center gap-3 rounded-2xl bg-card py-2 pl-3 pr-2'>
-        <span className='pd-heat flex size-8 flex-none items-center justify-center rounded-full'><RestartIcon className='size-4' /></span>
-        <span className='flex min-w-0 flex-1 flex-col'>
-          <span className='text-sm font-semibold'>Pandora {version} is ready</span>
-          <span className='truncate text-xs text-muted-foreground'>Restart to finish updating. Your saves aren't touched.</span>
-        </span>
-        <Button variant='ghost' className='rounded-full' onClick={onLater}>Later</Button>
-        <Button className='rounded-full' onClick={onRestart}>Restart to update</Button>
-      </div>
-    </motion.div>
-  );
-}
-
 export function OfflineBanner({ onClose }: { onClose: () => void }) {
   return (
     <motion.div role='status' initial={{ opacity: 0, y: -12, height: 0 }} animate={{ opacity: 1, y: 0, height: 'auto', transition: soft }} exit={{ opacity: 0, y: -8, height: 0, transition: quick }} className='overflow-hidden'>

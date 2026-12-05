@@ -9,7 +9,7 @@ import {
 } from './icons';
 import {
   api, collArt, COLOR_SWATCHES, errText, fileExt, imgSrc, relTime, shortDate, sourceOf, SOURCE_META, thumbSrc, videoSrc, UNSORTED,
-  type Item, type Library,
+  type Item, type Library, type UpdateState,
 } from './api';
 import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
@@ -17,7 +17,7 @@ import { WindowBar } from './titlebar';
 import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { ChromaticButton } from './components/chromatic-button';
-import { SettingsDialog, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, UploadCard, FolderAsk, type Upload } from './screens';
+import { SettingsDialog, type SettingsPage, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, UploadCard, FolderAsk, type Upload } from './screens';
 import { SettingsIcon, ZipIcon, FolderOpenIcon2, PlayIcon } from './icons';
 import { KeyBand } from './GreekKey';
 import { Button } from '@/components/ui/button';
@@ -92,7 +92,9 @@ function Gallery() {
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [keysOpen, setKeysOpen] = React.useState(false);
   const [tourStep, setTourStep] = React.useState<number | null>(null);
-  const [update, setUpdate] = React.useState<{ version: string } | null>(null);
+  const [update, setUpdate] = React.useState<UpdateState | null>(null);
+  const [updateLater, setUpdateLater] = React.useState(''); // "available 1.4.0" / "ready 1.4.0" once Later is pressed
+  const [settingsPage, setSettingsPage] = React.useState<SettingsPage | undefined>(undefined);
   const [offline, setOffline] = React.useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [missing, setMissing] = React.useState<string | null>(null);
   const [widgetKey, setWidgetKey] = React.useState('Ctrl+Shift+P');
@@ -114,12 +116,13 @@ function Gallery() {
   React.useEffect(() => {
     api.onLibrary(setLib);
     api.getLibrary().then((l) => { setLib(l); setLoaded(true); });
-    api.onFocusItem((id) => { if (id === 'settings') { setSettingsOpen(true); return; } setView('gallery'); setOpenId(id); });
+    api.onFocusItem((id) => { if (id === 'settings' || id === 'settings:about') { setSettingsPage(id === 'settings:about' ? 'about' : undefined); setSettingsOpen(true); return; } setView('gallery'); setOpenId(id); });
     api.getSettings?.().then((st) => {
       setMissing(st.libraryMissing); setWidgetKey(st.shortcut); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
       if (st.shortcutTaken) showToast({ kind: 'bad', text: `${st.shortcut.replace(/\+/g, ' ')} is taken by another app`, sub: 'Pick a new shortcut so the widget opens from anywhere.', action: 'Change', act: () => setSettingsOpen(true), ms: 12000 });
     }).catch(() => {});
-    api.onUpdate?.((info) => setUpdate(info));
+    api.onUpdate?.(setUpdate);
+    api.getUpdate?.().then(setUpdate).catch(() => {});
     const on = () => setOffline(false), off = () => setOffline(true);
     window.addEventListener('online', on); window.addEventListener('offline', off);
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
@@ -535,7 +538,9 @@ function Gallery() {
       {/* ---------------- main ---------------- */}
       <main className='flex min-w-0 flex-1 flex-col gap-4 px-6 pb-10 pt-5'>
         <AnimatePresence initial={false}>
-          {update && <UpdateBanner key='update' version={update.version} onRestart={() => api.restartToUpdate()} onLater={() => setUpdate(null)} />}
+          {update && update.version && (update.phase === 'available' || update.phase === 'ready') && updateLater !== `${update.phase} ${update.version}` && !settingsOpen && (
+            <UpdateBanner key='update' u={update} onSee={() => { setSettingsPage('about'); setSettingsOpen(true); }} onRestart={() => api.restartToUpdate()} onLater={() => setUpdateLater(`${update.phase} ${update.version}`)} />
+          )}
           {offline && <OfflineBanner key='offline' onClose={() => setOffline(false)} />}
         </AnimatePresence>
         {missing ? (
@@ -722,7 +727,7 @@ function Gallery() {
 
       {folderAsk && <FolderAsk name={folderAsk.name} count={folderAsk.files.length} into={folderAsk.into && folderAsk.into !== UNSORTED ? folderAsk.into : intoColl}
         onNo={() => setFolderAsk(null)} onYes={() => { const a = folderAsk; setFolderAsk(null); saveFiles(a.files, a.into); }} />}
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} showToast={showToast} onTour={() => { setView('gallery'); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setWidgetKey(st.shortcut); }} />
+      <SettingsDialog open={settingsOpen} page={settingsPage} onOpenChange={(o) => { setSettingsOpen(o); if (!o) setSettingsPage(undefined); }} showToast={showToast} onTour={() => { setView('gallery'); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setWidgetKey(st.shortcut); }} />
       <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} widgetKey={widgetKey} />
       {tourStep !== null && !missing && <Tour step={tourStep} onStep={setTourStep} onDone={endTour} />}
 
