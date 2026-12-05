@@ -11,8 +11,8 @@ function Heat({ size, children, warm = false }: { size: number; children: (strok
     <svg width={size} height={size} viewBox='0 0 24 24' fill='none' aria-hidden>
       <defs>
         <linearGradient id={id} x1='3' y1='3' x2='21' y2='21' gradientUnits='userSpaceOnUse'>
-          {warm ? <><stop stopColor='#FF5A6E' /><stop offset='.6' stopColor='#D44DFF' /><stop offset='1' stopColor='#F1CBFF' /></>
-            : <><stop stopColor='#7735FF' /><stop offset='.6' stopColor='#D44DFF' /><stop offset='1' stopColor='#F1CBFF' /></>}
+          {/* the current theme's heat, so every tick, cross and spinner follows the theme */}
+          <stop style={{ stopColor: warm ? '#FF5A6E' : 'var(--heat-1)' }} /><stop offset='.6' style={{ stopColor: 'var(--heat-2)' }} /><stop offset='1' style={{ stopColor: 'var(--heat-3)' }} />
         </linearGradient>
       </defs>
       {children(`url(#${id})`)}
@@ -34,12 +34,12 @@ export function HeatCross({ size = 16 }: { size?: number }) {
   return <Heat size={size} warm>{(s) => <><path className='pd-draw' d='M7 7l10 10' stroke={s} strokeWidth='3' strokeLinecap='round' /><path className='pd-draw' style={{ animationDelay: '120ms' }} d='M17 7L7 17' stroke={s} strokeWidth='3' strokeLinecap='round' /></>}</Heat>;
 }
 
-// Spinner: a heat arc chasing round (saving, fetching). Rests as a ring when
-// animations are reduced.
+// Spinner: the P's square spiral drawing itself in heat (saving, fetching),
+// over a faint full spiral. Rests as the full spiral when animations are reduced.
 export function HeatSpinner({ size = 16 }: { size?: number }) {
   return <Heat size={size}>{(s) => <>
-    <circle cx='12' cy='12' r='8.5' stroke='currentColor' strokeOpacity='.15' strokeWidth='3' />
-    <path className='pd-spin' d='M12 3.5a8.5 8.5 0 0 1 8.5 8.5' stroke={s} strokeWidth='3' strokeLinecap='round' />
+    <path d='M4 21 V4 H20 V20 H9 V9 H15 V15' stroke='currentColor' strokeOpacity='.15' strokeWidth='3' strokeLinecap='square' />
+    <g className='pd-key-spin'><path d='M4 21 V4 H20 V20 H9 V9 H15 V15' pathLength={1} stroke={s} strokeWidth='3' strokeLinecap='square' /></g>
   </>}</Heat>;
 }
 

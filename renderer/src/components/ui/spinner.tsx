@@ -1,11 +1,8 @@
-import { cn } from "cn"
-import { HugeiconsIcon } from "@hugeicons/react"
-import { Loading03Icon } from "@hugeicons/core-free-icons"
+import { KeySpinner } from "../../GreekKey"
 
-function Spinner({ className, ...props }: Omit<React.ComponentProps<"svg">, "strokeWidth">) {
-  return (
-    <HugeiconsIcon icon={Loading03Icon} strokeWidth={2} data-slot="spinner" role="status" aria-label="Loading" className={cn("size-4 animate-spin", className)} {...props} />
-  )
+// Pandora's spinner is the P's square spiral drawing itself (see GreekKey.tsx).
+function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
+  return <KeySpinner className={className} {...props} />
 }
 
 export { Spinner }

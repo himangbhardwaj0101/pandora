@@ -14,7 +14,7 @@ exports.default = async function afterPack(context) {
   const pe = NtExecutable.from(fs.readFileSync(exe), { ignoreCert: true });
   const res = NtExecutableResource.from(pe);
   const ico = Data.IconFile.from(fs.readFileSync(icoPath));
-  // Electron's own icon group is ID 1; replace it so Explorer, the taskbar and shortcuts show the star.
+  // Electron's own icon group is ID 1; replace it so Explorer, the taskbar and shortcuts show the P logo.
   const groups = Resource.IconGroupEntry.fromEntries(res.entries);
   const groupId = groups.length ? groups[0].id : 1;
   const lang = groups.length ? groups[0].lang : 1033;

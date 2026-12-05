@@ -5,10 +5,13 @@ out vec4 fragColor;
 uniform sampler2D u_image;
 uniform vec2 u_res;
 uniform float u_time;
-uniform vec4 u_colors[4];
+uniform vec4 u_colors[6];
+uniform float u_colorsCount;
 uniform float u_angle;
 uniform float u_innerGlow;
 uniform float u_contour;
+uniform float u_fx; // 1 while the theme's own motion plays, easing to 0 = plain heat
+uniform float u_mode; // 0 Pithos calm, 1 Hephaestus forge, 2 Elpis rising, 3 Aphrodite shimmer
 #define TWO_PI 6.28318530718
 #define PI 3.14159265358979323846
 float getImgFrame(vec2 uv, float th) {
@@ -106,10 +109,42 @@ void main() {
   inner = min(1., inner);
   inner *= (1. - shape);
   inner = pow(max(inner, 0.), 1.2);
-  float mixer = clamp(inner, 0., 1.) * 4.;
+  // Each theme's own character, layered on the shared heat, then fading into it.
+  float base = inner;
+  float lit = 1. - shape;
+  if (u_mode > .5 && u_mode < 1.5) {
+    // forge: an uneven flicker, and sparks that climb the strokes
+    float fl = .82 + .1 * sin(u_time * 9.1) + .08 * sin(u_time * 23.7 + imgUV.y * 7.);
+    inner *= fl;
+    // embers: one soft dot per column drifting up, each on its own clock
+    vec2 g = vec2(imgUV.x * 9., imgUV.y);
+    float col = floor(g.x);
+    float rnd = fract(sin(col * 12.9898) * 43758.5453);
+    float y = 1. - fract(rnd + u_time * (.25 + .2 * rnd));
+    vec2 d = vec2((fract(g.x) - .5) / 9., imgUV.y - y);
+    float ember = smoothstep(.022, .0, length(d)) * smoothstep(.0, .3, y);
+    inner += .9 * lit * ember;
+  } else if (u_mode > 1.5 && u_mode < 2.5) {
+    // rising: a band of light grows up from the bottom, like something sprouting
+    float h = fract(u_time * .22);
+    float band = smoothstep(h - .35, h, 1. - imgUV.y) * (1. - smoothstep(h, h + .05, 1. - imgUV.y));
+    inner = mix(inner, max(inner, .95), .6 * band * lit);
+  } else if (u_mode > 2.5) {
+    // shimmer: a soft sheen sweeps across on a slant every few seconds
+    float x = imgUV.x + imgUV.y * .6;
+    float c = fract(u_time * .16) * 2.6 - .5;
+    float sheen = exp(-pow((x - c) * 5., 2.));
+    inner = mix(inner, 1., .9 * sheen * lit);
+  } else {
+    // calm: the jar breathes, very slowly
+    inner *= .92 + .08 * sin(u_time * .9);
+  }
+  inner = clamp(mix(base, inner, u_fx), 0., 1.);
+  float mixer = clamp(inner, 0., 1.) * u_colorsCount;
   vec4 grad = u_colors[0];
   float outer = 0.;
-  for (int i = 1; i < 5; i++) {
+  for (int i = 1; i < 7; i++) {
+    if (i > int(u_colorsCount)) break;
     float m = clamp(mixer - float(i - 1), 0., 1.);
     if (i == 1) outer = m;
     grad = mix(grad, u_colors[i - 1], m);
