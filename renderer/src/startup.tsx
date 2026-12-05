@@ -85,7 +85,7 @@ function Welcome({ onStart, onSkip }: { onStart: () => void; onSkip: () => void 
   return (
     <div className='flex flex-col items-center gap-3 pt-[412px] text-center'>
       <motion.h1 {...rise(0.15)} className='m-0 font-heading text-4xl font-semibold tracking-tight'>Welcome to Pandora</motion.h1>
-      <motion.p {...rise(0.24)} className='m-0 max-w-[440px] text-[15px] leading-6 text-muted-foreground'>A private box for everything that catches your eye. Three quick choices and it's ready.</motion.p>
+      <motion.p {...rise(0.24)} className='m-0 max-w-[440px] text-[15px] leading-6 text-muted-foreground'>A private box for everything that catches your eye.</motion.p>
       <div className='mt-6 flex flex-col items-center gap-3'>
         <ChromaticButton onClick={onStart}
           color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
@@ -104,7 +104,7 @@ function StepHead({ n, title, body }: { n: number; title: string; body?: React.R
     <div className='flex flex-col items-center gap-2 text-center'>
       <span className='text-xs font-semibold uppercase tracking-wider text-muted-foreground'>Step {n} of 3</span>
       <h2 className='m-0 font-heading text-3xl font-semibold tracking-tight'>{title}</h2>
-      {body && <p className='m-0 max-w-[460px] text-sm leading-[22px] text-muted-foreground'>{body}</p>}
+      {body && <p className='m-0 whitespace-nowrap text-sm leading-[22px] text-muted-foreground'>{body}</p>}
     </div>
   );
 }
@@ -125,7 +125,7 @@ function Library({ found, choice, setChoice }: { found: boolean; choice: 'use' |
     );
     return (
       <div className='flex w-full flex-col gap-5'>
-        <StepHead n={1} title='Welcome back' body='There’s already a box in Documents\Pandora. Pick it up where you left off, or start fresh.' />
+        <StepHead n={1} title='Welcome back' body='There’s already a box here. Pick it up, or start fresh.' />
         <div role='radiogroup' aria-label='Library' className='flex flex-col gap-3'>
           {opt('use', 'Use this box', <>30 saves in 4 collections, last one on 17 Nov.</>,
             <span className='mt-2 flex gap-1.5'>{['#7735FF', '#1C2433', '#F2E14C', '#1FC16B', '#EEE9FF'].map((c) => <span key={c} className='size-9 rounded-lg ring-1 ring-foreground/10' style={{ background: c }} />)}</span>)}
@@ -136,7 +136,7 @@ function Library({ found, choice, setChoice }: { found: boolean; choice: 'use' |
   }
   return (
     <div className='flex w-full flex-col gap-5'>
-      <StepHead n={1} title='Where should your box live?' body='Every save is kept as plain files in one folder on this PC. Nothing is uploaded anywhere.' />
+      <StepHead n={1} title='Where should your box live?' body='Plain files in one folder on this PC. Nothing is uploaded.' />
       <div className='flex flex-col gap-3 rounded-3xl bg-card p-5 ring-1 ring-foreground/10'>
         <div className='flex items-center gap-3'>
           {tile(<FolderIcon className='size-5' />)}
@@ -147,7 +147,7 @@ function Library({ found, choice, setChoice }: { found: boolean; choice: 'use' |
           <Button variant='secondary' className='rounded-full'>Change…</Button>
         </div>
       </div>
-      <p className='m-0 text-center text-sm leading-[22px] text-muted-foreground'>Tip: pick a folder in OneDrive or Dropbox and your box is backed up for free.</p>
+      <p className='m-0 text-center text-sm leading-[22px] text-muted-foreground'>Tip: a folder in OneDrive or Dropbox backs your box up for free.</p>
     </div>
   );
 }
@@ -174,7 +174,7 @@ function Theme({ theme, setTheme }: { theme: ThemeName; setTheme: (t: ThemeName)
   );
 }
 
-function Shortcut({ tried, login, setLogin, top, setTop }: { tried: boolean; login: boolean; setLogin: (v: boolean) => void; top: boolean; setTop: (v: boolean) => void }) {
+function Shortcut({ tried, login, setLogin, top, setTop, show, setShow }: { tried: boolean; login: boolean; setLogin: (v: boolean) => void; top: boolean; setTop: (v: boolean) => void; show: boolean; setShow: (v: boolean) => void }) {
   const row = 'flex items-center gap-4 py-3';
   const label = (t: string, d: string, id: string) => (
     <label htmlFor={id} className='flex min-w-0 flex-1 flex-col gap-1'>
@@ -184,7 +184,7 @@ function Shortcut({ tried, login, setLogin, top, setTop }: { tried: boolean; log
   );
   return (
     <div className='flex w-full flex-col gap-5'>
-      <StepHead n={3} title='Open it from anywhere' body='Snip or copy something, press the shortcut in any app, paste. That’s a save.' />
+      <StepHead n={3} title='Open it from anywhere' body='Snip or copy, press the shortcut in any app, paste. Saved.' />
       <div className='flex items-center gap-5 rounded-3xl bg-card p-5 ring-1 ring-foreground/10'>
         {/* a tiny screen: the P pops up in its corner when the shortcut is pressed */}
         <span className='relative h-[92px] w-[148px] flex-none overflow-hidden rounded-xl bg-background ring-1 ring-foreground/10'>
@@ -207,7 +207,7 @@ function Shortcut({ tried, login, setLogin, top, setTop }: { tried: boolean; log
           <AnimatePresence mode='wait' initial={false}>
             {tried ? (
               <motion.span key='ok' className='flex items-center gap-2 text-sm' initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0, transition: base }} exit={{ opacity: 0, transition: quick }}>
-                <HeatTick size={20} />That's it. The widget opens in the corner of your screen.
+                <HeatTick size={20} />That's it. The widget opens in the corner.
               </motion.span>
             ) : (
               <motion.span key='try' className='pd-pulse text-sm text-muted-foreground' exit={{ opacity: 0, transition: quick }}>Try it now: press the keys.</motion.span>
@@ -216,8 +216,9 @@ function Shortcut({ tried, login, setLogin, top, setTop }: { tried: boolean; log
         </div>
       </div>
       <div className='flex flex-col px-1'>
+        <div className={row}>{label('Show the P on screen', 'Off? Drop things straight into Pandora. The shortcut still works.', 'su-show')}<Switch id='su-show' checked={show} onCheckedChange={setShow} /></div>
+        <div className={`${row} transition-opacity ${show ? '' : 'opacity-50'}`}>{label('Keep the P on top', 'The P stays above other windows, ready for a drop.', 'su-top')}<Switch id='su-top' disabled={!show} checked={top && show} onCheckedChange={setTop} /></div>
         <div className={row}>{label('Start with Windows', 'Pandora waits quietly in the tray when you sign in.', 'su-login')}<Switch id='su-login' checked={login} onCheckedChange={setLogin} /></div>
-        <div className={row}>{label('Keep the P on top', 'The P stays above other windows, ready for a drop.', 'su-top')}<Switch id='su-top' checked={top} onCheckedChange={setTop} /></div>
       </div>
     </div>
   );
@@ -227,7 +228,7 @@ function Ready({ onOpen }: { onOpen: () => void }) {
   return (
     <div className='flex flex-col items-center gap-3 pt-[412px] text-center'>
       <motion.h1 {...rise(0.15)} className='m-0 font-heading text-4xl font-semibold tracking-tight'>Your box is ready</motion.h1>
-      <motion.p {...rise(0.24)} className='m-0 max-w-[460px] text-[15px] leading-6 text-muted-foreground'>Save the first thing that catches your eye. We'll show you around once it lands.</motion.p>
+      <motion.p {...rise(0.24)} className='m-0 max-w-[460px] text-[15px] leading-6 text-muted-foreground'>Save the first thing that catches your eye. We'll show you around.</motion.p>
       <div className='mt-6'>
         <ChromaticButton onClick={onOpen}
           color='#3c26ff' colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
@@ -272,6 +273,7 @@ function App() {
   const [tried, setTried] = React.useState(q.has('tried'));
   const [login, setLogin] = React.useState(true);
   const [top, setTop] = React.useState(true);
+  const [show, setShow] = React.useState(!q.has('hidden'));
   const found = q.get('step') === 'found' || q.has('found');
   const setTheme = (t: ThemeName) => { setTheme0(t); applyTheme(t); };
   const go = (s: Step) => { setDir(ORDER.indexOf(s) >= ORDER.indexOf(step) ? 1 : -1); setStep(s); };
@@ -330,7 +332,7 @@ function App() {
             initial={{ opacity: 0, x: dir * 48 }} animate={{ opacity: 1, x: 0, transition: { ...soft, delay: 0.08 } }} exit={{ opacity: 0, x: dir * -48, transition: quick }}>
             {step === 'library' && <Library found={found} choice={choice} setChoice={setChoice} />}
             {step === 'theme' && <Theme theme={theme} setTheme={setTheme} />}
-            {step === 'shortcut' && <Shortcut tried={tried} login={login} setLogin={setLogin} top={top} setTop={setTop} />}
+            {step === 'shortcut' && <Shortcut tried={tried} login={login} setLogin={setLogin} top={top} setTop={setTop} show={show} setShow={setShow} />}
           </motion.div>
         )}
       </AnimatePresence>
