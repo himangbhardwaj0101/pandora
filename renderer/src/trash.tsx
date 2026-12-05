@@ -14,7 +14,15 @@ import { spring, quick, pop } from './motion';
 export const TRASH_DAYS = [30, 45, 60, 90];
 const DAY = 86400000;
 const at = (t: Trashed) => Date.parse(t.deletedAt) || Date.now();
-function left(t: Trashed, days: number) { return Math.max(0, Math.ceil((at(t) + days * DAY - Date.now()) / DAY)); }
+const HOUR = 3600000;
+// Time left before a save in Trash is deleted for good. Under a day it's counted in hours,
+// so a save going in 2 hours never reads "tomorrow". The card and the banner share the wording.
+const msLeft = (t: Trashed, days: number) => Math.max(0, at(t) + days * DAY - Date.now());
+function inTime(ms: number) {
+  if (ms < HOUR) return 'under an hour';
+  if (ms < DAY - HOUR / 2) { const h = Math.round(ms / HOUR); return `${h} ${h === 1 ? 'hour' : 'hours'}`; }
+  const d = Math.max(1, Math.round(ms / DAY)); return `${d} ${d === 1 ? 'day' : 'days'}`;
+}
 
 export function TimerPicker({ days, onPick, open, onOpenChange, compact = false }: { days: number; onPick: (d: number) => void; open?: boolean; onOpenChange?: (o: boolean) => void; compact?: boolean }) {
   return (
@@ -43,8 +51,8 @@ export function TimerPicker({ days, onPick, open, onOpenChange, compact = false 
 function TrashCard({ t, days, selected, selecting, onSelect, onRestore, onForever }: {
   t: Trashed; days: number; selected: boolean; selecting: boolean; onSelect: () => void; onRestore: () => void; onForever: () => void;
 }) {
-  const n = left(t, days);
-  const soon = n <= 3;
+  const ms = msLeft(t, days);
+  const soon = ms < 3.5 * DAY;
   const show = 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
   const src = thumbSrc(t);
   return (
@@ -55,7 +63,7 @@ function TrashCard({ t, days, selected, selecting, onSelect, onRestore, onForeve
           : <div className='flex size-full items-center justify-center bg-primary/10 text-sm text-muted-foreground'>{t.site || 'Link'}</div>}
       </button>
       <span className={`pointer-events-none absolute left-2.5 top-2.5 flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium backdrop-blur-md ${soon ? 'bg-destructive/85 text-background' : 'bg-background/75 text-foreground'}`}>
-        <TimerIcon className='size-3.5' />{n === 0 ? 'Deletes today' : n === 1 ? 'Deletes tomorrow' : `${n} days left`}
+        <TimerIcon className='size-3.5' />{ms < DAY - HOUR / 2 ? `Deletes in ${inTime(ms)}` : `${inTime(ms)} left`}
       </span>
       {selecting && <span aria-hidden className={`absolute right-2.5 top-2.5 flex size-6 items-center justify-center rounded-full ring-2 ${selected ? 'pd-heat ring-transparent' : 'bg-background/70 ring-foreground/40 backdrop-blur-sm'}`}>{selected && <CheckIcon className='size-3.5' />}</span>}
       {!selecting && (
@@ -79,7 +87,7 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
   React.useEffect(() => { setSelected((s) => s.filter((id) => items.some((t) => t.id === id))); }, [items]);
   const selecting = selectMode || selected.length > 0;
   const endSelect = () => { setSelected([]); setSelectMode(false); };
-  const soonest = list.reduce((m, t) => Math.min(m, left(t, days)), Infinity);
+  const soonest = list.reduce((m, t) => Math.min(m, msLeft(t, days)), Infinity);
   const plural = (n: number) => `${n} ${n === 1 ? 'save' : 'saves'}`;
   const restore = async (ids: string[]) => {
     setGone((g) => [...g, ...ids]); endSelect();
@@ -126,7 +134,7 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
         <div className='flex items-center gap-3 rounded-2xl bg-muted/60 px-4 py-3 text-sm'>
           <TimerIcon className='size-4 flex-none text-muted-foreground' />
           <span className='flex-1 text-muted-foreground'>Deleted saves stay here for <span className='font-medium text-foreground'>{days} days</span>, then they're gone for good. They don't show up in search, collections or the widget.</span>
-          {soonest <= 3 && <span className='flex-none font-medium text-destructive'>{soonest === 0 ? 'Some go today' : `Next one goes in ${soonest} ${soonest === 1 ? 'day' : 'days'}`}</span>}
+          {soonest < 3.5 * DAY && <span className='flex-none font-medium text-destructive'>Next one goes in {inTime(soonest)}</span>}
         </div>
       )}
 

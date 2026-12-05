@@ -223,6 +223,7 @@ function Gallery() {
   }, []);
 
   const all = React.useMemo(() => lib.items.filter((i) => !hidden.includes(i.id)), [lib.items, hidden]);
+  const has = (colour: string) => all.some((i) => i.color === colour);
   const trash = lib.trash || [];
   const nameQ = q.trim().toLowerCase();
 
@@ -517,9 +518,10 @@ function Gallery() {
         <Section id='colour' title='Colour' collapsed={collapsed} setCollapsed={setCollapsed}>
           <div className='grid grid-cols-7 gap-1.5 px-2 pt-1.5'>
             {COLOR_SWATCHES.map(([name, hex]) => (
-              <button key={name} type='button' aria-label={name} title={name} aria-pressed={f.color === name}
+              // A colour no save has is shown faded and can't be picked (it would only ever show an empty gallery).
+              <button key={name} type='button' aria-label={name} title={has(name) ? name : `${name}: no saves`} aria-pressed={f.color === name} disabled={f.color !== name && !has(name)}
                 onClick={() => { setF({ ...f, color: f.color === name ? null : name }); setView('gallery'); }}
-                className={`flex size-6 items-center justify-center rounded-full ring-1 ring-foreground/10 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${f.color === name ? 'ring-2 ring-foreground ring-offset-2 ring-offset-sidebar' : ''}`}
+                className={`flex size-6 items-center justify-center rounded-full ring-1 ring-foreground/10 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-25 ${f.color === name ? 'ring-2 ring-foreground ring-offset-2 ring-offset-sidebar' : ''}`}
                 style={{ background: hex }}>
                 {f.color === name && <CheckIcon className='size-3' style={{ color: LIGHT_HEX.has(hex) ? '#0F0F0F' : '#FFFFFF' }} />}
               </button>
@@ -546,7 +548,7 @@ function Gallery() {
           <div className='flex flex-col items-center gap-1.5 px-1 pt-1.5 text-center'>
             <span className='flex size-9 items-center justify-center rounded-full bg-muted'><UploadIcon className='size-4.5' /></span>
             <div className='font-heading text-sm font-semibold'>{saving ? 'Saving…' : intoColl ? `Add to ${intoColl}` : 'Add to Pandora'}</div>
-            <div className='text-xs leading-4 text-muted-foreground'>{intoColl ? `Saves go straight into ${intoColl}` : 'Paste a link, or drop / Ctrl V a screenshot'}</div>
+            <div className='text-xs leading-4 text-muted-foreground'>{intoColl ? `Saves go straight into ${intoColl}` : 'Paste a link, or drop or Ctrl V a screenshot'}</div>
           </div>
           <InputGroup className='h-9'>
             <InputGroupAddon><LinkIcon className='size-3.5' /></InputGroupAddon>
@@ -1076,7 +1078,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
         <div className='flex flex-none items-center gap-2 pb-1.5 pl-6 pr-5 pt-4'>
           <label htmlFor='sq' className='sr-only'>Search your saves</label>
           <input id='sq' autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }}
-            placeholder='Saves, collections, text in screenshots or keywords…' className='h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground' />
+            placeholder='Search titles, text in screenshots, collections…' className='h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground' />
           <ToggleGroup aria-label='Kind' value={[type]} onValueChange={(v: string[]) => { if (v[0]) setType(v[0] as Browse); }} spacing={0.5} className='flex-none'>
             {([['all', 'Everything', GridIcon], ['images', 'Screenshots', ImageIcon], ['links', 'Links', LinkIcon]] as [Browse, string, React.ElementType][]).map(([k, label, Icon]) => (
               <ToggleGroupItem key={k} value={k} size='sm' aria-label={label} title={label} className='size-8 rounded-full! px-0 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground'><Icon className='size-4.5' /></ToggleGroupItem>
@@ -1305,8 +1307,8 @@ function FirstRun() {
 // A source as its icon, with how many saves came from it in a bubble on the corner.
 function SourceChip({ source, n, on, onClick }: { source: string; n: number; on: boolean; onClick: () => void }) {
   return (
-    <button type='button' aria-pressed={on} aria-label={`${source}, ${n} ${n === 1 ? 'save' : 'saves'}`} title={`${source} · ${n}`} onClick={onClick}
-      className={`group/src flex w-[76px] flex-col items-center gap-2 rounded-xl pt-2 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${n ? '' : 'opacity-55 hover:opacity-80'}`}>
+    <button type='button' aria-pressed={on} aria-label={`${source}, ${n} ${n === 1 ? 'save' : 'saves'}`} title={`${source} · ${n}`} onClick={onClick} disabled={!n && !on}
+      className={`group/src flex w-[76px] flex-col items-center gap-2 rounded-xl pt-2 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${n ? '' : 'cursor-default opacity-40'}`}>
       <span className='relative'>
         <SourceMark source={source} size={52} className={`rounded-2xl! transition-transform duration-200 group-hover/src:scale-105 ${on ? 'ring-2! ring-foreground! ring-offset-2 ring-offset-card' : ''}`} />
         <span key={n} className={`pd-tick absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ring-[3px] ring-card ${n ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground'}`}>{n > 99 ? '99+' : n}</span>
@@ -1348,18 +1350,21 @@ function FiltersPanel({ group, setGroup, f, setF, lib, all, matches, summary, on
             })}
             {group === 'coll' && [...lib.collections, UNSORTED].map((c) => {
               const on = f.coll === c;
-              return <Button key={c} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} className='rounded-full' onClick={() => setF({ ...f, coll: on ? null : c })}>
-                <span className='size-4 rounded-md' style={{ background: collArt(c) }} />{c}<span className={cnt(on)}>{all.filter((i) => matches(i, 'coll') && memberOf(i, c)).length}</span></Button>;
+              const n = all.filter((i) => matches(i, 'coll') && memberOf(i, c)).length;
+              return <Button key={c} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} disabled={!on && !n} className='rounded-full' onClick={() => setF({ ...f, coll: on ? null : c })}>
+                <span className='size-4 rounded-md' style={{ background: collArt(c) }} />{c}<span className={cnt(on)}>{n}</span></Button>;
             })}
             {group === 'color' && COLOR_SWATCHES.map(([n, hex]) => {
               const on = f.color === n;
-              return <Button key={n} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} className='rounded-full' onClick={() => setF({ ...f, color: on ? null : n })}>
-                <span className='size-4 rounded-full ring-1 ring-foreground/20' style={{ background: hex }} />{n}<span className={cnt(on)}>{all.filter((i) => matches(i, 'color') && i.color === n).length}</span></Button>;
+              const c = all.filter((i) => matches(i, 'color') && i.color === n).length;
+              return <Button key={n} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} disabled={!on && !c} className='rounded-full' onClick={() => setF({ ...f, color: on ? null : n })}>
+                <span className='size-4 rounded-full ring-1 ring-foreground/20' style={{ background: hex }} />{n}<span className={cnt(on)}>{c}</span></Button>;
             })}
             {group === 'bg' && ([['light', 'Light backgrounds'], ['dark', 'Dark backgrounds']] as const).map(([k, label]) => {
               const on = f.bg === k;
-              return <Button key={k} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} className='rounded-full' onClick={() => setF({ ...f, bg: on ? 'any' : k })}>
-                {label}<span className={cnt(on)}>{all.filter((i) => matches(i, 'bg') && i.tone === k).length}</span></Button>;
+              const n = all.filter((i) => matches(i, 'bg') && i.tone === k).length;
+              return <Button key={k} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} disabled={!on && !n} className='rounded-full' onClick={() => setF({ ...f, bg: on ? 'any' : k })}>
+                {label}<span className={cnt(on)}>{n}</span></Button>;
             })}
           </div>
         </div>
@@ -1471,10 +1476,8 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
               {it.image && <Button size='lg' onClick={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}>Download<DownloadIcon data-icon='inline-end' /></Button>}
               <Button variant='secondary' size='lg' disabled={!link} onClick={() => link && api.openExternal(link)} title={link || 'Add where it is from to open it in the browser'}>Open in browser<ExternalIcon data-icon='inline-end' /></Button>
             </div>
-            <div className='flex min-w-0 flex-1 flex-col items-end gap-0.5 text-sm'>
-              <span className='text-muted-foreground'>{it.width ? `${it.width} × ${it.height}` : ''}</span>
-              <span className='font-medium tabular-nums'>{pos}</span>
-            </div>
+            {/* The picture's size is under Shape in the details panel; here only where you are in the set. */}
+            <div className='flex min-w-0 flex-1 justify-end whitespace-nowrap text-sm font-medium tabular-nums text-muted-foreground'>{pos}</div>
           </div>
         </div>
 
