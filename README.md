@@ -1,27 +1,27 @@
 # Pandora
 
-A private Pinterest for your desktop. A small star sits in the corner of your screen: click it, paste a Pinterest link, any image link or a screenshot, pick a collection and hit **Save**. Everything you save shows up in a dark masonry gallery, with its colours picked out so you can filter by them.
+A private Pinterest for your desktop. A small glowing P (the Pandora logo) sits in the corner of your screen: click it, paste a Pinterest link, any image link or a screenshot, pick a collection and hit **Save**. Everything you save shows up in a dark masonry gallery, with its colours picked out so you can filter by them.
 
 The look follows the **Align UI** tokens: Inter, #335CFF primary, neutral greys, Remix icons.
 
 ## Use it
 
-- **Install:** run `dist\Pandora Setup 1.2.1.exe`. Or skip installing and double-click `dist\Pandora-Portable-1.2.1.exe`. Quit any older Pandora first (tray icon → Quit), or the old one keeps running instead. Pandora lives in the system tray, and the star appears in the bottom-right corner.
+- **Install:** run `dist\Pandora Setup 1.2.1.exe`. Or skip installing and double-click `dist\Pandora-Portable-1.2.1.exe`. Quit any older Pandora first (tray icon → Quit), or the old one keeps running instead. Pandora lives in the system tray, and the P appears in the bottom-right corner.
   - The app isn't code-signed, so Windows may say "Windows protected your PC". Click **More info → Run anyway**.
-- **Save:** copy a screenshot or link, then click the star: it pastes right away and opens ready to save. If nothing is copied, it says so. You can also press **Ctrl+Shift+P** anywhere and **Ctrl+V**, or drop an image onto it.
+- **Save:** copy a screenshot or link, then click the P: it pastes right away and opens ready to save. If nothing is copied, it says so. You can also press **Ctrl+Shift+P** anywhere and **Ctrl+V**, or drop an image onto it.
   - Pinterest pins (including `pin.it` short links) download the full-size image. Dribbble, Behance, blogs and direct image links work too.
   - If a link has no picture (a private pin, say), you can save the link on its own or try again.
   - If you've saved that link before, the widget says so and offers **View existing** or **Save again**.
   - Screenshots (Win+Shift+S) are saved as-is. You can add the link they came from.
-- **Collection:** the pill under the preview. Pandora pre-picks a collection when the title matches one (blue star); otherwise it shows the last one you used. It lists the collections marked **Show in widget**, plus **Unsorted**. Make a new one with **New collection…**.
-- **Move the widget:** drag the star. Pandora remembers where you put it. Right-click the star for Open gallery, Keep on top and Hide.
+- **Collection:** the pill under the preview. Pandora pre-picks a collection when the title matches one (marked with the P); otherwise it shows the last one you used. It lists the collections marked **Show in widget**, plus **Unsorted**. Make a new one with **New collection…**.
+- **Move the widget:** drag the P. Pandora remembers where you put it. Right-click the P for Open gallery, Keep on top and Hide.
 - **Keys:** **Enter** saves, **Esc** clears.
 - **Gallery:** double-click the tray icon, or **View** after saving.
   - **Search** (click the search bar or press **/**): finds words in titles, in the screenshots themselves, collections, sites and comments. With nothing typed it shows your recent searches, common words from your screenshots, collections, sources and colours.
   - **Text in images:** Pandora reads the words in every saved image on your PC (no internet needed), so you can search for “Start free trial” and find the screenshot. The text shows in the details panel with **Copy text**. Older saves are read in the background after you upgrade.
   - Filter by collection, screenshots or links, light or dark backgrounds, colour and source. The filter button has the same groups in one panel. Sort by recent, oldest, title or colour.
   - The grid uses small thumbnails, fills left to right (newest first), and remembers the window's size and position.
-- **Motion:** the widget grows out of the star and shrinks back into it; cards rise in and lift on hover; panels, menus, search and messages slide and fade. If Windows' *Animation effects* setting is off, Pandora keeps everything still.
+- **Motion:** the widget grows out of the P and shrinks back into it; cards rise in and lift on hover; panels, menus, search and messages slide and fade. If Windows' *Animation effects* setting is off, Pandora keeps everything still.
   - Open a save to rename it, copy the image, open the source, download it, copy a colour's hex code, add it to more collections, leave comments, or delete it (with Undo).
   - Drag a card onto a collection in the sidebar to add it there.
   - **Ctrl+V** or dropping a file in the gallery saves straight into the collection you have open.

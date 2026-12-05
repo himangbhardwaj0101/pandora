@@ -1211,7 +1211,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
 function FirstRun() {
   const accent = useAccent();
   const steps: [string, React.ReactNode][] = [
-    ['Open the widget', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click the star in the corner of your screen.</>],
+    ['Open the widget', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click the P in the corner of your screen.</>],
     ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
     ['Paste and save', <><Kbd>Ctrl V</Kbd>, pick a collection, then <Kbd>Enter</Kbd>. That's it.</>],
   ];
@@ -1545,7 +1545,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
 
             {similar.length > 0 && (
               <div className='flex flex-col gap-3'>
-                <div className='flex items-center gap-1.5'><span className='text-highlight'><Mark size={14} /></span><span className='flex-1 font-heading text-sm font-semibold'>Similar saves</span><span className='text-xs text-muted-foreground'>by colour &amp; collection</span></div>
+                <div className='flex items-center gap-1.5'><span className='text-highlight'><Mark size={12} /></span><span className='flex-1 font-heading text-sm font-semibold'>Similar saves</span><span className='text-xs text-muted-foreground'>by colour &amp; collection</span></div>
                 <div className='grid grid-cols-3 gap-2'>
                   {similar.map((v) => (
                     <button key={v.id} type='button' onClick={() => onOpen(v.id)} title={v.title} aria-label={`Open ${v.title}`} className='aspect-square overflow-hidden rounded-xl bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/60'><Thumb it={v} /></button>
@@ -1687,7 +1687,7 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
                     {covers.map((v, k) => <span key={v.id} className='-ml-2 size-11 overflow-hidden rounded-xl ring-2 ring-card first:ml-0' style={{ zIndex: 4 - k, '--k': k } as React.CSSProperties}><Thumb it={v} /></span>)}
                   </span>
                 )}
-                {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/80 backdrop-blur-sm'><span className='text-highlight'><Mark size={10} /></span>In widget</Badge>}
+                {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/80 backdrop-blur-sm'><span className='text-highlight'><Mark size={12} /></span>In widget</Badge>}
                 {n === 0 && <Badge variant='secondary' className='absolute left-1/2 top-1/2 h-7 -translate-x-1/2 -translate-y-1/2 bg-background/80 px-3 backdrop-blur-sm'>Empty — drag saves here</Badge>}
               </button>
               <div className='flex items-start gap-2 px-0.5'>
