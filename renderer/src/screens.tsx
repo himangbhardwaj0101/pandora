@@ -127,7 +127,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         </>)}
         {count && <div className='grid grid-cols-3 gap-3'>
           {([['Saves', count.saves, null], ['Collections', count.colls, null], ['In Trash', count.trash, 'backup']] as const).map(([t, n, go]) => (
-            <button key={t} type='button' disabled={!go} onClick={() => go && setPage(go)} className='flex flex-col gap-1 rounded-2xl bg-card px-4 py-3.5 text-left border border-foreground/10 outline-none transition-colors enabled:hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring'>
+            <button key={t} type='button' disabled={!go} onClick={() => go && setPage(go)} className='flex flex-col gap-1 rounded-2xl bg-card px-4 py-3 text-left border border-foreground/10 outline-none transition-colors enabled:hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50'>
               <span className='font-heading text-2xl font-semibold tabular-nums leading-8'>{n}</span>
               <span className='text-sm text-muted-foreground'>{t}</span>
             </button>
@@ -172,7 +172,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
           keyErr ? <span className='text-destructive'>{keyErr}</span> : s.shortcutTaken ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : recording ? 'Press the new keys. Esc to cancel.' : 'Works from any app. Click to change.',
           <button type='button' aria-live='polite' title='Click, then press the new keys'
             onClick={() => { setRecording(!recording); setKeyErr(''); }}
-            className={`flex h-9 flex-none items-center gap-1 rounded-full px-3 text-sm outline-none ring-1 transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${recording ? 'bg-primary text-primary-foreground ring-primary' : 'ring-foreground/10 hover:bg-accent'}`}>
+            className={`flex h-9 flex-none items-center gap-1 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${recording ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-muted'}`}>
             {recording ? <span className='pd-pulse'>Press keys…</span> : <>{keys(s.shortcut).split(' ').map((k) => <Kbd key={k} className='h-6 min-w-6 px-1.5'>{k}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></>}
           </button>), 'Anywhere')}
         {shortcutGroups(s.shortcut).slice(1).map(([g, rows]) => (
@@ -188,13 +188,13 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         <div role='radiogroup' aria-label='Theme' className='grid grid-cols-2 gap-3'>
           {THEMES.map((t) => (
             <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
-              className={`flex flex-col gap-2.5 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'border border-transparent bg-accent ring-2 ring-foreground/70' : 'border border-foreground/10 hover:bg-accent/60'}`}>
+              className={`flex flex-col gap-2 rounded-2xl p-2 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${theme === t.id ? 'border border-transparent bg-accent ring-2 ring-foreground/70' : 'border border-foreground/10 hover:bg-accent/60'}`}>
               {/* each theme shows its own P, as in first-run setup; highlight only, no tick */}
-              <span className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-xl border border-foreground/10' style={{ background: t.swatch[0] }}>
+              <span className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-lg border border-foreground/10' style={{ background: t.swatch[0] }}>
                 <HeatLogo size={56} theme={t.id} />
                 <span className='absolute bottom-2.5 right-2.5 h-3 w-9 rounded-full' style={{ background: t.swatch[2] }} />
               </span>
-              <span className='flex flex-col gap-0.5 px-0.5'>
+              <span className='flex flex-col gap-0.5 px-1.5 pb-1'>
                 <span className='text-sm font-semibold'>{t.name}</span>
                 <span className='truncate text-xs leading-4 text-muted-foreground'>{t.note}</span>
               </span>
@@ -216,7 +216,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         </div>)}
         <div className='flex flex-col gap-3 px-1'>
           <KeyBand unit={10} className='text-foreground/15' />
-          <p className='m-0 text-sm leading-[22px] text-muted-foreground'>In the myth, Pandora was given a jar, a <span className='text-foreground'>pithos</span>, and told never to open it. Out came everything, and one thing stayed inside: <span className='text-foreground'>Elpis</span>, hope. The themes are named after the story: <span className='text-foreground'>Pithos</span> the jar, <span className='text-foreground'>Elpis</span> hope, <span className='text-foreground'>Aphrodite</span> who gave her grace, <span className='text-foreground'>Hephaestus</span> who made her.</p>
+          <p className='m-0 text-sm leading-5.5 text-muted-foreground'>In the myth, Pandora was given a jar, a <span className='text-foreground'>pithos</span>, and told never to open it. Out came everything, and one thing stayed inside: <span className='text-foreground'>Elpis</span>, hope. The themes are named after the story: <span className='text-foreground'>Pithos</span> the jar, <span className='text-foreground'>Elpis</span> hope, <span className='text-foreground'>Aphrodite</span> who gave her grace, <span className='text-foreground'>Hephaestus</span> who made her.</p>
         </div>
         {group(<>
           {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={() => { onOpenChange(false); onTour(); }}>Replay the tour</Button>)}
@@ -230,10 +230,10 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='flex h-[min(640px,calc(100vh-var(--pd-bar,0px)-48px))] w-[min(920px,calc(100vw-48px))] flex-row gap-0 overflow-hidden p-0 sm:max-w-none'>
         <nav aria-label='Settings' onKeyDown={navKey} className='flex w-[220px] flex-none flex-col gap-0.5 border-r border-border/60 bg-sidebar/60 p-3'>
-          <DialogTitle className='px-3 pb-3 pt-2 text-lg font-semibold'>Settings</DialogTitle>
+          <DialogTitle className='px-3 pb-2 pt-3 text-xl font-semibold tracking-tight'>Settings</DialogTitle>
           {PAGES.map((p) => (
             <button key={p.id} type='button' data-page={p.id} aria-current={page === p.id ? 'page' : undefined} tabIndex={page === p.id ? 0 : -1} onClick={() => setPage(p.id)}
-              className={`flex h-9 items-center gap-2.5 rounded-xl px-3 text-left text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring/60 [&_svg]:size-[18px] ${page === p.id ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}>
+              className={`flex h-9 items-center gap-2.5 rounded-xl px-3 text-left text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4 ${page === p.id ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}>
               {p.icon}{p.name}
             </button>
           ))}
@@ -242,7 +242,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
           <span className='px-3 pb-1 text-xs leading-4 text-muted-foreground'>Nothing leaves the box.</span>
         </nav>
         <div className='flex min-w-0 flex-1 flex-col'>
-          <header className='flex flex-col gap-0.5 px-8 pb-4 pr-16 pt-7'>
+          <header className='flex flex-col gap-0.5 px-8 pb-4 pr-16 pt-6'>
             <h2 className='m-0 font-heading text-xl font-semibold tracking-tight'>{current.name}</h2>
             <DialogDescription className='truncate'>{current.sub}</DialogDescription>
           </header>
@@ -277,12 +277,12 @@ export function LibraryMissing({ path, onResolved }: { path: string; onResolved:
       <span className='relative grid size-28 place-items-center rounded-full bg-muted'>
         <FolderIcon className='size-11 text-muted-foreground' />
         <span className='absolute -bottom-1 -right-1 flex size-10 items-center justify-center rounded-full bg-background ring-4 ring-background'>
-          <span className='flex size-9 items-center justify-center rounded-full bg-destructive/15 text-destructive'><LocateIcon className='size-[18px]' /></span>
+          <span className='flex size-9 items-center justify-center rounded-full bg-destructive/15 text-destructive'><LocateIcon className='size-4.5' /></span>
         </span>
       </span>
       <div className='flex flex-col items-center gap-2.5'>
         <h2 id='lm-title' className='m-0 text-3xl font-semibold tracking-tight'>Pandora can't find your library</h2>
-        <p className='m-0 max-w-[520px] text-sm leading-[22px] text-muted-foreground'>It used to be here, but the folder is gone. It may have been moved, renamed or deleted. Your saves are safe as long as that folder still exists somewhere.</p>
+        <p className='m-0 max-w-[520px] text-sm leading-5.5 text-muted-foreground'>It used to be here, but the folder is gone. It may have been moved, renamed or deleted. Your saves are safe as long as that folder still exists somewhere.</p>
         <code className='mt-1 max-w-full truncate rounded-xl bg-muted px-3 py-1.5 font-mono text-xs text-foreground'>{path}</code>
       </div>
       <div className='flex flex-wrap justify-center gap-3'>
@@ -299,8 +299,8 @@ export function LibraryMissing({ path, onResolved }: { path: string; onResolved:
           ['Moved it yourself?', 'Click Find the folder and pick the one with pandora.json inside.'],
           ['Starting over?', 'A new, empty library is made. The old one isn’t touched.'],
         ].map(([t, d], k) => (
-          <li key={t} className='flex flex-col gap-1.5 rounded-3xl bg-card p-4 border border-foreground/10'>
-            <span className='flex size-6 items-center justify-center rounded-full bg-muted text-xs font-semibold'>{k + 1}</span>
+          <li key={t} className='flex flex-col gap-1.5 rounded-2xl bg-card p-4 border border-foreground/10'>
+            <span className='flex size-7 items-center justify-center rounded-full bg-muted text-sm font-semibold'>{k + 1}</span>
             <span className='text-sm font-semibold'>{t}</span>
             <span className='text-sm leading-5 text-muted-foreground'>{d}</span>
           </li>
@@ -453,11 +453,11 @@ export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: numbe
             initial={{ opacity: 0, filter: 'blur(4px)' }} animate={{ opacity: 1, filter: 'blur(0px)', transition: base }} exit={{ opacity: 0, filter: 'blur(4px)', transition: quick }}>
             <span className='flex items-center gap-2 text-xs font-medium text-muted-foreground'><span className='text-highlight'><Mark size={12} /></span>Step {step + 1} of {TOUR.length}</span>
             <h3 className='m-0 font-heading text-lg font-semibold'>{t.title}</h3>
-            <p className='m-0 text-sm leading-[21px] text-muted-foreground'>{t.body}</p>
+            <p className='m-0 text-sm leading-5.5 text-muted-foreground'>{t.body}</p>
             {t.action && <Button variant='secondary' className='self-start rounded-full' onClick={t.action[1]}>{t.action[0]}</Button>}
           </motion.div>
         </AnimatePresence>
-        <div className='mt-2 flex items-center gap-2 border-t border-border/60 pt-4'>
+        <div className='mt-3 flex items-center gap-2 border-t border-border/60 pt-4'>
           <span className='flex flex-1 gap-1.5' aria-hidden>{TOUR.map((_, k) => <span key={k} className={`h-1.5 rounded-full transition-all duration-300 ${k === step ? 'w-5 bg-foreground' : 'w-1.5 bg-foreground/25'}`} />)}</span>
           {step < TOUR.length - 1 && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onDone}>Skip</Button>}
           <Button className='rounded-full' autoFocus onClick={() => (step < TOUR.length - 1 ? onStep(step + 1) : onDone())}>{step < TOUR.length - 1 ? 'Next' : 'Got it'}</Button>
@@ -500,7 +500,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
     <motion.div ref={ref} role='menu' aria-label={`Actions for ${it.title || 'save'}`}
       initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1, transition: soft }} exit={{ opacity: 0, scale: 0.97, transition: quick }}
       style={{ left: pos.left, top: pos.top, transformOrigin: pos.origin }}
-      className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover/85 p-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
+      className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover/85 p-1 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
       <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span><Kbd>Enter</Kbd></button>
       <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{it.image ? 'Copy image' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
       {it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
@@ -511,13 +511,13 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
         <AnimatePresence>
           {sub && (
             <motion.div role='menu' aria-label='Collections' initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0, transition: soft }} exit={{ opacity: 0, x: -4, transition: quick }}
-              className={`absolute top-[-6px] flex w-52 flex-col rounded-2xl bg-popover/90 p-1.5 shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl ${pos.origin.startsWith('100%') ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
+              className={`absolute top-[-5px] flex w-52 flex-col rounded-2xl bg-popover/90 p-1 shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl ${pos.origin.startsWith('100%') ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
               onKeyDown={(e) => { if (e.key === 'ArrowLeft') { setSub(false); (ref.current?.querySelector('[aria-haspopup]') as HTMLElement | null)?.focus(); } }}>
               {collections.map((c) => {
                 const on = it.collections.includes(c);
                 return (
                   <button key={c} type='button' role='menuitemcheckbox' aria-checked={on} className={item} onClick={() => onToggleColl(c, !on)}>
-                    <span aria-hidden className='size-3.5 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='flex-1 truncate text-left'>{c}</span>{on && <CheckIcon className='size-4' />}
+                    <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='flex-1 truncate text-left'>{c}</span>{on && <CheckIcon className='size-4' />}
                   </button>
                 );
               })}
@@ -528,7 +528,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       {it.image && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
       {it.image && <button type='button' role='menuitem' className={item} onClick={act(() => api.revealItem(it.id))}><FolderOpenIcon2 className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Show in folder</span></button>}
       <button type='button' role='menuitem' className={item} onClick={act(onSelect)}><SelectIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Select</span><Kbd>Ctrl Click</Kbd></button>
-      <Separator className='my-1' />
+      <Separator className='-mx-1 my-1 data-horizontal:w-auto' />
       <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={act(onDelete)}><DeleteIcon className='size-4' /><span className='flex-1 text-left'>Delete</span><Kbd>Del</Kbd></button>
     </motion.div>
   );
@@ -553,7 +553,7 @@ export function SelectionBar({ count, total, collections, onMove, onDownload, on
             <DropdownMenuLabel>Add {count} to</DropdownMenuLabel>
             {[...collections, UNSORTED].map((c) => (
               <DropdownMenuCheckboxItem key={c} checked={false} onCheckedChange={() => onMove(c)}>
-                <span aria-hidden className='size-3.5 flex-none rounded-md' style={{ background: collArt(c) }} />{c}
+                <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(c) }} />{c}
               </DropdownMenuCheckboxItem>
             ))}
           </DropdownMenuGroup>
@@ -595,7 +595,7 @@ export function FolderAsk({ name, count, into, onYes, onNo }: { name: string; co
         <DialogHeader className='flex-row items-center gap-3'>
           <span className='flex size-12 flex-none items-center justify-center rounded-2xl bg-muted'><FolderIcon className='size-6' /></span>
           <div className='flex min-w-0 flex-col gap-1'>
-            <DialogTitle className='truncate text-lg font-semibold'>Save {count} images from “{name}”?</DialogTitle>
+            <DialogTitle className='truncate text-xl font-semibold'>Save {count} images from “{name}”?</DialogTitle>
             <DialogDescription>{into ? `They go into ${into}.` : 'They go into Unsorted, or the collection Pandora suggests.'} Other files in the folder are skipped.</DialogDescription>
           </div>
         </DialogHeader>

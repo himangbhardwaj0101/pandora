@@ -370,7 +370,7 @@ function Widget() {
         transition={spring}
         aria-busy={grabbing}
         title={locked ? 'Click to paste what you copied · right-click for options' : 'Click to paste what you copied · drag to move · right-click for options'}
-        className={`group relative flex size-14 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/30 ${hot ? 'pd-heat-field' : ''}`}
+        className={`group relative flex size-14 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${hot ? 'pd-heat-field' : ''}`}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
@@ -411,7 +411,8 @@ function Widget() {
   );
 
   if (step === 'menu') {
-    const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
+    // 24px shape, 6px inside: rows are 18px (concentric)
+    const item = 'flex h-9 w-full items-center gap-2.5 rounded-2xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
     return (
       <div role='menu' aria-label='Pandora' className='flex h-[318px] w-[min(264px,100vw)] flex-col p-1.5'>
         <button type='button' role='menuitem' autoFocus className={item} onClick={() => setStep('open')}>
@@ -420,7 +421,7 @@ function Widget() {
         <button type='button' role='menuitem' className={item} onClick={() => { api.openGallery(); reset(); }}>
           <GridIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open gallery</span>
         </button>
-        <Separator className='my-1' />
+        <Separator className='-mx-1.5 my-1 data-horizontal:w-auto' />
         {/* A whole row toggles. The switch only shows the state, so one click can't flip it twice. */}
         <button type='button' role='menuitemcheckbox' aria-checked={onTop} className={item} onClick={() => { setOnTop(!onTop); api.setOnTop(!onTop); }}>
           <PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Keep on top</span>
@@ -439,7 +440,7 @@ function Widget() {
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.hideWidget(); }}>
           <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span>
         </button>
-        <Separator className='my-1' />
+        <Separator className='-mx-1.5 my-1 data-horizontal:w-auto' />
         <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={() => api.quit()}>
           <QuitIcon className='size-4' /><span className='flex-1 text-left'>Quit Pandora</span>
         </button>
@@ -456,7 +457,7 @@ function Widget() {
 
   if (step === 'empty') {
     return pill('border-border', 'status', <>
-      <span className='flex size-10 flex-none items-center justify-center rounded-full bg-secondary'><UploadIcon className='size-[18px]' /></span>
+      <span className='flex size-10 flex-none items-center justify-center rounded-full bg-secondary'><UploadIcon className='size-4.5' /></span>
       <span className='flex min-w-0 flex-1 flex-col'>
         <span className='text-sm font-semibold'>The box is waiting</span>
         <span className='truncate text-xs text-muted-foreground'>Copy a link or snip with Win Shift S</span>
@@ -512,7 +513,7 @@ function Widget() {
 
   if (step === 'undone' && saved) {
     return pill('border-border', 'status', <>
-      <span className='flex size-10 flex-none items-center justify-center rounded-full bg-secondary'><DeleteIcon className='size-[18px]' /></span>
+      <span className='flex size-10 flex-none items-center justify-center rounded-full bg-secondary'><DeleteIcon className='size-4.5' /></span>
       <span className='flex min-w-0 flex-1 flex-col'>
         <span className='truncate text-sm font-semibold'>{saved.ids.length > 1 ? `Took ${saved.ids.length} out of the box` : 'Took it out of the box'}</span>
         <span className='truncate text-xs text-muted-foreground'>Still in Trash if you need it</span>
@@ -532,11 +533,11 @@ function Widget() {
         <div className='flex flex-none items-center gap-2.5 border-b border-border p-2'>
           {thumb(saved.thumb, saved.kind, null)}
           <span className='min-w-0 flex-1 font-heading text-sm font-semibold'>Move to…</span>
-          <Button variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground' aria-label='Done' onClick={() => setStep('saved')}><CloseIcon /></Button>
+          <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Done' onClick={() => setStep('saved')}><CloseIcon /></Button>
         </div>
         <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1.5'>
-          {widgetColls.map((c) => <Row key={c} name={c} on={cur === c} onPick={() => moveTo(c)} />)}
-          <Row name={UNSORTED} on={cur === ''} hint='no collection' onPick={() => moveTo('')} />
+          {widgetColls.map((c) => <Row key={c} name={c} on={cur === c} onPick={() => moveTo(c)} round='rounded-2xl' />)}
+          <Row name={UNSORTED} on={cur === ''} hint='no collection' onPick={() => moveTo('')} round='rounded-2xl' />
         </div>
       </div>
     );
@@ -571,7 +572,7 @@ function Widget() {
   return (
     <div className='flex h-[326px] w-[min(360px,100vw)] flex-col gap-2.5 p-2.5'>
       <div
-        className={`relative flex h-[200px] flex-none items-center justify-center overflow-hidden rounded-2xl transition-colors duration-300 ${step === 'preview' && !isShot ? 'bg-primary/15' : step === 'failed' ? 'bg-muted/60' : 'pd-dots bg-muted/60'}`}
+        className={`relative flex h-[200px] flex-none items-center justify-center overflow-hidden rounded-xl transition-colors duration-300 ${step === 'preview' && !isShot ? 'bg-primary/15' : step === 'failed' ? 'bg-muted/60' : 'pd-dots bg-muted/60'}`}
         onDragOver={(e) => { e.preventDefault(); if (stepRef.current === 'open') setStep('drag'); }}
         onDragLeave={() => { if (stepRef.current === 'drag') setStep('open'); }}
         onDrop={onDrop}
@@ -580,11 +581,11 @@ function Widget() {
         <motion.div key={step} variants={inner} initial='initial' animate='animate' exit='exit' className='absolute inset-0 flex items-center justify-center'>
         {step === 'open' && (
           <>
-            <button type='button' onClick={fromClipboard} className='pd-fade-in absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-input bg-muted/40 outline-none focus-visible:border-ring'>
-              <span className='flex size-10 items-center justify-center rounded-full bg-secondary'><UploadIcon className='size-[18px]' /></span>
+            <button type='button' onClick={fromClipboard} className='pd-fade-in absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-input bg-muted/40 outline-none focus-visible:border-ring'>
+              <span className='flex size-10 items-center justify-center rounded-full bg-secondary'><UploadIcon className='size-4.5' /></span>
               <span className='font-heading text-sm font-semibold'>{clipEmpty ? 'The box is waiting' : 'Paste or drop it in the box'}</span>
               {clipEmpty ? (
-                <span className='px-8 text-center text-xs leading-[17px] text-muted-foreground'>Snip with <b className='font-medium text-foreground'>Win Shift S</b> or copy an image or link, then click here, or just drop an image.</span>
+                <span className='px-8 text-center text-xs leading-4.5 text-muted-foreground'>Snip with <b className='font-medium text-foreground'>Win Shift S</b> or copy an image or link, then click here, or just drop an image.</span>
               ) : (
                 <span className='flex items-center gap-1.5 text-xs text-muted-foreground'><Kbd>Ctrl V</Kbd>or drop an image</span>
               )}
@@ -594,7 +595,7 @@ function Widget() {
         )}
 
         {step === 'drag' && (
-          <div className='pd-fade-in pd-heat-field pd-heat-dash absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-2xl'>
+          <div className='pd-fade-in pd-heat-field pd-heat-dash absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-xl'>
             <span className='pd-heat pd-ring flex size-11 items-center justify-center rounded-full'><DropIcon className='size-5' /></span>
             <span className='font-heading text-sm font-semibold'>Drop it in the box</span>
             <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · drop several on the P to save them all</span>
@@ -620,7 +621,7 @@ function Widget() {
           <>
             <img key={pending.token} src={pending.preview} alt='' className='pd-pop-in absolute inset-0 size-full object-contain' />
             <Badge variant='secondary' title={pending.url || undefined} className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-1.5 bg-background/80 pl-1.5 pr-2.5 backdrop-blur-sm'>
-              <span className={`flex size-4 flex-none items-center justify-center rounded-full ${isShot ? 'bg-success text-success-foreground' : 'bg-primary text-primary-foreground'}`}>
+              <span className={`flex size-4 flex-none items-center justify-center rounded-full ${isShot ? 'bg-foreground text-background' : 'bg-primary text-primary-foreground'}`}>
                 {isShot ? <SnipIcon className='size-2.5' /> : <LinkIcon className='size-2.5' />}
               </span>
               <span className='truncate'>{isShot ? 'Screenshot' : pending.site}{pending.width ? ` · ${pending.width} × ${pending.height}` : ''}</span>
@@ -638,9 +639,9 @@ function Widget() {
         {step === 'failed' && (
           <>
             <div className='pd-pop-in flex flex-col items-center gap-2 px-6 text-center'>
-              <span className='flex size-10 items-center justify-center rounded-full bg-destructive/15'><ImageIcon className='size-[18px] text-destructive' /></span>
+              <span className='flex size-10 items-center justify-center rounded-full bg-destructive/15'><ImageIcon className='size-4.5 text-destructive' /></span>
               <span className='font-heading text-sm font-semibold'>{pending ? 'Couldn\'t get an image' : 'Couldn\'t read that'}</span>
-              <span className='text-xs leading-[17px] text-muted-foreground'>
+              <span className='text-xs leading-4.5 text-muted-foreground'>
                 {failText}{pending ? <> Save the link anyway, or snip it with <b className='font-medium text-foreground'>Win Shift S</b>.</> : ''}
               </span>
               {linkText && (
@@ -659,17 +660,17 @@ function Widget() {
         {menu && (
           <motion.div key='picker' role='listbox' aria-label='Save to collection' style={{ transformOrigin: '30% 100%' }}
             initial={{ opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1, transition: soft }} exit={{ opacity: 0, y: 20, scale: 0.98, transition: quick }}
-            className='absolute inset-0 z-[3] flex flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-lg border border-foreground/10'>
+            className='absolute inset-0 z-[3] flex flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-lg border border-foreground/10'>
             <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1'>
               {suggestion && (
                 <>
-                  <div className='flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground'><Mark size={12} color='var(--highlight)' />Suggested</div>
-                  <Row name={suggestion} on={coll === suggestion} onPick={() => { setColl(suggestion); setMenu(false); }} />
+                  <div className='flex items-center gap-1.5 px-2.5 py-1 text-xs text-muted-foreground'><Mark size={12} color='var(--highlight)' />Suggested</div>
+                  <Row name={suggestion} on={coll === suggestion} onPick={() => { setColl(suggestion); setMenu(false); }} round='rounded-lg' />
                 </>
               )}
-              <div className='px-2 py-1 text-xs text-muted-foreground'>Your collections</div>
-              {others.map((c) => <Row key={c} name={c} on={coll === c} onPick={() => { setColl(c); setMenu(false); }} />)}
-              <Row name={UNSORTED} on={coll === ''} hint='no collection' onPick={() => { setColl(''); setMenu(false); }} />
+              <div className='px-2.5 py-1 text-xs text-muted-foreground'>Your collections</div>
+              {others.map((c) => <Row key={c} name={c} on={coll === c} onPick={() => { setColl(c); setMenu(false); }} round='rounded-lg' />)}
+              <Row name={UNSORTED} on={coll === ''} hint='no collection' onPick={() => { setColl(''); setMenu(false); }} round='rounded-lg' />
             </div>
             <div className='flex-none border-t border-border p-1'>
               {naming ? (
@@ -679,12 +680,12 @@ function Widget() {
                     id='pw-new' autoFocus value={newName} maxLength={40} placeholder='Name it, e.g. Empty states'
                     onChange={(e) => setNewName(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); createColl(); } }}
-                    className='h-9 min-w-0 flex-1'
+                    className='h-9 min-w-0 flex-1 rounded-lg'
                   />
-                  <Button size='lg' onClick={createColl} disabled={!newName.trim()}>Create</Button>
+                  <Button size='lg' className='rounded-lg' onClick={createColl} disabled={!newName.trim()}>Create</Button>
                 </div>
               ) : (
-                <Button variant='ghost' size='lg' className='w-full justify-start' onClick={() => { setNaming(true); setNewName(''); }}>
+                <Button variant='ghost' size='lg' className='w-full justify-start gap-2.5 rounded-lg px-2.5' onClick={() => { setNaming(true); setNewName(''); }}>
                   <AddIcon data-icon='inline-start' />New collection…
                 </Button>
               )}
@@ -757,14 +758,15 @@ function Widget() {
   );
 }
 
-function Row({ name, on, hint, onPick }: { name: string; on: boolean; hint?: string; onPick: () => void }) {
+// round: the row's corners, set by its container (concentric with the shape around it)
+function Row({ name, on, hint, onPick, round = 'rounded-xl' }: { name: string; on: boolean; hint?: string; onPick: () => void; round?: string }) {
   return (
     <button type='button' role='option' aria-selected={on} onClick={onPick}
-      className={`flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10 ${on ? 'bg-foreground/10 font-medium' : ''}`}>
+      className={`flex h-9 w-full items-center gap-2.5 ${round} px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10 ${on ? 'bg-foreground/10 font-medium' : ''}`}>
       <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(name) }} />
       <span className='min-w-0 flex-1 truncate text-left'>{name}</span>
       {hint && <span className='flex-none text-xs text-muted-foreground'>{hint}</span>}
-      {on && <CheckIcon className='size-3.5 flex-none' />}
+      {on && <CheckIcon className='size-4 flex-none' />}
     </button>
   );
 }
