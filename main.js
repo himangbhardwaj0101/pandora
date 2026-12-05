@@ -18,7 +18,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standar
 let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', tourDone: undefined, widgetLocked: false };
+let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true };
 let shortcutTaken = false; // another app owned the shortcut when Pandora started
 let libraryMissing = null; // the folder Pandora expected but couldn't find
 let widgetSize = { w: 56, h: 56 };
@@ -69,13 +69,13 @@ function createWidget() {
   });
   if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
   widget.loadFile(path.join(__dirname, 'dist-renderer', 'widget.html'));
-  widget.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) widget.showInactive(); refreshTray(); });
+  widget.once('ready-to-show', () => { if (!process.argv.includes('--hidden') && settings.widgetCorner !== false) widget.showInactive(); refreshTray(); });
   widget.on('blur', () => { if (!widget.isDestroyed()) widget.webContents.send('widget:blur'); });
   widget.on('close', (e) => { if (!app.isQuitting) { e.preventDefault(); widget.hide(); } });
 }
 
 function sizeWidget(w, h) {
-  widgetSize = { w: Math.max(40, Math.min(480, w)), h: Math.max(40, Math.min(760, h)) };
+  widgetSize = { w: Math.max(20, Math.min(480, w)), h: Math.max(20, Math.min(760, h)) };
   if (widget && !widget.isDestroyed()) widget.setBounds(boundsFor(widgetSize.w, widgetSize.h));
 }
 
@@ -255,7 +255,18 @@ function previewFromImage(buffer, ext, title) {
   const meta = { kind: 'image', title: title || 'Screenshot', site: 'Screenshot', width: size.width, height: size.height, ext, ...analyzeImage(img) };
   pending.set(token, { buffer, ext, meta });
   const snap = lib.snapshot();
-  return { token, ...meta, preview: dataUrl(buffer, ext), suggested: title ? suggestCollection(title, snap.collections) : null, lastCollection: snap.lastCollection, duplicate: null };
+  return { token, ...meta, preview: dataUrl(buffer, ext), suggested: title ? suggestCollection(title, snap.collections) : null, lastCollection: snap.lastCollection, duplicate: dupBytes(buffer) };
+}
+
+// Same image bytes as a save already in the library (screenshots pasted twice).
+function dupBytes(buf) {
+  const h = crypto.createHash('sha1').update(buf).digest('hex');
+  for (const it of lib.data.items) {
+    if (!it.image) continue;
+    if (!it._hash) { try { Object.defineProperty(it, '_hash', { value: crypto.createHash('sha1').update(fs.readFileSync(lib.imagePath(it.image))).digest('hex'), enumerable: false, writable: true }); } catch { continue; } }
+    if (it._hash === h) return { id: it.id, title: it.title, collections: it.collections, createdAt: it.createdAt };
+  }
+  return null;
 }
 
 function dupInfo(url) {
@@ -409,7 +420,7 @@ function registerIpc() {
     libraryPath: lib.root, shortcut: settings.shortcut.replace('CommandOrControl', 'Ctrl'), alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: app.getLoginItemSettings().openAtLogin, version: app.getVersion(), libraryMissing,
     autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
-    trashDays: settings.trashDays, theme: settings.theme, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, shortcutTaken,
+    trashDays: settings.trashDays, theme: settings.theme, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, shortcutTaken,
   });
   ipcMain.handle('settings:get', () => settingsSnap());
   ipcMain.handle('settings:set', (_e, key, value) => {
@@ -419,6 +430,13 @@ function registerIpc() {
     else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.setIcon(appIcon()); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
     else if (key === 'widgetLocked') { settings.widgetLocked = !!value; saveSettings(); }
+    else if (key === 'widgetMini') { settings.widgetMini = !!value; saveSettings(); }
+    else if (key === 'widgetCorner') {
+      // Off: no star in the corner. Ctrl+Shift+P still brings up the save card, which goes away again after.
+      settings.widgetCorner = !!value; saveSettings();
+      if (widget && !widget.isDestroyed()) { widget.webContents.send('widget:corner', settings.widgetCorner); if (settings.widgetCorner) showWidget(false); else widget.hide(); }
+      refreshTray();
+    }
     else if (key === 'openAtLogin') { app.setLoginItemSettings({ openAtLogin: !!value, args: ['--hidden'] }); refreshTray(); }
     else if (key === 'shortcut') {
       const acc = String(value || '').replace(/^Ctrl\b/, 'CommandOrControl');
@@ -429,7 +447,7 @@ function registerIpc() {
     }
     return settingsSnap();
   });
-  ipcMain.handle('widget:resetPosition', () => { settings.widgetAnchor = null; saveSettings(); sizeWidget(widgetSize.w, widgetSize.h); showWidget(false); });
+  ipcMain.handle('widget:resetPosition', () => { settings.widgetAnchor = null; saveSettings(); sizeWidget(widgetSize.w, widgetSize.h); if (settings.widgetCorner !== false) showWidget(false); });
   ipcMain.handle('library:open', () => shell.openPath(lib.root));
 
   // ---- library folder: change, locate a moved one, or start fresh ----
@@ -545,15 +563,7 @@ function registerIpc() {
   ipcMain.handle('path:reveal', (_e, p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); });
 
   // ---- duplicates when dropping image files: same bytes as a save already in the library ----
-  ipcMain.handle('image:duplicate', (_e, bytes) => {
-    const h = crypto.createHash('sha1').update(Buffer.from(bytes)).digest('hex');
-    for (const it of lib.data.items) {
-      if (!it.image) continue;
-      if (!it._hash) { try { Object.defineProperty(it, '_hash', { value: crypto.createHash('sha1').update(fs.readFileSync(lib.imagePath(it.image))).digest('hex'), enumerable: false, writable: true }); } catch { continue; } }
-      if (it._hash === h) return { id: it.id, title: it.title, collections: it.collections, createdAt: it.createdAt };
-    }
-    return null;
-  });
+  ipcMain.handle('image:duplicate', (_e, bytes) => dupBytes(Buffer.from(bytes)));
 }
 
 app.whenReady().then(() => {

@@ -11,8 +11,8 @@ function Heat({ size, children, warm = false }: { size: number; children: (strok
     <svg width={size} height={size} viewBox='0 0 24 24' fill='none' aria-hidden>
       <defs>
         <linearGradient id={id} x1='3' y1='3' x2='21' y2='21' gradientUnits='userSpaceOnUse'>
-          {warm ? <><stop stopColor='#FF5A6E' /><stop offset='.6' stopColor='#D44DFF' /><stop offset='1' stopColor='#F1CBFF' /></>
-            : <><stop stopColor='#7735FF' /><stop offset='.6' stopColor='#D44DFF' /><stop offset='1' stopColor='#F1CBFF' /></>}
+          {/* the current theme's heat, so every tick, cross and spinner follows the theme */}
+          <stop style={{ stopColor: warm ? '#FF5A6E' : 'var(--heat-1)' }} /><stop offset='.6' style={{ stopColor: 'var(--heat-2)' }} /><stop offset='1' style={{ stopColor: 'var(--heat-3)' }} />
         </linearGradient>
       </defs>
       {children(`url(#${id})`)}
