@@ -108,6 +108,16 @@
   --highlight: oklch(0.8 0.15 60);
 }
 
+/* Jade: preset b69sOHG4Xa's .dark values. Same cool grey as Default, with
+   emerald buttons and a green highlight. The heat stays the same. */
+:root[data-theme='jade'] {
+  --primary: oklch(0.432 0.095 166.913);
+  --primary-foreground: oklch(0.979 0.021 166.113);
+  --ring: oklch(0.56 0.021 213.5);
+  --sidebar-primary: oklch(0.696 0.17 162.48);
+  --highlight: oklch(0.845 0.143 164.978);
+}
+
 @layer base {
   * { @apply border-border outline-ring/50; }
   html { @apply font-sans; color-scheme: dark; }
