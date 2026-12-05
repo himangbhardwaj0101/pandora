@@ -10,6 +10,7 @@ import {
 } from './icons';
 import { api, collArt, errText, relTime, UNSORTED, type Item, type Settings } from './api';
 import { HeatLogo } from './HeatLogo';
+import { KeyBand, KeyNotch } from './GreekKey';
 import { TimerPicker } from './trash';
 import { Mark } from './Mark';
 import { Button } from '@/components/ui/button';
@@ -33,13 +34,13 @@ const keys = (s: string) => s.split(/[+ ]/).filter(Boolean).join(' ');
 // dialog clear of it).
 export type SettingsPage = 'library' | 'backup' | 'widget' | 'shortcuts' | 'look' | 'windows' | 'about';
 const PAGES: { id: SettingsPage; name: string; sub: string; icon: React.ReactNode }[] = [
-  { id: 'library', name: 'Library', sub: 'Where your saves live on this PC.', icon: <FolderIcon /> },
-  { id: 'backup', name: 'Backup & Trash', sub: 'Keep a copy, and decide how long Trash waits.', icon: <ZipIcon /> },
+  { id: 'library', name: 'Library', sub: 'Where the box lives on this PC.', icon: <FolderIcon /> },
+  { id: 'backup', name: 'Backup & Trash', sub: 'Keep a spare box, and decide how long Trash waits.', icon: <ZipIcon /> },
   { id: 'widget', name: 'Widget', sub: 'The P you drop and paste into.', icon: <PinTopIcon /> },
   { id: 'shortcuts', name: 'Shortcuts', sub: 'Keys that work in the box and from any app.', icon: <KeyboardIcon /> },
   { id: 'look', name: 'Look', sub: 'Changes the greys, the buttons and the P.', icon: <PaletteIcon /> },
   { id: 'windows', name: 'Windows', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },
-  { id: 'about', name: 'About', sub: 'Pandora, version and the tour.', icon: <InfoIcon /> },
+  { id: 'about', name: 'About', sub: 'The box, its story and the tour.', icon: <InfoIcon /> },
 ];
 
 export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChanged, page: startPage }: {
@@ -136,7 +137,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
       </>;
       case 'backup': return <>
         {group(<>
-          {row('Back up now', s.lastBackup ? `Last backup ${relTime(s.lastBackup)}. One .zip with everything.` : 'One .zip with every save, collection and note.',
+          {row('Back up now', s.lastBackup ? `Last backup ${relTime(s.lastBackup)}. The whole box in one .zip.` : 'The whole box in one .zip.',
             <div className='flex flex-none gap-2'>
               <Button variant='outline' className='rounded-full' disabled={!!busy} onClick={async () => {
                 setBusy('restore');
@@ -210,12 +211,16 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
           <HeatLogo size={44} />
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
             <span className='font-heading text-base font-semibold'>Pandora {s.version}</span>
-            <span className='text-sm text-muted-foreground'>A private box for everything you save.</span>
+            <span className='text-sm text-muted-foreground'>Keeps what catches your eye. Only on this PC.</span>
           </div>
         </div>)}
+        <div className='flex flex-col gap-3 px-1'>
+          <KeyBand unit={10} className='text-foreground/15' />
+          <p className='m-0 text-sm leading-[22px] text-muted-foreground'>In the myth, Pandora was given a jar, a <span className='text-foreground'>pithos</span>, and told never to open it. Out came everything, and one thing stayed inside: <span className='text-foreground'>Elpis</span>, hope. The themes are named after the story: <span className='text-foreground'>Pithos</span> the jar, <span className='text-foreground'>Elpis</span> hope, <span className='text-foreground'>Aphrodite</span> who gave her grace, <span className='text-foreground'>Hephaestus</span> who made her.</p>
+        </div>
         {group(<>
           {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={() => { onOpenChange(false); onTour(); }}>Replay the tour</Button>)}
-          {row('Everything stays on this PC', 'Nothing is uploaded anywhere.', <span />)}
+          {row('Nothing leaves the box', 'No accounts, no uploads. Plain files on this PC.', <span />)}
         </>)}
       </>;
     }
@@ -228,12 +233,13 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
           <DialogTitle className='px-3 pb-3 pt-2 text-lg font-semibold'>Settings</DialogTitle>
           {PAGES.map((p) => (
             <button key={p.id} type='button' data-page={p.id} aria-current={page === p.id ? 'page' : undefined} tabIndex={page === p.id ? 0 : -1} onClick={() => setPage(p.id)}
-              className={`flex h-9 items-center gap-2.5 rounded-xl px-3 text-left text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring/60 [&_svg]:size-[18px] ${page === p.id ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}>
-              {p.icon}{p.name}
+              className={`relative flex h-9 items-center gap-2.5 rounded-xl px-3 text-left text-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring/60 [&_svg]:size-[18px] ${page === p.id ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}>
+              {page === p.id && <KeyNotch />}{p.icon}{p.name}
             </button>
           ))}
           <span className='flex-1' />
-          <span className='px-3 pb-1 text-xs leading-4 text-muted-foreground'>Everything stays on this PC.</span>
+          <KeyBand unit={8} className='mb-3 px-3 text-foreground/10' />
+          <span className='px-3 pb-1 text-xs leading-4 text-muted-foreground'>Nothing leaves the box.</span>
         </nav>
         <div className='flex min-w-0 flex-1 flex-col'>
           <header className='flex flex-col gap-0.5 px-8 pb-5 pr-16 pt-7'>

@@ -19,6 +19,7 @@ import { SourceMark } from './SourceMark';
 import { ChromaticButton } from './components/chromatic-button';
 import { SettingsDialog, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, UploadCard, FolderAsk, type Upload } from './screens';
 import { SettingsIcon, ZipIcon, FolderOpenIcon2, PlayIcon } from './icons';
+import { KeyBand, KeyNotch } from './GreekKey';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -768,8 +769,8 @@ function Section({ id, title, extra, children, collapsed, setCollapsed }: {
 function SideRow({ on, label, count, icon, onClick }: { on: boolean; label: string; count: number; icon?: React.ReactNode; onClick: () => void }) {
   return (
     <button type='button' onClick={onClick}
-      className={`flex h-8 items-center gap-2.5 rounded-xl px-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}>
-      {icon}<span className='flex-1 truncate text-left'>{label}</span><span key={count} className='pd-tick text-xs tabular-nums text-muted-foreground'>{count}</span>
+      className={`relative flex h-8 items-center gap-2.5 rounded-xl pl-3 pr-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}>
+      {on && <KeyNotch />}{icon}<span className='flex-1 truncate text-left'>{label}</span><span key={count} className='pd-tick text-xs tabular-nums text-muted-foreground'>{count}</span>
     </button>
   );
 }
@@ -1224,8 +1225,9 @@ function FirstRun() {
     <section aria-label='Get started' className='pd-rise flex flex-col items-center gap-6 px-6 pb-10 pt-[72px] text-center'>
       <div className='flex flex-col items-center gap-3'>
         <span className='pd-heat-field relative grid size-40 place-items-center rounded-full'><HeatLogo size={88} /></span>
-        <h2 className='m-0 mt-2 text-3xl font-semibold tracking-tight'>Your box is empty, for now</h2>
-        <p className='m-0 max-w-[460px] text-sm leading-[22px] text-muted-foreground'>Save the first thing that catches your eye. It lands here, with its colours picked out, ready to search.</p>
+        <h2 className='m-0 mt-2 text-3xl font-semibold tracking-tight'>Nothing in the box yet</h2>
+        <p className='m-0 max-w-[460px] text-sm leading-[22px] text-muted-foreground'>Pandora’s box was really a jar. Fill this one with what catches your eye.</p>
+        <KeyBand unit={10} className='mt-1 max-w-[220px] text-foreground/15' />
       </div>
       <ol className='m-0 grid w-full max-w-[860px] list-none grid-cols-3 gap-4 p-0 text-left'>
         {steps.map(([title, body], k) => (

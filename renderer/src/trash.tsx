@@ -1,6 +1,7 @@
 // The Trash page. Deleted saves wait here; restore them or delete them forever.
 // Anything older than the chosen 30–90 days is deleted automatically (main.js).
 import * as React from 'react';
+import { KeyBand } from './GreekKey';
 import { AnimatePresence, motion } from 'motion/react';
 import { api, errText, thumbSrc, type Trashed } from './api';
 import { Button } from '@/components/ui/button';
@@ -142,8 +143,9 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
       ) : (
         <motion.div variants={pop} initial='initial' animate='animate' className='flex flex-1 flex-col items-center justify-center gap-3 py-24 text-center'>
           <HeatEmpty size={64} />
-          <div className='font-heading text-lg font-semibold'>Trash is empty</div>
-          <p className='m-0 max-w-[340px] text-sm leading-5 text-muted-foreground'>When you delete a save it waits here for {days} days, so you can change your mind.</p>
+          <div className='font-heading text-lg font-semibold'>Nothing waiting in Trash</div>
+          <p className='m-0 text-sm leading-5 text-muted-foreground'>Like hope in the jar, deleted saves wait here {days} days.</p>
+          <KeyBand unit={8} className='mt-1 max-w-[160px] text-foreground/15' />
         </motion.div>
       )}
 
