@@ -67,9 +67,6 @@ function Hero({ step, solid }: { step: Step; solid: boolean }) {
   return (
     <motion.div className='pointer-events-none absolute left-1/2 top-1/2 z-10' style={{ width: HERO, height: HERO, marginLeft: -HERO / 2, marginTop: -HERO / 2 }}
       initial={false} animate={pos} transition={{ type: 'spring', bounce: 0.12, visualDuration: 0.7 }}>
-      {/* a soft heat bloom the moment the ink catches */}
-      <motion.span className='pd-heat-field absolute -inset-16 rounded-full' initial={{ opacity: 0 }}
-        animate={{ opacity: step === 'intro' ? (solid ? 1 : 0) : step === 'welcome' || step === 'ready' ? 0.7 : 0 }} transition={{ duration: 0.9, ease }} />
       {step === 'intro' && !q.has('still-heat') && (
         <motion.div className='absolute inset-0' animate={{ opacity: solid ? 0 : 1 }} transition={{ duration: 0.55, ease, delay: 0.05 }}>
           <Blueprint onSolid={() => {}} />
