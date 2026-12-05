@@ -63,10 +63,11 @@ function boundsFor(w, h) {
 // A small square that draws the blueprint P while Pandora starts. It only
 // appears when loading takes longer than ~400 ms (a fast start never flashes
 // it), fades the moment the app is ready, and is skipped on the silent
-// start with Windows and on the very first run (the setup plays the P there).
+// start with Windows and on the very first run (the setup plays the P there;
+// setupDone comes with the first-run setup, welcomed covers builds without it).
 let splash = null;
 function createSplash() {
-  if (process.argv.includes('--hidden') || !settings.welcomed || process.env.PANDORA_OCR_SELFTEST) return;
+  if (process.argv.includes('--hidden') || !settings.welcomed || settings.setupDone === false || process.env.PANDORA_OCR_SELFTEST) return;
   const size = 168;
   const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const s = splash = new BrowserWindow({
