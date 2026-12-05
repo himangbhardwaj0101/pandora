@@ -3,6 +3,12 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, clipboard, shell, 
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
+
+// Visual/layout tests (test/visual) run Pandora on a throwaway library: PANDORA_TEST_HOME
+// holds Documents and userData, and background work that would change the screen
+// mid-test (reading old saves, backups, update checks) stays off. Unset in real use.
+const TEST_HOME = process.env.PANDORA_TEST_HOME;
+if (TEST_HOME) { app.setPath('documents', path.join(TEST_HOME, 'Documents')); app.setPath('userData', path.join(TEST_HOME, 'userData')); }
 const { Library, suggestCollection } = require('./lib/library');
 const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
@@ -683,12 +689,10 @@ app.whenReady().then(() => {
   purgeTrash();
   backfillSizes();
   setInterval(purgeTrash, 6 * 3600 * 1000);
-  setTimeout(analyzeOldSaves, 1500);
-  autoBackupSoon(60 * 1000);
+  if (!TEST_HOME) { setTimeout(analyzeOldSaves, 1500); autoBackupSoon(60 * 1000); }
   // A quiet look for updates a little after start, then twice a day. Only news is shown.
   const quietCheck = () => { if (settings.autoUpdate !== false) updates.check({ quiet: true }); };
-  setTimeout(quietCheck, 45 * 1000);
-  setInterval(quietCheck, 12 * 3600 * 1000);
+  if (!TEST_HOME) { setTimeout(quietCheck, 45 * 1000); setInterval(quietCheck, 12 * 3600 * 1000); }
   if (!settings.setupDone) { settings.welcomed = true; saveSettings(); setTimeout(() => openGallery(), 300); } // the gallery opens on setup
   else if (!settings.welcomed) { settings.welcomed = true; saveSettings(); if (!lib.data.items.length) setTimeout(() => openGallery(), 800); }
 
@@ -699,7 +703,7 @@ app.whenReady().then(() => {
   refreshTray();
 
   // If another app already owns the shortcut, say so instead of failing quietly.
-  if (!globalShortcut.register(settings.shortcut, toggleWidget)) {
+  if (!TEST_HOME && !globalShortcut.register(settings.shortcut, toggleWidget)) {
     shortcutTaken = true;
     const keys = settings.shortcut.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' ');
     if (Notification.isSupported()) {

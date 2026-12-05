@@ -2,3 +2,9 @@ node_modules/
 dist/
 dist-renderer/
 layout-out/
+
+# visual tests
+test-results/
+playwright-report/
+test/visual/__screenshots__/linux/
+test/visual/__screenshots__/darwin/

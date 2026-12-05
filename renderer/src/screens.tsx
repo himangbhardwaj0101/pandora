@@ -139,7 +139,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
       </>;
       case 'backup': return <>
         {group(<>
-          {row('Back up now', s.lastBackup ? `Last backup ${relTime(s.lastBackup)}. The whole box in one .zip.` : 'The whole box in one .zip.',
+          {row('Backup', s.lastBackup ? `Last backup ${relTime(s.lastBackup)}. The whole box in one .zip.` : 'The whole box in one .zip.',
             <div className='flex flex-none gap-2'>
               <Button variant='outline' className='rounded-full' disabled={!!busy} onClick={async () => {
                 setBusy('restore');
@@ -508,7 +508,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
     <motion.div ref={ref} role='menu' aria-label={`Actions for ${it.title || 'save'}`}
       initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1, transition: soft }} exit={{ opacity: 0, scale: 0.97, transition: quick }}
       style={{ left: pos.left, top: pos.top, transformOrigin: pos.origin }}
-      className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover/85 p-1 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
+      className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover/92 p-1 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
       <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span><Kbd>Enter</Kbd></button>
       <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{it.image ? 'Copy image' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
       {it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
@@ -520,7 +520,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
           {sub && (
             <motion.div ref={subRef} role='menu' aria-label='Collections' initial={{ opacity: 0, x: subFit.left ? 6 : -6 }} animate={{ opacity: 1, x: 0, transition: soft }} exit={{ opacity: 0, x: subFit.left ? 4 : -4, transition: quick }}
               style={{ marginTop: subFit.shift, marginLeft: subFit.left ? undefined : subFit.dx, marginRight: subFit.left ? -subFit.dx : undefined, maxHeight: subFit.max }}
-              className={`pd-thin absolute top-[-5px] flex w-52 flex-col overflow-y-auto [&>*]:flex-none rounded-2xl bg-popover/90 p-1 shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl ${subFit.left ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
+              className={`pd-thin absolute top-[-5px] flex w-52 flex-col overflow-y-auto [&>*]:flex-none rounded-2xl bg-popover/92 p-1 shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl ${subFit.left ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
               onKeyDown={(e) => { if (e.key === 'ArrowLeft') { setSub(false); (ref.current?.querySelector('[aria-haspopup]') as HTMLElement | null)?.focus(); } }}>
               {collections.map((c) => {
                 const on = it.collections.includes(c);
@@ -550,7 +550,7 @@ export function SelectionBar({ count, total, collections, onMove, onDownload, on
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
       initial={{ opacity: 0, y: 32, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 24, scale: 0.97, transition: quick }}
-      className='fixed bottom-7 left-[240px] right-0 z-[78] mx-auto flex w-fit max-w-[calc(100%-240px-24px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover/90 py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
+      className='fixed bottom-7 left-[240px] right-0 z-[78] mx-auto flex w-fit max-w-[calc(100%-240px-24px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover/92 py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Clear selection' onClick={onClear}><CloseIcon /></Button>
       <span className='pr-2 text-sm font-semibold tabular-nums'><span key={count} className='pd-tick'>{count}</span> selected</span>
       {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}>Select all {total}</Button>}

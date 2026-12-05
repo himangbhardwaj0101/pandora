@@ -121,7 +121,7 @@ export function UpdatePanel({ auto, onAuto }: { auto: boolean; onAuto: (v: boole
   if (u.phase === 'checking') head = <div className={rowCls}>{text('Looking for a newer box…', `You have Pandora ${u.current}.`)}<Spinner className='size-5 text-muted-foreground' /></div>;
   else if (u.phase === 'none') head = <div className={rowCls}>{text(<span className='flex items-center gap-1.5'><CheckIcon className='size-4' />You have the newest box</span>, `Pandora ${u.current} is the latest.${looked}`)}<Button variant='outline' className='rounded-full' onClick={check}>Check again</Button></div>;
   else if (u.phase === 'error' && u.during !== 'download') head = <div className={rowCls}>{text('Couldn’t look for updates', <span className='text-destructive'>{u.error}</span>)}<Button variant='outline' className='rounded-full' onClick={check}><RetryIcon data-icon='inline-start' />Try again</Button></div>;
-  else if (!big) head = <div className={rowCls}>{text('Check for updates', `You have Pandora ${u.current}.${looked}`)}<Button variant='secondary' className='rounded-full' onClick={check}>Check for updates</Button></div>;
+  else if (!big) head = <div className={rowCls}>{text('Is there a newer box?', `You have Pandora ${u.current}.${looked}`)}<Button variant='secondary' className='rounded-full' onClick={check}>Check for updates</Button></div>;
   else head = (
     <div className='flex flex-col gap-4 p-4'>
       <div className='flex items-center gap-3.5'>

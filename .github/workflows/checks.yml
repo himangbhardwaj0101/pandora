@@ -1,0 +1,117 @@
+# Every pull request: unit tests, then every screen photographed on Windows at
+# 100%, 125% and 150% display scale and compared with the approved pictures
+# (test/visual/__screenshots__/win32), with the layout check (text or boxes
+# that spill, clip, overlap or run off screen) on the same screens.
+#
+# To approve new pictures after a deliberate design change, add the label
+# "approve-screenshots" to the pull request. The run takes new pictures,
+# commits them to the branch, and removes the label. Then re-run the checks.
+name: Checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      approve:
+        description: Take new approved pictures and commit them to this branch
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: checks-${{ github.ref }}-${{ github.event.label.name || 'run' }}
+  cancel-in-progress: true
+
+env:
+  APPROVE: ${{ (github.event.action == 'labeled' && github.event.label.name == 'approve-screenshots') || inputs.approve == true }}
+
+jobs:
+  unit:
+    if: github.event.action != 'labeled' || github.event.label.name == 'approve-screenshots'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:ui
+      - run: npx tsc --noEmit -p renderer
+      - run: npm test
+
+  screens:
+    if: github.event.action != 'labeled' || github.event.label.name == 'approve-screenshots'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        scale: ['1', '1.25', '1.5']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:ui
+      - name: Screen at 1920×1080, like Himang's
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "Set-DisplayResolution unavailable: $_" }
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+      - name: Every screen at ${{ matrix.scale }}x
+        shell: pwsh
+        env:
+          PD_SCALES: ${{ matrix.scale }}
+        run: |
+          if ($env:APPROVE -eq 'true') { npx playwright test --update-snapshots=all } else { npx playwright test }
+      - name: Report (diffs, layout problems)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-${{ matrix.scale }}x-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 14
+      - name: New approved pictures
+        if: env.APPROVE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: approved-${{ matrix.scale }}x
+          path: test/visual/__screenshots__/win32
+          retention-days: 7
+
+  approve:
+    needs: screens
+    if: always() && ((github.event.action == 'labeled' && github.event.label.name == 'approve-screenshots') || inputs.approve == true)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: approved-*
+          path: test/visual/__screenshots__/win32
+          merge-multiple: true
+      - name: Commit the approved pictures
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add test/visual/__screenshots__/win32
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git commit -m "Approve screenshots ($(git diff --cached --name-only | wc -l) pictures)"
+          git push
+      - name: Remove the label
+        if: github.event.action == 'labeled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels/approve-screenshots" || true
