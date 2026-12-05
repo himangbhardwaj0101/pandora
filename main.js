@@ -458,7 +458,7 @@ function registerIpc() {
   const useLibrary = (root) => {
     lib = new Library(root); libraryMissing = null;
     settings.libraryPath = root; settings.hadLibrary = fs.existsSync(lib.file); saveSettings();
-    broadcast(); setTimeout(analyzeOldSaves, 500);
+    backfillSizes(); broadcast(); setTimeout(analyzeOldSaves, 500);
     return settingsSnap();
   };
   ipcMain.handle('library:locate', async () => {
@@ -597,6 +597,7 @@ app.whenReady().then(() => {
   registerIpc();
   createWidget();
   purgeTrash();
+  backfillSizes();
   setInterval(purgeTrash, 6 * 3600 * 1000);
   setTimeout(analyzeOldSaves, 1500);
   autoBackupSoon(60 * 1000);
@@ -619,6 +620,18 @@ app.whenReady().then(() => {
   }
   if (process.argv.includes('--gallery')) openGallery();
 });
+
+// Older saves without a stored picture size: read each size once, after
+// backing the library up, so the gallery can reserve every card's space
+// exactly before its picture loads (the way Pinterest lays out pins).
+function backfillSizes() {
+  if (!lib || libraryMissing) return;
+  try {
+    const measure = (f) => { try { const im = nativeImage.createFromPath(f); return im.isEmpty() ? null : im.getSize(); } catch { return null; } };
+    const n = lib.backfillSizes(measure, () => { fs.mkdirSync(backupDir(), { recursive: true }); writeBackup(path.join(backupDir(), `Pandora backup ${stamp()} before sizes.zip`)); });
+    if (n) broadcast();
+  } catch (e) { console.error('size backfill failed', e && e.message); }
+}
 
 function purgeTrash() {
   if (!lib || libraryMissing) return;
