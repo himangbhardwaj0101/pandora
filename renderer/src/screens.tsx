@@ -164,7 +164,6 @@ export function SettingsDialog({ open, onOpenChange, showToast, onShortcuts, onT
                     </span>
                     <span className='flex items-center gap-2'>
                       <span className='text-sm font-semibold'>{t.name}</span>
-                      {theme === t.id && <CheckIcon className='size-4 text-foreground' />}
                     </span>
                     <span className='text-xs leading-4 text-muted-foreground'>{t.note}</span>
                   </button>
