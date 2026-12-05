@@ -100,7 +100,7 @@ function Tray() {
         <span className='flex size-8 items-center justify-center text-muted-foreground'><ChevronDownIcon className='size-4 rotate-180' /></span>
         <motion.button type='button' key={press} aria-label='Pandora in the tray' onClick={() => { setPress((n) => n + 1); setOpen(!open); }}
           initial={{ scale: 0.82 }} animate={{ scale: 1 }} transition={spring}
-          className={`pointer-events-auto flex size-8 items-center justify-center rounded-md transition-colors ${open ? 'bg-foreground/15' : 'bg-muted'}`}><HeatLogo size={20} /></motion.button>
+          className={`pointer-events-auto flex size-8 items-center justify-center rounded-md transition-colors ${open ? 'bg-foreground/15' : 'bg-muted'}`}><HeatLogo size={18} /></motion.button>
         <span className='flex flex-col items-end px-1.5 text-[11px] leading-[15px] text-muted-foreground'><span>14:28</span><span>04-12-2026</span></span>
       </div>
     </div>
@@ -237,7 +237,7 @@ function Popup({ initial = 'page' as View }) {
       {view === 'offline' && (
         <div className='flex flex-1 flex-col items-center justify-center gap-4 px-8 pb-8 text-center'>
           <span className='relative'>
-            <span className='flex size-16 items-center justify-center rounded-3xl bg-muted'><HeatLogo size={40} /></span>
+            <span className='flex size-16 items-center justify-center rounded-3xl bg-muted'><HeatLogo size={36} /></span>
             <span className='absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-destructive text-xs font-bold text-background ring-2 ring-popover'>!</span>
           </span>
           <div className='flex flex-col gap-1.5'>
@@ -302,7 +302,7 @@ function Page({ mode, view }: { mode: Mode; view: View }) {
         <ChevronLeftIcon className='size-4 text-[#5C5C5C]' /><ChevronRightIcon className='size-4 text-[#C2C2C2]' /><RetryIcon className='size-4 text-[#5C5C5C]' />
         <div className='mx-2 flex h-8 flex-1 items-center gap-2 rounded-full bg-[#F1F3F4] px-3.5 text-[13px]'><PadlockIcon className='size-3.5 text-[#5C5C5C]' />inspo.gallery<span className='text-[#8C8C8C]'>/board/dashboards</span></div>
         <ExtensionsIcon className='size-[18px] text-[#5C5C5C]' />
-        <span className={`flex size-8 items-center justify-center rounded-full ${mode === 'popup' ? 'bg-[#E8E0FF]' : ''}`}><HeatLogo size={22} /></span>
+        <span className={`flex size-8 items-center justify-center rounded-full ${mode === 'popup' ? 'bg-[#E8E0FF]' : ''}`}><HeatLogo size={18} /></span>
         <span className='flex size-7 items-center justify-center rounded-full bg-[#7735FF] text-xs font-semibold text-white'>H</span>
       </div>
       {/* fictional site */}

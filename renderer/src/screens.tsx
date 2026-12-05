@@ -504,7 +504,7 @@ export function UploadCard({ u, onCancel }: { u: Upload; onCancel: () => void })
       initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 16, transition: quick }}
       className='fixed bottom-7 right-7 z-[79] flex w-[320px] flex-col gap-3 rounded-3xl bg-popover p-4 text-popover-foreground shadow-xl ring-1 ring-foreground/10'>
       <div className='flex items-center gap-3'>
-        <span className='pd-heat-spinner flex size-9 flex-none items-center justify-center rounded-full bg-muted'><HeatLogo size={24} /></span>
+        <span className='pd-heat-spinner flex size-9 flex-none items-center justify-center rounded-full bg-muted'><HeatLogo size={20} /></span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>Saving <span key={u.done} className='pd-tick tabular-nums'>{Math.min(u.done + 1, u.total)}</span> of {u.total}</span>
           <span className='truncate text-xs text-muted-foreground' title={u.current}>{u.current}{u.big ? ` · ${mb(u.size)}, this one takes a moment` : ''}</span>
