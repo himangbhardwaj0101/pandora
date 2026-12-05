@@ -83,7 +83,7 @@ function ReleaseNotes({ releases }: { releases: Release[] }) {
           {releases.length > 1 && (
             <div className='flex items-baseline gap-2'>
               <span className='font-heading text-sm font-semibold text-foreground'>{r.version}</span>
-              {subtitle(r) && <span className='truncate text-sm text-muted-foreground'>{subtitle(r)}</span>}
+              {subtitle(r) && <span className='min-w-0 truncate text-sm text-muted-foreground'>{subtitle(r)}</span>}
               <span className='ml-auto flex-none text-xs text-muted-foreground'>{day(r.date)}</span>
             </div>
           )}
@@ -130,7 +130,7 @@ export function UpdatePanel({ auto, onAuto }: { auto: boolean; onAuto: (v: boole
           <span className='font-heading text-base font-semibold leading-6'>
             {u.phase === 'ready' ? `Pandora ${u.version} is ready` : `Pandora ${u.version} is here`}
           </span>
-          <span className='truncate text-sm text-muted-foreground'>
+          <span className='text-pretty text-sm text-muted-foreground'>
             {u.phase === 'ready' ? 'Downloaded. Restart and the new box opens.'
               : notes.length > 1 ? `${notes.length} updates since ${u.current}, newest first.`
               : `Released ${day(u.date)}. You have ${u.current}.`}
@@ -176,7 +176,7 @@ export function UpdatePanel({ auto, onAuto }: { auto: boolean; onAuto: (v: boole
         <div className={rowCls}>
           <label htmlFor='st-auto-update' className='flex min-w-0 flex-1 flex-col gap-0.5'>
             <span className='text-sm font-medium leading-5'>Look for updates on its own</span>
-            <span className='truncate text-sm leading-5 text-muted-foreground'>A quiet look at start and twice a day. Only news is shown.</span>
+            <span className='text-pretty text-sm leading-5 text-muted-foreground'>A quiet look at start and twice a day. Only news is shown.</span>
           </label>
           <Switch id='st-auto-update' checked={auto} onCheckedChange={onAuto} />
         </div>
@@ -198,7 +198,7 @@ export function UpdateBanner({ u, onSee, onRestart, onLater }: { u: UpdateState;
         <span className='pd-heat flex size-8 flex-none items-center justify-center rounded-full'>{ready ? <RestartIcon className='size-4' /> : <DownloadIcon className='size-4' />}</span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>{ready ? `Pandora ${u.version} is ready` : `Pandora ${u.version} is here`}</span>
-          <span className='truncate text-xs text-muted-foreground'>{ready ? 'Restart to finish updating. Your saves aren’t touched.' : 'A newer box is out. See what’s in it before you update.'}</span>
+          <span className='text-pretty text-xs text-muted-foreground'>{ready ? 'Restart to finish updating. Your saves aren’t touched.' : 'A newer box is out. See what’s in it before you update.'}</span>
         </span>
         <Button variant='ghost' className='rounded-full' onClick={onLater}>Later</Button>
         {ready

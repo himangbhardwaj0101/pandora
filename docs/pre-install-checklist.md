@@ -7,7 +7,7 @@ Go through this every time, in order. Anything red: stop, don't install.
 On the pull request, the **Checks** run must pass:
 
 - **unit**: build, type check, unit tests.
-- **screens @1x / @1.25x / @1.5x**: every screen, dialog, menu, widget state, setup step, toast and empty/error state, at 3 window sizes (smallest allowed, snapped to half the screen, full screen) on a 1920×1080 display at 100%, 125% and 150%, compared with the approved pictures, plus the layout check (text or boxes that spill, get cut off, overlap or run off screen).
+- **screens @1x / @1.25x / @1.5x**: every screen, dialog, menu, widget state, setup step, toast and empty/error state, at 3 window sizes (smallest allowed, 640×480, snapped to half the screen, full screen) on a 1920×1080 display at 100%, 125% and 150%, compared with the approved pictures, plus the layout check (text or boxes that spill, get cut off, overlap or run off screen).
 
 If a screens job fails, open its **screens-…-report** artifact, then `playwright-report/index.html`. Each failure shows the approved picture, the new one, and the difference.
 

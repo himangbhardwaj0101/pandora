@@ -8,7 +8,7 @@ const { buildMessyLibrary } = require('../fixtures/messy-library');
 
 const REPO = path.resolve(__dirname, '..', '..');
 const SCALES = [1, 1.25, 1.5];
-const MIN = { width: 760, height: 540 }; // gallery minWidth/minHeight in main.js
+const MIN = { width: 640, height: 480 }; // gallery minWidth/minHeight in main.js
 // A 1920×1080 screen with a 40 px taskbar, in the window's own (DIP) units at each scale.
 function sizesFor(scale) {
   const W = Math.round(1920 / scale), Hh = Math.round(1040 / scale);

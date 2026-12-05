@@ -6,6 +6,7 @@ import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Setup, type SetupBackend, type Step } from './setup';
 import './styles.css';
+import './autotitle';
 
 const q = new URLSearchParams(location.search);
 const found = q.get('step') === 'found' || q.has('found');

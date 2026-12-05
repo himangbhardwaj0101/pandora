@@ -7,3 +7,4 @@ test-results/
 playwright-report/
 test/visual/__screenshots__/linux/
 test/visual/__screenshots__/darwin/
+layout-out/

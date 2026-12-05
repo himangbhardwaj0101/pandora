@@ -102,7 +102,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
     <div className='flex min-h-16 items-center gap-4 px-4 py-3'>
       <label htmlFor={id} className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <span className='text-sm font-medium leading-5'>{t}</span>
-        <span className='truncate text-sm leading-5 text-muted-foreground'>{d}</span>
+        <span className='text-pretty text-sm leading-5 text-muted-foreground'>{d}</span>
       </label>
       {control}
     </div>
@@ -187,18 +187,18 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         ))}
       </>;
       case 'look': return <>
-        <div role='radiogroup' aria-label='Theme' className='grid grid-cols-2 gap-3'>
+        <div role='radiogroup' aria-label='Theme' className='pd-fit-grid [--pd-col:200px]'>
           {THEMES.map((t) => (
             <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
-              className={`flex flex-col gap-2 rounded-2xl p-2 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${theme === t.id ? 'border border-transparent bg-accent ring-2 ring-foreground/70' : 'border border-foreground/10 hover:bg-accent/60'}`}>
+              className={`flex min-w-0 flex-col gap-2 rounded-2xl p-2 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${theme === t.id ? 'border border-transparent bg-accent ring-2 ring-foreground/70' : 'border border-foreground/10 hover:bg-accent/60'}`}>
               {/* each theme shows its own P, as in first-run setup; highlight only, no tick */}
               <span className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-lg border border-foreground/10' style={{ background: t.swatch[0] }}>
                 <HeatLogo size={56} theme={t.id} />
                 <span className='absolute bottom-2.5 right-2.5 h-3 w-9 rounded-full' style={{ background: t.swatch[2] }} />
               </span>
-              <span className='flex flex-col gap-0.5 px-1.5 pb-1'>
+              <span className='flex min-w-0 flex-col gap-0.5 px-1.5 pb-1'>
                 <span className='text-sm font-semibold'>{t.name}</span>
-                <span className='truncate text-xs leading-4 text-muted-foreground'>{t.note}</span>
+                <span className='text-pretty text-xs leading-4 text-muted-foreground'>{t.note}</span>
               </span>
             </button>
           ))}
@@ -247,7 +247,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         <div className='flex min-w-0 flex-1 flex-col'>
           <header className='flex flex-col gap-0.5 px-8 pb-4 pr-16 pt-6'>
             <h2 className='m-0 font-heading text-xl font-semibold tracking-tight'>{current.name}</h2>
-            <DialogDescription className='truncate'>{current.sub}</DialogDescription>
+            <DialogDescription className='text-pretty'>{current.sub}</DialogDescription>
           </header>
           {s && (
             <div key={page} className='pd-section-in pd-thin flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden px-8 pb-8 pt-1'>
@@ -296,7 +296,7 @@ export function LibraryMissing({ path, onResolved }: { path: string; onResolved:
         <Button variant='outline' size='lg' className='h-11 rounded-full px-5' onClick={async () => { await api.startNewLibrary(); onResolved(); }}><NewFolderIcon data-icon='inline-start' />Start a new library</Button>
       </div>
       {err && <p role='alert' className='m-0 max-w-[460px] text-sm text-destructive'>{err}</p>}
-      <ol className='m-0 grid w-full max-w-[720px] list-none grid-cols-3 gap-3 p-0 text-left'>
+      <ol className='pd-fit-grid m-0 w-full max-w-[720px] list-none p-0 text-left [--pd-col:190px] [--pd-cols:3]'>
         {[
           ['Check the Recycle Bin', 'Restore the Pandora folder if it’s there.'],
           ['Moved it yourself?', 'Click Find the folder and pick the one with pandora.json inside.'],
@@ -323,14 +323,14 @@ export function ShortcutsSheet({ open, onOpenChange, widgetKey }: { open: boolea
           <DialogTitle className='flex items-center gap-2.5 text-xl font-semibold'><KeyboardIcon className='size-5' />Keyboard shortcuts</DialogTitle>
           <DialogDescription>Press <Kbd>?</Kbd> any time to bring this back.</DialogDescription>
         </DialogHeader>
-        <div className='pd-chips-in grid grid-cols-2 gap-x-8 gap-y-5'>
+        <div className='pd-chips-in pd-fit-grid [--pd-col:280px] [--pd-gap:2rem] gap-y-5'>
           {groups.map(([g, rows]) => (
             <section key={g} className='flex flex-col'>
               <h3 className='m-0 pb-1.5 font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground'>{g}</h3>
               {rows.map(([what, ks]) => (
-                <div key={what} className='flex h-9 items-center gap-3 border-b border-border/60 text-sm last:border-0'>
-                  <span className='flex-1'>{what}</span>
-                  <span className='flex gap-1'>{ks.map((k) => <Kbd key={k}>{k}</Kbd>)}</span>
+                <div key={what} className='flex min-h-9 items-center gap-3 border-b border-border/60 py-1.5 text-sm last:border-0'>
+                  <span className='min-w-0 flex-1'>{what}</span>
+                  <span className='flex flex-none gap-1'>{ks.map((k) => <Kbd key={k}>{k}</Kbd>)}</span>
                 </div>
               ))}
             </section>
@@ -349,7 +349,7 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
         <span className='flex size-8 flex-none items-center justify-center rounded-full bg-background'><OfflineIcon className='size-4' /></span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>You're offline</span>
-          <span className='truncate text-xs text-muted-foreground'>Screenshots save as usual. Links save without a picture until you're back online.</span>
+          <span className='text-pretty text-xs text-muted-foreground'>Screenshots save as usual. Links save without a picture until you're back online.</span>
         </span>
         <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Dismiss' onClick={onClose}><CloseIcon /></Button>
       </div>
@@ -462,10 +462,31 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
   const ref = React.useRef<HTMLDivElement>(null);
   const [sub, setSub] = React.useState(false);
   const [pos, setPos] = React.useState({ left: x, top: y, origin: '0% 0%' });
+  // The collections submenu opens on whichever side has room, and never runs
+  // past the bottom of the window (it scrolls when the list is long).
+  const subRef = React.useRef<HTMLDivElement>(null);
+  const [subFit, setSubFit] = React.useState<{ left: boolean; shift: number; dx: number; max: number }>({ left: false, shift: 0, dx: 0, max: 9999 });
   React.useLayoutEffect(() => {
-    const r = ref.current?.getBoundingClientRect(); if (!r) return;
-    const flipX = x + r.width > window.innerWidth - 8, flipY = y + r.height > window.innerHeight - 8;
-    setPos({ left: flipX ? x - r.width : x, top: flipY ? Math.max(8, y - r.height) : y, origin: `${flipX ? '100%' : '0%'} ${flipY ? '100%' : '0%'}` });
+    if (!sub) return;
+    const fit = () => {
+      const el = subRef.current; const host = el?.parentElement?.getBoundingClientRect(); if (!el || !host) return;
+      const W = document.documentElement.clientWidth, H = window.innerHeight, w = el.offsetWidth;
+      const left = host.right + 6 + w > W - 8 && host.left - 6 - w >= 8 ? true : host.right + 6 + w > W - 8 ? host.left > W - host.right : false;
+      const max = H - 16; const h = Math.min(el.scrollHeight + 2, max); // + its border
+      const shift = Math.min(0, H - 8 - (host.top - 5 + h));
+      // no room on either side (a very narrow window): slide it in over the menu
+      const dx = left ? Math.max(0, 8 - (host.left - 6 - w)) : Math.min(0, W - 8 - (host.right + 6 + w));
+      setSubFit((o) => (o.left === left && o.shift === shift && o.dx === dx && o.max === max ? o : { left, shift, dx, max }));
+    };
+    fit(); const raf = requestAnimationFrame(fit);
+    return () => cancelAnimationFrame(raf);
+  }, [sub]);
+  React.useLayoutEffect(() => {
+    // offsetWidth/Height: the size without the opening scale animation
+    const el = ref.current; if (!el) return; const r = { width: el.offsetWidth, height: el.offsetHeight };
+    const flipX = x + r.width > document.documentElement.clientWidth - 8, flipY = y + r.height > window.innerHeight - 8;
+    const clampX = (v: number) => Math.max(8, Math.min(v, document.documentElement.clientWidth - 8 - r.width)), clampY = (v: number) => Math.max(8, Math.min(v, window.innerHeight - 8 - r.height));
+    setPos({ left: clampX(flipX ? x - r.width : x), top: clampY(flipY ? y - r.height : y), origin: `${flipX ? '100%' : '0%'} ${flipY ? '100%' : '0%'}` });
     (ref.current?.querySelector('[role="menuitem"]') as HTMLElement | null)?.focus();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
@@ -497,14 +518,15 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
         </button>
         <AnimatePresence>
           {sub && (
-            <motion.div role='menu' aria-label='Collections' initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0, transition: soft }} exit={{ opacity: 0, x: -4, transition: quick }}
-              className={`absolute top-[-5px] flex w-52 flex-col rounded-2xl bg-popover/92 p-1 shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl ${pos.origin.startsWith('100%') ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
+            <motion.div ref={subRef} role='menu' aria-label='Collections' initial={{ opacity: 0, x: subFit.left ? 6 : -6 }} animate={{ opacity: 1, x: 0, transition: soft }} exit={{ opacity: 0, x: subFit.left ? 4 : -4, transition: quick }}
+              style={{ marginTop: subFit.shift, marginLeft: subFit.left ? undefined : subFit.dx, marginRight: subFit.left ? -subFit.dx : undefined, maxHeight: subFit.max }}
+              className={`pd-thin absolute top-[-5px] flex w-52 flex-col overflow-y-auto [&>*]:flex-none rounded-2xl bg-popover/92 p-1 shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl ${subFit.left ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
               onKeyDown={(e) => { if (e.key === 'ArrowLeft') { setSub(false); (ref.current?.querySelector('[aria-haspopup]') as HTMLElement | null)?.focus(); } }}>
               {collections.map((c) => {
                 const on = it.collections.includes(c);
                 return (
                   <button key={c} type='button' role='menuitemcheckbox' aria-checked={on} className={item} onClick={() => onToggleColl(c, !on)}>
-                    <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='flex-1 truncate text-left'>{c}</span>{on && <CheckIcon className='size-4' />}
+                    <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='min-w-0 flex-1 truncate text-left'>{c}</span>{on && <CheckIcon className='size-4 flex-none' />}
                   </button>
                 );
               })}
@@ -528,7 +550,7 @@ export function SelectionBar({ count, total, collections, onMove, onDownload, on
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
       initial={{ opacity: 0, y: 32, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 24, scale: 0.97, transition: quick }}
-      className='fixed bottom-7 left-[240px] right-0 z-[78] mx-auto flex w-fit items-center gap-1.5 rounded-full bg-popover/92 py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
+      className='fixed bottom-7 left-[240px] right-0 z-[78] mx-auto flex w-fit max-w-[calc(100%-240px-24px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover/92 py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Clear selection' onClick={onClear}><CloseIcon /></Button>
       <span className='pr-2 text-sm font-semibold tabular-nums'><span key={count} className='pd-tick'>{count}</span> selected</span>
       {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}>Select all {total}</Button>}
@@ -582,7 +604,7 @@ export function FolderAsk({ name, count, into, onYes, onNo }: { name: string; co
         <DialogHeader className='flex-row items-center gap-3'>
           <span className='flex size-12 flex-none items-center justify-center rounded-2xl bg-muted'><FolderIcon className='size-6' /></span>
           <div className='flex min-w-0 flex-col gap-1'>
-            <DialogTitle className='truncate text-xl font-semibold'>Save {count} images from “{name}”?</DialogTitle>
+            <DialogTitle className='text-xl font-semibold [overflow-wrap:anywhere]'>Save {count} images from “{name}”?</DialogTitle>
             <DialogDescription>{into ? `They go into ${into}.` : 'They go into Unsorted, or the collection Pandora suggests.'} Other files in the folder are skipped.</DialogDescription>
           </div>
         </DialogHeader>

@@ -159,6 +159,29 @@
   html { @apply font-sans; color-scheme: dark; }
   body { @apply bg-background text-foreground antialiased; margin: 0; }
   h1, h2, h3 { @apply font-heading; }
+  /* Any window size (see docs/any-window-size.md): a long word or link breaks
+     instead of pushing out of its box. Only kicks in when it would overflow. */
+  body { overflow-wrap: break-word; }
+  /* Chromium gives <button> align-items: flex-start, so in a flex-col button
+     the text took its full one-line width and ran out of the card instead of
+     wrapping or ending in "…" (the Settings › Look bug). Buttons lay out like
+     any other box now; items-* utilities still win. */
+  button { align-items: normal; }
+}
+
+/* A grid that fits its space: columns of at least --pd-col, never more than
+   --pd-cols, and one column when even one --pd-col won't fit. Use it instead of
+   grid-cols-N for cards and tiles. */
+@layer components {
+  .pd-fit-grid {
+    --pd-col: 220px; --pd-cols: 2; --pd-gap: 0.75rem;
+    display: grid; column-gap: var(--pd-gap); row-gap: var(--pd-gap);
+    grid-template-columns: repeat(auto-fill, minmax(max(min(var(--pd-col), 100%), calc((100% - (var(--pd-cols) - 1) * var(--pd-gap)) / var(--pd-cols))), 1fr));
+  }
+  .pd-fit-grid > * { min-width: 0; }
+  /* "…" only works when the box can shrink: never wider than its parent,
+     and allowed to shrink in a flex row. */
+  .truncate, [class*='line-clamp-'] { min-width: 0; max-width: 100%; }
 }
 
 .drag { -webkit-app-region: drag; }
@@ -316,7 +339,7 @@ path.pd-draw { stroke-dasharray: 26; animation: pd-draw 420ms 120ms var(--pd-eas
 @media (prefers-reduced-motion: reduce) { .pd-spin { animation: none; } }
 
 /* The custom title bar (44px) sits above everything in the gallery; dialogs centre below it. */
-body.pd-gallery { --pd-bar: 44px; }
+body.pd-gallery { --pd-bar: 44px; overflow-x: hidden; } /* the page scrolls down, never sideways */
 
 /* The P's square spiral as the spinner: draws in, then draws out. */
 @keyframes pd-key-draw { 0% { stroke-dasharray: 0 1; stroke-dashoffset: 0; } 50% { stroke-dasharray: 1 1; stroke-dashoffset: 0; } 100% { stroke-dasharray: 1 1; stroke-dashoffset: -1; } }

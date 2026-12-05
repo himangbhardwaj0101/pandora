@@ -16,6 +16,7 @@ import { HeatTick, HeatCross, HeatSpinner, HeatPlus, HeatArrow, HeatDownload, He
 import { AnimatePresence, motion } from 'motion/react';
 import { spring, soft, quick } from './motion';
 import './styles.css';
+import './autotitle';
 
 const q = new URLSearchParams(location.search);
 // ---------------- tray menu ----------------
@@ -41,7 +42,7 @@ function Tray() {
   }, []);
   const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
   return (
-    <div className='relative h-[520px] w-[400px] overflow-hidden bg-background'>
+    <div className='relative h-[520px] w-full max-w-[400px] overflow-hidden bg-background'>
       <AnimatePresence>
       {open && (
       <motion.div role='menu' aria-label='Pandora' key='tray'
