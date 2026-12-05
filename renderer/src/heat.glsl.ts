@@ -10,6 +10,7 @@ uniform float u_colorsCount;
 uniform float u_angle;
 uniform float u_innerGlow;
 uniform float u_contour;
+uniform float u_fx; // 1 while the theme's own motion plays, easing to 0 = plain heat
 uniform float u_mode; // 0 Pithos calm, 1 Hephaestus forge, 2 Elpis rising, 3 Aphrodite shimmer
 #define TWO_PI 6.28318530718
 #define PI 3.14159265358979323846
@@ -108,7 +109,8 @@ void main() {
   inner = min(1., inner);
   inner *= (1. - shape);
   inner = pow(max(inner, 0.), 1.2);
-  // Each theme's own character, layered on the shared heat.
+  // Each theme's own character, layered on the shared heat, then fading into it.
+  float base = inner;
   float lit = 1. - shape;
   if (u_mode > .5 && u_mode < 1.5) {
     // forge: an uneven flicker, and sparks that climb the strokes
@@ -137,7 +139,7 @@ void main() {
     // calm: the jar breathes, very slowly
     inner *= .92 + .08 * sin(u_time * .9);
   }
-  inner = clamp(inner, 0., 1.);
+  inner = clamp(mix(base, inner, u_fx), 0., 1.);
   float mixer = clamp(inner, 0., 1.) * u_colorsCount;
   vec4 grad = u_colors[0];
   float outer = 0.;

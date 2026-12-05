@@ -31,6 +31,19 @@ function now(speed: number, calm: boolean) {
   clockAt = t;
   return calm ? FULL : clock;
 }
+// When each theme's own motion started. Shared, so a logo that remounts (or a
+// second logo of the same theme) carries on instead of replaying it.
+const FX_HOLD = 3.6, FX_FADE = 1.4;
+const fxStart: Record<string, number> = {};
+function fxAmount(key: string, calm: boolean) {
+  if (calm) return 0;
+  const t = performance.now();
+  if (fxStart[key] === undefined) fxStart[key] = t;
+  const s = (t - fxStart[key]) / 1000;
+  return s < FX_HOLD ? 1 : Math.max(0, 1 - (s - FX_HOLD) / FX_FADE);
+}
+// Picking a theme plays its motion again.
+if (typeof window !== 'undefined') window.addEventListener('pd-theme', () => { for (const k of Object.keys(fxStart)) if (k.startsWith('app:')) delete fxStart[k]; });
 const rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.slice(1).substr(i, 2), 16) / 255);
 
 // `theme` pins the logo to one theme's colours (theme pickers); otherwise it follows the app's theme.
@@ -40,9 +53,12 @@ export function HeatLogo({ size = 28, className = '', theme, ...over }: { size?:
   const appPalette = useLogoPalette();
   const palette = (theme && LOGO_PALETTES[theme]) || appPalette;
   const colors = palette.colors.join(',');
-  // Each theme moves in its own way; props can still override for one spot.
-  const { mode, angle } = palette.motion;
-  const speed = over.speed ?? palette.motion.speed, glow = over.glow ?? palette.motion.glow, edge = over.edge ?? palette.motion.edge;
+  // Each theme opens with its own motion, then settles into the heat.
+  const { mode } = palette.motion;
+  const speed = over.speed ?? 1.5, glow = over.glow ?? 0.41, edge = over.edge ?? 0.46;
+  // A logo pinned to one theme (theme cards) plays its motion each time it appears.
+  const pinId = React.useId();
+  const themeKey = theme ? 'pin:' + pinId : 'app:' + colors;
   React.useEffect(() => {
     const view = ref.current; if (!view) return;
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -69,8 +85,8 @@ export function HeatLogo({ size = 28, className = '', theme, ...over }: { size?:
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
       uni = {};
-      ['u_image', 'u_res', 'u_time', 'u_colors', 'u_colorsCount', 'u_angle', 'u_innerGlow', 'u_contour', 'u_mode'].forEach((n) => { uni[n] = g.getUniformLocation(prog, n); });
-      g.uniform1i(uni.u_image, 0); g.uniform1f(uni.u_angle, angle); g.uniform1f(uni.u_mode, mode);
+      ['u_image', 'u_res', 'u_time', 'u_colors', 'u_colorsCount', 'u_angle', 'u_innerGlow', 'u_contour', 'u_mode', 'u_fx'].forEach((n) => { uni[n] = g.getUniformLocation(prog, n); });
+      g.uniform1i(uni.u_image, 0); g.uniform1f(uni.u_angle, 306); g.uniform1f(uni.u_mode, mode);
       const cs = colors.split(','); g.uniform1f(uni.u_colorsCount, cs.length);
       g.uniform4fv(uni.u_colors, new Float32Array([0, 1, 2, 3, 4, 5].flatMap((i) => [...rgb(cs[Math.min(i, cs.length - 1)]), 1])));
       return true;
@@ -81,7 +97,7 @@ export function HeatLogo({ size = 28, className = '', theme, ...over }: { size?:
       if (view.width !== w) { view.width = w; view.height = w; }
       if (buf.width !== w) { buf.width = w; buf.height = w; }
       g.viewport(0, 0, w, w); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
-      g.uniform2f(uni.u_res, w, w); g.uniform1f(uni.u_time, time); g.uniform1f(uni.u_innerGlow, glow); g.uniform1f(uni.u_contour, edge);
+      g.uniform2f(uni.u_res, w, w); g.uniform1f(uni.u_time, time); g.uniform1f(uni.u_innerGlow, glow); g.uniform1f(uni.u_contour, edge); g.uniform1f(uni.u_fx, fxAmount(themeKey, calm.matches));
       g.drawArrays(g.TRIANGLES, 0, 3);
       paint?.clearRect(0, 0, w, w); paint?.drawImage(buf, 0, 0);
       setLive(true);
@@ -106,7 +122,7 @@ export function HeatLogo({ size = 28, className = '', theme, ...over }: { size?:
       stopped = true; halt(); seen.disconnect(); document.removeEventListener('visibilitychange', onVis);
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
     };
-  }, [size, speed, glow, edge, colors, mode, angle]);
+  }, [size, speed, glow, edge, colors, mode, themeKey]);
   return (
     <span className={`relative inline-block flex-none ${className}`} style={{ width: size, height: size }}>
       {/* Before the first frame (or without WebGL2): the full static P. Once live, a faint P stays
