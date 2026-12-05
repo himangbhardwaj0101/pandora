@@ -53,6 +53,8 @@ contextBridge.exposeInMainWorld('pandora', {
   locateLibrary: () => ipcRenderer.invoke('library:locate'),
   startNewLibrary: () => ipcRenderer.invoke('library:startNew'),
   changeLibrary: () => ipcRenderer.invoke('library:change'),
+  freshLibrary: () => ipcRenderer.invoke('library:fresh'),
+  onShortcutPressed: (fn) => { const h = () => fn(); ipcRenderer.on('shortcut:pressed', h); return () => ipcRenderer.removeListener('shortcut:pressed', h); },
   backupLibrary: () => ipcRenderer.invoke('library:backup'),
   restoreLibrary: () => ipcRenderer.invoke('library:restore'),
   downloadItems: (ids) => ipcRenderer.invoke('items:download', ids),

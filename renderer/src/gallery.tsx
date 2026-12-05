@@ -1,4 +1,5 @@
 import { useAccent } from './theme';
+import { Setup, type SetupBackend } from './setup';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -53,6 +54,30 @@ const SOURCES = ['Pinterest', 'Dribbble', 'Behance', 'X', 'Web', 'Screenshot'];
 const CORDER = COLOR_SWATCHES.map(([n]) => n);
 const LIGHT_HEX = new Set(['#FFFFFF', '#F2E14C', '#E8C9A0', '#22D3BB', '#8C8C8C']);
 
+// First-run setup talks to the app through this (the design preview passes a pretend one).
+const setupBackend: SetupBackend = {
+  libraryPath: () => api.getSettings().then((s) => s.libraryPath),
+  existing: async () => {
+    const l = await api.getLibrary();
+    if (!l.items.length) return null;
+    const newest = [...l.items].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    return { count: l.items.length, collections: l.collections.filter((c) => c !== UNSORTED).length, last: newest[0]?.createdAt || null, covers: newest.slice(0, 5).map(thumbSrc).filter((c): c is string => !!c) };
+  },
+  changeFolder: () => api.changeLibrary().then((s) => (s ? s.libraryPath : null)),
+  freshBox: () => api.freshLibrary(),
+  shortcut: () => api.getSettings().then((s) => s.shortcut),
+  setShortcut: (acc) => api.setSetting('shortcut', acc).then(() => {}),
+  onShortcutPressed: (fn) => api.onShortcutPressed(fn),
+  finish: async (o) => {
+    const s = await api.getSettings();
+    if (s.alwaysOnTop !== o.onTop) await api.setSetting('alwaysOnTop', o.onTop);
+    if (s.openAtLogin !== o.login) await api.setSetting('openAtLogin', o.login);
+    if (s.widgetCorner !== o.showP) await api.setSetting('widgetCorner', o.showP);
+    await api.setSetting('setupDone', true);
+  },
+  win: (a) => api.win(a),
+};
+
 function copyText(text: string) {
   try { navigator.clipboard.writeText(text); return; } catch { /* fall back */ }
   const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
@@ -97,6 +122,7 @@ function Gallery() {
   const [settingsPage, setSettingsPage] = React.useState<SettingsPage | undefined>(undefined);
   const [offline, setOffline] = React.useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [missing, setMissing] = React.useState<string | null>(null);
+  const [setup, setSetup] = React.useState(false); // first-run setup, new installs only
   const [widgetKey, setWidgetKey] = React.useState('Ctrl+Shift+P');
   const [trashDays, setTrashDays] = React.useState(30);
   const tourDone = React.useRef(true); // main says whether this person has used Pandora before
@@ -118,7 +144,7 @@ function Gallery() {
     api.getLibrary().then((l) => { setLib(l); setLoaded(true); });
     api.onFocusItem((id) => { if (id === 'settings' || id === 'settings:about') { setSettingsPage(id === 'settings:about' ? 'about' : undefined); setSettingsOpen(true); return; } setView('gallery'); setOpenId(id); });
     api.getSettings?.().then((st) => {
-      setMissing(st.libraryMissing); setWidgetKey(st.shortcut); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
+      setMissing(st.libraryMissing); setSetup(st.setupDone === false); setWidgetKey(st.shortcut); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
       if (st.shortcutTaken) showToast({ kind: 'bad', text: `${st.shortcut.replace(/\+/g, ' ')} is taken by another app`, sub: 'Pick a new shortcut so the widget opens from anywhere.', action: 'Change', act: () => setSettingsOpen(true), ms: 12000 });
     }).catch(() => {});
     api.onUpdate?.(setUpdate);
@@ -299,6 +325,7 @@ function Gallery() {
   React.useEffect(() => {
     const typing = () => { const el = document.activeElement as HTMLElement | null; return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'); };
     const onKey = (e: KeyboardEvent) => {
+      if (setup) return; // first-run setup has the keyboard
       const busy = openId || searchOpen || settingsOpen || keysOpen || tourStep !== null || !!folderAsk;
       if (e.key === '/' && !typing() && !openId) { e.preventDefault(); setView('gallery'); setSearchOpen(true); return; }
       if (e.key === '?' && !typing() && !busy) { e.preventDefault(); setKeysOpen(true); return; }
@@ -309,7 +336,7 @@ function Gallery() {
       if (e.key === 'Escape') { if (ctx) setCtx(null); else if (selected.length) setSelected([]); else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); }
     };
     const onPaste = (e: ClipboardEvent) => {
-      if (typing() || openId || searchOpen) return;
+      if (typing() || openId || searchOpen || setup) return;
       const img = [...(e.clipboardData?.items || [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
       if (img) { e.preventDefault(); const file = img.getAsFile(); if (file) quickFile(file); return; }
       const text = e.clipboardData?.getData('text/plain')?.trim();
@@ -422,7 +449,9 @@ function Gallery() {
 
 
   return (
+    <>
     <div
+      inert={setup || undefined}
       className='pd-window-in relative flex min-h-screen bg-background pt-11 text-foreground'
       onDragOver={(e) => {
         if (dragId) return;
@@ -430,7 +459,7 @@ function Gallery() {
         if (types.includes('Files') || types.includes('text/uri-list')) { e.preventDefault(); if (!fileOver) setFileOver(peekDrag(e.dataTransfer)); }
       }}
       onDragLeave={(e) => { if (!e.relatedTarget || !(e.currentTarget as Node).contains(e.relatedTarget as Node)) setFileOver(null); }}
-      onDrop={onWindowDrop}
+      onDrop={(e) => { if (setup) { e.preventDefault(); return; } onWindowDrop(e); }}
     >
       {/* ---------------- sidebar ---------------- */}
       <WindowBar onSettings={() => setSettingsOpen(true)} />
@@ -747,6 +776,9 @@ function Gallery() {
         </AnimatePresence>
       </ol>
     </div>
+    {/* First-run setup sits above everything; the app behind it is inert until it closes. */}
+    {setup && <Setup backend={setupBackend} onDone={() => { setSetup(false); setView('gallery'); }} />}
+    </>
   );
 }
 

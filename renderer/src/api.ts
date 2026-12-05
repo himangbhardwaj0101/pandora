@@ -63,7 +63,7 @@ type Api = {
   info(): Promise<{ shortcut: string; libraryPath: string }>;
 
   getSettings(): Promise<Settings>;
-  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'theme' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate', value: boolean | string | number): Promise<Settings>;
+  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'theme' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone', value: boolean | string | number): Promise<Settings>;
   restoreFromTrash(ids: string[]): Promise<number>;
   deleteForever(ids: string[]): Promise<number>;
   win(action: 'min' | 'toggle-max' | 'close'): void;
@@ -77,6 +77,8 @@ type Api = {
   locateLibrary(): Promise<Settings | null>;
   startNewLibrary(): Promise<Settings>;
   changeLibrary(): Promise<Settings | null>;
+  freshLibrary(): Promise<string>;
+  onShortcutPressed(fn: () => void): () => void;
   backupLibrary(): Promise<{ path: string; count: number; bytes: number } | null>;
   restoreLibrary(): Promise<{ count: number; keptAt: string | null } | null>;
   downloadItems(ids: string[]): Promise<number>;
@@ -90,7 +92,7 @@ type Api = {
   restartToUpdate(): void;
 };
 export type Settings = { libraryPath: string; shortcut: string; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
-  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; shortcutTaken: boolean; autoUpdate: boolean };
+  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; shortcutTaken: boolean; autoUpdate: boolean };
 
 declare global { interface Window { pandora: Api } }
 export const api = window.pandora;
