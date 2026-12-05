@@ -420,7 +420,7 @@ function Gallery() {
 
   return (
     <div
-      className='pd-window-in relative flex min-h-screen flex-wrap bg-background pt-11 text-foreground'
+      className='pd-window-in relative flex min-h-screen bg-background pt-11 text-foreground'
       onDragOver={(e) => {
         if (dragId) return;
         const types = [...e.dataTransfer.types];
@@ -533,7 +533,7 @@ function Gallery() {
       </nav>
 
       {/* ---------------- main ---------------- */}
-      <main className='flex min-w-0 flex-[999_1_640px] flex-col gap-4 px-6 pb-10 pt-5'>
+      <main className='flex min-w-0 flex-1 flex-col gap-4 px-6 pb-10 pt-5'>
         <AnimatePresence initial={false}>
           {update && <UpdateBanner key='update' version={update.version} onRestart={() => api.restartToUpdate()} onLater={() => setUpdate(null)} />}
           {offline && <OfflineBanner key='offline' onClose={() => setOffline(false)} />}
@@ -784,7 +784,7 @@ function TypePill({ it }: { it: Item }) {
 function Thumb({ it, className = '', full = false, fit = 'cover' }: { it: Item; className?: string; full?: boolean; fit?: 'cover' | 'contain' }) {
   const src = full ? imgSrc(it) : thumbSrc(it);
   const [loaded, setLoaded] = React.useState(false);
-  if (src) return <img src={src} alt='' loading='lazy' decoding='async' draggable={false} onLoad={() => setLoaded(true)} className={`pd-img-load block size-full ${fit === 'contain' ? 'object-contain p-3' : 'object-cover'} transition-opacity duration-300 ${loaded ? 'pd-loaded' : ''} ${className}`} />;
+  if (src) return <img src={src} alt='' loading='lazy' decoding='async' draggable={false} onLoad={() => setLoaded(true)} className={`pd-img-load block size-full ${fit === 'contain' ? 'object-contain' : 'object-cover'} transition-opacity duration-300 ${loaded ? 'pd-loaded' : ''} ${className}`} />;
   return (
     <div className={`flex size-full flex-col items-center justify-center gap-1.5 bg-primary/15 text-highlight ${className}`}>
       <LinkIcon className='size-6' /><span className='max-w-[80%] truncate text-xs'>{it.site || 'Link'}</span>
@@ -804,7 +804,7 @@ function Card({ it, index, fresh, dragging, collections, selected = false, selec
 }) {
   // Very wide strips (a thin screenshot of a bar) would make a card too short
   // for its buttons, so cards stop at 2:1 and show the whole strip inside.
-  const wide = !!(it.width && it.height && it.width / it.height > 2);
+  const wide = isWide(it);
   const ratio = it.width && it.height ? (wide ? '2 / 1' : `${it.width} / ${it.height}`) : '4 / 3';
   const [menu, setMenu] = React.useState(false);
   const link = it.url || null;
@@ -814,11 +814,11 @@ function Card({ it, index, fresh, dragging, collections, selected = false, selec
   const chip = 'h-9 rounded-full border-0 bg-background/80 px-3 text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
   return (
     <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu} aria-selected={selecting ? selected : undefined}
-      style={{ '--d': `${Math.min(index, 14) * 28}ms`, aspectRatio: ratio, maxHeight: 420, minHeight: 132 } as React.CSSProperties}
+      style={{ '--d': `${Math.min(index, 14) * 28}ms`, aspectRatio: ratio, maxHeight: CARD_MAX, minHeight: CARD_MIN } as React.CSSProperties}
       className={`pd-card pd-card-img ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-heat-ring' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
       <button type='button' onClick={onOpen} aria-label={selecting ? `${selected ? 'Unselect' : 'Select'} ${it.title || 'save'}` : `Open ${it.title || 'save'}`} title={named ? it.title : undefined}
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
-        <motion.div layoutId={`img-${it.id}`} transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'pd-dots bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
+        <motion.div layoutId={`img-${it.id}`} transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
       </button>
       {it.isVideo && (
         <span aria-label='Video' className={`pointer-events-none absolute left-1/2 top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground ring-1 ring-foreground/15 backdrop-blur-md transition-opacity ${selecting ? 'opacity-0' : ''}`}>
@@ -895,6 +895,18 @@ const cardOut = (id: string): Variants => ({
     : { opacity: 0, scale: 0.86, filter: 'blur(6px)', transition: { duration: 0.22, ease: [0.4, 0, 1, 1] } },
 });
 
+// The height a card really takes at a given width. Masonry uses it to pick
+// the shortest column, so it must match Card's own sizing: wide strips stop
+// at 2:1, and every card stays between CARD_MIN and CARD_MAX tall. Guessing
+// from the raw image ratio made wide snips look tiny, so they all piled
+// into the same columns and left the others short.
+const CARD_MIN = 132, CARD_MAX = 420;
+const isWide = (it: Item) => !!(it.width && it.height && it.width / it.height > 2);
+function cardHeight(it: Item, w: number) {
+  const r = it.width && it.height ? (isWide(it) ? 0.5 : it.height / it.width) : 0.75;
+  return Math.max(CARD_MIN, Math.min(CARD_MAX, w * r));
+}
+
 function Masonry<T extends Item>({ items, render, lead }: { items: T[]; render: (it: T, index: number) => React.ReactNode; lead?: React.ReactNode[] }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(1100);
@@ -912,8 +924,7 @@ function Masonry<T extends Item>({ items, render, lead }: { items: T[]; render: 
   const put = (node: React.ReactNode, est: number) => { const c = h.indexOf(Math.min(...h)); cols[c].push(node); h[c] += est + gap; };
   (lead || []).forEach((node) => put(node, 250));
   items.forEach((it, k) => {
-    const ratio = it.width && it.height ? it.height / it.width : 0.75;
-    put(<motion.div key={it.id} layoutId={`c-${it.id}`} layout='position' transition={spring} variants={cardOut(it.id)} exit='gone'>{render(it, k)}</motion.div>, Math.min(colW * ratio, 420));
+    put(<motion.div key={it.id} layoutId={`c-${it.id}`} layout='position' transition={spring} variants={cardOut(it.id)} exit='gone'>{render(it, k)}</motion.div>, cardHeight(it, colW));
   });
   // A card that only moved to another column just hands over to its twin;
   // a card that left the list (deleted, filtered out) shrinks away.
