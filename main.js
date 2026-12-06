@@ -9,6 +9,8 @@ const { pathToFileURL } = require('url');
 // mid-test (reading old saves, backups, update checks) stays off. Unset in real use.
 const TEST_HOME = process.env.PANDORA_TEST_HOME;
 if (TEST_HOME) { app.setPath('documents', path.join(TEST_HOME, 'Documents')); app.setPath('userData', path.join(TEST_HOME, 'userData')); }
+// Tests also fix the clock (PANDORA_TEST_NOW) so dates on screen don't change with the day the suite runs.
+if (TEST_HOME && process.env.PANDORA_TEST_NOW) require('./lib/test-clock').freezeClock(Date.parse(process.env.PANDORA_TEST_NOW));
 const { Library, suggestCollection } = require('./lib/library');
 const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
