@@ -276,14 +276,15 @@ export function LibraryMissing({ path, onResolved }: { path: string; onResolved:
   const [err, setErr] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   return (
-    <section aria-labelledby='lm-title' className='pd-rise flex flex-col items-center gap-6 px-6 pb-10 pt-[88px] text-center'>
+    <section aria-labelledby='lm-title' className='pd-rise flex w-full min-w-0 flex-col items-center gap-6 px-6 pb-10 pt-[88px] text-center'>
       <span className='relative grid size-28 place-items-center rounded-full bg-muted'>
         <FolderIcon className='size-11 text-muted-foreground' />
         <span className='absolute -bottom-1 -right-1 flex size-10 items-center justify-center rounded-full bg-background ring-4 ring-background'>
           <span className='flex size-9 items-center justify-center rounded-full bg-destructive/15 text-destructive'><LocateIcon className='size-4.5' /></span>
         </span>
       </span>
-      <div className='flex flex-col items-center gap-2.5'>
+      {/* w-full: a long path must end in "…", not widen the page */}
+      <div className='flex w-full min-w-0 flex-col items-center gap-2.5'>
         <h2 id='lm-title' className='m-0 text-3xl font-semibold tracking-tight'>Pandora can't find your library</h2>
         <p className='m-0 max-w-[520px] text-sm leading-5.5 text-muted-foreground'>It used to be here, but the folder is gone. It may have been moved, renamed or deleted. Your saves are safe as long as that folder still exists somewhere.</p>
         <code className='mt-1 max-w-full truncate rounded-xl bg-muted px-3 py-1.5 font-mono text-xs text-foreground'>{path}</code>
