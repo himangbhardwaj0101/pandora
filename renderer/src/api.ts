@@ -7,6 +7,27 @@ export type Item = {
 };
 export type Trashed = Item & { deletedAt: string };
 export type Library = { collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string };
+// What main sends after the first full library: only the saves that changed,
+// plus every id in order (see galleryUpdate in main.js).
+export type LibraryPatch = { patch: { collections: string[]; widgetHidden: string[]; lastCollection: string; items: string[]; trash: string[]; changed: (Item | Trashed)[] } };
+
+// Applies a patch to the library the window has. Saves that didn't change keep
+// the same object, so everything cached per save stays valid. Returns null if
+// the patch can't be applied (no library yet, or a save it doesn't know).
+export function applyLibraryUpdate(old: Library | null, m: Library | LibraryPatch): Library | null {
+  if (!('patch' in m)) return m;
+  if (!old) return null;
+  const p = m.patch;
+  const by = new Map<string, Item | Trashed>();
+  for (const i of old.items) by.set(i.id, i);
+  for (const i of old.trash || []) by.set(i.id, i);
+  for (const i of p.changed) by.set(i.id, i);
+  const items: Item[] = [], trash: Trashed[] = [];
+  for (const id of p.items) { const i = by.get(id); if (!i) return null; items.push(i as Item); }
+  for (const id of p.trash) { const i = by.get(id); if (!i) return null; trash.push(i as Trashed); }
+  return { ...old, collections: p.collections, widgetHidden: p.widgetHidden, lastCollection: p.lastCollection, items, trash };
+}
+
 export type Duplicate = { id: string; title: string; collections: string[]; createdAt: string };
 export type Pending = {
   token: string; kind: 'link' | 'image'; url?: string; site?: string; title?: string; width?: number; height?: number;
@@ -23,7 +44,7 @@ export type UpdateState = {
 
 type Api = {
   getLibrary(): Promise<Library>;
-  onLibrary(fn: (l: Library) => void): void;
+  onLibrary(fn: (l: Library | LibraryPatch) => void): void;
   onFocusItem(fn: (id: string) => void): void;
   onTopChanged(fn: (v: boolean) => void): void;
   onWidgetOpen(fn: () => void): void;
