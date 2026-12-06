@@ -502,5 +502,33 @@ function mockFetch(routes) {
     fs.rmSync(d, { recursive: true, force: true });
   });
 
+  await t('start with Windows: written quoted, read back on, Task Manager off respected', () => {
+    const { makeStartup, exeOf } = require('../lib/startup');
+    const exe = 'C:\\Program Files\\Pandora\\Pandora.exe';
+    const RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+    const OK = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run';
+    const reg = {}; // key -> { name -> [type, value] }, a stand-in for reg.exe
+    const run = (a) => {
+      const [op, key, , name] = a; const k = (reg[key] = reg[key] || {});
+      if (op === 'query') { if (!k[name]) throw new Error('not found'); return `\r\n${key}\r\n    ${name}    ${k[name][0]}    ${k[name][1]}\r\n`; }
+      if (op === 'add') { k[name] = [a[5], a[7]]; return ''; }
+      if (op === 'delete') { if (!k[name]) throw new Error('not found'); delete k[name]; return ''; }
+    };
+    const s = makeStartup({ name: 'com.himang.pandora', exe, run });
+    assert.strictEqual(s.get(), false);
+    assert.strictEqual(s.set(true), true);
+    assert.strictEqual(reg[RUN]['com.himang.pandora'][1], `"${exe}" --hidden`);
+    // What Electron used to write: unquoted, which it then read back as "C:\Program".
+    reg[RUN]['com.himang.pandora'][1] = `${exe} --hidden`;
+    assert.strictEqual(exeOf(reg[RUN]['com.himang.pandora'][1]), exe);
+    assert.strictEqual(s.get(), true);
+    reg[OK] = { 'com.himang.pandora': ['REG_BINARY', '030000000000000000000000'] }; // switched off in Task Manager
+    assert.strictEqual(s.get(), false);
+    assert.strictEqual(s.set(true), true); // turning it on here undoes that
+    assert.strictEqual(s.set(false), false);
+    assert.strictEqual(reg[RUN]['com.himang.pandora'], undefined);
+    assert.strictEqual(makeStartup({ name: 'com.himang.pandora', exe: 'D:\\Other\\Pandora.exe', run }).get(), false);
+  });
+
   console.log(`\n${pass} passed${process.exitCode ? ', some failed' : ''}`);
 })();

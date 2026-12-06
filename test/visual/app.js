@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const { _electron: electron } = require('@playwright/test');
 const { buildMessyLibrary } = require('../fixtures/messy-library');
+const { freezeClock, TEST_NOW } = require('../../lib/test-clock');
 
 const REPO = path.resolve(__dirname, '..', '..');
 const SCALES = [1, 1.25, 1.5];
@@ -24,10 +25,12 @@ async function launch({ scale = 1, fixture = {}, name = 'box' } = {}) {
   // A fixed folder per start, so the library path Pandora shows is the same every run.
   const home = path.join(os.tmpdir(), 'pandora-visual', `${name}-${scale}x`);
   fs.rmSync(home, { recursive: true, force: true }); fs.mkdirSync(home, { recursive: true });
-  const lib = buildMessyLibrary(home, fixture);
+  // Every start uses the same fixed clock, in the library, in main and in each window.
+  const lib = buildMessyLibrary(home, { now: Date.parse(TEST_NOW), ...fixture });
   const args = [REPO, `--force-device-scale-factor=${scale}`, '--disable-gpu-vsync', '--font-render-hinting=none', '--lang=en-GB'];
   if (process.platform === 'linux') args.push('--no-sandbox');
-  const app = await electron.launch({ args, cwd: REPO, env: { ...process.env, PANDORA_TEST_HOME: home, TZ: 'UTC' }, timeout: 60000 });
+  const app = await electron.launch({ args, cwd: REPO, env: { ...process.env, PANDORA_TEST_HOME: home, PANDORA_TEST_NOW: TEST_NOW, TZ: 'UTC' }, timeout: 60000 });
+  await app.context().addInitScript(`(${freezeClock})(${Date.parse(TEST_NOW)})`);
   const ctx = { app, home, lib, scale, sizes: sizesFor(scale) };
   ctx.page = async (name, timeout = 20000) => {
     const end = Date.now() + timeout;
