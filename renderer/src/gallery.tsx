@@ -773,7 +773,7 @@ function Gallery() {
         </motion.div>
       )}
 
-      <ol aria-label='Notifications' className='pointer-events-none fixed inset-x-0 bottom-7 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-48px)] list-none flex-col items-center gap-2 p-0'>
+      <ol aria-label='Notifications' className='pointer-events-none fixed bottom-7 left-[240px] right-0 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-288px)] list-none flex-col items-center gap-2 p-0'>
         <AnimatePresence initial={false}>
           {toasts.map((t, k) => <ToastView key={t.id} t={t} depth={toasts.length - 1 - k} onClose={() => dismiss(t.id)} />)}
         </AnimatePresence>
@@ -1281,7 +1281,7 @@ function FirstRun() {
     <section aria-label='Get started' className='pd-rise flex flex-col items-center gap-6 px-6 pb-10 pt-[72px] text-center'>
       <div className='flex flex-col items-center gap-3'>
         <span className='pd-heat-field relative grid size-40 place-items-center rounded-full'><HeatLogo size={88} /></span>
-        <h2 className='m-0 mt-2 text-3xl font-semibold tracking-tight'>Nothing in the box yet</h2>
+        <h2 className='m-0 mt-2 max-w-full text-balance text-3xl font-semibold tracking-tight'>Nothing in the box yet</h2>
         <p className='m-0 max-w-[460px] text-sm leading-5.5 text-muted-foreground'>Pandora’s box was really a jar. Fill this one with what catches your eye.</p>
         <KeyBand unit={10} className='mt-1 max-w-[220px] text-foreground/15' />
       </div>

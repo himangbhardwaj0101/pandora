@@ -283,11 +283,10 @@ export function LibraryMissing({ path, onResolved }: { path: string; onResolved:
           <span className='flex size-9 items-center justify-center rounded-full bg-destructive/15 text-destructive'><LocateIcon className='size-4.5' /></span>
         </span>
       </span>
-      {/* w-full: a long path must end in "…", not widen the page */}
       <div className='flex w-full min-w-0 flex-col items-center gap-2.5'>
-        <h2 id='lm-title' className='m-0 text-3xl font-semibold tracking-tight'>Pandora can't find your library</h2>
+        <h2 id='lm-title' className='m-0 max-w-full text-balance text-3xl font-semibold tracking-tight'>Pandora can't find your library</h2>
         <p className='m-0 max-w-[520px] text-sm leading-5.5 text-muted-foreground'>It used to be here, but the folder is gone. It may have been moved, renamed or deleted. Your saves are safe as long as that folder still exists somewhere.</p>
-        <code className='mt-1 max-w-full truncate rounded-xl bg-muted px-3 py-1.5 font-mono text-xs text-foreground'>{path}</code>
+        <code title={path} className='mt-1 max-w-full whitespace-normal break-all rounded-xl bg-muted px-3 py-1.5 font-mono text-xs text-foreground'>{path}</code>
       </div>
       <div className='flex flex-wrap justify-center gap-3'>
         <Button size='lg' className='h-11 rounded-full px-5' disabled={busy} onClick={async () => {

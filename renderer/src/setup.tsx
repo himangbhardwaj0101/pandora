@@ -124,7 +124,7 @@ function Welcome({ onStart, onSkip }: { onStart: () => void; onSkip: () => void 
   const h = useWinHeight();
   return (
     <div className='flex max-w-[calc(100%-48px)] flex-col items-center gap-3 text-center' style={{ paddingTop: BIG_P(h) + WORDS_BELOW_P }}>
-      <motion.h1 {...rise(0.15)} className='m-0 font-heading text-4xl font-semibold tracking-tight'>Welcome to Pandora</motion.h1>
+      <motion.h1 {...rise(0.15)} className='m-0 max-w-full text-balance font-heading text-4xl font-semibold tracking-tight'>Welcome to Pandora</motion.h1>
       <motion.p {...rise(0.24)} className='m-0 text-balance text-[15px] leading-6 text-muted-foreground'>A private box for everything that catches your eye.</motion.p>
       <div className='mt-6 flex flex-col items-center gap-3'>
         <Chromatic onClick={onStart}>Get started</Chromatic>
@@ -138,7 +138,7 @@ function StepHead({ n, title, body }: { n: number; title: string; body?: React.R
   return (
     <div className='flex flex-col items-center gap-2 text-center'>
       <span className='text-xs font-semibold uppercase tracking-wider text-muted-foreground'>Step {n} of 3</span>
-      <h2 className='m-0 font-heading text-3xl font-semibold tracking-tight'>{title}</h2>
+      <h2 className='m-0 max-w-full text-balance font-heading text-3xl font-semibold tracking-tight'>{title}</h2>
       {body && <p className='m-0 text-balance text-sm leading-[22px] text-muted-foreground'>{body}</p>}
     </div>
   );
@@ -276,7 +276,7 @@ function Ready({ onOpen, returning }: { onOpen: () => void; returning: boolean }
   const h = useWinHeight();
   return (
     <div className='flex max-w-[calc(100%-48px)] flex-col items-center gap-3 text-center' style={{ paddingTop: BIG_P(h) + WORDS_BELOW_P }}>
-      <motion.h1 {...rise(0.15)} className='m-0 font-heading text-4xl font-semibold tracking-tight'>Your box is ready</motion.h1>
+      <motion.h1 {...rise(0.15)} className='m-0 max-w-full text-balance font-heading text-4xl font-semibold tracking-tight'>Your box is ready</motion.h1>
       <motion.p {...rise(0.24)} className='m-0 text-balance text-[15px] leading-6 text-muted-foreground'>{returning ? 'Everything you saved is right where you left it.' : 'Save the first thing that catches your eye. We’ll show you around.'}</motion.p>
       <div className='mt-6'><Chromatic onClick={onOpen}>Open the box</Chromatic></div>
     </div>
