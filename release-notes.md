@@ -10,6 +10,7 @@ The biggest box yet. Pandora now looks for its own updates, starts with a proper
 - **Settings, rebuilt**: a wide window with categories (Library, Backup & Trash, Widget, Shortcuts, Look, Windows, About).
 - **Video saves** keep the video and play in details.
 - **Back up and restore** the whole box as one .zip, by hand or every week.
+- **A cleaner look**: Manrope headings, even padding, one style of menu row, matching corners and one focus ring everywhere.
 
 ## Fixed
 - Pandora has its own title bar, and dialogs no longer slide under it.
@@ -18,5 +19,7 @@ The biggest box yet. Pandora now looks for its own updates, starts with a proper
 - Very thin screenshots no longer turn into slivers in the grid.
 - Text read from screenshots skips the nonsense lines and merges near-duplicates. Older saves are read again once.
 - A note shows when another app already owns the widget shortcut.
+- Popup borders no longer break at the corners.
+- The gallery no longer leaves an empty window at half size, and cards no longer pile on top of each other.
 
 Your saves stay exactly where they are. Only the app changes.
