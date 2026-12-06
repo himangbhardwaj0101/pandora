@@ -14,6 +14,11 @@ const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
 const { resolveLink, normalizeUrl } = require('./lib/fetcher');
 const { writeZip, readZip } = require('./lib/zip');
+const { makeStartup } = require('./lib/startup');
+// Start with Windows. The portable exe unpacks to a temp folder, so its own path is the one to start.
+const startup = process.platform === 'win32' && app.isPackaged && !TEST_HOME
+  ? makeStartup({ name: 'com.himang.pandora', exe: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath })
+  : { get: () => false, set: () => false };
 const crypto = require('crypto');
 const { createUpdater } = require('./lib/updater');
 
@@ -182,13 +187,13 @@ function toggleWidget() {
 
 function refreshTray() {
   if (!tray) return;
-  const login = app.getLoginItemSettings().openAtLogin;
+  const login = startup.get();
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open gallery', click: () => openGallery() },
     { label: widget && widget.isVisible() ? 'Hide widget' : 'Show widget', accelerator: settings.shortcut, click: toggleWidget },
     { type: 'separator' },
     { label: 'Keep widget on top', type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
-    { label: 'Start with Windows', type: 'checkbox', checked: login, click: (m) => app.setLoginItemSettings({ openAtLogin: m.checked, args: ['--hidden'] }) },
+    { label: 'Start with Windows', type: 'checkbox', checked: login, click: (m) => { startup.set(m.checked); refreshTray(); } },
     { label: 'Open library folder', click: () => shell.openPath(lib.root) },
     { type: 'separator' },
     updateTrayItem(),
@@ -485,7 +490,7 @@ function registerIpc() {
   // ---- settings screen ----
   const settingsSnap = () => ({
     libraryPath: lib.root, shortcut: settings.shortcut.replace('CommandOrControl', 'Ctrl'), alwaysOnTop: settings.alwaysOnTop,
-    openAtLogin: app.getLoginItemSettings().openAtLogin, version: app.getVersion(), libraryMissing,
+    openAtLogin: startup.get(), version: app.getVersion(), libraryMissing,
     autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
     trashDays: settings.trashDays, theme: settings.theme, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, shortcutTaken, autoUpdate: settings.autoUpdate !== false,
   });
@@ -515,7 +520,7 @@ function registerIpc() {
       if (widget && !widget.isDestroyed()) { widget.webContents.send('widget:corner', settings.widgetCorner); if (settings.widgetCorner) showWidget(false); else widget.hide(); }
       refreshTray();
     }
-    else if (key === 'openAtLogin') { app.setLoginItemSettings({ openAtLogin: !!value, args: ['--hidden'] }); refreshTray(); }
+    else if (key === 'openAtLogin') { startup.set(!!value); refreshTray(); }
     else if (key === 'shortcut') {
       const acc = String(value || '').replace(/^Ctrl\b/, 'CommandOrControl');
       if (!/^(CommandOrControl|Alt|Shift)(\+(CommandOrControl|Alt|Shift))*\+[A-Z0-9]$/.test(acc)) throw new Error('Use Ctrl, Alt or Shift plus a letter or number');
@@ -690,6 +695,7 @@ app.whenReady().then(() => {
   backfillSizes();
   setInterval(purgeTrash, 6 * 3600 * 1000);
   if (!TEST_HOME) { setTimeout(analyzeOldSaves, 1500); autoBackupSoon(60 * 1000); }
+  if (startup.get()) startup.set(true); // rewrites an older unquoted entry so Windows starts the right exe
   // A quiet look for updates a little after start, then twice a day. Only news is shown.
   const quietCheck = () => { if (settings.autoUpdate !== false) updates.check({ quiet: true }); };
   if (!TEST_HOME) { setTimeout(quietCheck, 45 * 1000); setInterval(quietCheck, 12 * 3600 * 1000); }
