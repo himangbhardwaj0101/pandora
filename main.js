@@ -13,7 +13,8 @@ const { Library, suggestCollection } = require('./lib/library');
 const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
 const { resolveLink, normalizeUrl } = require('./lib/fetcher');
-const { writeZip, readZip } = require('./lib/zip');
+const { writeZipAsync, listZip, readEntry, verifyZip, extractEntry } = require('./lib/zip');
+const { sizeOfFile } = require('./lib/imagesize');
 const crypto = require('crypto');
 const { createUpdater } = require('./lib/updater');
 
@@ -49,13 +50,31 @@ const appIcon = () => iconFor(settings.theme);
 // The tray P follows the theme: assets/tray-<theme>.png (+ @2x) when there is one, else the purple tray.png.
 const trayIcon = () => { const own = path.join(__dirname, 'assets', `tray-${settings.theme}.png`); return nativeImage.createFromPath(settings.theme !== 'default' && fs.existsSync(own) ? own : path.join(__dirname, 'assets', 'tray.png')); };
 
+// The gallery gets the whole library; the widget only needs the collections,
+// so it isn't sent megabytes of saves on every change. Sending copies the data
+// anyway, so there's no extra copy made here first.
+const forWidget = () => ({ version: lib.data.version, collections: lib.data.collections, widgetHidden: lib.data.widgetHidden, lastCollection: lib.data.lastCollection, items: [], trash: [] });
 function broadcast() {
+  clearTimeout(broadcastTimer); broadcastTimer = null;
   if (!settings.hadLibrary && fs.existsSync(lib.file)) { settings.hadLibrary = true; saveSettings(); }
-  const snap = lib.snapshot();
-  for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('library:changed', snap);
+  if (widget && !widget.isDestroyed()) widget.webContents.send('library:changed', forWidget());
+  if (gallery && !gallery.isDestroyed()) gallery.webContents.send('library:changed', galleryUpdate());
+}
+// The gallery is sent the whole library once (when it asks, or after a
+// library switch), and after that only the saves that changed plus the order
+// of ids: a comment on one save in 10,000 sends one save, not 13 MB.
+let sentLib = null;
+function galleryUpdate() {
+  const ch = lib.takeChanges();
+  if (sentLib !== lib || ch.all || ch.ids.size > 2000) { sentLib = lib; return lib.data; }
+  const changed = [];
+  const pick = (list) => { for (const i of list) if (ch.ids.has(i.id)) changed.push(i); };
+  pick(lib.data.items); pick(lib.data.trash);
+  const d = lib.data;
+  return { patch: { version: d.version, collections: d.collections, widgetHidden: d.widgetHidden, lastCollection: d.lastCollection, items: d.items.map((i) => i.id), trash: d.trash.map((i) => i.id), changed } };
 }
 let broadcastTimer = null;
-function broadcastSoon() { if (!broadcastTimer) broadcastTimer = setTimeout(() => { broadcastTimer = null; broadcast(); }, 400); }
+function broadcastSoon(ms = 400) { if (!broadcastTimer) broadcastTimer = setTimeout(() => { broadcastTimer = null; broadcast(); }, ms); }
 
 // The widget window is exactly as big as what it shows (a 56px icon, the 360px
 // card, or the "Saved" pill) and stays pinned by its bottom-right corner.
@@ -229,8 +248,15 @@ function analyzeImage(img) {
 }
 
 // ---------- background work: thumbnails and reading text ----------
+// Pictures past ~120 megapixels (a 12,000 × 10,000 scan) would need half a
+// gigabyte or more just to open, so Pandora doesn't decode them in the
+// background: no thumbnail (the gallery shows the picture itself), no text, no colours.
+const HUGE_PIXELS = 120e6;
+function tooBig(file) { const s = sizeOfFile(file); return !!(s && s.width * s.height > HUGE_PIXELS); }
+
 function makeThumb(it) {
   if (!it || !it.image) return;
+  if (tooBig(lib.imagePath(it.image))) return;
   try {
     const img = nativeImage.createFromPath(lib.imagePath(it.image));
     if (img.isEmpty()) return;
@@ -239,7 +265,7 @@ function makeThumb(it) {
     const file = it.id + '.jpg';
     fs.writeFileSync(lib.thumbPath(file), small.toJPEG(82));
     lib.setMeta(it.id, { thumb: file });
-  } catch {}
+  } catch (e) { console.error('thumbnail failed', it.id, e && e.message); }
 }
 
 // ---------- backups: the whole library (pandora.json + images + thumbnails) in one .zip ----------
@@ -258,12 +284,28 @@ function libraryFiles(root) {
   walk(path.join(root, 'images'), 'images');
   return out;
 }
+// Written a file at a time with breaks in between, so the app keeps working
+// while a big library (thousands of pictures, several GB) is zipped.
+// One backup at a time; a second ask waits for the first.
+let backingUp = Promise.resolve();
 function writeBackup(file) {
+  const run = backingUp.then(() => writeBackupNow(file));
+  backingUp = run.catch(() => {});
+  return run;
+}
+async function writeBackupNow(file) {
+  lib.flush();
   if (!fs.existsSync(lib.file)) throw new Error('There\'s nothing saved yet to back up');
   const info = { app: 'Pandora', version: app.getVersion(), createdAt: new Date().toISOString(), items: lib.data.items.length, collections: lib.data.collections.length };
-  const entries = [{ name: 'pandora-backup.json', data: Buffer.from(JSON.stringify(info, null, 2)) }, { name: 'pandora.json', file: lib.file }, ...libraryFiles(lib.root)];
+  // pandora.json is copied as it is now, so saves made during a long backup can't tear it
+  const json = fs.readFileSync(lib.file);
+  const entries = [{ name: 'pandora-backup.json', data: Buffer.from(JSON.stringify(info, null, 2)) }, { name: 'pandora.json', data: json }, ...libraryFiles(lib.root)];
   const tmp = file + '.part';
-  try { writeZip(tmp, entries); fs.renameSync(tmp, file); } catch (e) { try { fs.unlinkSync(tmp); } catch {} throw e; }
+  try { await writeZipAsync(tmp, entries.filter((e) => e.data || fs.existsSync(e.file))); fs.renameSync(tmp, file); } catch (e) {
+    try { fs.unlinkSync(tmp); } catch {}
+    if (e && e.code === 'ENOSPC') throw new Error('There isn\'t enough free space for the backup. Free up some space, or back up to another drive.');
+    throw e;
+  }
   settings.lastBackup = info.createdAt; saveSettings();
   return { path: file, count: info.items, bytes: fs.statSync(file).size };
 }
@@ -276,25 +318,28 @@ function runAutoBackup() {
   if (settings.lastBackup && Date.now() - Date.parse(settings.lastBackup) < 7 * 24 * 3600 * 1000) return;
   try {
     fs.mkdirSync(backupDir(), { recursive: true });
-    writeBackup(path.join(backupDir(), `Pandora backup ${stamp()}.zip`));
-    const old = fs.readdirSync(backupDir()).filter((f) => /^Pandora backup .*\.zip$/.test(f)).sort().reverse().slice(4);
-    for (const f of old) { try { fs.unlinkSync(path.join(backupDir(), f)); } catch {} }
+    writeBackup(path.join(backupDir(), `Pandora backup ${stamp()}.zip`)).then(() => {
+      const old = fs.readdirSync(backupDir()).filter((f) => /^Pandora backup .*\.zip$/.test(f)).sort().reverse().slice(4);
+      for (const f of old) { try { fs.unlinkSync(path.join(backupDir(), f)); } catch {} }
+    }, (e) => console.error('auto backup failed', e && e.message));
   } catch (e) { console.error('auto backup failed', e && e.message); }
 }
 
 const textQueue = [];
 const rereads = new Set(); // older saves read again with the better text cleaner
 let reading = false;
-function queueText(id) { if (!textQueue.includes(id)) textQueue.push(id); pumpText(); }
+const queued = new Set();
+function queueText(id) { if (!queued.has(id)) { queued.add(id); textQueue.push(id); } pumpText(); }
 async function pumpText() {
   if (reading) return;
   reading = true;
   while (textQueue.length) {
-    const id = textQueue.shift();
+    const id = textQueue.shift(); queued.delete(id);
     const it = lib.data.items.find((i) => i.id === id);
     if (!it || !it.image || (typeof it.text === 'string' && !rereads.has(id))) continue;
     let text = '';
     try {
+      if (tooBig(lib.imagePath(it.image))) throw new Error('picture too big to read');
       let img = nativeImage.createFromPath(lib.imagePath(it.image));
       if (!img.isEmpty()) {
         if (img.getSize().width > 1600) img = img.resize({ width: 1600, quality: 'best' });
@@ -320,15 +365,19 @@ function previewFromImage(buffer, ext, title) {
   const token = newToken();
   const meta = { kind: 'image', title: title || 'Screenshot', site: 'Screenshot', width: size.width, height: size.height, ext, ...analyzeImage(img) };
   pending.set(token, { buffer, ext, meta });
-  const snap = lib.snapshot();
+  const snap = lib.data;
   return { token, ...meta, preview: dataUrl(buffer, ext), suggested: title ? suggestCollection(title, snap.collections) : null, lastCollection: snap.lastCollection, duplicate: dupBytes(buffer) };
 }
 
 // Same image bytes as a save already in the library (screenshots pasted twice).
+// Only files of exactly the same length can match, so a library of 10,000
+// pictures reads a handful of files, not all of them. Sizes are remembered.
 function dupBytes(buf) {
   const h = crypto.createHash('sha1').update(buf).digest('hex');
   for (const it of lib.data.items) {
     if (!it.image) continue;
+    if (it._bytes === undefined) { let n = -1; try { n = fs.statSync(lib.imagePath(it.image)).size; } catch {} Object.defineProperty(it, '_bytes', { value: n, enumerable: false, writable: true }); }
+    if (it._bytes !== buf.length) continue;
     if (!it._hash) { try { Object.defineProperty(it, '_hash', { value: crypto.createHash('sha1').update(fs.readFileSync(lib.imagePath(it.image))).digest('hex'), enumerable: false, writable: true }); } catch { continue; } }
     if (it._hash === h) return { id: it.id, title: it.title, collections: it.collections, createdAt: it.createdAt };
   }
@@ -342,7 +391,11 @@ function dupInfo(url) {
 
 // ---------- IPC ----------
 function registerIpc() {
-  ipcMain.handle('library:get', () => lib.snapshot());
+  ipcMain.handle('library:get', (e) => {
+    if (widget && e.sender === widget.webContents) return forWidget();
+    if (gallery && e.sender === gallery.webContents) { sentLib = lib; lib.takeChanges(); }
+    return lib.data;
+  });
 
   // Text (a link) pasted into the widget
   ipcMain.handle('paste:link', async (_e, text) => {
@@ -354,7 +407,7 @@ function registerIpc() {
     if (r.image) { const s = nativeImage.createFromBuffer(r.image.buffer); if (!s.isEmpty()) ({ width, height } = s.getSize()); analysis = analyzeImage(s); }
     const meta = { kind: 'link', url: r.url, site: r.site, title: r.title || r.site, width, height, ext: r.image ? r.image.ext : null, isVideo: r.isVideo, ...analysis };
     pending.set(token, { buffer: r.image ? r.image.buffer : null, ext: meta.ext, meta, video: r.video });
-    const snap = lib.snapshot();
+    const snap = lib.data;
     return {
       token, ...meta, warning: r.warning,
       preview: r.image ? dataUrl(r.image.buffer, r.image.ext) : null,
@@ -534,7 +587,8 @@ function registerIpc() {
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
   };
   const useLibrary = (root) => {
-    lib = new Library(root); libraryMissing = null;
+    try { lib.flush(); } catch {}
+    lib = openLibrary(root); libraryMissing = null;
     settings.libraryPath = root; settings.hadLibrary = fs.existsSync(lib.file); saveSettings();
     backfillSizes(); broadcast(); setTimeout(analyzeOldSaves, 500);
     return settingsSnap();
@@ -565,6 +619,7 @@ function registerIpc() {
         const from = path.join(lib.root, sub);
         if (fs.existsSync(from)) for (const f of fs.readdirSync(from)) { const src = path.join(from, f); if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(dir, sub, f)); }
       }
+      lib.flush();
       if (fs.existsSync(lib.file)) fs.copyFileSync(lib.file, path.join(dir, 'pandora.json'));
     }
     return useLibrary(dir);
@@ -582,14 +637,19 @@ function registerIpc() {
     const owner = gallery && !gallery.isDestroyed() ? gallery : undefined;
     const r = await dialog.showOpenDialog(owner, { title: 'Restore from a backup', defaultPath: backupDir(), properties: ['openFile'], filters: [{ name: 'Pandora backup', extensions: ['zip'] }] });
     if (r.canceled || !r.filePaths[0]) return null;
-    const files = readZip(r.filePaths[0]);
-    const json = files.find((f) => f.name === 'pandora.json');
+    // Big backups are never loaded into memory: read the table of contents,
+    // check every file's checksum by streaming it, then copy files out one by one.
+    const zipFile = r.filePaths[0];
+    const files = listZip(zipFile);
+    const small = (name) => { const e = files.find((f) => f.name === name); if (!e) return null; const fd = fs.openSync(zipFile, 'r'); try { return readEntry(fd, e); } finally { fs.closeSync(fd); } };
+    const json = small('pandora.json');
     if (!json) throw new Error('That zip isn\'t a Pandora backup (no pandora.json inside)');
-    let data; try { data = JSON.parse(json.data.toString('utf8')); } catch { throw new Error('The backup\'s pandora.json is damaged'); }
-    if (!Array.isArray(data.items)) throw new Error('The backup\'s pandora.json is damaged');
+    let data; try { data = JSON.parse(json.toString('utf8')); } catch { throw new Error('The backup\'s pandora.json is damaged'); }
+    if (!data || !Array.isArray(data.items)) throw new Error('The backup\'s pandora.json is damaged');
     for (const f of files) if (f.name !== 'pandora.json' && f.name !== 'pandora-backup.json' && (!/^images(\/[^/\\]+)+$/.test(f.name) || f.name.split('/').includes('..'))) throw new Error('The backup has an unexpected file in it: ' + f.name);
-    const info = files.find((f) => f.name === 'pandora-backup.json');
-    let when = ''; try { when = info ? new Date(JSON.parse(info.data.toString('utf8')).createdAt).toLocaleString() : ''; } catch {}
+    await verifyZip(zipFile, files);
+    const info = small('pandora-backup.json');
+    let when = ''; try { when = info ? new Date(JSON.parse(info.toString('utf8')).createdAt).toLocaleString() : ''; } catch {}
     const now = lib.data.items.length;
     const ok = await dialog.showMessageBox(owner, {
       type: 'question', buttons: ['Restore', 'Cancel'], defaultId: 0, cancelId: 1, noLink: true,
@@ -597,16 +657,22 @@ function registerIpc() {
       detail: `Your current library${now ? ` (${now} saves)` : ''} is kept in a folder next to it, so nothing is lost.`,
     });
     if (ok.response !== 0) return null;
+    lib.flush();
     const root = lib.root; let keptAt = null;
     if (fs.existsSync(root) && fs.readdirSync(root).length) {
       keptAt = `${root} (before restore ${stamp()})`;
       try { fs.renameSync(root, keptAt); } catch { fs.cpSync(root, keptAt, { recursive: true }); fs.rmSync(path.join(root, 'images'), { recursive: true, force: true }); try { fs.unlinkSync(path.join(root, 'pandora.json')); } catch {} }
     }
-    for (const f of files) {
-      if (f.name === 'pandora-backup.json') continue;
-      const dest = path.join(root, ...f.name.split('/'));
-      fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, f.data);
-    }
+    const zfd = fs.openSync(zipFile, 'r');
+    try {
+      let last = Date.now();
+      for (const f of files) {
+        if (f.name === 'pandora-backup.json') continue;
+        const dest = path.join(root, ...f.name.split('/'));
+        fs.mkdirSync(path.dirname(dest), { recursive: true }); extractEntry(zfd, f, dest);
+        if (Date.now() - last > 30) { await new Promise((res) => setImmediate(res)); last = Date.now(); }
+      }
+    } finally { fs.closeSync(zfd); }
     useLibrary(root);
     return { count: data.items.length, keptAt };
   });
@@ -615,8 +681,9 @@ function registerIpc() {
   const safe = (t) => (t || 'pandora').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'pandora';
   const imageEntries = (ids) => {
     const used = new Set(); const out = [];
+    const byId = new Map(lib.data.items.map((i) => [i.id, i]));
     for (const id of ids) {
-      const it = lib.data.items.find((i) => i.id === id);
+      const it = byId.get(id);
       if (!it || !it.image || !fs.existsSync(lib.imagePath(it.image))) continue;
       const ext = path.extname(it.image); let base = safe(it.title); let n = 2;
       while (used.has((base + ext).toLowerCase())) base = `${safe(it.title)} (${n++})`;
@@ -637,7 +704,8 @@ function registerIpc() {
     if (as === 'zip') {
       const r = await dialog.showSaveDialog(owner, { defaultPath: path.join(app.getPath('downloads'), safe(name) + '.zip'), filters: [{ name: 'Zip', extensions: ['zip'] }] });
       if (r.canceled || !r.filePath) return { count: 0 };
-      writeZip(r.filePath, files.map((f) => ({ name: f.name, data: fs.readFileSync(f.file) })));
+      const tmp = r.filePath + '.part';
+      try { await writeZipAsync(tmp, files); fs.renameSync(tmp, r.filePath); } catch (e) { try { fs.unlinkSync(tmp); } catch {} if (e && e.code === 'ENOSPC') throw new Error('There isn\'t enough free space for the zip. Free up some space, or pick another drive.'); throw e; }
       return { count: files.length, path: r.filePath };
     }
     const parent = await pickFolder(`Export ${name} to…`); if (!parent) return { count: 0 };
@@ -660,7 +728,7 @@ app.whenReady().then(() => {
   // A library that used to exist but is gone (deleted or moved) gets a
   // recovery screen in the gallery instead of silently starting empty.
   if (settings.hadLibrary && !fs.existsSync(path.join(libRoot, 'pandora.json'))) libraryMissing = libRoot;
-  lib = new Library(libRoot);
+  lib = openLibrary(libRoot);
   ocr.setCacheDir(path.join(app.getPath('userData'), 'ocr'));
 
   // pandora://img/<file> serves saved images to the gallery
@@ -717,13 +785,41 @@ app.whenReady().then(() => {
 // Older saves without a stored picture size: read each size once, after
 // backing the library up, so the gallery can reserve every card's space
 // exactly before its picture loads (the way Pinterest lays out pins).
-function backfillSizes() {
-  if (!lib || libraryMissing) return;
+// Reads each picture's size from its file header (no decoding; decoding is
+// only the fallback for formats the header reader doesn't know), a few
+// hundred at a time with breaks, after the app is up. The library is backed up
+// once before the sizes are written, as before.
+let backfilling = false;
+async function backfillSizes() {
+  if (!lib || libraryMissing || backfilling) return;
+  backfilling = true;
+  const mine = lib;
   try {
-    const measure = (f) => { try { const im = nativeImage.createFromPath(f); return im.isEmpty() ? null : im.getSize(); } catch { return null; } };
-    const n = lib.backfillSizes(measure, () => { fs.mkdirSync(backupDir(), { recursive: true }); writeBackup(path.join(backupDir(), `Pandora backup ${stamp()} before sizes.zip`)); });
-    if (n) broadcast();
-  } catch (e) { console.error('size backfill failed', e && e.message); }
+    const measure = (f) => sizeOfFile(f) || (() => { try { const im = nativeImage.createFromPath(f); return im.isEmpty() ? null : im.getSize(); } catch { return null; } })();
+    const want = mine.missingSizes();
+    if (!want.length) return;
+    const found = [];
+    let last = Date.now();
+    for (const it of want) {
+      const s = measure(mine.imagePath(it.image));
+      if (s && s.width > 0 && s.height > 0) found.push([it, s]);
+      if (Date.now() - last > 30) { await new Promise((r) => setImmediate(r)); last = Date.now(); if (mine !== lib) return; }
+    }
+    if (!found.length) return;
+    fs.mkdirSync(backupDir(), { recursive: true });
+    await writeBackup(path.join(backupDir(), `Pandora backup ${stamp()} before sizes.zip`));
+    if (mine !== lib) return;
+    mine.applySizes(found);
+    broadcast();
+  } catch (e) { console.error('size backfill failed', e && e.message); } finally { backfilling = false; }
+}
+
+// Opens a library and wires up what the app needs to hear from it.
+function openLibrary(root) {
+  const l = new Library(root);
+  l.onWriteError = (e) => { const w = gallery && !gallery.isDestroyed() ? gallery : null; if (w) w.webContents.send('library:writeError', e ? (e.code === 'ENOSPC' ? 'full' : (e.code || 'error')) : null); };
+  if (l.recovered) console.error('pandora.json could not be read', l.recovered);
+  return l;
 }
 
 function purgeTrash() {
@@ -732,20 +828,32 @@ function purgeTrash() {
 }
 
 // Saves made before colour analysis existed get their palette filled in once.
-function analyzeOldSaves() {
-  let changed = false;
-  for (const it of lib.data.items) {
-    if (!it.image || (it.palette && it.palette.length)) continue;
-    const a = analyzeImage(nativeImage.createFromPath(lib.imagePath(it.image)));
-    if (a.palette.length) { lib.updateItem(it.id, { analysis: a }); changed = true; }
+// Runs in small slices (about 30 ms of work, then a break), so a library with
+// thousands of older saves fills in without freezing the app. Colours are read
+// from the thumbnail when there is one, which is far quicker than the full picture.
+async function analyzeOldSaves() {
+  const mine = lib;
+  const pause = () => new Promise((r) => setTimeout(r, 15));
+  let changed = false, last = Date.now();
+  for (const it of mine.data.items.filter((i) => i.image && !(i.palette && i.palette.length))) {
+    const th = it.thumb && mine.thumbPath(it.thumb);
+    if (!(th && fs.existsSync(th)) && tooBig(mine.imagePath(it.image))) continue;
+    const a = analyzeImage(nativeImage.createFromPath(th && fs.existsSync(th) ? th : mine.imagePath(it.image)));
+    if (a.palette.length) { mine.updateItem(it.id, { analysis: a }); changed = true; }
+    if (Date.now() - last > 30) { if (changed) broadcastSoon(1500); await pause(); last = Date.now(); if (mine !== lib) return; }
   }
-  if (changed) broadcast();
+  if (changed) broadcastSoon(400);
   // thumbnails first (quick), then read text from older saves one by one
-  const missing = lib.data.items.filter((i) => i.image && (!i.thumb || !fs.existsSync(lib.thumbPath(i.thumb))));
+  const missing = [];
+  for (const i of mine.data.items) {
+    if (i.image && (!i.thumb || !fs.existsSync(mine.thumbPath(i.thumb)))) missing.push(i);
+    if (Date.now() - last > 30) { await pause(); last = Date.now(); if (mine !== lib) return; }
+  }
   const step = () => {
+    if (mine !== lib) return;
     const batch = missing.splice(0, 8);
     batch.forEach(makeThumb);
-    if (batch.length) { broadcastSoon(); setTimeout(step, 30); }
+    if (batch.length) { broadcastSoon(1500); setTimeout(step, 30); }
     else {
       lib.data.items.filter((i) => i.image && typeof i.text !== 'string').forEach((i) => queueText(i.id));
       // Text read before the junk filter and duplicate merge (1.3) is read again, quietly, keeping the old text until then.
@@ -760,4 +868,4 @@ function analyzeOldSaves() {
 app.on('second-instance', () => showWidget(true));
 app.on('window-all-closed', (e) => e.preventDefault()); // live in the tray
 app.on('before-quit', () => { app.isQuitting = true; });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); ocr.stop(); });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); ocr.stop(); try { if (lib) lib.flush(); } catch (e) { console.error('last save failed', e && e.message); } });

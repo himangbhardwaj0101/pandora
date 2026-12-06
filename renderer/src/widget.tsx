@@ -85,7 +85,7 @@ function Widget() {
   const saveBtn = React.useRef<HTMLButtonElement>(null);
 
   React.useEffect(() => {
-    api.onLibrary(setLib);
+    api.onLibrary((l) => { if (!('patch' in l)) setLib(l); });
     api.getLibrary().then(setLib);
     api.getOnTop().then(setOnTop);
     api.getSettings().then((st) => {

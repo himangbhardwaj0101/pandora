@@ -360,5 +360,147 @@ function mockFetch(routes) {
     assert.deepStrictEqual(pickReleases(null, '1.0.0'), []);
   });
 
+  console.log('\nbig and broken libraries');
+  const fresh = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-edge-'));
+  await t('a damaged pandora.json is kept, and the copy from the write before is used', () => {
+    const d = fresh();
+    const lib = new Library(d);
+    lib.addItem({ kind: 'image', title: 'first' }, PNG);
+    lib.addItem({ kind: 'image', title: 'second' }, PNG); // pandora.json.bak now holds "first"
+    fs.writeFileSync(path.join(d, 'pandora.json'), '{"items": [ {"id": "cut sho');
+    const back = new Library(d);
+    assert.deepStrictEqual(back.data.items.map((i) => i.title), ['first']);
+    assert.strictEqual(back.recovered.from, 'backup');
+    assert.ok(fs.readdirSync(d).some((f) => /^pandora\.damaged-.*\.json$/.test(f)), 'damaged file kept');
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('a damaged pandora.json with no earlier copy is kept aside, never overwritten', () => {
+    const d = fresh();
+    fs.mkdirSync(path.join(d, 'images'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'pandora.json'), 'garbage');
+    const lib = new Library(d);
+    assert.strictEqual(lib.recovered.from, 'nothing');
+    lib.addItem({ kind: 'image', title: 'after' }, PNG);
+    const kept = fs.readdirSync(d).find((f) => /^pandora\.damaged-/.test(f));
+    assert.strictEqual(fs.readFileSync(path.join(d, kept), 'utf8'), 'garbage');
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('broken entries are skipped or repaired; one bad save never stops the library opening', () => {
+    const d = fresh();
+    fs.mkdirSync(path.join(d, 'images'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'pandora.json'), JSON.stringify({
+      collections: ['UI', 42, null, 'UI', '  Spaced  '],
+      items: [null, 'text', 7, [], { id: 'a', title: 12345, collections: 'UI', width: 'wide', height: -3, createdAt: 'yesterday', comments: [null, { text: 'ok' }], image: '../../evil.png' },
+        { id: 'a', title: 'same id' }, { title: 'no id' }, { id: 'ü-日本', title: '日本語 🎉', collections: ['Ünïcode', 5] }],
+      trash: [{ id: 'a', title: 'also a', deletedAt: 'never' }, undefined]
+    }));
+    const lib = new Library(d);
+    assert.strictEqual(lib.data.items.length, 4);
+    const ids = [...lib.data.items, ...lib.data.trash].map((i) => i.id);
+    assert.strictEqual(new Set(ids).size, ids.length, 'ids are unique');
+    const a = lib.data.items[0];
+    assert.strictEqual(a.title, '12345');
+    assert.deepStrictEqual(a.collections, []);
+    assert.strictEqual(a.width, null); assert.strictEqual(a.height, null);
+    assert.strictEqual(a.image, 'evil.png', 'paths cannot leave the images folder');
+    assert.deepStrictEqual(a.comments, [{ text: 'ok' }]);
+    assert.ok(!isNaN(Date.parse(a.createdAt)) && !isNaN(Date.parse(lib.data.trash[0].deletedAt)));
+    assert.deepStrictEqual(lib.data.collections.slice(0, 2), ['UI', 'Spaced']);
+    assert.deepStrictEqual(lib.data.items[3].collections, ['Ünïcode']);
+    assert.ok(lib.data.collections.includes('Ünïcode'));
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('a full disk: the change stays in memory, pandora.json is untouched, and the next write catches up', () => {
+    const d = fresh();
+    const lib = new Library(d);
+    lib.addItem({ kind: 'image', title: 'kept' }, PNG);
+    const before = fs.readFileSync(path.join(d, 'pandora.json'), 'utf8');
+    const real = fs.writeFileSync; let errors = [];
+    lib.onWriteError = (e) => errors.push(e && e.code);
+    fs.writeFileSync = (f, ...a) => { if (String(f).endsWith('.tmp')) throw Object.assign(new Error('no space'), { code: 'ENOSPC' }); return real(f, ...a); };
+    try { assert.throws(() => lib.addCollection('Lost?'), /disk is full/); } finally { fs.writeFileSync = real; }
+    assert.strictEqual(fs.readFileSync(path.join(d, 'pandora.json'), 'utf8'), before);
+    assert.ok(!fs.existsSync(path.join(d, 'pandora.json.tmp')));
+    assert.ok(lib.data.collections.includes('Lost?'));
+    lib.flush();
+    assert.ok(new Library(d).data.collections.includes('Lost?'));
+    assert.deepStrictEqual(errors, ['ENOSPC', null]);
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('background results are grouped into one write, and flush writes them now', () => {
+    const d = fresh();
+    const lib = new Library(d);
+    const it = lib.addItem({ kind: 'image', title: 'x' }, PNG);
+    let writes = 0; const real = fs.renameSync; fs.renameSync = (...a) => { writes++; return real(...a); };
+    try { for (let k = 0; k < 50; k++) lib.setMeta(it.id, { text: 'words ' + k }); } finally { fs.renameSync = real; }
+    assert.strictEqual(writes, 0);
+    lib.flush();
+    assert.strictEqual(new Library(d).data.items[0].text, 'words 49');
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('changes are tracked per save, so the gallery is sent only what changed', () => {
+    const d = fresh();
+    const lib = new Library(d);
+    const a = lib.addItem({ kind: 'image', title: 'a' }, PNG), b = lib.addItem({ kind: 'image', title: 'b' }, PNG);
+    lib.takeChanges();
+    lib.addComment(a.id, 'hi'); lib.deleteItem(b.id);
+    assert.deepStrictEqual([...lib.takeChanges().ids].sort(), [a.id, b.id].sort());
+    assert.strictEqual(lib.takeChanges().ids.size, 0);
+    lib.renameCollection('UI', 'Screens');
+    assert.strictEqual(lib.takeChanges().all, true);
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('picture sizes come from the file header (PNG, JPEG incl. EXIF rotation, GIF, WebP, BMP)', () => {
+    const { sizeOf } = require('../lib/imagesize');
+    const { png } = require('./fixtures/messy-library');
+    assert.deepStrictEqual(sizeOf(png(37, 21, '#000000', '#ffffff', '#ff0000')), { width: 37, height: 21 });
+    const sof = Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08, 0x02, 0x58, 0x03, 0x20]); // 800 × 600
+    assert.deepStrictEqual(sizeOf(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0, 0]), sof, Buffer.alloc(16)])), { width: 800, height: 600 });
+    const tiff = Buffer.alloc(26); tiff.write('MM'); tiff.writeUInt16BE(42, 2); tiff.writeUInt32BE(8, 4); tiff.writeUInt16BE(1, 8);
+    tiff.writeUInt16BE(0x0112, 10); tiff.writeUInt16BE(3, 12); tiff.writeUInt32BE(1, 14); tiff.writeUInt16BE(6, 18); // orientation 6: turned
+    const body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
+    const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, (body.length + 2) >> 8, (body.length + 2) & 255]), body]);
+    assert.deepStrictEqual(sizeOf(Buffer.concat([Buffer.from([0xff, 0xd8]), app1, sof, Buffer.alloc(16)])), { width: 600, height: 800 }, 'rotated phone photo');
+    const gif = Buffer.alloc(30); gif.write('GIF89a'); gif.writeUInt16LE(320, 6); gif.writeUInt16LE(240, 8);
+    assert.deepStrictEqual(sizeOf(gif), { width: 320, height: 240 });
+    const webp = Buffer.alloc(40); webp.write('RIFF'); webp.write('WEBPVP8X', 8); webp.writeUIntLE(1919, 24, 3); webp.writeUIntLE(1079, 27, 3);
+    assert.deepStrictEqual(sizeOf(webp), { width: 1920, height: 1080 });
+    const bmp = Buffer.alloc(40); bmp.write('BM'); bmp.writeInt32LE(64, 18); bmp.writeInt32LE(-48, 22);
+    assert.deepStrictEqual(sizeOf(bmp), { width: 64, height: 48 });
+    assert.strictEqual(sizeOf(Buffer.from('not a picture at all, just words')), null);
+  });
+  await t('zip: more than 65,535 files switches to ZIP64 and reads back', () => {
+    const { writeZip, listZip, readZip } = require('../lib/zip');
+    const d = fresh(); const file = path.join(d, 'many.zip');
+    const n = 70000;
+    writeZip(file, Array.from({ length: n }, (_, k) => ({ name: `images/${k}.txt`, data: Buffer.from(String(k)) })));
+    const list = listZip(file);
+    assert.strictEqual(list.length, n);
+    const back = readZip(file);
+    assert.strictEqual(back[69999].data.toString(), '69999');
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('zip: a picture deleted during a backup is left out instead of failing it', async () => {
+    const { writeZipAsync, readZip } = require('../lib/zip');
+    const d = fresh(); const file = path.join(d, 'b.zip');
+    fs.writeFileSync(path.join(d, 'a.png'), PNG);
+    await writeZipAsync(file, [{ name: 'images/a.png', file: path.join(d, 'a.png') }, { name: 'images/gone.png', file: path.join(d, 'gone.png') }]);
+    assert.deepStrictEqual(readZip(file).map((e) => e.name), ['images/a.png']);
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('10,000 saves: opens, changes and empties Trash quickly', () => {
+    const { buildBigLibrary } = require('./fixtures/big-library');
+    const d = fresh();
+    const b = buildBigLibrary(d, { count: 10000, big: 0, thumbs: false });
+    let t0 = Date.now(); const lib = new Library(b.root); const load = Date.now() - t0;
+    assert.strictEqual(lib.data.items.length, 10000);
+    t0 = Date.now(); lib.addComment(lib.data.items[9999].id, 'last one'); const write = Date.now() - t0;
+    t0 = Date.now(); const gone = lib.purgeExpired(1, Date.now() + 864e5 * 60); const purge = Date.now() - t0;
+    assert.strictEqual(gone, 1000);
+    console.log(`      load ${load} ms, one change ${write} ms, Trash of 1,000 emptied ${purge} ms`);
+    assert.ok(load < 3000 && write < 1500 && purge < 5000);
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+
   console.log(`\n${pass} passed${process.exitCode ? ', some failed' : ''}`);
 })();
