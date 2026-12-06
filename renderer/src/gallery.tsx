@@ -18,7 +18,8 @@ import { WindowBar } from './titlebar';
 import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { ChromaticButton } from './components/chromatic-button';
-import { SettingsDialog, type SettingsPage, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, UploadCard, FolderAsk, type Upload } from './screens';
+import { SettingsDialog, type SettingsPage, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk } from './screens';
+import { DropSave, tagOf, type DropRun } from './DropSave';
 import { SettingsIcon, ZipIcon, FolderOpenIcon2, PlayIcon } from './icons';
 import { KeyBand } from './GreekKey';
 import { Button } from '@/components/ui/button';
@@ -127,7 +128,12 @@ function Gallery() {
   const [widgetKey, setWidgetKey] = React.useState('Ctrl+Shift+P');
   const [trashDays, setTrashDays] = React.useState(30);
   const tourDone = React.useRef(true); // main says whether this person has used Pandora before
-  const [upload, setUpload] = React.useState<Upload | null>(null);
+  // the drop-to-save pill (DropSave): what was dropped, how far it's got
+  const [drop, setDrop] = React.useState<DropRun | null>(null);
+  const dropTimer = React.useRef(0);
+  const dropAt = React.useRef(0);
+  const dropUrls = React.useRef<string[]>([]);
+  const dropIds = React.useRef<string[]>([]);
   const cancelUpload = React.useRef(false);
   const [folderAsk, setFolderAsk] = React.useState<{ name: string; files: File[]; into: string | null } | null>(null);
   const [draft, setDraft] = React.useState('');
@@ -302,12 +308,6 @@ function Gallery() {
       showToast({ kind: 'bad', text: 'Couldn\'t save that link', sub: errText(e), action: 'Retry', act: () => { quickLink(text); } });
     } finally { setSaving((n) => n - 1); }
   };
-  const quickLinkInto = async (text: string, coll: string) => {
-    setSaving((n) => n + 1);
-    try { const { item, warning } = await api.quickSaveLink(text, coll); markFresh(item.id); showToast({ kind: 'ok', text: `Saved to ${coll}`, sub: warning || undefined, action: 'Undo', act: () => undoSave([item.id]) }); }
-    catch (e) { showToast({ kind: 'bad', text: "Couldn't save that link", sub: errText(e) }); }
-    finally { setSaving((n) => n - 1); }
-  };
   const quickFile = async (file: File, target: string | null = intoColl) => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     // Same screenshot pasted twice: say so instead of saving a copy.
@@ -359,31 +359,79 @@ function Gallery() {
     const others = [...skippedOther, ...files.filter((f) => !isImg(f)).map((f) => f.name)];
     if (!imgs.length) { showToast({ kind: 'bad', text: 'Pandora saves images only', sub: others.length ? `Skipped ${others.slice(0, 3).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}` : undefined }); return; }
     const target = into === UNSORTED ? null : into ?? intoColl;
+    let checked = false;
     if (imgs.length === 1 && !others.length) {
-      const bytes = new Uint8Array(await imgs[0].arrayBuffer());
-      const dup = await api.findDuplicateImage(bytes);
+      const dup = await api.findDuplicateImage(new Uint8Array(await imgs[0].arrayBuffer())).catch(() => null);
       if (dup) { showToast({ kind: 'info', text: 'Already in your box', sub: `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${dup.collections[0]}` : ''}`, action: 'View', act: () => setOpenId(dup.id) }); return; }
-      return quickFile(imgs[0], target);
+      checked = true;
     }
+    const key = startDrop(imgs, target);
     cancelUpload.current = false;
-    let saved = 0, dupes = 0, failed = 0; const ids: string[] = [];
+    let saved = 0, dupes = 0, failed = 0; const ids: string[] = []; let to = target;
     for (let k = 0; k < imgs.length; k++) {
       if (cancelUpload.current) break;
       const f = imgs[k];
-      setUpload({ done: k, total: imgs.length, current: f.name, big: f.size > MAX, size: f.size });
+      const where = target ? `${target} · ` : '';
+      setDrop((d) => d && d.key === key ? { ...d, done: k, sub: f.size > MAX ? `${where}${(f.size / 1048576).toFixed(0)} MB, this one takes a moment` : `${where}${f.name || 'Pasted image'}` } : d);
+      // visual tests hold the pill mid-fill to photograph it
+      while (k > 0 && (window as { __pdHoldDrop?: boolean }).__pdHoldDrop) await new Promise((r) => window.setTimeout(r, 150));
       try {
         const bytes = new Uint8Array(await f.arrayBuffer());
-        if (await api.findDuplicateImage(bytes)) { dupes++; continue; }
+        if (!checked && await api.findDuplicateImage(bytes)) { dupes++; continue; }
         setSaving((n) => n + 1);
-        try { const item = await api.quickSaveImage(bytes, fileExt(f.type), target); markFresh(item.id); ids.push(item.id); saved++; }
+        try { const item = await api.quickSaveImage(bytes, fileExt(f.type), target); markFresh(item.id); ids.push(item.id); to = item.collections[0] || to; saved++; }
         finally { setSaving((n) => n - 1); }
       } catch { failed++; }
     }
-    setUpload(null);
     const parts = [dupes && `${dupes} already saved, skipped`, failed && `${failed} couldn't be read`, others.length && `skipped ${others.length} other ${others.length === 1 ? 'file' : 'files'}`].filter(Boolean);
     const stopped = cancelUpload.current ? ' (stopped)' : '';
-    if (saved) showToast({ kind: 'ok', text: `Saved ${saved} to ${target || UNSORTED}${stopped}`, sub: parts.join(' · ') || undefined, action: 'Undo', act: () => undoSave(ids), ms: 6000 });
-    else showToast({ kind: dupes ? 'info' : 'bad', text: dupes ? `All ${dupes} were already saved` : `Nothing was saved${stopped}`, sub: parts.join(' · ') || undefined });
+    if (saved) landDrop(key, saved > 1 ? `${saved} in the box${stopped}` : 'In the box', [to || UNSORTED, ...parts].join(' · '), ids);
+    else { clearDrop(); showToast({ kind: dupes ? 'info' : 'bad', text: dupes ? `All ${dupes} were already saved` : `Nothing was saved${stopped}`, sub: parts.join(' · ') || undefined }); }
+  };
+  // The drop pill: starts as soon as something lands, fills as it saves,
+  // then says where it went and offers Undo for a few seconds.
+  const clearDrop = () => {
+    window.clearTimeout(dropTimer.current);
+    dropUrls.current.forEach((u) => URL.revokeObjectURL(u)); dropUrls.current = [];
+    setDrop(null);
+  };
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const startDrop = (files: File[], into: string | null, link?: string) => {
+    clearDrop();
+    // Only the first few become little cards; nothing else is read for this.
+    const thumbs = files.slice(0, 3).map((f) => URL.createObjectURL(f));
+    dropUrls.current = thumbs;
+    const key = Date.now();
+    let host = ''; try { host = link ? new URL(link).hostname.replace(/^www\./, '') : ''; } catch { /* not a full link */ }
+    setDrop({ key, phase: 'catch', kind: link ? 'link' : 'image', thumbs, tag: link ? 'LINK' : tagOf(files[0]), total: link ? 1 : files.length, done: 0,
+      title: 'Into the box…', sub: link ? `Getting the picture from ${host || 'the page'}` : into ? `Going into ${into}` : undefined });
+    dropAt.current = performance.now();
+    dropTimer.current = window.setTimeout(() => setDrop((d) => d && d.key === key && d.phase === 'catch' ? { ...d, phase: 'carry' } : d), calm() ? 0 : 380);
+    return key;
+  };
+  const landDrop = async (key: number, title: string, sub: string, ids: string[]) => {
+    // A fast save still gets its moment: the card lands and the fill gets going first.
+    const wait = calm() ? 0 : 900 - (performance.now() - dropAt.current);
+    if (wait > 0) await new Promise((r) => window.setTimeout(r, wait));
+    window.clearTimeout(dropTimer.current);
+    dropIds.current = ids;
+    setDrop((d) => d && d.key === key ? { ...d, phase: 'done', done: ids.length, title, sub } : d);
+    dropTimer.current = window.setTimeout(clearDrop, 4600);
+  };
+  React.useEffect(() => () => { dropUrls.current.forEach((u) => URL.revokeObjectURL(u)); }, []);
+  // A link or picture dragged in from a browser.
+  const dropLink = async (url: string, into: string | null) => {
+    const target = into && into !== UNSORTED ? into : intoColl;
+    const key = startDrop([], target, url);
+    setSaving((n) => n + 1);
+    try {
+      const { item, warning } = await api.quickSaveLink(url, target);
+      markFresh(item.id);
+      landDrop(key, 'In the box', [item.collections[0] || UNSORTED, warning].filter(Boolean).join(' · '), [item.id]);
+    } catch (e) {
+      clearDrop();
+      showToast({ kind: 'bad', text: 'Couldn\'t save that link', sub: errText(e), action: 'Retry', act: () => { dropLink(url, into); } });
+    } finally { setSaving((n) => n - 1); }
   };
   // A dropped folder: read the images inside (and in its sub-folders), then ask first.
   const readFolder = (dir: FileSystemDirectoryEntry) => new Promise<File[]>((resolve) => {
@@ -417,7 +465,7 @@ function Gallery() {
     const html = dt.getData('text/html');
     const img = /<img[^>]+src=["'](https?:[^"']+)["']/i.exec(html)?.[1];
     const url = img || dt.getData('text/uri-list').split('\n').find((l) => l && !l.startsWith('#'))?.trim();
-    if (url) { if (into && into !== UNSORTED) quickLinkInto(url, into); else quickLink(url); }
+    if (url) dropLink(url, into);
   };
   const onWindowDrop = (e: React.DragEvent) => {
     setFileOver(null);
@@ -754,7 +802,6 @@ function Gallery() {
             onDownload={async () => { const n = await api.downloadItems(selected); if (n) showToast({ kind: 'ok', text: `Downloaded ${n} ${n === 1 ? 'image' : 'images'}`, ms: 3000, icon: 'download' }); }}
             onDelete={() => deleteMany(selected)} />
         )}
-        {upload && <UploadCard key='upload' u={upload} onCancel={() => { cancelUpload.current = true; }} />}
       </AnimatePresence>
 
       {folderAsk && <FolderAsk name={folderAsk.name} count={folderAsk.files.length} into={folderAsk.into && folderAsk.into !== UNSORTED ? folderAsk.into : intoColl}
@@ -776,6 +823,14 @@ function Gallery() {
       <ol aria-label='Notifications' className='pointer-events-none fixed bottom-7 left-[240px] right-0 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-288px)] list-none flex-col items-center gap-2 p-0'>
         <AnimatePresence initial={false}>
           {toasts.map((t, k) => <ToastView key={t.id} t={t} depth={toasts.length - 1 - k} onClose={() => dismiss(t.id)} />)}
+        </AnimatePresence>
+        <AnimatePresence>
+          {drop && (
+            <DropSave key={drop.key} asLi run={drop}
+              onCancel={() => { cancelUpload.current = true; }}
+              onUndo={() => { const ids = dropIds.current; clearDrop(); undoSave(ids); }}
+              onView={drop.done === 1 ? () => { const id = dropIds.current[0]; clearDrop(); if (id) setOpenId(id); } : undefined} />
+          )}
         </AnimatePresence>
       </ol>
     </div>

@@ -114,7 +114,41 @@ const WIDGET = [
   { name: 'widget-link-unreachable', go: async (w) => { await widgetOpen(w); await w.evaluate(() => { const dt = new DataTransfer(); dt.setData('text/plain', 'https://pandora-visual-test.invalid/some/page'); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true })); }); await settle(w, 4000); } },
 ];
 
+// Dropping files in to save (DropSave). Runs on its own app start, because
+// every drop adds saves. Pictures are made fresh per state so none is a duplicate.
+// `hold` keeps the pill mid-fill (window.__pdHoldDrop) so it can be photographed.
+const dropPics = (n, seed, names) => {
+  const { png } = require('../fixtures/messy-library');
+  const cols = ['#0F172A', '#FDE68A', '#7C2D12', '#E0F2FE', '#14532D', '#F5F5F4', '#312E81', '#FECACA'];
+  return Array.from({ length: n }, (_, k) => ({
+    name: (names && names[k]) || `drop-${seed}-${k}.png`, type: 'image/png',
+    b64: png(360 + seed * 7 + k * 13, 240 + k * 11, cols[(seed + k) % cols.length], cols[(seed + k + 3) % cols.length], '#22D3EE', k % 3).toString('base64'),
+  }));
+};
+const dropOn = async (p, files, { sel = 'main', hold = false, extra = [] } = {}) => {
+  await p.evaluate(({ files, sel, hold, extra }) => {
+    window.__pdHoldDrop = hold;
+    const dt = new DataTransfer();
+    for (const f of files) { const bin = atob(f.b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); dt.items.add(new File([u], f.name, { type: f.type })); }
+    for (const x of extra) dt.items.add(new File([x.text], x.name, { type: x.type }));
+    const el = document.querySelector(sel);
+    el.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, { files, sel, hold, extra });
+};
+const LONG_NAME = 'Screenshot 2026-12-06 at 13.04.11 — the onboarding flow nobody asked for but everyone screenshots.png';
+const DROP = [
+  { name: 'drop-saving', sizes: 'all', go: async (p, c, k) => { await dropOn(p, dropPics(6, 10 + k, [LONG_NAME]), { hold: true, extra: [{ name: 'notes.txt', type: 'text/plain', text: 'hi' }] }); await settle(p, 1800); } },
+  { name: 'drop-saved', sizes: 'all', go: async (p, c, k) => { await dropOn(p, dropPics(1, 30 + k)); await settle(p, 2200); } },
+  { name: 'drop-saved-many', sizes: 'half', go: async (p, c, k) => { await dropOn(p, dropPics(4, 50 + k)); await settle(p, 3000); } },
+  { name: 'drop-into-collection', sizes: 'half', go: async (p, c, k) => { await dropOn(p, dropPics(1, 70 + k), { sel: 'nav[aria-label="Library"] button[title^="Interfaces I want to steal"]' }); await settle(p, 2200); } },
+];
+const DROP_WIDGET = [
+  { name: 'widget-dropping', go: async (w, c, k) => { await dropOn(w, dropPics(3, 90 + k), { sel: 'button[aria-label="Paste into Pandora"]', hold: true }); await settle(w, 1800); } },
+  { name: 'widget-drop-saved', go: async (w, c, k) => { await dropOn(w, dropPics(1, 110 + k), { sel: 'button[aria-label="Paste into Pandora"]' }); await settle(w, 2600); } },
+];
+
 const THEMES = ['magma', 'jade', 'pink'];
 const THEMED = ['gallery', 'details', 'collections', 'trash', 'settings-look', 'settings-about-available', 'search-query', 'card-menu', 'toast-copied'];
 
-module.exports = { GALLERY, SETUP, EMPTY, MISSING, WIDGET, THEMES, THEMED, wbtn };
+module.exports = { GALLERY, SETUP, EMPTY, MISSING, WIDGET, DROP, DROP_WIDGET, THEMES, THEMED, wbtn };

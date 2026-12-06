@@ -106,6 +106,40 @@ for (const scale of scales) {
   });
 }
 
+// ---- dropping files in to save: the drop pill in the gallery and on the P ----
+// Its own app start, because every drop adds saves to the library.
+for (const scale of scales) {
+  const tag = `@${scale}x`;
+  test.describe(`drop ${tag}`, () => {
+    let c, g, w, k = 0;
+    test.beforeAll(async () => { c = await launch({ scale, name: 'drop' }); g = await c.openGallery(); await calm(g); w = await c.page('widget'); await c.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((x) => x.webContents.getURL().includes('widget.html') && x.show())); await calm(w); });
+    test.afterAll(async () => { await c?.close(); });
+    for (const st of S.DROP) for (const size of (st.sizes === 'all' ? SIZE_NAMES : ['half'])) {
+      const name = `${st.name}-${size}${tag}`;
+      if (!want(name)) continue;
+      test(name, async ({}, testInfo) => {
+        await c.resize(g, c.sizes[size]);
+        await g.reload(); await g.waitForSelector('article', { timeout: 20000 }); await g.waitForTimeout(900);
+        await park(g);
+        await st.go(g, c, k++);
+        await checkLayout(g, testInfo, name);
+        // Drops add saves, so the grid behind depends on the states before it: run this group whole.
+        await expect(g).toHaveScreenshot(`${name}.png`, shotOpts(g));
+      });
+    }
+    for (const st of S.DROP_WIDGET) {
+      const name = `${st.name}${tag}`;
+      if (!want(name)) continue;
+      test(name, async ({}, testInfo) => {
+        await w.reload(); await w.waitForSelector('button[aria-label="Paste into Pandora"]', { timeout: 20000 }); await w.waitForTimeout(800);
+        await st.go(w, c, k++);
+        await checkLayout(w, testInfo, name);
+        await expect(w).toHaveScreenshot(`${name}.png`, shotOpts(w));
+      });
+    }
+  });
+}
+
 // ---- every theme, on the screens where colour matters most (half size, 125%) ----
 test.describe('themes @1.25x', () => {
   if (!scales.includes(1.25)) return;
