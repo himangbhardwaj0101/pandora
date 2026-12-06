@@ -41,7 +41,7 @@ Download the report artifacts and flick through, at the very least:
 
 - [ ] Pandora opens with the same number of saves, collections and Trash as before.
 - [ ] Snap the gallery to half the screen (Win + ←), then maximise: cards never overlap, no empty space.
-- [ ] Paste a screenshot into the P widget and save it; it shows up in the gallery.
+- [ ] Paste a screenshot into Pyxis (the P in the corner) and save it; it shows up in the gallery.
 - [ ] Settings › About shows the new version number.
 
 ## Running the checks on a computer
