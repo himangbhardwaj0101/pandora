@@ -575,28 +575,6 @@ export function SelectionBar({ count, total, collections, onMove, onDownload, on
 }
 
 // ---------------- dropping many files ----------------
-export type Upload = { done: number; total: number; current: string; big: boolean; size: number };
-export function UploadCard({ u, onCancel }: { u: Upload; onCancel: () => void }) {
-  const mb = (n: number) => `${(n / 1048576).toFixed(n > 10485760 ? 0 : 1)} MB`;
-  return (
-    <motion.div role='status' aria-live='polite'
-      initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 16, transition: quick }}
-      className='fixed bottom-7 right-7 z-[79] flex w-[320px] flex-col gap-3 rounded-3xl bg-popover p-4 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10'>
-      <div className='flex items-center gap-3'>
-        <span className='pd-heat-spinner flex size-9 flex-none items-center justify-center rounded-full bg-muted'><HeatLogo size={20} /></span>
-        <span className='flex min-w-0 flex-1 flex-col'>
-          <span className='text-sm font-semibold'>Saving <span key={u.done} className='pd-tick tabular-nums'>{Math.min(u.done + 1, u.total)}</span> of {u.total}</span>
-          <span className='truncate text-xs text-muted-foreground' title={u.current}>{u.current}{u.big ? ` · ${mb(u.size)}, this one takes a moment` : ''}</span>
-        </span>
-        <Button variant='ghost' className='rounded-full' onClick={onCancel}>Cancel</Button>
-      </div>
-      <span className='relative h-1.5 overflow-hidden rounded-full bg-muted'>
-        <motion.span className='absolute inset-y-0 left-0 rounded-full bg-[linear-gradient(90deg,var(--heat-1),var(--heat-2))]' initial={false} animate={{ width: `${(u.done / u.total) * 100}%` }} transition={soft} />
-      </span>
-    </motion.div>
-  );
-}
-
 export function FolderAsk({ name, count, into, onYes, onNo }: { name: string; count: number; into: string | null; onYes: () => void; onNo: () => void }) {
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onNo(); }}>

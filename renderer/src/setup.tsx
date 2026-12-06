@@ -16,6 +16,8 @@ import { HeatTick } from './HeatIcons';
 import { FolderIcon } from './icons';
 import { soft, base, quick, ease } from './motion';
 import construct from './assets/p-construct.svg?raw';
+import { playHeatText, heatTextCan } from './heatText';
+import { LOGO_PALETTES } from './logoPalettes';
 
 // What setup needs from the app. The real app passes window.pandora through
 // realBackend(); the design preview passes a pretend one.
@@ -120,11 +122,28 @@ function Chromatic({ onClick, children }: { onClick: () => void; children: React
   );
 }
 
+// "Welcome to Pandora" forms out of heat, in the theme's logo colours, the first
+// time Welcome shows (not again on Back). Without WebGL2, or with reduced
+// motion, it rises in like the rest.
+let welcomeHeated = false;
+function WelcomeTitle() {
+  const ref = React.useRef<HTMLHeadingElement>(null);
+  const [heat] = React.useState(() => !welcomeHeated && heatTextCan());
+  React.useLayoutEffect(() => {
+    if (!heat || !ref.current) return;
+    welcomeHeated = true;
+    const pal = LOGO_PALETTES[getTheme()] || LOGO_PALETTES.default;
+    return playHeatText(ref.current, { ramp: pal.colors, delay: 150, duration: 1700 });
+  }, [heat]);
+  const cls = 'm-0 max-w-full text-balance font-heading text-4xl font-semibold tracking-tight';
+  return heat ? <h1 ref={ref} className={cls}>Welcome to Pandora</h1> : <motion.h1 {...rise(0.15)} className={cls}>Welcome to Pandora</motion.h1>;
+}
+
 function Welcome({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
   const h = useWinHeight();
   return (
     <div className='flex max-w-[calc(100%-48px)] flex-col items-center gap-3 text-center' style={{ paddingTop: BIG_P(h) + WORDS_BELOW_P }}>
-      <motion.h1 {...rise(0.15)} className='m-0 max-w-full text-balance font-heading text-4xl font-semibold tracking-tight'>Welcome to Pandora</motion.h1>
+      <WelcomeTitle />
       <motion.p {...rise(0.24)} className='m-0 text-balance text-[15px] leading-6 text-muted-foreground'>A private box for everything that catches your eye.</motion.p>
       <div className='mt-6 flex flex-col items-center gap-3'>
         <Chromatic onClick={onStart}>Get started</Chromatic>

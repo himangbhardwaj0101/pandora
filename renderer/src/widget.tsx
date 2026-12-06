@@ -22,6 +22,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { spring, soft, quick, swap, inner } from './motion';
 import './styles.css';
 import './autotitle';
+import { DropSave, tagOf, type DropRun } from './DropSave';
 
 // idle: just the icon · open: waiting for a paste · drag: image held over it
 // fetching: link resolving · preview: ready to save · failed: link had no image
@@ -29,19 +30,20 @@ import './autotitle';
 // quick: the star is saving what was copied · dupe: that was saved before
 // empty: nothing copied · move: picking another collection for what was just saved
 // menu: right-click on the resting star
-type Step = 'idle' | 'mini' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dupe' | 'empty' | 'undone' | 'move' | 'menu';
+type Step = 'idle' | 'mini' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dropping' | 'dupe' | 'empty' | 'undone' | 'move' | 'menu';
 
 const SIZES: Record<Step, [number, number]> = {
   idle: [56, 56], mini: [22, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [392, 56], savefail: [392, 56],
-  quick: [392, 56], dupe: [392, 56], empty: [392, 56], undone: [392, 56], move: [360, 300], menu: [264, 318],
+  quick: [392, 56], dropping: [392, 56], dupe: [392, 56], empty: [392, 56], undone: [392, 56], move: [360, 300], menu: [264, 318],
 };
 
-const PILLS: Step[] = ['saved', 'savefail', 'quick', 'dupe', 'empty', 'undone'];
+const PILLS: Step[] = ['saved', 'savefail', 'quick', 'dropping', 'dupe', 'empty', 'undone'];
 const CARD: Step[] = ['open', 'drag', 'fetching', 'preview', 'failed'];
 const radiusOf = (s: Step) => (s === 'mini' ? 11 : s === 'idle' || PILLS.includes(s) ? 28 : 24);
 // Which shape is on screen. Steps that share a key keep the same content
 // mounted (the card stays put while its inside changes).
-const shapeOf = (s: Step) => (CARD.includes(s) ? 'card' : s);
+// The drop pill hands over to the saved pill in place: same spot, same card, no fade between.
+const shapeOf = (s: Step) => (CARD.includes(s) ? 'card' : s === 'dropping' ? 'saved' : s);
 
 function hostOf(url?: string | null) {
   try { return new URL(String(url)).hostname.replace(/^www\./, ''); } catch { return 'the page'; }
@@ -62,6 +64,10 @@ function Widget() {
   type Saved = { id: string; ids: string[]; to: string; thumb: string | null; kind: 'image' | 'link'; note: string; count?: number };
   const [saved, setSaved] = React.useState<Saved | null>(null);
   const [quickNote, setQuickNote] = React.useState('');
+  // something dropped on the P: the drop pill (DropSave) shows it going in
+  const [dropRun, setDropRun] = React.useState<DropRun | null>(null);
+  const dropAt = React.useRef(0);
+  const dropUrls = React.useRef<string[]>([]);
   const [saveError, setSaveError] = React.useState('');
   const [leaving, setLeaving] = React.useState(false);
   const [grabbing, setGrabbing] = React.useState(false); // star is reading the clipboard
@@ -184,9 +190,10 @@ function Widget() {
     const last = lib.lastCollection && widgetColls.includes(lib.lastCollection) ? lib.lastCollection : '';
     return sug || last;
   };
-  const commit = async (p: Pending, to: string) => {
+  const commit = async (p: Pending, to: string, land?: (to: string) => Promise<void>) => {
     try {
       const { item } = await api.save(p.token, to ? [to] : [], p.title || '');
+      if (land) await land(to || UNSORTED);
       setPending(null);
       setSaved({
         id: item.id, ids: [item.id], to: to || UNSORTED, thumb: p.preview, kind: p.kind,
@@ -216,6 +223,29 @@ function Widget() {
   };
   // Files or a link dropped straight onto the resting star save at once,
   // like clicking it: no card opens. Several images → "Saved 4 to UI".
+  // Dropping on the P: it opens into a pill, the dropped thing falls in as a
+  // little card, the pill fills as it saves, embers, then the usual saved pill.
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pause = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+  const freeDropUrls = () => { dropUrls.current.forEach((u) => URL.revokeObjectURL(u)); dropUrls.current = []; };
+  const startDrop = (files: File[], link?: string) => {
+    freeDropUrls();
+    const thumbs = files.slice(0, 3).map((f) => URL.createObjectURL(f));
+    dropUrls.current = thumbs;
+    const key = Date.now();
+    setDropRun({ key, phase: 'catch', kind: link ? 'link' : 'image', thumbs, tag: link ? 'LINK' : tagOf(files[0]), total: link ? 1 : files.length, done: 0,
+      title: 'Into the box…', sub: link ? `Getting the picture from ${hostOf(link)}` : undefined });
+    setStep('dropping');
+    dropAt.current = performance.now();
+    window.setTimeout(() => setDropRun((d) => d && d.key === key && d.phase === 'catch' ? { ...d, phase: 'carry' } : d), calm() ? 0 : 380);
+  };
+  const landDrop = async (n: number, to: string) => {
+    if (calm()) return;
+    const wait = 900 - (performance.now() - dropAt.current);
+    if (wait > 0) await pause(wait);
+    setDropRun((d) => d && { ...d, phase: 'done', done: n, title: n > 1 ? `${n} in the box` : 'In the box', sub: to });
+    await pause(720); // the fill completes and the embers rise, then the saved pill takes over
+  };
   const dropOnStar = async (e: React.DragEvent) => {
     e.preventDefault(); setHot(false);
     const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
@@ -227,15 +257,18 @@ function Widget() {
     setGrabbing(true);
     try {
       if (!files.length) {
-        setQuickNote(`Getting the picture from ${hostOf(url)}…`); setStep('quick');
+        startDrop([], url);
         const r = await api.pasteLink(url); setPending(r);
         const to = autoColl(r); setColl(to);
         if (r.duplicate) { setStep('dupe'); return; }
-        await commit(r, to); return;
+        await commit(r, to, (where) => landDrop(1, where)); return;
       }
+      startDrop(files);
       let first: { id: string; preview: string | null } | null = null; const ids: string[] = []; let n = 0; let skipped = 0; let to: string | null = null;
       for (const f of files) {
-        setQuickNote(files.length > 1 ? `Saving ${n + skipped + 1} of ${files.length}…` : 'Saving…'); setStep('quick');
+        setDropRun((d) => d && { ...d, done: n + skipped, sub: f.name || undefined });
+        // visual tests hold the pill mid-fill to photograph it
+        while (n + skipped > 0 && (window as { __pdHoldDrop?: boolean }).__pdHoldDrop) await pause(150);
         const bytes = new Uint8Array(await f.arrayBuffer());
         if (await api.findDuplicateImage(bytes)) { skipped++; continue; }
         const p = await api.pasteImage(bytes, fileExt(f.type), f.name && !/^image\.\w+$/.test(f.name) ? f.name : null);
@@ -246,11 +279,12 @@ function Widget() {
         n++;
       }
       if (!first) { setSaveError(skipped > 1 ? `All ${skipped} were already saved` : 'That image is already saved'); finish('savefail'); return; }
+      await landDrop(n, to || UNSORTED);
       setSaved({ id: first.id, ids, to: to || UNSORTED, thumb: first.preview, kind: 'image', count: n,
         note: n > 1 ? `${n} images${skipped ? ` · ${skipped} already saved, skipped` : ''}` : skipped ? `${skipped} already saved, skipped` : 'Screenshot' });
       finish('saved', () => armSaved(3200));
     } catch (err) { setSaveError(errText(err)); finish('savefail'); }
-    finally { setGrabbing(false); }
+    finally { setGrabbing(false); window.setTimeout(freeDropUrls, 1500); }
   };
   const moveTo = async (c: string) => {
     if (!saved) return;
@@ -447,6 +481,10 @@ function Widget() {
         </button>
       </div>
     );
+  }
+
+  if (step === 'dropping' && dropRun) {
+    return <DropSave bare run={dropRun} />;
   }
 
   if (step === 'quick') {
