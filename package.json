@@ -15,6 +15,7 @@
     "release": "npm run build:ui && electron-builder --win nsis portable --publish always",
     "test:layout": "npm run build:ui && electron --no-sandbox test/layout/sweep.js layout-out",
     "test:visual": "playwright test",
+    "test:perf": "node test/perf/measure.js",
     "test:visual:approve": "playwright test --update-snapshots=all"
   },
   "dependencies": {
