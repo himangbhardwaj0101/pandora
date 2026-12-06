@@ -133,7 +133,7 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
       {list.length > 0 && (
         <div className='flex items-center gap-3 rounded-2xl bg-muted/60 px-4 py-3 text-sm'>
           <TimerIcon className='size-4 flex-none text-muted-foreground' />
-          <span className='flex-1 text-muted-foreground'>Deleted saves stay here for <span className='font-medium text-foreground'>{days} days</span>, then they're gone for good. They don't show up in search, collections or the widget.</span>
+          <span className='flex-1 text-muted-foreground'>Deleted saves stay here for <span className='font-medium text-foreground'>{days} days</span>, then they're gone for good. They don't show up in search, collections or Pyxis.</span>
           {soonest < 3.5 * DAY && <span className='flex-none font-medium text-destructive'>Next one goes in {inTime(soonest)}</span>}
         </div>
       )}
