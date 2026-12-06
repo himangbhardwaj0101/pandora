@@ -152,7 +152,7 @@ function Gallery() {
     api.onFocusItem((id) => { if (id === 'settings' || id === 'settings:about') { setSettingsPage(id === 'settings:about' ? 'about' : undefined); setSettingsOpen(true); return; } setView('gallery'); setOpenId(id); });
     api.getSettings?.().then((st) => {
       setMissing(st.libraryMissing); setSetup(st.setupDone === false); setWidgetKey(st.shortcut); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
-      if (st.shortcutTaken) showToast({ kind: 'bad', text: `${st.shortcut.replace(/\+/g, ' ')} is taken by another app`, sub: 'Pick a new shortcut so the widget opens from anywhere.', action: 'Change', act: () => setSettingsOpen(true), ms: 12000 });
+      if (st.shortcutTaken) showToast({ kind: 'bad', text: `${st.shortcut.replace(/\+/g, ' ')} is taken by another app`, sub: 'Pick a new shortcut so Pyxis opens from anywhere.', action: 'Change', act: () => setSettingsOpen(true), ms: 12000 });
     }).catch(() => {});
     api.onUpdate?.(setUpdate);
     api.getUpdate?.().then(setUpdate).catch(() => {});
@@ -611,7 +611,7 @@ function Gallery() {
         <div data-tour='widget' className='flex flex-col gap-2 px-2 text-xs text-muted-foreground'>
           <div>{all.length} saves</div>
           <div className='flex flex-wrap items-center gap-1.5'><Kbd>/</Kbd> search <Kbd className='ml-1.5'>Ctrl V</Kbd> save</div>
-          <div className='flex items-center gap-1.5'><Kbd>{widgetKey.replace(/\+/g, ' ')}</Kbd> widget <Kbd className='ml-1.5'>?</Kbd> keys</div>
+          <div className='flex items-center gap-1.5'><Kbd>{widgetKey.replace(/\+/g, ' ')}</Kbd> Pyxis <Kbd className='ml-1.5'>?</Kbd> keys</div>
         </div>
       </nav>
 
@@ -1328,7 +1328,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
 function FirstRun() {
   const accent = useAccent();
   const steps: [string, React.ReactNode][] = [
-    ['Open the widget', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click the P in the corner of your screen.</>],
+    ['Open Pyxis', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click Pyxis, the P in the corner of your screen.</>],
     ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
     ['Paste and save', <><Kbd>Ctrl V</Kbd>, pick a collection, then <Kbd>Enter</Kbd>. That's it.</>],
   ];
@@ -1349,7 +1349,7 @@ function FirstRun() {
           </li>
         ))}
       </ol>
-      <ChromaticButton onClick={() => api.showWidget()} title='Shows the widget in the corner of your screen'
+      <ChromaticButton onClick={() => api.showWidget()} title='Shows Pyxis in the corner of your screen'
         color={accent} colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
         intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
         entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
@@ -1806,7 +1806,7 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
                     {covers.map((v, k) => <span key={v.id} className='-ml-2 size-11 overflow-hidden rounded-xl ring-2 ring-card first:ml-0' style={{ zIndex: 4 - k, '--k': k } as React.CSSProperties}><Thumb it={v} /></span>)}
                   </span>
                 )}
-                {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/80 backdrop-blur-sm'><span className='text-highlight'><Mark size={12} /></span>In widget</Badge>}
+                {widget && <Badge variant='secondary' title={'Shows in the collection list in Pyxis'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/80 backdrop-blur-sm'><span className='text-highlight'><Mark size={12} /></span>In Pyxis</Badge>}
                 {n === 0 && <Badge variant='secondary' className='absolute left-1/2 top-1/2 h-7 -translate-x-1/2 -translate-y-1/2 bg-background/80 px-3 backdrop-blur-sm'>Empty — drag saves here</Badge>}
               </button>
               <div className='flex items-start gap-2 px-0.5'>
@@ -1821,7 +1821,7 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align='end' className='w-56'>
                       <DropdownMenuItem onClick={() => { setModal({ mode: 'edit', from: c }); setName(c); setInWidget(widget); setErr(''); }}><EditIcon />Edit collection</DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => api.setCollectionInWidget(c, !widget)}><Mark size={16} />{widget ? 'Remove from widget' : 'Show in widget'}</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => api.setCollectionInWidget(c, !widget)}><Mark size={16} />{widget ? 'Remove from Pyxis' : 'Show in Pyxis'}</DropdownMenuItem>
                       <DropdownMenuItem disabled={n === 0} onClick={() => exportAs(c, 'folder')}><FolderOpenIcon2 />Export as folder…</DropdownMenuItem>
                       <DropdownMenuItem disabled={n === 0} onClick={() => exportAs(c, 'zip')}><ZipIcon />Export as .zip…</DropdownMenuItem>
                       <DropdownMenuItem variant='destructive' onClick={() => setConfirm(c)}><DeleteIcon />Delete collection…</DropdownMenuItem>
@@ -1851,8 +1851,8 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
             </div>
             <div className='flex items-center gap-4'>
               <label htmlFor='c-widget' className='flex flex-1 flex-col gap-1'>
-                <span className='text-sm font-medium'>Show in widget</span>
-                <span className='text-sm leading-5 text-muted-foreground'>Appears in the widget's collection list, so you can save straight into it.</span>
+                <span className='text-sm font-medium'>Show in Pyxis</span>
+                <span className='text-sm leading-5 text-muted-foreground'>Appears in the collection list in Pyxis, so you can save straight into it.</span>
               </label>
               <Switch id='c-widget' checked={inWidget} onCheckedChange={setInWidget} />
             </div>
@@ -1878,7 +1878,7 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
               <div className='flex flex-col gap-2.5 rounded-2xl bg-muted/60 px-4 py-3.5 text-sm leading-5'>
                 <div className='flex gap-2.5'><CheckIcon className='mt-0.5 size-4 flex-none text-success' /><span>{confirmInfo.n === 0 ? 'Nothing to move — it has no saves.' : confirmInfo.only ? `${saves(confirmInfo.only)} that are only here move to Unsorted.` : 'Its saves are all in other collections too, so nothing moves.'}</span></div>
                 <div className='flex gap-2.5'><CheckIcon className='mt-0.5 size-4 flex-none text-success' /><span>No images are deleted.</span></div>
-                {confirmInfo.widget && <div className='flex gap-2.5'><span className='mt-0.5 flex-none text-highlight'><Mark size={16} /></span><span>It's removed from the widget's collection list.</span></div>}
+                {confirmInfo.widget && <div className='flex gap-2.5'><span className='mt-0.5 flex-none text-highlight'><Mark size={16} /></span><span>It's removed from the collection list in Pyxis.</span></div>}
               </div>
               <DialogFooter>
                 <Button variant='outline' size='lg' onClick={() => setConfirm(null)}>Cancel</Button>

@@ -381,7 +381,7 @@ function Widget() {
   // ---------- minimized: a slim tab in the corner; click brings the star back ----------
   if (step === 'mini') {
     return (
-      <button type='button' aria-label='Show the P' title='Show the P · right-click for options · drop images here to save'
+      <button type='button' aria-label='Show Pyxis' title='Show Pyxis · right-click for options · drop images here to save'
         className={`group flex h-14 w-[22px] items-center justify-center outline-none focus-visible:bg-foreground/10 ${hot ? 'bg-foreground/10' : ''}`}
         onClick={() => minimize(false)}
         onContextMenu={(e) => { e.preventDefault(); setStep('menu'); }}
@@ -449,7 +449,7 @@ function Widget() {
     // 24px shape, 6px inside: rows are 18px (concentric)
     const item = 'flex h-9 w-full items-center gap-2.5 rounded-2xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
     return (
-      <div role='menu' aria-label='Pandora' className='flex h-[318px] w-[min(264px,100vw)] flex-col p-1.5'>
+      <div role='menu' aria-label='Pyxis' className='flex h-[318px] w-[min(264px,100vw)] flex-col p-1.5'>
         <button type='button' role='menuitem' autoFocus className={item} onClick={() => setStep('open')}>
           <PaletteIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open quick save</span><Kbd>{shortcut}</Kbd>
         </button>
@@ -463,17 +463,17 @@ function Widget() {
           <Switch checked={onTop} tabIndex={-1} className='pointer-events-none' aria-hidden />
         </button>
         <button type='button' role='menuitemcheckbox' aria-checked={locked} className={item} onClick={() => { const v = !locked; setLocked(v); api.setSetting('widgetLocked', v).catch(() => {}); }}>
-          <PadlockIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Lock the P in place</span>
+          <PadlockIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Lock Pyxis in place</span>
           <Switch checked={locked} tabIndex={-1} className='pointer-events-none' aria-hidden />
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.resetWidgetPosition(); }}>
           <ResetPositionIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Reset position</span>
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => minimize(restRef.current !== 'mini')}>
-          <MinimizeIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{restRef.current === 'mini' ? 'Restore the P' : 'Shrink the P'}</span>
+          <MinimizeIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{restRef.current === 'mini' ? 'Restore Pyxis' : 'Shrink Pyxis'}</span>
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.hideWidget(); }}>
-          <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span>
+          <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide Pyxis</span>
         </button>
         <Separator className='-mx-1.5 my-1 data-horizontal:w-auto' />
         <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={() => api.quit()}>
@@ -637,7 +637,7 @@ function Widget() {
           <div className='pd-fade-in pd-heat-field pd-heat-dash absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-xl'>
             <span className='pd-heat pd-ring flex size-11 items-center justify-center rounded-full'><DropIcon className='size-5' /></span>
             <span className='font-heading text-sm font-semibold'>Drop it in the box</span>
-            <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · drop several on the P to save them all</span>
+            <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · drop several on Pyxis to save them all</span>
           </div>
         )}
 

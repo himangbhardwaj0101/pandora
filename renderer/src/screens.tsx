@@ -38,7 +38,7 @@ export type SettingsPage = 'library' | 'backup' | 'widget' | 'shortcuts' | 'look
 const PAGES: { id: SettingsPage; name: string; sub: string; icon: React.ReactNode }[] = [
   { id: 'library', name: 'Library', sub: 'Where the box lives on this PC.', icon: <FolderIcon /> },
   { id: 'backup', name: 'Backup & Trash', sub: 'Keep a spare box, and decide how long Trash waits.', icon: <ZipIcon /> },
-  { id: 'widget', name: 'Widget', sub: 'The P you drop and paste into.', icon: <PinTopIcon /> },
+  { id: 'widget', name: 'Pyxis', sub: 'The little box you drop and paste into.', icon: <PinTopIcon /> },
   { id: 'shortcuts', name: 'Shortcuts', sub: 'Keys that work in the box and from any app.', icon: <KeyboardIcon /> },
   { id: 'look', name: 'Look', sub: 'Changes the greys, the buttons and the P.', icon: <PaletteIcon /> },
   { id: 'windows', name: 'Windows', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },
@@ -75,7 +75,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
       const k = e.key.length === 1 ? e.key.toUpperCase() : '';
       if (!k || !/[A-Z0-9]/.test(k) || !(e.ctrlKey || e.altKey)) { setKeyErr('Use Ctrl or Alt, plus a letter or number'); return; }
       const acc = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+');
-      set('shortcut', acc).then((ok) => { if (ok) { setRecording(false); showToast({ kind: 'ok', text: `Widget shortcut is now ${keys(acc)}`, ms: 2600 }); } });
+      set('shortcut', acc).then((ok) => { if (ok) { setRecording(false); showToast({ kind: 'ok', text: `Pyxis shortcut is now ${keys(acc)}`, ms: 2600 }); } });
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -162,15 +162,15 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
       </>;
       case 'widget': return <>
         {group(<>
-          {row('Show the P in the corner', 'Off: drop or paste straight into this window.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
-          {row('Keep on top', 'The P stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
-          {row('Lock the P in place', 'Stops it being dragged by accident.', <Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} />, 'st-lock')}
-          {row('Lost the P?', 'Puts it back in the bottom-right corner.',
-            <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Widget is back in the corner', ms: 2400 }); }}><ResetPositionIcon data-icon='inline-start' />Reset position</Button>)}
+          {row('Show Pyxis in the corner', 'Off: drop or paste straight into this window.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
+          {row('Keep on top', 'Pyxis stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
+          {row('Lock Pyxis in place', 'Stops it being dragged by accident.', <Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} />, 'st-lock')}
+          {row('Lost Pyxis?', 'Puts it back in the bottom-right corner.',
+            <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Pyxis is back in the corner', ms: 2400 }); }}><ResetPositionIcon data-icon='inline-start' />Reset position</Button>)}
         </>)}
       </>;
       case 'shortcuts': return <>
-        {group(row('Show or hide the widget',
+        {group(row('Show or hide Pyxis',
           keyErr ? <span className='text-destructive'>{keyErr}</span> : s.shortcutTaken ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : recording ? 'Press the new keys. Esc to cancel.' : 'Works from any app. Click to change.',
           <button type='button' aria-live='polite' title='Click, then press the new keys'
             onClick={() => { setRecording(!recording); setKeyErr(''); }}
@@ -263,11 +263,11 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
 // Shared by Settings › Shortcuts and the ? sheet, so both always match.
 function shortcutGroups(widgetKey: string): [string, [string, string[]][]][] {
   return [
-    ['Anywhere', [['Show or hide the widget', [keys(widgetKey)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
+    ['Anywhere', [['Show or hide Pyxis', [keys(widgetKey)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
     ['Gallery', [['Search', ['/']], ['Save what you copied', ['Ctrl V']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']]]],
     ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
     ['A save', [['Previous / next', ['←', '→']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
-    ['Widget', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
+    ['Pyxis', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
   ];
 }
 
@@ -361,7 +361,7 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
 // sel finds the thing to point at; box (optional) picks the outline around it
 // that people actually see, e.g. the whole search bar rather than its button.
 const TOUR: { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] }[] = [
-  { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. Copy something, then click the P, or press <Kbd>Ctrl Shift P</Kbd> to open it.</>, action: ['Show me the P', () => api.showWidget()] },
+  { sel: '[data-tour="widget"]', title: 'Pyxis is your quick save', body: <>Pyxis is the little box in the corner of your screen. Copy something, then click it, or press <Kbd>Ctrl Shift P</Kbd> to open it.</>, action: ['Show me Pyxis', () => api.showWidget()] },
   { sel: '[aria-label="Add to Pandora"]', title: 'Or paste right here', body: <>Press <Kbd>Ctrl V</Kbd> anywhere in the gallery, paste a link below, or drop images in. With a collection open, saves go straight into it.</> },
   { sel: '[aria-label="Search saves"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
 ];

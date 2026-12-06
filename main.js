@@ -192,9 +192,9 @@ function refreshTray() {
   const login = startup.get();
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open gallery', click: () => openGallery() },
-    { label: widget && widget.isVisible() ? 'Hide widget' : 'Show widget', accelerator: settings.shortcut, click: toggleWidget },
+    { label: widget && widget.isVisible() ? 'Hide Pyxis' : 'Show Pyxis', accelerator: settings.shortcut, click: toggleWidget },
     { type: 'separator' },
-    { label: 'Keep widget on top', type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
+    { label: 'Keep Pyxis on top', type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
     { label: 'Start with Windows', type: 'checkbox', checked: login, click: (m) => { startup.set(m.checked); refreshTray(); } },
     { label: 'Open library folder', click: () => shell.openPath(lib.root) },
     { type: 'separator' },
@@ -473,7 +473,7 @@ function registerIpc() {
       { label: 'Keep on top', type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
       { type: 'separator' },
       ...(['available', 'ready'].includes(updates.get().phase) ? [updateTrayItem(), { type: 'separator' }] : []),
-      { label: 'Hide widget', accelerator: settings.shortcut, click: () => { widget.hide(); refreshTray(); } }
+      { label: 'Hide Pyxis', accelerator: settings.shortcut, click: () => { widget.hide(); refreshTray(); } }
     ]).popup({ window: widget });
   });
   // Dragging the resting icon moves the widget; the new spot is remembered.
