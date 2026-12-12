@@ -201,7 +201,7 @@ function Library({ box, path, choice, setChoice, onChange, err }: {
         <div className='flex items-center gap-3'>
           {tile(<FolderIcon className='size-5' />)}
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-            <span className='flex items-center gap-2 text-sm font-semibold'>{shortPath(path)}{/Documents[\\/]Pandora$/i.test(path) && <span className='rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground'>Suggested</span>}</span>
+            <span className='flex items-center gap-2 text-sm font-semibold'>{shortPath(path)}{/Documents[\\/]Pandora$/i.test(path) && <span className='rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground'>Suggested</span>}</span>
             <span className='truncate font-mono text-xs text-muted-foreground' title={path}>{path}</span>
           </div>
           <Button variant='secondary' className='rounded-full' onClick={onChange}>Change…</Button>

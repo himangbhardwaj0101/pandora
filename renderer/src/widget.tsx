@@ -663,7 +663,7 @@ function Widget() {
               <div className='flex flex-1 gap-1.5'><Skeleton className='flex-1 rounded-md' /><Skeleton className='flex-1 rounded-md' /><Skeleton className='flex-1 rounded-md' /></div>
               <Skeleton className='h-11 rounded-md' />
             </div>
-            <Badge role='status' variant='secondary' className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-2 bg-background/85 pl-2 pr-2.5 backdrop-blur-sm'>
+            <Badge role='status' variant='secondary' className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-2 bg-background/85 pl-2 pr-3 backdrop-blur-sm'>
               <Spinner className='size-3 text-highlight' />
               <span className='truncate'>Getting the full-size image from {fetchHost}…</span>
             </Badge>
@@ -696,7 +696,7 @@ function Widget() {
         {step === 'preview' && pending?.preview && (
           <>
             <img key={pending.token} src={pending.preview} alt='' className='pd-pop-in absolute inset-0 size-full object-contain' />
-            <Badge variant='secondary' title={pending.url || undefined} className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-1.5 bg-background/80 pl-1.5 pr-2.5 backdrop-blur-sm'>
+            <Badge variant='secondary' title={pending.url || undefined} className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-1.5 bg-background/80 pl-1.5 pr-3 backdrop-blur-sm'>
               <span className={`flex size-4 flex-none items-center justify-center rounded-full ${isShot ? 'bg-foreground text-background' : 'bg-primary text-primary-foreground'}`}>
                 {isShot ? <SnipIcon className='size-2.5' /> : <LinkIcon className='size-2.5' />}
               </span>

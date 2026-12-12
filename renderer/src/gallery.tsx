@@ -547,7 +547,7 @@ function Gallery() {
     >
       {/* ---------------- sidebar ---------------- */}
       <WindowBar onSettings={() => setSettingsOpen(true)} />
-      <nav aria-label='Library' className='pd-thin sticky top-11 flex h-[calc(100vh-2.75rem)] w-[240px] max-w-full flex-none flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar px-3 pb-4 pt-3 text-sidebar-foreground'>
+      <nav aria-label='Library' className='sticky top-11 flex h-[calc(100vh-2.75rem)] w-[240px] [scrollbar-width:none] max-w-full flex-none flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar px-3 pb-4 pt-3 text-sidebar-foreground'>
         <Section id='browse' title='Browse' collapsed={collapsed} setCollapsed={setCollapsed}>
           {([['all', 'Everything', GridIcon], ['images', 'Screenshots', ImageIcon], ['links', 'Links', LinkIcon], ['notes', 'Notes', NoteIcon]] as [Browse, string, React.ElementType][]).map(([k, label, Icon]) => (
             <SideRow key={k} on={view === 'gallery' && f.browse === k} label={label} icon={<Icon className='size-4 text-muted-foreground' />}
@@ -558,7 +558,7 @@ function Gallery() {
         </Section>
 
         <Section id='colls' title='Collections' collapsed={collapsed} setCollapsed={setCollapsed}
-          extra={<Button variant='ghost' size='icon-xs' aria-label='New collection' title='New collection' className='mr-1 text-muted-foreground' onClick={() => { setView('collections'); window.dispatchEvent(new Event('pd:new-collection')); }}><AddIcon /></Button>}>
+          extra={<Button variant='ghost' size='icon-xs' aria-label='New collection' title='New collection' className='mr-0.5 text-muted-foreground' onClick={() => { setView('collections'); window.dispatchEvent(new Event('pd:new-collection')); }}><AddIcon /></Button>}>
           <SideRow on={view === 'collections'} label='All collections' count={lib.collections.length} icon={<GridIcon className='size-4 text-muted-foreground' />} onClick={() => { setView('collections'); setF({ ...f, coll: null }); }} />
           {collRows.map((name) => {
             const tgt = dropTarget === name;
@@ -690,7 +690,7 @@ function Gallery() {
                     <span key={visible.length} className='pd-tick inline-block font-semibold tabular-nums text-foreground'>{visible.length}</span> {chips.length ? `of ${all.length} saves match` : visible.length === 1 ? 'save' : 'saves'}
                   </span>
                   {chips.map((c) => (
-                    <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.label}`} className='pd-pop-in rounded-full'>
+                    <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.label}`} className='pd-pop-in gap-1.5 rounded-full px-3.5 has-data-[icon=inline-end]:pr-2.5'>
                       {c.hex && <span className='size-3 rounded-full ring-1 ring-foreground/20' style={{ background: c.hex }} />}
                       {c.kind && <span className='text-muted-foreground'>{c.kind}</span>}{c.label}
                       <CloseIcon data-icon='inline-end' className='text-muted-foreground' />
@@ -979,7 +979,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
   const named = !genericTitle(it.title) && it.kind !== 'note';
   const title = shown(it, it.title);
   const show = selecting ? 'opacity-0 invisible' : menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
-  const chip = 'h-9 rounded-full border-0 bg-background/80 px-3 text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
+  const chip = 'h-9 gap-2 rounded-full border-0 bg-background/80 px-4 text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
   return (
     <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu} aria-selected={selecting ? selected : undefined}
       style={{ '--d': `${Math.min(index, 14) * 28}ms`, height } as React.CSSProperties}
@@ -1004,7 +1004,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
       <AnimatePresence>
       {it.text === null && (
         <motion.span key='analysing' exit={{ opacity: 0, y: 6, filter: 'blur(4px)', transition: { duration: 0.3 } }} className='contents'>
-        <Badge variant='secondary' className={`pointer-events-none absolute bottom-2.5 left-2.5 h-7 gap-1.5 bg-background/80 pl-2 pr-2.5 backdrop-blur-md transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>
+        <Badge variant='secondary' className={`pointer-events-none absolute bottom-2.5 left-2.5 h-7 gap-1.5 bg-background/80 pl-2.5 pr-3 backdrop-blur-md transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>
           <Spinner className='size-3 text-highlight' />Analysing…
         </Badge>
         </motion.span>
@@ -1194,7 +1194,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   const cur = rows[hover] || null;
   const curPics = cur ? all.filter(cur.match).slice(0, 2) : [];
   const fan = (c: string) => all.filter((i) => i.collections.includes(c) && i.image).slice(0, 3);
-  const chip = 'rounded-full';
+  const chip = 'gap-2 rounded-full px-4'; // pill chips: side padding about half their height
 
   return (
     <div className='fixed inset-0 z-40 flex items-start justify-center px-6 pb-6 pt-[100px]'>
@@ -1615,7 +1615,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
           </div>
           <div className='flex items-center gap-3 px-4 pb-4'>
             <div className='flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap text-sm text-muted-foreground max-[1180px]:invisible'>
-              {it.collections.length ? <><span className='flex-none'>Found in</span><Badge variant='secondary' className='h-7 min-w-0 shrink justify-start rounded-full px-2.5 text-sm text-foreground'><span className='truncate'>{it.collections[0]}</span></Badge>{it.collections.length > 1 && <span className='flex-none'>+{it.collections.length - 1}</span>}</> : <span>Unsorted</span>}
+              {it.collections.length ? <><span className='flex-none'>Found in</span><Badge variant='secondary' className='h-7 min-w-0 shrink justify-start rounded-full px-3.5 text-sm text-foreground'><span className='truncate'>{it.collections[0]}</span></Badge>{it.collections.length > 1 && <span className='flex-none'>+{it.collections.length - 1}</span>}</> : <span>Unsorted</span>}
             </div>
             <div className='flex items-center gap-2'>
               {it.image && <Button size='lg' title='Download' onClick={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}><span className='max-[960px]:sr-only'>Download</span><DownloadIcon data-icon='inline-end' /></Button>}
@@ -1722,7 +1722,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                   <div className='flex flex-wrap gap-1.5'>
                     {shown(it, it.text, reveal).split('\n').slice(0, 14).map((line, k) => (
                       <button key={k} type='button' title={`Copy “${line}”`} aria-label={`Copy ${line}`} onClick={() => { copyText(line); flash(`t${k}`); }}
-                        className='group/kw flex h-6 max-w-full items-center gap-1 rounded-full bg-secondary px-2 text-xs text-secondary-foreground/85 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>
+                        className='group/kw flex h-6 max-w-full items-center gap-1.5 rounded-full bg-secondary px-3 text-xs text-secondary-foreground/85 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>
                         <span className='truncate'>{line}</span>
                         {copied === `t${k}`
                           ? <CheckIcon className='size-3 flex-none text-success' />
@@ -1745,7 +1745,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                 <div ref={chipsRef} className='flex flex-wrap items-center gap-1.5'>
                   {it.collections.map((name) => (
                     <button key={name} type='button' title={name} onClick={() => setPop(true)}
-                      className='flex h-7 min-w-0 max-w-full items-center gap-2 rounded-full bg-secondary pl-2.5 pr-3 text-sm outline-none transition-colors hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] focus-visible:ring-3 focus-visible:ring-ring/50'>
+                      className='flex h-7 min-w-0 max-w-full items-center gap-2 rounded-full bg-secondary pl-3 pr-3.5 text-sm outline-none transition-colors hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] focus-visible:ring-3 focus-visible:ring-ring/50'>
                       <CollDot name={name} /><span className='min-w-0 truncate'>{name}</span>
                     </button>
                   ))}
@@ -1903,8 +1903,8 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
                     {covers.map((v, k) => <span key={v.id} className='-ml-2 size-11 overflow-hidden rounded-xl ring-2 ring-card first:ml-0' style={{ zIndex: 4 - k, '--k': k } as React.CSSProperties}><Thumb it={v} /></span>)}
                   </span>
                 )}
-                {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/80 backdrop-blur-sm'><span className='text-highlight'><Mark size={12} /></span>In widget</Badge>}
-                {n === 0 && <Badge variant='secondary' className='absolute left-1/2 top-1/2 h-7 -translate-x-1/2 -translate-y-1/2 bg-background/80 px-3 backdrop-blur-sm'>Empty — drag saves here</Badge>}
+                {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/80 px-3 backdrop-blur-sm'><span className='text-highlight'><Mark size={12} /></span>In widget</Badge>}
+                {n === 0 && <Badge variant='secondary' className='absolute left-1/2 top-1/2 h-7 -translate-x-1/2 -translate-y-1/2 bg-background/80 px-3.5 backdrop-blur-sm'>Empty — drag saves here</Badge>}
               </button>
               <div className='flex items-start gap-2 px-0.5'>
                 <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
