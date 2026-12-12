@@ -1614,7 +1614,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                         <span className='truncate'>{line}</span>
                         {copied === `t${k}`
                           ? <CheckIcon className='size-3 flex-none text-success' />
-                          : <CopyIcon className='-mr-0.5 w-0 flex-none overflow-hidden opacity-0 transition-all group-hover/kw:size-3 group-hover/kw:opacity-100 group-focus-visible/kw:size-3 group-focus-visible/kw:opacity-100' />}
+                          : <CopyIcon className='-mr-0.5 size-3 flex-none opacity-0 transition-opacity group-hover/kw:opacity-100 group-focus-visible/kw:opacity-100' />}
                       </button>
                     ))}
                   </div>

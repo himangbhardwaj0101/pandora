@@ -223,6 +223,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         </div>
         {group(<>
           {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={() => { onOpenChange(false); onTour(); }}>Replay the tour</Button>)}
+          {row('First-run setup', 'The welcome and the three steps, once more. Your saves stay where they are.', <Button variant='outline' className='rounded-full' onClick={async () => { await api.setSetting('setupDone', false); location.reload(); }}>Replay setup</Button>)}
           {row('Nothing leaves the box', 'No accounts, no uploads. Plain files on this PC.', <span />)}
         </>)}
       </>;
