@@ -344,15 +344,20 @@ function Widget() {
 
   // paste + keys
   React.useEffect(() => {
+    // Ctrl V takes a picture wherever focus is, the link field included. Text pasted into
+    // the field stays there (Save link sends it); anywhere else a link is taken at once.
     const onPaste = (e: ClipboardEvent) => {
-      const el = document.activeElement as HTMLElement | null;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
       if (stepRef.current === 'fetching') return;
+      const el = document.activeElement as HTMLElement | null;
+      const inField = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
       const items = [...(e.clipboardData?.items || [])];
       const img = items.find((i) => i.kind === 'file' && i.type.startsWith('image/'));
       if (img) { e.preventDefault(); takeFile(img.getAsFile()); return; }
       const text = e.clipboardData?.getData('text/plain')?.trim();
-      if (text) { e.preventDefault(); takeLink(text); }
+      if (text) { if (!inField) { e.preventDefault(); takeLink(text); } return; }
+      // no file and no text: the picture may be a bitmap only main can read
+      e.preventDefault();
+      api.clipboardImage().then((b) => { if (b) takeFile(new File([b], 'image.png', { type: 'image/png' })); }, () => {});
     };
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;

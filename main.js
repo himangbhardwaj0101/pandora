@@ -380,6 +380,9 @@ function registerIpc() {
     return previewFromImage(buf, (ext || 'png').toLowerCase(), name ? name.replace(/\.[a-z0-9]+$/i, '') : null);
   });
 
+  // The clipboard's picture as PNG bytes, or null. Ctrl V falls back to this when the paste
+  // event carries no image file (some apps put only a bitmap on the clipboard).
+  ipcMain.handle('clipboard:image', () => { const img = clipboard.readImage(); return img.isEmpty() ? null : img.toPNG(); });
   // "Paste from clipboard" button — read clipboard in main (works even without keyboard focus)
   ipcMain.handle('paste:clipboard', async () => {
     const img = clipboard.readImage();

@@ -33,6 +33,7 @@ type Api = {
   pasteClipboard(): Promise<Pending & { needsLink?: string }>;
   save(token: string, collections: string[], title: string): Promise<{ item: Item; total: number }>;
   discard(token: string): Promise<void>;
+  clipboardImage(): Promise<Uint8Array<ArrayBuffer> | null>;
   quickSaveImage(bytes: Uint8Array, ext: string, collection: string | null): Promise<Item>;
   quickSaveLink(text: string, collection: string | null): Promise<{ item: Item; warning: string | null }>;
   updateItem(id: string, patch: { title?: string; url?: string; collections?: string[] }): Promise<Item>;

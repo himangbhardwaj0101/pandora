@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('pandora', {
   pasteLink: (text) => ipcRenderer.invoke('paste:link', text),
   pasteImage: (bytes, ext, name) => ipcRenderer.invoke('paste:image', bytes, ext, name),
   pasteClipboard: () => ipcRenderer.invoke('paste:clipboard'),
+  clipboardImage: () => ipcRenderer.invoke('clipboard:image'),
   save: (token, collections, title) => ipcRenderer.invoke('save', token, collections, title),
   discard: (token) => ipcRenderer.invoke('discard', token),
   quickSaveImage: (bytes, ext, collection) => ipcRenderer.invoke('quicksave:image', bytes, ext, collection),
