@@ -325,6 +325,34 @@ function mockFetch(routes) {
     fsx.rmSync(dir, { recursive: true, force: true });
   });
 
+  await t('sensitive text: passwords, keys, tokens and card numbers are found and masked; ordinary text is not', () => {
+    const S = require('../lib/sensitive');
+    assert.deepStrictEqual(S.kindsIn('wifi password: hunter22'), ['password']);
+    assert.deepStrictEqual(S.kindsIn('card 4242 4242 4242 4242'), ['card']);
+    assert.deepStrictEqual(S.kindsIn('sk-proj-abcDEF1234567890abcdefXYZ', 'AKIAIOSFODNN7EXAMPLE', 'ghp_0123456789abcdefghijABCDEFGHIJ0123'), ['key']);
+    for (const ok of ['Forgot password? Reset it', 'order 1234 5678 9012 3456', 'pin.it/abc123', 'password is required', 'Phone +44 7700 900123']) assert.deepStrictEqual(S.kindsIn(ok), [], ok);
+    assert.strictEqual(S.maskText('wifi password: hunter22'), 'wifi password: ••••••••');
+    assert.ok(S.maskText('my card 4242424242424242').endsWith('4242') && !S.maskText('my card 4242424242424242').includes('42424242'));
+    assert.strictEqual(S.describe(['password', 'card']), 'a password and a card number');
+  });
+
+  await t('notes: text saves, flagged when they look private, masked by choice, kept across restarts', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-note-'));
+    const lib = new Library(dir);
+    const n = lib.addItem({ kind: 'note', title: 'Wifi', text: 'Studio wifi\nwifi password: hunter22' });
+    assert.strictEqual(n.kind, 'note'); assert.deepStrictEqual(n.sensitive, ['password']); assert.strictEqual(n.masked, undefined);
+    lib.updateItem(n.id, { masked: true, text: 'Studio wifi\nno secrets now' });
+    const img = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x'));
+    lib.setMeta(img.id, { text: 'api_key: sk-live-4f9a8b7c6d5e4f3a2b1c0d9e8f7a' });
+    const link = lib.addItem({ kind: 'link', url: 'https://a.b/', title: 'link' });
+    lib.addComment(link.id, 'card 4242 4242 4242 4242');
+    const again = new Library(dir);
+    const N = again.data.items.find((i) => i.id === n.id);
+    assert.strictEqual(N.masked, true); assert.strictEqual(N.sensitive, undefined); assert.strictEqual(N.text, 'Studio wifi\nno secrets now');
+    assert.deepStrictEqual(again.data.items.find((i) => i.id === img.id).sensitive, ['key']);
+    assert.deepStrictEqual(again.data.items.find((i) => i.id === link.id).sensitive, ['card']);
+  });
+
   await t('missing picture sizes are filled in once, after the backup hook', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-size-'));
     const lib = new Library(dir);
