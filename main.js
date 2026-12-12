@@ -79,14 +79,15 @@ function boundsFor(w, h) {
 }
 
 // ---- launch splash ----
-// A small square that draws the blueprint P while Pandora starts. It only
-// appears when loading takes longer than ~400 ms (a fast start never flashes
-// it), fades the moment the app is ready, and is skipped on the silent
-// start with Windows and on the very first run (the setup plays the P there;
+// A small square that draws the blueprint P while Pandora starts, every time
+// (sign-in included), and stays until the drawing is done (~2 s). Before, a fast
+// start never showed it at all. Skipped only on the very first run (the setup
+// plays the P there;
 // setupDone comes with the first-run setup, welcomed covers builds without it).
 let splash = null;
-function createSplash() {
-  if (process.argv.includes('--hidden') || !settings.welcomed || settings.setupDone === false || process.env.PANDORA_OCR_SELFTEST) return;
+function createSplash(then) {
+  if (splash && !splash.isDestroyed()) return;
+  if (!settings.welcomed || settings.setupDone === false || process.env.PANDORA_OCR_SELFTEST) return;
   const size = 168;
   const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const s = splash = new BrowserWindow({
@@ -98,9 +99,9 @@ function createSplash() {
   });
   s.loadFile(path.join(__dirname, 'dist-renderer', 'splash.html'), { query: { theme: settings.theme || 'default' } });
   let painted = false, due = false;
-  const maybeShow = () => { if (painted && due && splash === s && !s.isDestroyed()) { s.showInactive(); s.shownAt = Date.now(); } };
+  const maybeShow = () => { if (painted && due && splash === s && !s.isDestroyed()) { s.showInactive(); s.shownAt = Date.now(); if (then) { finishSplash(); setTimeout(then, 2200); } } };
   s.once('ready-to-show', () => { painted = true; maybeShow(); });
-  s.dueTimer = setTimeout(() => { due = true; maybeShow(); }, 400);
+  s.dueTimer = setTimeout(() => { due = true; maybeShow(); }, 0);
   s.safety = setTimeout(finishSplash, 15000); // never outstays a stuck start
 }
 function finishSplash() {
@@ -108,8 +109,8 @@ function finishSplash() {
   if (!s || s.isDestroyed()) return;
   clearTimeout(s.dueTimer); clearTimeout(s.safety);
   if (!s.isVisible()) { s.destroy(); return; }
-  // once it's up, keep it a beat (300 ms) so it never blinks, then fade
-  const wait = Math.max(0, 300 - (Date.now() - (s.shownAt || 0)));
+  // once it's up, let the P (and the heat text) finish drawing, then fade
+  const wait = Math.max(0, 2200 - (Date.now() - (s.shownAt || 0)));
   setTimeout(() => {
     if (s.isDestroyed()) return;
     const kill = () => { if (!s.isDestroyed()) s.destroy(); };
@@ -129,7 +130,7 @@ function createWidget() {
   if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
   widget.loadFile(path.join(__dirname, 'dist-renderer', 'widget.html'));
   // During first-run setup the P waits: it appears when setup finishes (or the shortcut is tried).
-  widget.once('ready-to-show', () => { if (!process.argv.includes('--gallery')) finishSplash(); if (!process.argv.includes('--hidden') && settings.widgetCorner !== false && settings.setupDone) widget.showInactive(); refreshTray(); });
+  widget.once('ready-to-show', () => { if (!process.argv.includes('--gallery')) finishSplash(); if (settings.widgetCorner !== false && settings.setupDone) widget.showInactive(); /* at sign-in too, so Start with Windows visibly brings the P back */ refreshTray(); });
   widget.on('blur', () => { if (!widget.isDestroyed()) widget.webContents.send('widget:blur'); });
   widget.on('close', (e) => { if (!app.isQuitting) { e.preventDefault(); widget.hide(); } });
 }
@@ -401,6 +402,9 @@ function registerIpc() {
     return previewFromImage(buf, (ext || 'png').toLowerCase(), name ? name.replace(/\.[a-z0-9]+$/i, '') : null);
   });
 
+  // The clipboard's picture as PNG bytes, or null. Ctrl V falls back to this when the paste
+  // event carries no image file (some apps put only a bitmap on the clipboard).
+  ipcMain.handle('clipboard:image', () => { const img = clipboard.readImage(); return img.isEmpty() ? null : img.toPNG(); });
   // "Paste from clipboard" button — read clipboard in main (works even without keyboard focus)
   ipcMain.handle('paste:clipboard', async () => {
     const img = clipboard.readImage();
@@ -800,7 +804,14 @@ function analyzeOldSaves() {
   step();
 }
 
-app.on('second-instance', () => showWidget(true));
+// Opening Pandora again (Start menu, taskbar, a shortcut) while it already runs: the splash
+// plays, then the P rests in its corner, closed. The shortcut is still how the card opens.
+app.on('second-instance', () => {
+  let done = false;
+  const rest = () => { if (done) return; done = true; if (settings.widgetCorner !== false) showWidget(false); else openGallery(); };
+  createSplash(rest);
+  setTimeout(rest, splash ? 4000 : 0); // never waits on a splash that didn't paint
+});
 app.on('window-all-closed', (e) => e.preventDefault()); // live in the tray
 app.on('before-quit', () => { app.isQuitting = true; });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); ocr.stop(); });

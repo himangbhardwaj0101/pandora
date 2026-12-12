@@ -65,7 +65,6 @@ export type HeatTextOptions = {
   duration?: number;     // ms, default 1600
   delay?: number;        // ms before it starts, default 0
   onDone?: () => void;
-  layer?: HTMLElement;   // where the canvas goes (default body); must not be transformed
 };
 
 const lum = (hex: string) => { const [r, g, b] = rgb(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -112,26 +111,34 @@ function blur(src: Float32Array, w: number, h: number, r: number) {
 export function playHeatText(el: HTMLElement, opts: HeatTextOptions): () => void {
   const done = () => opts.onDone?.();
   if (!heatTextCan()) { done(); return () => {}; }
-  const prevColor = el.style.color;
+  const prevColor = el.style.color, prevPos = el.style.position;
   const fg = getComputedStyle(el).color; // the colour the text settles into
   el.style.color = 'transparent';
   let canvas: HTMLCanvasElement | null = null, gl: WebGL2RenderingContext | null = null;
   let raf = 0, stopped = false, timer = 0;
   const cleanup = () => {
     if (stopped) return; stopped = true;
-    cancelAnimationFrame(raf); clearTimeout(timer);
+    cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(safety);
     window.removeEventListener('resize', cleanup);
-    el.style.color = prevColor;
+    el.style.color = prevColor; el.style.position = prevPos;
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
     canvas?.remove();
     done();
   };
   window.addEventListener('resize', cleanup);
+  // never leave the text invisible, e.g. when frames stop while the window is hidden
+  const safety = window.setTimeout(cleanup, (opts.delay ?? 0) + (opts.duration ?? 1600) + 2500);
 
   const start = () => {
     if (stopped) return;
     try {
-      const box = el.getBoundingClientRect();
+      // Everything is measured in the element's own, untransformed space and the canvas
+      // lives inside the element, so it moves, scales and fades with it (setup slides its
+      // steps in; a canvas fixed to the screen was left behind and looked broken).
+      const screenBox = el.getBoundingClientRect();
+      const k = screenBox.width ? el.offsetWidth / screenBox.width : 1;
+      const local = (q: DOMRect) => ({ left: (q.left - screenBox.left) * k, top: (q.top - screenBox.top) * k, right: (q.right - screenBox.left) * k, bottom: (q.bottom - screenBox.top) * k });
+      const box = { left: 0, top: 0, width: el.offsetWidth, height: el.offsetHeight };
       const cs = getComputedStyle(el);
       const size = parseFloat(cs.fontSize) || 16;
       const pad = Math.ceil(size * 0.6);
@@ -151,21 +158,21 @@ export function playHeatText(el: HTMLElement, opts: HeatTextOptions): () => void
       const S = 4; // the soft map is a quarter of the size
       const sw = Math.max(1, Math.ceil(W / S)), sh = Math.max(1, Math.ceil(H / S));
       const delay = new Float32Array(sw * sh);
-      const chars: DOMRect[] = [];
+      const chars: { left: number; top: number; right: number; bottom: number }[] = [];
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       const range = document.createRange();
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const t = node.textContent || '';
         for (const w of t.matchAll(/\S+/g)) {
           range.setStart(node, w.index!); range.setEnd(node, w.index! + w[0].length);
-          const r = range.getClientRects()[0]; if (!r) continue;
+          const q = range.getClientRects()[0]; if (!q) continue; const r = local(q);
           const asc = m.measureText(w[0]).fontBoundingBoxAscent;
           m.fillText(w[0], r.left - ox, r.top - oy + asc);
         }
         for (let i = 0; i < t.length; i++) {
           if (/\s/.test(t[i])) continue;
           range.setStart(node, i); range.setEnd(node, i + 1);
-          const r = range.getClientRects()[0]; if (r) chars.push(r);
+          const q = range.getClientRects()[0]; if (q) chars.push(local(q));
         }
       }
       if (!chars.length) { cleanup(); return; }
@@ -214,7 +221,8 @@ export function playHeatText(el: HTMLElement, opts: HeatTextOptions): () => void
       canvas = document.createElement('canvas');
       canvas.width = W; canvas.height = H;
       canvas.setAttribute('aria-hidden', 'true');
-      Object.assign(canvas.style, { position: 'fixed', left: `${ox}px`, top: `${oy}px`, width: `${cw}px`, height: `${ch}px`, pointerEvents: 'none', zIndex: '2147483000' });
+      if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+      Object.assign(canvas.style, { position: 'absolute', left: `${ox}px`, top: `${oy}px`, width: `${cw}px`, height: `${ch}px`, pointerEvents: 'none', zIndex: '2147483000' });
       gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false });
       if (!gl) { cleanup(); return; }
       const sh_ = (type: number, src: string) => { const s = gl!.createShader(type)!; gl!.shaderSource(s, src); gl!.compileShader(s); if (!gl!.getShaderParameter(s, gl!.COMPILE_STATUS)) throw new Error(gl!.getShaderInfoLog(s) || 'shader'); return s; };
@@ -242,7 +250,7 @@ export function playHeatText(el: HTMLElement, opts: HeatTextOptions): () => void
       gl.uniform3fv(U('uFg'), new Float32Array(rgb(fg)));
       const uT = U('uT'), uTime = U('uTime');
       gl.viewport(0, 0, W, H);
-      (opts.layer || document.body).appendChild(canvas);
+      el.appendChild(canvas);
 
       const dur = opts.duration ?? 1600;
       let t0 = 0;

@@ -339,6 +339,15 @@ function Gallery() {
     } finally { setSaving((n) => n - 1); }
   };
   const offerMask = (it: Item) => showToast({ kind: 'info', icon: 'lock', text: `Looks like ${describe(it.sensitive)}`, sub: `In “${shown({ masked: true }, it.title)}”. Mask it so it stays hidden until you show it?`, action: 'Mask', act: () => { api.updateItem(it.id, { masked: true }); }, ms: 9000 });
+  // Saves what's on the clipboard: a picture first, else a link, else text (a note).
+  const pasteCopied = async () => {
+    const b = await api.clipboardImage().catch(() => null);
+    if (b) { quickFile(new File([b], 'image.png', { type: 'image/png' })); return; }
+    const r = await api.pasteClipboard().catch(() => null);
+    if (r && 'needsLink' in r && r.needsLink) { quickLink(r.needsLink); return; }
+    if (r && 'needsText' in r && r.needsText) { quickNote(r.needsText); return; }
+    showToast({ kind: 'info', text: 'Nothing to paste yet', sub: 'Copy a picture (Win Shift S), a link or some text first' });
+  };
   const quickFile = async (file: File, target: string | null = intoColl) => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     // Same screenshot pasted twice: say so instead of saving a copy.
@@ -370,12 +379,15 @@ function Gallery() {
       if (e.key === 'Escape') { if (ctx) setCtx(null); else if (selected.length) setSelected([]); else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); }
     };
     const onPaste = (e: ClipboardEvent) => {
-      if (typing() || openId || searchOpen || setup) return;
+      if (openId || setup) return;
+      // A picture is saved wherever focus is (search box included); text only when not typing.
       const img = [...(e.clipboardData?.items || [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
       if (img) { e.preventDefault(); const file = img.getAsFile(); if (file) quickFile(file); return; }
       const text = e.clipboardData?.getData('text/plain')?.trim();
-      if (text && /^(https?:\/\/|www\.|pin\.it\/)/i.test(text) && !/\s/.test(text)) { e.preventDefault(); quickLink(text); }
-      else if (text) { e.preventDefault(); quickNote(text); }
+      if (typing() || searchOpen) { if (!text) { e.preventDefault(); api.clipboardImage().then((b) => { if (b) quickFile(new File([b], 'image.png', { type: 'image/png' })); }, () => {}); } return; }
+      if (text && /^(https?:\/\/|www\.|pin\.it\/)/i.test(text) && !/\s/.test(text)) { e.preventDefault(); quickLink(text); return; }
+      if (text) { e.preventDefault(); quickNote(text); return; }
+      if (!text) { e.preventDefault(); api.clipboardImage().then((b) => { if (b) quickFile(new File([b], 'image.png', { type: 'image/png' })); }, () => {}); }
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('paste', onPaste);
@@ -628,11 +640,12 @@ function Gallery() {
         </Section>
 
         <section aria-label='Add to Pandora' className='mt-auto flex flex-col gap-3 rounded-2xl bg-card p-3 border border-foreground/10'>
-          <div className='flex flex-col items-center gap-1.5 px-1 pt-1.5 text-center'>
+          {/* Click (or Ctrl V anywhere, this field included) saves what you copied: a picture or a link. */}
+          <button type='button' onClick={pasteCopied} className='flex flex-col items-center gap-1.5 rounded-xl px-1 pb-1 pt-1.5 text-center outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50'>
             <span className='flex size-9 items-center justify-center rounded-full bg-muted'><UploadIcon className='size-4.5' /></span>
-            <div className='font-heading text-sm font-semibold'>{saving ? 'Saving…' : intoColl ? `Add to ${intoColl}` : 'Add to Pandora'}</div>
-            <div className='text-xs leading-4 text-muted-foreground'>{intoColl ? `Saves go straight into ${intoColl}` : 'Paste a link, a screenshot or some text'}</div>
-          </div>
+            <span className='font-heading text-sm font-semibold'>{saving ? 'Saving…' : intoColl ? `Add to ${intoColl}` : 'Add to Pandora'}</span>
+            <span className='flex flex-wrap items-center justify-center gap-1 text-xs leading-4 text-muted-foreground'><Kbd>Ctrl V</Kbd> a picture, link or text, or drop images here</span>
+          </button>
           <InputGroup className='h-9'>
             <InputGroupAddon><LinkIcon className='size-3.5' /></InputGroupAddon>
             <label htmlFor='add-link' className='sr-only'>Link to save</label>
@@ -640,7 +653,7 @@ function Gallery() {
               onKeyDown={(e) => { if (e.key === 'Enter' && draft.trim()) { quickLink(draft.trim()); setDraft(''); } }} />
           </InputGroup>
           <div className='flex gap-2'>
-            <Button size='lg' className='min-w-0 flex-1' disabled={!draft.trim()} onClick={() => { quickLink(draft.trim()); setDraft(''); }}>Save link</Button>
+            <Button size='lg' className='min-w-0 flex-1' onClick={() => { if (draft.trim()) { quickLink(draft.trim()); setDraft(''); } else pasteCopied(); }}>{draft.trim() ? 'Save link' : 'Paste what you copied'}</Button>
             <Button variant='secondary' size='icon-lg' aria-label='Write a note' title='Write a note (N)' onClick={() => setNoteOpen(true)}><NoteIcon /></Button>
           </div>
         </section>
@@ -1726,7 +1739,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                         <span className='truncate'>{line}</span>
                         {copied === `t${k}`
                           ? <CheckIcon className='size-3 flex-none text-success' />
-                          : <CopyIcon className='-mr-0.5 w-0 flex-none overflow-hidden opacity-0 transition-all group-hover/kw:size-3 group-hover/kw:opacity-100 group-focus-visible/kw:size-3 group-focus-visible/kw:opacity-100' />}
+                          : <CopyIcon className='-mr-0.5 size-3 flex-none opacity-0 transition-opacity group-hover/kw:opacity-100 group-focus-visible/kw:opacity-100' />}
                       </button>
                     ))}
                   </div>

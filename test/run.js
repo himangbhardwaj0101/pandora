@@ -416,5 +416,9 @@ function mockFetch(routes) {
     assert.strictEqual(makeStartup({ name: 'com.himang.pandora', exe: 'D:\\Other\\Pandora.exe', run }).get(), false);
   });
 
+  await t('main.js parses (a broken main process means Pandora never starts)', () => {
+    new (require('vm').Script)(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').replace(/^#!.*/, ''), { filename: 'main.js' });
+  });
+
   console.log(`\n${pass} passed${process.exitCode ? ', some failed' : ''}`);
 })();

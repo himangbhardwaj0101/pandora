@@ -53,7 +53,7 @@ const startWord = () => {
   if (wordStarted || document.visibilityState !== 'visible') return;
   wordStarted = true;
   word.classList.add('on');
-  if (heatTextCan()) playHeatText(word, { ramp: palette.colors, delay: 350, duration: 1300, layer: document.getElementById('box')! });
+  if (heatTextCan()) playHeatText(word, { ramp: palette.colors, delay: 350, duration: 1300 });
 };
 if (calm || !heatTextCan()) word.classList.add('on');
 else { startWord(); document.addEventListener('visibilitychange', startWord); }
