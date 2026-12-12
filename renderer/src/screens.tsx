@@ -206,7 +206,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         <p className='m-0 px-1 text-sm leading-5 text-muted-foreground'>Your saves stay exactly the same.</p>
       </>;
       case 'windows': return <>
-        {group(row('Start with Windows', 'Opens quietly in the tray when you sign in.', <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
+        {group(row('Start with Windows', 'The P comes back to its corner when you sign in.', <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
       </>;
       case 'about': return <>
         {group(<div className='flex items-center gap-4 px-4 py-4'>

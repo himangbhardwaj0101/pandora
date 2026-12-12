@@ -128,7 +128,7 @@ function createWidget() {
   if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
   widget.loadFile(path.join(__dirname, 'dist-renderer', 'widget.html'));
   // During first-run setup the P waits: it appears when setup finishes (or the shortcut is tried).
-  widget.once('ready-to-show', () => { if (!process.argv.includes('--gallery')) finishSplash(); if (!process.argv.includes('--hidden') && settings.widgetCorner !== false && settings.setupDone) widget.showInactive(); refreshTray(); });
+  widget.once('ready-to-show', () => { if (!process.argv.includes('--gallery')) finishSplash(); if (settings.widgetCorner !== false && settings.setupDone) widget.showInactive(); // at sign-in too (--hidden only skips the splash and gallery), so Start with Windows visibly brings the P back refreshTray(); });
   widget.on('blur', () => { if (!widget.isDestroyed()) widget.webContents.send('widget:blur'); });
   widget.on('close', (e) => { if (!app.isQuitting) { e.preventDefault(); widget.hide(); } });
 }
