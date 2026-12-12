@@ -54,10 +54,13 @@ const H = 36e5, D = 864e5;
 // [title, kind, url, collections, w, h, bg, fg, ac, colour, tone, extra]
 const SAVES = [
   ['Fintech dashboard — dark mode', 'link', 'https://www.pinterest.com/pin/1001/', ['Dashboards I love'], 720, 512, '#1C2433', '#2A3447', '#335CFF', 'Blue', 'dark', { comments: [{ text: 'Use this card spacing for the metrics row.', at: -2 * D }] }],
+  ['Prompt for hero illustrations', 'note', null, ['Dashboards I love'], 0, 0, null, null, null, null, null, { text: 'Prompt for hero illustrations\nSoft clay 3D, warm studio light, one object per scene, lots of empty space on the left for the headline. Avoid gradients that band. Keep the palette to three colours plus white.\n\nTry: a jar with its lid floating just above it.' }],
   ['Navbar snip', 'image', null, ['Navigation'], 3200, 180, '#FFFFFF', '#F4F4F5', '#18181B', 'White', 'light'],
   ['Full landing page, scrolled to the very bottom', 'image', null, ['Landing pages'], 1440, 12800, '#0B0B0F', '#16161D', '#7735FF', 'Black', 'dark', { stripes: 60 }],
+  ['Studio wifi', 'note', null, [], 0, 0, null, null, null, null, null, { text: 'Studio wifi\nNetwork: Forge-5G\nwifi password: hephaestus-1984\nAsk Sam for the guest one.', masked: true }],
   ['Pricing table snippet', 'image', null, ['Pricing pages'], 640, 420, '#232323', '#FFFFFF', '#335CFF', 'White', 'light', { text: 'Start free trial\nPro plan\nper month' }],
   ['https://www.figma.com/community/file/1234567890123456789/the-very-long-community-file-name-that-nobody-trimmed', 'link', 'https://www.figma.com/community/file/1234567890123456789/the-very-long-community-file-name-that-nobody-trimmed', [], 0, 0],
+  ['Dashboard with an API key showing', 'image', null, ['Dashboards I love'], 1280, 800, '#0B1220', '#172033', '#22C55E', 'Black', 'dark', { text: 'Settings\nAPI keys\napi_key: sk-live-4f9a8b7c6d5e4f3a2b1c0d9e8f7a\nRevoke' }],
   ['Grotesk specimen poster', 'image', null, ['Type crushes'], 540, 675, '#F2E14C', '#171717', '#F2E14C', 'Yellow', 'light'],
   ['Mobile checkout, whole scroll', 'image', null, ['Mobile', 'Grocery app refs'], 390, 8400, '#F7F7F2', '#FFFFFF', '#1FC16B', 'White', 'light', { stripes: 40 }],
   ['Analysing a fresh grab', 'image', null, ['Dashboards I love'], 1600, 1000, '#101828', '#1D2939', '#F79009', 'Blue', 'dark', { text: null }],
@@ -108,6 +111,7 @@ function buildMessyLibrary(dir, { theme = 'default', setupDone = true, tourDone 
       image, thumb: null, width: w || null, height: h || null,
       palette: bg ? [bg, fg, ac] : [], tone, color,
       text: 'text' in extra ? extra.text : '',
+      ...('masked' in extra ? { masked: extra.masked } : {}),
       createdAt: iso(-k * 7 * H - 5 * 60 * 1000),
     };
   };

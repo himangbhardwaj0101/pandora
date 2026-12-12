@@ -222,9 +222,9 @@ function Theme({ theme, setTheme }: { theme: ThemeName; setTheme: (t: ThemeName)
           <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => setTheme(t.id)}
             className={`flex min-w-0 flex-col gap-2 rounded-2xl p-3 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${theme === t.id ? 'bg-accent ring-2 ring-foreground/70' : 'ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
             {/* each theme shows its own P (Himang's Form export for that theme) */}
-            <span className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-xl ring-1 ring-foreground/10' style={{ background: t.swatch[0] }}>
+            <span data-theme={t.id} className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-xl ring-1 ring-foreground/10 bg-background'>
               <HeatLogo size={64} theme={t.id} />
-              <span className='absolute bottom-2 right-2 h-3.5 w-9 rounded-full' style={{ background: t.swatch[2] }} />
+              <span className='absolute bottom-2 right-2 h-3.5 w-9 rounded-full bg-primary' />
             </span>
             <span className='text-sm font-semibold'>{t.name}</span>
             <span className='text-xs leading-4 text-muted-foreground'>{t.note}</span>

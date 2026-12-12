@@ -10,7 +10,7 @@ import { LOGO_PALETTES } from './logoPalettes';
 import { playHeatText, heatTextCan } from './heatText';
 
 const theme = new URLSearchParams(location.search).get('theme') || 'default';
-// Background = the theme's own background (THEMES[].swatch[0] in theme.ts).
+// Background = the theme's own background (--background in styles.css at standard contrast).
 const BG: Record<string, string> = {
   default: 'oklch(0.148 0.004 228.8)', jade: 'oklch(0.148 0.004 228.8)',
   pink: 'oklch(0.145 0.008 326)', magma: 'oklch(0.147 0.004 49.3)',

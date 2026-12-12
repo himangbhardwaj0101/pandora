@@ -34,6 +34,7 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-border: var(--sidebar-border);
+  --color-divider: var(--divider);
   /* Pandora extras, in the preset's hues */
   --color-highlight: var(--highlight);
   --color-success: var(--success);
@@ -47,111 +48,93 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Pandora is dark-only, so these are the preset's .dark values. */
-:root {
+/* ---- Themes: three inputs each, everything else is worked out ----
+   Like Linear's theme generator: a theme is a base (the tint of the greys),
+   an accent (buttons, highlights and the heat) and a contrast level. Every
+   surface, text, border and ring colour below is derived from those in OKLCH,
+   where the same lightness number looks equally light in every hue.
+
+   To add a theme: give it --pd-base-h/-c and --pd-accent-h/-c, and a name in
+   theme.ts. Nothing else.
+
+   The derived block is declared on [data-theme] too, so any element can show
+   another theme's colours (the theme cards in Settings and setup do this). */
+:root, [data-theme='default'] { /* Pithos: cool grey; the heat stays the logo's own */
+  --pd-base-h: 220; --pd-base-c: 0.01;
+  --pd-accent-h: 305; --pd-accent-c: 0.25;
+}
+[data-theme='jade'] { /* Elpis: Pithos's grey, emerald accent */
+  --pd-base-h: 220; --pd-base-c: 0.01;
+  --pd-accent-h: 163; --pd-accent-c: 0.17;
+}
+[data-theme='pink'] { /* Aphrodite: mauve, pink accent */
+  --pd-base-h: 322; --pd-base-c: 0.02;
+  --pd-accent-h: 356; --pd-accent-c: 0.24;
+}
+[data-theme='magma'] { /* Hephaestus: taupe, forge orange */
+  --pd-base-h: 42; --pd-base-c: 0.01;
+  --pd-accent-h: 42; --pd-accent-c: 0.21;
+}
+/* Contrast: 1 = standard, 1.5 = More contrast (Settings › Look). It spreads
+   the surfaces apart and lifts muted text, edges and dividers. */
+:root { --pd-contrast: 1; }
+:root[data-contrast='high'] { --pd-contrast: 1.5; }
+
+:root, [data-theme] {
   --radius: 0.625rem;
-  --background: oklch(0.148 0.004 228.8);
-  --foreground: oklch(0.987 0.002 197.1);
-  --card: oklch(0.218 0.008 223.9);
-  --card-foreground: oklch(0.987 0.002 197.1);
-  --popover: oklch(0.218 0.008 223.9);
-  --popover-foreground: oklch(0.987 0.002 197.1);
-  --primary: oklch(0.925 0.005 214.3);
-  --primary-foreground: oklch(0.218 0.008 223.9);
-  --secondary: oklch(0.275 0.011 216.9);
-  --secondary-foreground: oklch(0.987 0.002 197.1);
-  --muted: oklch(0.275 0.011 216.9);
-  --muted-foreground: oklch(0.723 0.014 214.4);
-  --accent: oklch(0.275 0.011 216.9);
-  --accent-foreground: oklch(0.987 0.002 197.1);
+  /* lightness ladder (Pandora is dark-only) */
+  --pd-l-bg: calc(0.148 - 0.03 * (var(--pd-contrast) - 1));
+  --pd-l-card: calc(var(--pd-l-bg) + 0.07 * var(--pd-contrast));
+  --pd-l-raised: calc(var(--pd-l-bg) + 0.127 * var(--pd-contrast));
+  /* The sidebar sits a notch below the page so the saves win ("don't compete
+     for attention you haven't earned"). */
+  --pd-l-side: calc(var(--pd-l-bg) - 0.022);
+  --pd-grey: var(--pd-base-c) var(--pd-base-h);
+
+  --background: oklch(var(--pd-l-bg) calc(var(--pd-base-c) * 0.45) var(--pd-base-h));
+  --foreground: oklch(0.987 calc(var(--pd-base-c) * 0.2) var(--pd-base-h));
+  --card: oklch(var(--pd-l-card) calc(var(--pd-base-c) * 0.8) var(--pd-base-h));
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: oklch(var(--pd-l-raised) calc(var(--pd-base-c) * 1.1) var(--pd-base-h));
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: oklch(calc(0.723 + 0.12 * (var(--pd-contrast) - 1)) calc(var(--pd-base-c) * 1.4) var(--pd-base-h));
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --primary: oklch(0.46 calc(var(--pd-accent-c) * 0.74) var(--pd-accent-h));
+  --primary-foreground: oklch(0.975 0.016 var(--pd-accent-h));
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.56 0.021 213.5);
-  --sidebar: oklch(0.183 0.006 226);
-  --sidebar-foreground: oklch(0.987 0.002 197.1);
-  --sidebar-primary: oklch(0.62 0.25 300);
-  --sidebar-accent: oklch(0.275 0.011 216.9);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --highlight: oklch(0.8 0.13 312);
-  /* Pandora's signature: the heat from the logo. Used only for key moments
-     (the star, saved, suggested, drops), never for ordinary buttons. */
-  --heat-1: #7735FF;
-  --heat-2: #D44DFF;
-  --heat-3: #F1CBFF;
+  /* Edges of surfaces stay clear; dividers inside them are felt, not seen. */
+  --border: oklch(1 0 0 / calc(10% * var(--pd-contrast)));
+  --divider: oklch(1 0 0 / calc(6% * var(--pd-contrast)));
+  --input: oklch(1 0 0 / calc(15% * var(--pd-contrast)));
+  --ring: oklch(0.56 calc(var(--pd-base-c) * 2.1) var(--pd-base-h));
+  --sidebar: oklch(var(--pd-l-side) calc(var(--pd-base-c) * 0.5) var(--pd-base-h));
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: oklch(0.7 var(--pd-accent-c) var(--pd-accent-h));
+  --sidebar-accent: var(--secondary);
+  --sidebar-border: var(--divider);
+  --highlight: oklch(0.83 calc(var(--pd-accent-c) * 0.62) var(--pd-accent-h));
+  /* The heat: rings, ticks, spinners, drop zones and toasts follow it. Used
+     only for key moments (the star, saved, suggested, drops). */
+  --heat-1: oklch(0.53 calc(var(--pd-accent-c) * 0.92) var(--pd-accent-h));
+  --heat-2: oklch(0.7 var(--pd-accent-c) var(--pd-accent-h));
+  --heat-3: oklch(0.84 calc(var(--pd-accent-c) * 0.6) var(--pd-accent-h));
   --heat: linear-gradient(135deg, var(--heat-1), var(--heat-2) 62%, var(--heat-3));
   --success: oklch(0.72 0.17 152);
   --success-foreground: oklch(0.2 0.04 152);
 }
-
-/* Magma: preset b6BRBQM5ac's .dark values (orange theme on taupe). */
-:root[data-theme='magma'] {
-  --background: oklch(0.147 0.004 49.3);
-  --foreground: oklch(0.986 0.002 67.8);
-  --card: oklch(0.214 0.009 43.1);
-  --card-foreground: oklch(0.986 0.002 67.8);
-  --popover: oklch(0.214 0.009 43.1);
-  --popover-foreground: oklch(0.986 0.002 67.8);
-  --primary: oklch(0.47 0.157 37.304);
-  --primary-foreground: oklch(0.98 0.016 73.684);
-  --secondary: oklch(0.268 0.011 36.5);
-  --secondary-foreground: oklch(0.986 0.002 67.8);
-  --muted: oklch(0.268 0.011 36.5);
-  --muted-foreground: oklch(0.714 0.014 41.2);
-  --accent: oklch(0.268 0.011 36.5);
-  --accent-foreground: oklch(0.986 0.002 67.8);
-  --ring: oklch(0.547 0.021 43.1);
-  --sidebar: oklch(0.18 0.007 45);
-  --sidebar-foreground: oklch(0.986 0.002 67.8);
-  --sidebar-primary: oklch(0.705 0.213 47.604);
-  --sidebar-accent: oklch(0.268 0.011 36.5);
-  --highlight: oklch(0.8 0.15 60);
-  /* the theme's own heat: rings, ticks, spinners, drop zones and toasts follow it */
-  --heat-1: oklch(0.553 0.195 38.402);
-  --heat-2: oklch(0.705 0.213 47.604);
-  --heat-3: oklch(0.837 0.128 66.29);
-}
-
-/* Jade: preset b69sOHG4Xa's .dark values. Same cool grey as Default, with
-   emerald buttons and a green highlight. */
-:root[data-theme='jade'] {
-  --primary: oklch(0.432 0.095 166.913);
-  --primary-foreground: oklch(0.979 0.021 166.113);
-  --ring: oklch(0.56 0.021 213.5);
-  --sidebar-primary: oklch(0.696 0.17 162.48);
-  --highlight: oklch(0.845 0.143 164.978);
-  /* the theme's own heat: rings, ticks, spinners, drop zones and toasts follow it */
-  --heat-1: oklch(0.508 0.118 165.612);
-  --heat-2: oklch(0.696 0.17 162.48);
-  --heat-3: oklch(0.845 0.143 164.978);
-}
-
-/* Pink: preset b6BkWiRRYo's .dark values (pink buttons on mauve). */
-:root[data-theme='pink'] {
-  --background: oklch(0.145 0.008 326);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.212 0.019 322.12);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.212 0.019 322.12);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.459 0.187 3.815);
-  --primary-foreground: oklch(0.971 0.014 343.198);
-  --secondary: oklch(0.263 0.024 320.12);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.263 0.024 320.12);
-  --muted-foreground: oklch(0.711 0.019 323.02);
-  --accent: oklch(0.263 0.024 320.12);
-  --accent-foreground: oklch(0.985 0 0);
-  --ring: oklch(0.542 0.034 322.5);
-  --sidebar: oklch(0.178 0.013 324);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.656 0.241 354.308);
-  --sidebar-accent: oklch(0.263 0.024 320.12);
-  --highlight: oklch(0.823 0.12 346.018);
-  /* the theme's own heat: rings, ticks, spinners, drop zones and toasts follow it */
-  --heat-1: oklch(0.525 0.223 3.958);
-  --heat-2: oklch(0.656 0.241 354.308);
-  --heat-3: oklch(0.823 0.12 346.018);
+/* Pithos keeps the jar's pale grey buttons and the logo's own heat colours. */
+:root:not([data-theme]), [data-theme='default'] {
+  --primary: oklch(calc(0.925 + 0.03 * (var(--pd-contrast) - 1)) calc(var(--pd-base-c) * 0.5) var(--pd-base-h));
+  --primary-foreground: var(--card);
+  --sidebar-primary: oklch(0.62 0.25 300);
+  --highlight: oklch(0.8 0.13 312);
+  --heat-1: #7735FF;
+  --heat-2: #D44DFF;
+  --heat-3: #F1CBFF;
 }
 
 @layer base {
@@ -345,3 +328,8 @@ body.pd-gallery { --pd-bar: 44px; overflow-x: hidden; } /* the page scrolls down
 @keyframes pd-key-draw { 0% { stroke-dasharray: 0 1; stroke-dashoffset: 0; } 50% { stroke-dasharray: 1 1; stroke-dashoffset: 0; } 100% { stroke-dasharray: 1 1; stroke-dashoffset: -1; } }
 .pd-key-spin path { stroke-dasharray: 0 1; animation: pd-key-draw 1.4s cubic-bezier(.6, 0, .4, 1) infinite; }
 @media (prefers-reduced-motion: reduce) { .pd-key-spin path { animation: none; stroke-dasharray: 1 1; opacity: .6; } }
+
+/* Tooltips (tips.ts): a quick fade the first time; instant while you're moving between controls. */
+@keyframes pd-tip-in { from { opacity: 0; translate: 0 -2px; } to { opacity: 1; translate: 0 0; } }
+.pd-tip-in { animation: pd-tip-in 120ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .pd-tip-in { animation: none; } }

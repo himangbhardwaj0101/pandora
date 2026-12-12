@@ -1,15 +1,18 @@
 export type Comment = { text: string; at: string };
 export type Item = {
-  id: string; kind: 'link' | 'image'; url: string | null; site: string | null; title: string;
+  id: string; kind: 'link' | 'image' | 'note'; url: string | null; site: string | null; title: string;
   comments: Comment[]; collections: string[]; image: string | null; thumb: string | null; text: string | null; width: number | null; height: number | null;
   palette: string[]; tone: 'light' | 'dark' | null; color: string | null; createdAt: string;
   video?: string | null; isVideo?: boolean; deletedAt?: string;
+  /** what looks private in it (set by main); masked: true = hidden behind dots, false = kept visible, absent = not asked */
+  sensitive?: SecretKind[]; masked?: boolean;
 };
+export type SecretKind = 'password' | 'key' | 'card';
 export type Trashed = Item & { deletedAt: string };
 export type Library = { collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string };
 export type Duplicate = { id: string; title: string; collections: string[]; createdAt: string };
 export type Pending = {
-  token: string; kind: 'link' | 'image'; url?: string; site?: string; title?: string; width?: number; height?: number;
+  token: string; kind: 'link' | 'image' | 'note'; url?: string; text?: string; sensitive?: SecretKind[]; site?: string; title?: string; width?: number; height?: number;
   preview: string | null; suggested: string | null; lastCollection: string; warning?: string | null; duplicate?: Duplicate | null;
 };
 
@@ -30,12 +33,14 @@ type Api = {
   onWidgetBlur(fn: () => void): void;
   pasteLink(text: string): Promise<Pending>;
   pasteImage(bytes: Uint8Array, ext: string, name?: string | null): Promise<Pending>;
-  pasteClipboard(): Promise<Pending & { needsLink?: string }>;
-  save(token: string, collections: string[], title: string): Promise<{ item: Item; total: number }>;
+  pasteClipboard(): Promise<Pending & { needsLink?: string; needsText?: string }>;
+  pasteText(text: string): Promise<Pending>;
+  save(token: string, collections: string[], title: string, masked?: boolean): Promise<{ item: Item; total: number }>;
   discard(token: string): Promise<void>;
   quickSaveImage(bytes: Uint8Array, ext: string, collection: string | null): Promise<Item>;
   quickSaveLink(text: string, collection: string | null): Promise<{ item: Item; warning: string | null }>;
-  updateItem(id: string, patch: { title?: string; url?: string; collections?: string[] }): Promise<Item>;
+  quickSaveText(text: string, collection: string | null, title?: string, masked?: boolean): Promise<Item>;
+  updateItem(id: string, patch: { title?: string; url?: string; collections?: string[]; text?: string; masked?: boolean }): Promise<Item>;
   setInCollection(id: string, name: string, on: boolean): Promise<Item>;
   addComment(id: string, text: string): Promise<Item>;
   deleteItem(id: string): Promise<void>;
@@ -63,7 +68,7 @@ type Api = {
   info(): Promise<{ shortcut: string; libraryPath: string }>;
 
   getSettings(): Promise<Settings>;
-  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'theme' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone', value: boolean | string | number): Promise<Settings>;
+  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'theme' | 'highContrast' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone', value: boolean | string | number): Promise<Settings>;
   restoreFromTrash(ids: string[]): Promise<number>;
   deleteForever(ids: string[]): Promise<number>;
   win(action: 'min' | 'toggle-max' | 'close'): void;
@@ -71,6 +76,7 @@ type Api = {
   onMaximized(fn: (max: boolean) => void): void;
   onNav(fn: (dir: 'back' | 'forward') => void): void;
   onTheme(fn: (t: string) => void): void;
+  onContrast?(fn: (on: boolean) => void): void;
   onCorner(fn: (on: boolean) => void): void;
   resetWidgetPosition(): Promise<void>;
   openLibraryFolder(): Promise<void>;
@@ -92,7 +98,7 @@ type Api = {
   restartToUpdate(): void;
 };
 export type Settings = { libraryPath: string; shortcut: string; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
-  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; shortcutTaken: boolean; autoUpdate: boolean };
+  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; highContrast?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; shortcutTaken: boolean; autoUpdate: boolean };
 
 declare global { interface Window { pandora: Api } }
 export const api = window.pandora;

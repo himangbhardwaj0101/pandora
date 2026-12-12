@@ -7,7 +7,9 @@ import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
   LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
   PinTopIcon, PaletteIcon, PowerOnIcon, ResetPositionIcon,
+  PadlockIcon as MaskIcon, ShowIcon,
 } from './icons';
+import { shown } from './secrets';
 import { api, collArt, errText, relTime, UNSORTED, type Item, type Settings } from './api';
 import { HeatLogo } from './HeatLogo';
 import { KeyBand } from './GreekKey';
@@ -19,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import { THEMES, getTheme, applyTheme, type ThemeName } from './theme';
+import { THEMES, getTheme, applyTheme, getContrast, applyContrast, type ThemeName } from './theme';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuCheckboxItem, DropdownMenuTrigger,
@@ -60,6 +62,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
   const [busy, setBusy] = React.useState<'' | 'backup' | 'restore'>('');
   const [trashOpen, setTrashOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<ThemeName>(getTheme());
+  const [contrast, setContrast] = React.useState(getContrast());
   React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
   const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
     try { setS(await api.setSetting(key, v)); setKeyErr(''); return true; }
@@ -192,9 +195,9 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
             <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
               className={`flex min-w-0 flex-col gap-2 rounded-2xl p-2 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${theme === t.id ? 'border border-transparent bg-accent ring-2 ring-foreground/70' : 'border border-foreground/10 hover:bg-accent/60'}`}>
               {/* each theme shows its own P, as in first-run setup; highlight only, no tick */}
-              <span className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-lg border border-foreground/10' style={{ background: t.swatch[0] }}>
+              <span data-theme={t.id} className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-lg border border-foreground/10 bg-background'>
                 <HeatLogo size={56} theme={t.id} />
-                <span className='absolute bottom-2.5 right-2.5 h-3 w-9 rounded-full' style={{ background: t.swatch[2] }} />
+                <span className='absolute bottom-2.5 right-2.5 h-3 w-9 rounded-full bg-primary' />
               </span>
               <span className='flex min-w-0 flex-col gap-0.5 px-1.5 pb-1'>
                 <span className='text-sm font-semibold'>{t.name}</span>
@@ -204,6 +207,8 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
           ))}
         </div>
         <p className='m-0 px-1 text-sm leading-5 text-muted-foreground'>Your saves stay exactly the same.</p>
+        {group(row('More contrast', 'Brighter text, edges and lines. Easier in a bright room.',
+          <Switch id='st-contrast' checked={contrast} onCheckedChange={(v) => { setContrast(v); applyContrast(v); }} />, 'st-contrast'))}
       </>;
       case 'windows': return <>
         {group(row('Start with Windows', 'Opens quietly in the tray when you sign in.', <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
@@ -232,7 +237,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='flex h-[min(640px,calc(100vh-var(--pd-bar,0px)-48px))] w-[min(920px,calc(100vw-48px))] flex-row gap-0 overflow-hidden p-0 sm:max-w-none'>
-        <nav aria-label='Settings' onKeyDown={navKey} className='flex w-[220px] flex-none flex-col gap-0.5 border-r border-border/60 bg-sidebar/60 p-3'>
+        <nav aria-label='Settings' onKeyDown={navKey} className='flex w-[220px] flex-none flex-col gap-0.5 border-r border-divider bg-sidebar/60 p-3'>
           <DialogTitle className='px-3 pb-2 pt-3 text-xl font-semibold tracking-tight'>Settings</DialogTitle>
           {PAGES.map((p) => (
             <button key={p.id} type='button' data-page={p.id} aria-current={page === p.id ? 'page' : undefined} tabIndex={page === p.id ? 0 : -1} onClick={() => setPage(p.id)}
@@ -264,9 +269,9 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
 function shortcutGroups(widgetKey: string): [string, [string, string[]][]][] {
   return [
     ['Anywhere', [['Show or hide the widget', [keys(widgetKey)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
-    ['Gallery', [['Search', ['/']], ['Save what you copied', ['Ctrl V']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']]]],
+    ['Gallery', [['Search', ['/']], ['Save what you copied', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']]]],
     ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
-    ['A save', [['Previous / next', ['←', '→']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
+    ['A save', [['Previous / next', ['←', '→']], ['Change collections', ['L']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
     ['Widget', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
   ];
 }
@@ -328,7 +333,7 @@ export function ShortcutsSheet({ open, onOpenChange, widgetKey }: { open: boolea
             <section key={g} className='flex flex-col'>
               <h3 className='m-0 pb-1.5 font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground'>{g}</h3>
               {rows.map(([what, ks]) => (
-                <div key={what} className='flex min-h-9 items-center gap-3 border-b border-border/60 py-1.5 text-sm last:border-0'>
+                <div key={what} className='flex min-h-9 items-center gap-3 border-b border-divider py-1.5 text-sm last:border-0'>
                   <span className='min-w-0 flex-1'>{what}</span>
                   <span className='flex flex-none gap-1'>{ks.map((k) => <Kbd key={k}>{k}</Kbd>)}</span>
                 </div>
@@ -444,7 +449,7 @@ export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: numbe
             {t.action && <Button variant='secondary' className='self-start rounded-full' onClick={t.action[1]}>{t.action[0]}</Button>}
           </motion.div>
         </AnimatePresence>
-        <div className='mt-3 flex items-center gap-2 border-t border-border/60 pt-4'>
+        <div className='mt-3 flex items-center gap-2 border-t border-divider pt-4'>
           <span className='flex flex-1 gap-1.5' aria-hidden>{TOUR.map((_, k) => <span key={k} className={`h-1.5 rounded-full transition-all duration-300 ${k === step ? 'w-5 bg-foreground' : 'w-1.5 bg-foreground/25'}`} />)}</span>
           {step < TOUR.length - 1 && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onDone}>Skip</Button>}
           <Button className='rounded-full' autoFocus onClick={() => (step < TOUR.length - 1 ? onStep(step + 1) : onDone())}>{step < TOUR.length - 1 ? 'Next' : 'Got it'}</Button>
@@ -505,12 +510,12 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
   const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
   const act = (fn: () => void) => () => { fn(); onClose(); };
   return (
-    <motion.div ref={ref} role='menu' aria-label={`Actions for ${it.title || 'save'}`}
+    <motion.div ref={ref} role='menu' aria-label={`Actions for ${shown(it, it.title) || 'save'}`}
       initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1, transition: soft }} exit={{ opacity: 0, scale: 0.97, transition: quick }}
       style={{ left: pos.left, top: pos.top, transformOrigin: pos.origin }}
       className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover/92 p-1 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
       <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span><Kbd>Enter</Kbd></button>
-      <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{it.image ? 'Copy image' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
+      <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{it.image ? 'Copy image' : it.kind === 'note' ? 'Copy text' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
       {it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
       <div className='relative' onMouseEnter={() => setSub(true)} onMouseLeave={() => setSub(false)}>
         <button type='button' role='menuitem' aria-haspopup='menu' aria-expanded={sub} className={item} onClick={() => setSub(!sub)} onKeyDown={(e) => { if (e.key === 'ArrowRight') { setSub(true); window.setTimeout(() => (ref.current?.querySelector('[role="menuitemcheckbox"]') as HTMLElement | null)?.focus(), 0); } }}>
@@ -536,6 +541,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       </div>
       {it.image && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
       {it.image && <button type='button' role='menuitem' className={item} onClick={act(() => api.revealItem(it.id))}><FolderOpenIcon2 className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Show in folder</span></button>}
+      <button type='button' role='menuitem' className={item} onClick={act(() => { api.updateItem(it.id, { masked: !it.masked }); })}>{it.masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{it.masked ? 'Stop masking' : 'Mask'}</span></button>
       <button type='button' role='menuitem' className={item} onClick={act(onSelect)}><SelectIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Select</span><Kbd>Ctrl Click</Kbd></button>
       <Separator className='-mx-1 my-1 data-horizontal:w-auto' />
       <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={act(onDelete)}><DeleteIcon className='size-4' /><span className='flex-1 text-left'>Delete</span><Kbd>Del</Kbd></button>

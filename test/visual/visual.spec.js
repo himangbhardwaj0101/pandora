@@ -161,3 +161,25 @@ test.describe('themes @1.25x', () => {
     });
   }
 });
+
+// ---- More contrast (the themes' third input), every theme ----
+test.describe('contrast @1.25x', () => {
+  if (!scales.includes(1.25)) return;
+  let c, g;
+  test.beforeAll(async () => { c = await launch({ scale: 1.25, name: 'contrast' }); g = await c.openGallery(); await calm(g); await c.resize(g, c.sizes.half); });
+  test.afterAll(async () => { await c?.close(); });
+  for (const theme of ['default', ...S.THEMES]) for (const stName of ['gallery', 'details']) {
+    const st = S.GALLERY.find((s) => s.name === stName);
+    const name = `contrast-${theme}-${stName}@1.25x`;
+    if (!want(name)) continue;
+    test(name, async ({}, testInfo) => {
+      await g.evaluate((t) => Promise.all([window.pandora.setSetting('theme', t), window.pandora.setSetting('highContrast', true)]), theme);
+      await g.reload(); await g.waitForSelector('article', { timeout: 20000 }); await g.waitForTimeout(900);
+      await park(g);
+      await st.go(g, c);
+      await park(g);
+      await checkLayout(g, testInfo, name);
+      await expect(g).toHaveScreenshot(`${name}.png`, shotOpts(g));
+    });
+  }
+});

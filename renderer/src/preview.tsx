@@ -65,7 +65,7 @@ function Tray() {
       </motion.div>
       )}
       </AnimatePresence>
-      <div className='pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-center justify-end gap-1 border-t border-border bg-card px-3'>
+      <div className='pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-center justify-end gap-1 border-t border-divider bg-card px-3'>
         <span className='flex size-8 items-center justify-center text-muted-foreground'><ChevronDownIcon className='size-4 rotate-180' /></span>
         <motion.button type='button' key={press} aria-label='Pandora in the tray' onClick={() => { setPress((n) => n + 1); setOpen(!open); }}
           initial={{ scale: 0.82 }} animate={{ scale: 1 }} transition={spring}
@@ -87,7 +87,7 @@ function App() {
     // Each theme's P with its own motion, side by side (canvas recordings).
     <div className='grid w-[1280px] grid-cols-4 gap-4 bg-background p-6'>
       {THEMES.map((t) => (
-        <div key={t.id} className='flex flex-col items-center gap-4 rounded-3xl px-4 pb-6 pt-10 border border-foreground/10' style={{ background: t.swatch[0] }}>
+        <div key={t.id} data-theme={t.id} className='flex flex-col items-center gap-4 rounded-3xl px-4 pb-6 pt-10 border border-foreground/10 bg-background'>
           <HeatLogo size={200} theme={t.id} />
           <span className='flex flex-col items-center gap-0.5'><span className='font-heading text-lg font-semibold text-white'>{t.name}</span><span className='text-sm text-white/60'>{MOTION_NOTE[t.id]}</span></span>
         </div>

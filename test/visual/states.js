@@ -41,6 +41,21 @@ const GALLERY = [
   { name: 'details-unbroken-title', sizes: 'half', go: (p) => openSave(p, 'Supercalifragilisticexpialidocious-design-system-tokens-v2-final-FINAL-reallyfinal.png') },
   { name: 'details-many-collections', sizes: 'half', go: (p) => openSave(p, 'Saved everywhere') },
   { name: 'details-analysing', sizes: 'half', go: (p) => openSave(p, 'Analysing a fresh grab') },
+  // the collection picker (Linear-style labels): L in the details panel, typing a new name, and the chip on a card
+  { name: 'details-collections', sizes: 'all', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('l'); await settle(p, 900); } },
+  { name: 'details-collections-new', sizes: 'half', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('l'); await settle(p, 600); await p.keyboard.type('Moodboard for spring'); await settle(p, 700); } },
+  { name: 'card-collections', sizes: 'half', go: async (p) => { const a = article(p, 'Saved everywhere'); await a.scrollIntoViewIfNeeded(); await a.hover(); await settle(p, 400); await a.locator('[data-slot=popover-trigger]').first().click(); await settle(p, 900); } },
+  // notes and masking: the Notes view, a note open, a masked note (hidden, then shown), a picture whose text holds a key, writing a note
+  { name: 'notes', sizes: 'all', go: (p) => sidebar(p, 'Notes') },
+  { name: 'details-note', sizes: 'all', go: (p) => openSave(p, 'Prompt for hero illustrations') },
+  { name: 'details-note-masked', sizes: 'all', go: (p) => openSave(p, 'Studio wifi') },
+  { name: 'details-note-shown', sizes: 'half', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: 'Show', exact: true }).first().click(); await settle(p); } },
+  { name: 'details-sensitive', sizes: 'all', go: (p) => openSave(p, 'Dashboard with an API key showing') },
+  { name: 'note-dialog', sizes: 'all', go: async (p) => { await p.mouse.click(5, 300); await p.keyboard.press('n'); await settle(p, 700); await p.keyboard.type('Client portal\nlogin: studio@acme.test\npassword: Orchard-77-blue'); await settle(p, 600); } },
+  { name: 'search-note', sizes: 'half', go: async (p) => { await clickBtn(p, 'Search saves'); await p.keyboard.type('wifi'); await settle(p); } },
+  // tooltips: the first one after 1.2 s, with its shortcut as keys; a cut-off name shows in full
+  { name: 'tooltip', sizes: 'half', keepMouse: true, go: async (p) => { await btn(p, 'Settings', true).hover(); await settle(p, 1700); } },
+  { name: 'tooltip-truncated', sizes: 'half', keepMouse: true, go: async (p) => { await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: /^Interfaces I want to steal/ }).first().hover(); await settle(p, 1700); } },
   { name: 'selection', sizes: 'all', go: async (p) => { await p.getByRole('button', { name: 'Open Navbar snip', exact: true }).click({ modifiers: ['Control'] }); await p.getByRole('button', { name: 'Open Pricing table snippet', exact: true }).click({ modifiers: ['Control'] }).catch(() => {}); await settle(p, 900); } },
   { name: 'collection-long-name', sizes: 'all', go: (p) => sidebar(p, 'Interfaces I want to steal for the redes') },
   { name: 'collection-empty', sizes: 'all', go: (p) => sidebar(p, 'Empty states') },
@@ -111,6 +126,7 @@ const WIDGET = [
   { name: 'widget-duplicate', go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c, true); } },
   { name: 'widget-saved', go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c); await w.getByRole('button', { name: /^Save/ }).first().click(); await settle(w, 1200); } },
   { name: 'widget-move', go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c); await w.getByRole('button', { name: /^Save/ }).first().click(); await settle(w, 1000); await w.getByRole('button', { name: /^Change/ }).first().click(); await settle(w, 900); } },
+  { name: 'widget-note', go: async (w) => { await widgetOpen(w); await w.evaluate(() => { const dt = new DataTransfer(); dt.setData('text/plain', 'Guest wifi\nwifi password: lantern-2026'); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true })); }); await settle(w, 1200); } },
   { name: 'widget-link-unreachable', go: async (w) => { await widgetOpen(w); await w.evaluate(() => { const dt = new DataTransfer(); dt.setData('text/plain', 'https://pandora-visual-test.invalid/some/page'); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true })); }); await settle(w, 4000); } },
 ];
 
@@ -149,6 +165,6 @@ const DROP_WIDGET = [
 ];
 
 const THEMES = ['magma', 'jade', 'pink'];
-const THEMED = ['gallery', 'details', 'collections', 'trash', 'settings-look', 'settings-about-available', 'search-query', 'card-menu', 'toast-copied'];
+const THEMED = ['gallery', 'details', 'notes', 'collections', 'trash', 'settings-look', 'settings-about-available', 'search-query', 'card-menu', 'toast-copied'];
 
 module.exports = { GALLERY, SETUP, EMPTY, MISSING, WIDGET, DROP, DROP_WIDGET, THEMES, THEMED, wbtn };

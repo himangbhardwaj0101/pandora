@@ -12,6 +12,7 @@ if (TEST_HOME) { app.setPath('documents', path.join(TEST_HOME, 'Documents')); ap
 // Tests also fix the clock (PANDORA_TEST_NOW) so dates on screen don't change with the day the suite runs.
 if (TEST_HOME && process.env.PANDORA_TEST_NOW) require('./lib/test-clock').freezeClock(Date.parse(process.env.PANDORA_TEST_NOW));
 const { Library, suggestCollection } = require('./lib/library');
+const { kindsIn } = require('./lib/sensitive');
 const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
 const { resolveLink, normalizeUrl } = require('./lib/fetcher');
@@ -32,7 +33,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standar
 let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true, autoUpdate: true, setupDone: undefined };
+let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', highContrast: false, tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true, autoUpdate: true, setupDone: undefined };
 let shortcutTaken = false; // another app owned the shortcut when Pandora started
 let libraryMissing = null; // the folder Pandora expected but couldn't find
 let widgetSize = { w: 56, h: 56 };
@@ -319,6 +320,14 @@ async function pumpText() {
   reading = false;
 }
 
+// A note's title: its first line, cut at a word near 80 characters.
+function noteTitle(body) {
+  const line = (String(body).split('\n').find((l) => l.trim()) || 'Note').trim();
+  if (line.length <= 80) return line;
+  const cut = line.slice(0, 80); const sp = cut.lastIndexOf(' ');
+  return `${(sp > 40 ? cut.slice(0, sp) : cut).trim()}…`;
+}
+
 function afterSave(item) { makeThumb(item); queueText(item.id); broadcast(); }
 
 function previewFromImage(buffer, ext, title) {
@@ -371,6 +380,19 @@ function registerIpc() {
     };
   });
 
+  // Plain text pasted (not a link): it becomes a note.
+  ipcMain.handle('paste:text', (_e, text) => {
+    const body = String(text || '').replace(/\r\n/g, '\n').trim();
+    if (!body) throw new Error('Nothing to save');
+    const token = newToken();
+    const meta = { kind: 'note', title: noteTitle(body), text: body, site: 'Note' };
+    pending.set(token, { buffer: null, ext: null, meta });
+    const snap = lib.snapshot();
+    const same = lib.data.items.find((i) => i.kind === 'note' && i.text === body);
+    return { token, ...meta, preview: null, sensitive: kindsIn(body), suggested: suggestCollection(body, snap.collections), lastCollection: snap.lastCollection,
+      duplicate: same ? { id: same.id, title: same.title, collections: same.collections, createdAt: same.createdAt } : null };
+  });
+
   // Image bytes pasted / dropped in the renderer
   ipcMain.handle('paste:image', (_e, bytes, ext, name) => {
     const buf = Buffer.from(bytes);
@@ -387,14 +409,15 @@ function registerIpc() {
     if (text) {
       const url = normalizeUrl(text);
       if (url) return { needsLink: url };
+      return { needsText: text };
     }
-    throw new Error('Clipboard has no link or image');
+    throw new Error('Clipboard has no link, image or text');
   });
 
-  ipcMain.handle('save', (_e, token, collections, title) => {
+  ipcMain.handle('save', (_e, token, collections, title, masked) => {
     const p = pending.get(token);
     if (!p) throw new Error('Nothing to save — paste again');
-    const item = lib.addItem({ ...p.meta, collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, ext: p.ext }, p.buffer, p.video);
+    const item = lib.addItem({ ...p.meta, collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, ext: p.ext, ...(typeof masked === 'boolean' ? { masked } : {}) }, p.buffer, p.video);
     pending.delete(token);
     afterSave(item);
     return { item, total: lib.data.items.length };
@@ -419,6 +442,16 @@ function registerIpc() {
     return { item, warning: r.warning };
   });
 
+  // A note written or pasted in the gallery (no preview step).
+  ipcMain.handle('quicksave:text', (_e, text, collection, title, masked) => {
+    const body = String(text || '').replace(/\r\n/g, '\n').trim();
+    if (!body) throw new Error('Write something first');
+    const target = collection || suggestCollection(body, lib.data.collections) || null;
+    const item = lib.addItem({ kind: 'note', title: String(title || '').trim() || noteTitle(body), text: body, site: 'Note', collections: target ? [target] : [], ...(typeof masked === 'boolean' ? { masked } : {}) });
+    broadcast();
+    return item;
+  });
+
   ipcMain.handle('discard', (_e, token) => { pending.delete(token); });
   ipcMain.handle('item:update', (_e, id, patch) => { const r = lib.updateItem(id, patch); broadcast(); return r; });
   ipcMain.handle('item:delete', (_e, id) => { lib.deleteItem(id); broadcast(); });
@@ -437,6 +470,7 @@ function registerIpc() {
   ipcMain.handle('item:copy', (_e, id) => {
     const it = lib.data.items.find((i) => i.id === id);
     if (it && it.image) { const img = nativeImage.createFromPath(lib.imagePath(it.image)); if (!img.isEmpty()) { clipboard.writeImage(img); return 'image'; } }
+    if (it && it.kind === 'note' && it.text) { clipboard.writeText(it.text); return 'text'; }
     if (it && it.url) { clipboard.writeText(it.url); return 'link'; }
     return null;
   });
@@ -494,7 +528,7 @@ function registerIpc() {
     libraryPath: lib.root, shortcut: settings.shortcut.replace('CommandOrControl', 'Ctrl'), alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: startup.get(), version: app.getVersion(), libraryMissing,
     autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
-    trashDays: settings.trashDays, theme: settings.theme, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, shortcutTaken, autoUpdate: settings.autoUpdate !== false,
+    trashDays: settings.trashDays, theme: settings.theme, highContrast: !!settings.highContrast, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, shortcutTaken, autoUpdate: settings.autoUpdate !== false,
   });
   ipcMain.handle('settings:get', () => settingsSnap());
   ipcMain.handle('update:get', () => updates.get());
@@ -506,6 +540,7 @@ function registerIpc() {
     else if (key === 'autoBackup') { settings.autoBackup = !!value; saveSettings(); if (value) autoBackupSoon(5000); }
     else if (key === 'trashDays') { const d = Number(value); if (![30, 45, 60, 90].includes(d)) throw new Error('Pick 30, 45, 60 or 90 days'); settings.trashDays = d; saveSettings(); purgeTrash(); }
     else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.setIcon(appIcon()); }
+    else if (key === 'highContrast') { settings.highContrast = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('contrast', settings.highContrast); }
     else if (key === 'autoUpdate') { settings.autoUpdate = !!value; saveSettings(); if (value) updates.check({ quiet: true }); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
     else if (key === 'setupDone') {

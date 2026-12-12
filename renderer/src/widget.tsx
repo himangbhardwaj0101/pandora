@@ -3,7 +3,7 @@ import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, FolderIcon,
-  ImageIcon, LinkIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, MinimizeIcon, QuitIcon, PadlockIcon, UndoIcon, DeleteIcon, ResetPositionIcon,
+  ImageIcon, LinkIcon, NoteIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, MinimizeIcon, QuitIcon, PadlockIcon, UndoIcon, DeleteIcon, ResetPositionIcon,
 } from './icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,11 +16,16 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { api, collArt, errText, fileExt, shortDate, UNSORTED, type Library, type Pending } from './api';
 import { Mark } from './Mark';
+import { maskText, describe } from './secrets';
 import { HeatLogo } from './HeatLogo';
 import { HeatTick, HeatCross } from './HeatIcons';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { spring, soft, quick, swap, inner } from './motion';
 import './styles.css';
+
+const looksLikeLink = (t: string) => !/\s/.test(t.trim()) && /^(https?:\/\/|www\.)|^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/|$)/i.test(t.trim());
+const savedNote = (p: Pending) => p.kind === 'note' ? (p.sensitive?.length ? 'Note · masked' : 'Note')
+  : p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || (p.url ? new URL(p.url).hostname.replace(/^www\./, '') : 'Link')) : 'Link only · no picture found';
 import './autotitle';
 import { DropSave, tagOf, type DropRun } from './DropSave';
 
@@ -61,7 +66,7 @@ function Widget() {
   const [naming, setNaming] = React.useState(false);
   const [newName, setNewName] = React.useState('');
   const [sourceLink, setSourceLink] = React.useState('');
-  type Saved = { id: string; ids: string[]; to: string; thumb: string | null; kind: 'image' | 'link'; note: string; count?: number };
+  type Saved = { id: string; ids: string[]; to: string; thumb: string | null; kind: 'image' | 'link' | 'note'; note: string; count?: number };
   const [saved, setSaved] = React.useState<Saved | null>(null);
   const [quickNote, setQuickNote] = React.useState('');
   // something dropped on the P: the drop pill (DropSave) shows it going in
@@ -162,11 +167,19 @@ function Widget() {
 
   const show = (p: Pending) => {
     setPending(p); pickDefault(p); setMenu(false); setNaming(false);
+    if (p.kind === 'note') { setStep('preview'); setTimeout(() => saveBtn.current?.focus(), 30); return; }
     if (p.kind === 'link' && !p.preview) { setFailText('This page didn\'t share a picture, or it\'s private.'); setStep('failed'); }
     else { setStep('preview'); setTimeout(() => saveBtn.current?.focus(), 30); }
   };
 
+  // Text that isn't a link becomes a note. Anything that looks private is saved masked (it can be shown again in the gallery).
+  const takeText = async (text: string) => {
+    discard(); setPending(null);
+    try { show(await api.pasteText(text)); }
+    catch (e) { setFailText(errText(e)); setStep('failed'); }
+  };
   const takeLink = async (text: string) => {
+    if (!looksLikeLink(text)) { takeText(text); return; }
     discard(); setPending(null); setLinkText(text);
     setFetchHost(hostOf(/^https?:/i.test(text) ? text : `https://${text}`));
     setStep('fetching');
@@ -192,12 +205,12 @@ function Widget() {
   };
   const commit = async (p: Pending, to: string, land?: (to: string) => Promise<void>) => {
     try {
-      const { item } = await api.save(p.token, to ? [to] : [], p.title || '');
+      const { item } = await api.save(p.token, to ? [to] : [], p.title || '', p.sensitive?.length ? true : undefined);
       if (land) await land(to || UNSORTED);
       setPending(null);
       setSaved({
         id: item.id, ids: [item.id], to: to || UNSORTED, thumb: p.preview, kind: p.kind,
-        note: p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || hostOf(p.url)) : 'Link only · no picture found',
+        note: savedNote(p),
       });
       finish('saved', () => armSaved(3200));
     } catch (e) { setSaveError(errText(e)); finish('savefail'); }
@@ -206,13 +219,15 @@ function Widget() {
     if (grabbing) return;
     setGrabbing(true);
     try {
-      let r: Pending & { needsLink?: string };
+      let r: Pending & { needsLink?: string; needsText?: string };
       try { r = await api.pasteClipboard(); } catch { setStep('empty'); return; }
       discard();
       if (r.needsLink) {
         setQuickNote(`Getting the picture from ${hostOf(/^https?:/i.test(r.needsLink) ? r.needsLink : `https://${r.needsLink}`)}…`);
         setStep('quick');
         try { r = await api.pasteLink(r.needsLink); } catch (e) { setSaveError(errText(e)); setPending(null); finish('savefail'); return; }
+      } else if (r.needsText) {
+        try { r = await api.pasteText(r.needsText); } catch (e) { setSaveError(errText(e)); setPending(null); finish('savefail'); return; }
       }
       setPending(r);
       const to = autoColl(r); setColl(to);
@@ -325,10 +340,10 @@ function Widget() {
     const p = pendingRef.current;
     if (!p || !(stepRef.current === 'preview' || stepRef.current === 'failed' || stepRef.current === 'savefail')) return;
     try {
-      const { item } = await api.save(p.token, coll ? [coll] : [], p.title || '');
+      const { item } = await api.save(p.token, coll ? [coll] : [], p.title || '', p.sensitive?.length ? true : undefined);
       if (p.kind === 'image' && sourceLink.trim()) await api.updateItem(item.id, { url: sourceLink.trim() });
       setPending(null); setSourceLink('');
-      setSaved({ id: item.id, ids: [item.id], to: coll || UNSORTED, thumb: p.preview, kind: p.kind, note: p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || hostOf(p.url)) : 'Link only · no picture found' });
+      setSaved({ id: item.id, ids: [item.id], to: coll || UNSORTED, thumb: p.preview, kind: p.kind, note: savedNote(p) });
       setStep('saved'); armSaved(2200);
     } catch (e) {
       setSaveError(errText(e)); setStep('savefail');
@@ -505,10 +520,10 @@ function Widget() {
     </>);
   }
 
-  const thumb = (src: string | null, kind: 'image' | 'link', badge: React.ReactNode) => (
+  const thumb = (src: string | null, kind: 'image' | 'link' | 'note', badge: React.ReactNode) => (
     <span className='relative size-10 flex-none'>
       <span className='flex size-10 items-center justify-center overflow-hidden rounded-full bg-muted ring-1 ring-foreground/10'>
-        {src ? <img src={src} alt='' className='pd-pop-in size-full object-cover' /> : kind === 'link' ? <LinkIcon className='size-4 text-muted-foreground' /> : <ImageIcon className='size-4 text-muted-foreground' />}
+        {src ? <img src={src} alt='' className='pd-pop-in size-full object-cover' /> : kind === 'note' ? <NoteIcon className='size-4 text-muted-foreground' /> : kind === 'link' ? <LinkIcon className='size-4 text-muted-foreground' /> : <ImageIcon className='size-4 text-muted-foreground' />}
       </span>
       {badge}
     </span>
@@ -569,7 +584,7 @@ function Widget() {
     const cur = saved.to === UNSORTED ? '' : saved.to;
     return (
       <div role='listbox' aria-label='Move to collection' className='flex h-[300px] w-[min(360px,100vw)] flex-col'>
-        <div className='flex flex-none items-center gap-2.5 border-b border-border p-2'>
+        <div className='flex flex-none items-center gap-2.5 border-b border-divider p-2'>
           {thumb(saved.thumb, saved.kind, null)}
           <span className='min-w-0 flex-1 font-heading text-sm font-semibold'>Move to…</span>
           <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Done' onClick={() => setStep('saved')}><CloseIcon /></Button>
@@ -656,6 +671,28 @@ function Widget() {
           </>
         )}
 
+        {step === 'preview' && pending?.kind === 'note' && (
+          <>
+            <div key={pending.token} className='pd-pop-in absolute inset-0 flex flex-col gap-2 overflow-hidden p-4 pr-11 text-left'>
+              <span className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'><NoteIcon className='size-3.5' />Note</span>
+              <p className='m-0 line-clamp-5 whitespace-pre-wrap text-sm leading-5 [overflow-wrap:anywhere]'>{pending.sensitive?.length ? maskText(pending.text || '') : pending.text}</p>
+            </div>
+            {!!pending.sensitive?.length && (
+              <div className='pd-drop absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-xl bg-background/90 px-2.5 py-2 text-xs font-medium leading-4 backdrop-blur-sm'>
+                <span className='flex size-5 flex-none items-center justify-center rounded-full bg-primary text-primary-foreground'><PadlockIcon className='size-3' /></span>
+                <span className='min-w-0 flex-1'>Looks like {describe(pending.sensitive)}. It’ll be saved masked.</span>
+              </div>
+            )}
+            {dup && !pending.sensitive?.length && (
+              <div className='pd-drop absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-xl bg-background/90 px-2.5 py-2 text-xs font-medium leading-4 backdrop-blur-sm'>
+                <span className='flex size-5 flex-none items-center justify-center rounded-full bg-primary text-primary-foreground'><CopyIcon className='size-3' /></span>
+                <span className='min-w-0 flex-1'>Already saved on {shortDate(dup.createdAt)}</span>
+              </div>
+            )}
+            {closeBtn('Discard', true)}
+          </>
+        )}
+
         {step === 'preview' && pending?.preview && (
           <>
             <img key={pending.token} src={pending.preview} alt='' className='pd-pop-in absolute inset-0 size-full object-contain' />
@@ -711,7 +748,7 @@ function Widget() {
               {others.map((c) => <Row key={c} name={c} on={coll === c} onPick={() => { setColl(c); setMenu(false); }} round='rounded-lg' />)}
               <Row name={UNSORTED} on={coll === ''} hint='no collection' onPick={() => { setColl(''); setMenu(false); }} round='rounded-lg' />
             </div>
-            <div className='flex-none border-t border-border p-1'>
+            <div className='flex-none border-t border-divider p-1'>
               {naming ? (
                 <div className='flex items-center gap-1.5'>
                   <label htmlFor='pw-new' className='sr-only'>New collection name</label>
