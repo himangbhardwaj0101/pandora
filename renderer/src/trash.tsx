@@ -64,7 +64,7 @@ function TrashCard({ t, days, selected, selecting, onSelect, onRestore, onForeve
           : src ? <img src={src} alt='' className={`size-full object-cover opacity-55 grayscale-[35%] transition-[opacity,filter] duration-300 group-hover:opacity-80 group-hover:grayscale-0 ${t.masked ? 'scale-110 blur-2xl' : ''}`} />
           : <div className='flex size-full items-center justify-center bg-primary/10 text-sm text-muted-foreground'>{t.site || 'Link'}</div>}
       </button>
-      <span className={`pointer-events-none absolute left-2.5 top-2.5 flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium backdrop-blur-md ${soon ? 'bg-destructive/85 text-background' : 'bg-background/75 text-foreground'}`}>
+      <span className={`pointer-events-none absolute left-2.5 top-2.5 flex h-7 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium backdrop-blur-md ${soon ? 'bg-destructive/85 text-background' : 'bg-background/75 text-foreground'}`}>
         <TimerIcon className='size-3.5' />{ms < DAY - HOUR / 2 ? `Deletes in ${inTime(ms)}` : `${inTime(ms)} left`}
       </span>
       {selecting && <span aria-hidden className={`absolute right-2.5 top-2.5 flex size-6 items-center justify-center rounded-full ring-2 ${selected ? 'pd-heat ring-transparent' : 'bg-background/70 ring-foreground/40 backdrop-blur-sm'}`}>{selected && <CheckIcon className='size-3.5' />}</span>}

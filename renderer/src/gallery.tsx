@@ -108,7 +108,8 @@ function Gallery() {
   const [sortOpen, setSortOpen] = React.useState(false);
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [fGroup, setFGroup] = React.useState<'source' | 'color' | 'bg' | 'coll'>('source');
-  const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
+  // Every sidebar section starts collapsed: just the headings, the way Himang wants the default look.
+  const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({ browse: true, colls: true, bg: true, colour: true, sources: true });
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [hidden, setHidden] = React.useState<string[]>([]); // deleted, waiting out the undo window
   const [saving, setSaving] = React.useState(0);
@@ -640,8 +641,8 @@ function Gallery() {
         </Section>
 
         <section aria-label='Add to Pandora' className='mt-auto flex flex-col gap-3 rounded-2xl bg-card p-3 border border-foreground/10'>
-          {/* Click (or Ctrl V anywhere, this field included) saves what you copied: a picture or a link. */}
-          <button type='button' onClick={pasteCopied} className='flex flex-col items-center gap-1.5 rounded-xl px-1 pb-1 pt-1.5 text-center outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50'>
+          {/* Click the card (or Ctrl V anywhere, this field included) to save what you copied; with a link typed in, the click saves that link. */}
+          <button type='button' onClick={() => { if (draft.trim()) { quickLink(draft.trim()); setDraft(''); } else pasteCopied(); }} className='flex flex-col items-center gap-1.5 rounded-xl px-1 pb-1 pt-1.5 text-center outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50'>
             <span className='flex size-9 items-center justify-center rounded-full bg-muted'><UploadIcon className='size-4.5' /></span>
             <span className='font-heading text-sm font-semibold'>{saving ? 'Saving…' : intoColl ? `Add to ${intoColl}` : 'Add to Pandora'}</span>
             <span className='flex flex-wrap items-center justify-center gap-1 text-xs leading-4 text-muted-foreground'><Kbd>Ctrl V</Kbd> a picture, link or text, or drop images here</span>
@@ -652,10 +653,6 @@ function Gallery() {
             <InputGroupInput id='add-link' value={draft} onChange={(e) => setDraft(e.target.value)} placeholder='https://pin.it/…'
               onKeyDown={(e) => { if (e.key === 'Enter' && draft.trim()) { quickLink(draft.trim()); setDraft(''); } }} />
           </InputGroup>
-          <div className='flex gap-2'>
-            <Button size='lg' className='min-w-0 flex-1' onClick={() => { if (draft.trim()) { quickLink(draft.trim()); setDraft(''); } else pasteCopied(); }}>{draft.trim() ? 'Save link' : 'Paste what you copied'}</Button>
-            <Button variant='secondary' size='icon-lg' aria-label='Write a note' title='Write a note (N)' onClick={() => setNoteOpen(true)}><NoteIcon /></Button>
-          </div>
         </section>
 
         <div data-tour='widget' className='flex flex-col gap-2 px-2 text-xs text-muted-foreground'>
@@ -703,7 +700,7 @@ function Gallery() {
                     <span key={visible.length} className='pd-tick inline-block font-semibold tabular-nums text-foreground'>{visible.length}</span> {chips.length ? `of ${all.length} saves match` : visible.length === 1 ? 'save' : 'saves'}
                   </span>
                   {chips.map((c) => (
-                    <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.label}`} className='pd-pop-in gap-1.5 rounded-full px-3.5 has-data-[icon=inline-end]:pr-2.5'>
+                    <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.label}`} className='pd-pop-in gap-1.5 rounded-full px-[18px] has-data-[icon=inline-end]:pr-3.5'>
                       {c.hex && <span className='size-3 rounded-full ring-1 ring-foreground/20' style={{ background: c.hex }} />}
                       {c.kind && <span className='text-muted-foreground'>{c.kind}</span>}{c.label}
                       <CloseIcon data-icon='inline-end' className='text-muted-foreground' />
@@ -956,7 +953,7 @@ function MaskVeil({ onShow }: { onShow?: () => void }) {
     <span className='absolute inset-0 flex items-center justify-center'>
       {onShow
         ? <Button variant='secondary' className='h-9 gap-1.5 rounded-full bg-background/85 px-3.5 backdrop-blur-md' onClick={(e) => { e.stopPropagation(); onShow(); }}><ShowIcon data-icon='inline-start' />Show</Button>
-        : <span className='flex h-8 items-center gap-1.5 rounded-full bg-background/85 pl-3 pr-4 text-sm font-medium backdrop-blur-md'><PadlockIcon className='size-3.5' />Masked</span>}
+        : <span className='flex h-8 items-center gap-1.5 rounded-full bg-background/85 pl-4 pr-5 text-sm font-medium backdrop-blur-md'><PadlockIcon className='size-3.5' />Masked</span>}
     </span>
   );
 }
@@ -999,7 +996,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
   const named = !genericTitle(it.title) && it.kind !== 'note';
   const title = shown(it, it.title);
   const show = selecting ? 'opacity-0 invisible' : menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
-  const chip = 'h-9 gap-2 rounded-full border-0 bg-background/80 pl-3.5 pr-4.5 text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
+  const chip = 'h-9 gap-2 rounded-full border-0 bg-background/80 pl-[18px] pr-[22px] text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
   return (
     <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu} aria-selected={selecting ? selected : undefined}
       style={{ '--d': `${Math.min(index, 14) * 28}ms`, height } as React.CSSProperties}
@@ -1024,7 +1021,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
       <AnimatePresence>
       {it.text === null && (
         <motion.span key='analysing' exit={{ opacity: 0, y: 6, filter: 'blur(4px)', transition: { duration: 0.3 } }} className='contents'>
-        <Badge variant='secondary' className={`pointer-events-none absolute bottom-2.5 left-2.5 h-7 gap-1.5 bg-background/80 pl-2.5 pr-3.5 backdrop-blur-md transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>
+        <Badge variant='secondary' className={`pointer-events-none absolute bottom-2.5 left-2.5 h-7 gap-1.5 bg-background/80 pl-3.5 pr-[18px] backdrop-blur-md transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>
           <Spinner className='size-3 text-highlight' />Analysing…
         </Badge>
         </motion.span>
@@ -1038,7 +1035,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
         <CollectionPicker open={menu} onOpenChange={setMenu} applied={it.collections} collections={collections}
           count={countColl} onToggle={onToggleColl}
           onCreate={async (name) => { const n = await api.addCollection(name, true); onToggleColl(n, true); }}
-          trigger={<Button variant='ghost' title='Change collections' className={`pointer-events-auto min-w-0 max-w-[60%] justify-start gap-1.5 ${chip} pr-3.5`}>
+          trigger={<Button variant='ghost' title='Change collections' className={`pointer-events-auto min-w-0 max-w-[60%] justify-start gap-1.5 ${chip}`}>
             {it.collections[0] && <CollDot name={it.collections[0]} />}
             <span className='truncate'>{it.collections[0] || UNSORTED}{it.collections.length > 1 ? ` +${it.collections.length - 1}` : ''}</span>
             <ChevronDownIcon className='size-3.5 flex-none opacity-70' />
@@ -1214,9 +1211,9 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   const cur = rows[hover] || null;
   const curPics = cur ? all.filter(cur.match).slice(0, 2) : [];
   const fan = (c: string) => all.filter((i) => i.collections.includes(c) && i.image).slice(0, 3);
-  // Chip rule: text side = half the height, a side with an icon or dot = half the height − 4 px.
-  const chip = 'gap-2 rounded-full px-4 has-data-[icon=inline-start]:pl-3'; // h-8
-  const chipLg = 'gap-2 rounded-full px-4.5 has-data-[icon=inline-start]:pl-3.5'; // h-9
+  // Chip rule (one formula): text side = height / 2 + 4 px, a side with an icon or dot = height / 2.
+  const chip = 'gap-2 rounded-full px-5 has-data-[icon=inline-start]:pl-4'; // h-8
+  const chipLg = 'gap-2 rounded-full px-[22px] has-data-[icon=inline-start]:pl-[18px]'; // h-9
 
   return (
     <div className='fixed inset-0 z-40 flex items-start justify-center px-6 pb-6 pt-[100px]'>
@@ -1258,8 +1255,8 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
               <>
                 {(collHits.length > 0 || colourHits.length > 0) && (
                   <div className='flex flex-wrap gap-2 pt-1.5 [&>*]:max-w-full'>
-                    {collHits.map((c) => <Button key={c} variant='secondary' className={`${chip} pl-1.5`} onClick={() => onFilter({ coll: c })}><span className='size-5 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='text-muted-foreground'>Collection</span><span className='truncate'>{c}</span></Button>)}
-                    {colourHits.map(([n, hex]) => <Button key={n} variant='secondary' className={`${chip} pl-1.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full' style={{ background: hex }} /><span className='text-muted-foreground'>Colour</span>{n}</Button>)}
+                    {collHits.map((c) => <Button key={c} variant='secondary' className={`${chip} pl-2.5`} onClick={() => onFilter({ coll: c })}><span className='size-5 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='text-muted-foreground'>Collection</span><span className='truncate'>{c}</span></Button>)}
+                    {colourHits.map(([n, hex]) => <Button key={n} variant='secondary' className={`${chip} pl-2.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full' style={{ background: hex }} /><span className='text-muted-foreground'>Colour</span>{n}</Button>)}
                   </div>
                 )}
                 <section className='pt-1.5'>
@@ -1358,7 +1355,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                   <section>
                     {head('Colours')}
                     <div className='flex flex-wrap gap-2'>
-                      {colours.map(({ n, hex }) => <Button key={n} variant='secondary' size='lg' className={`${chipLg} pl-2.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full ring-1 ring-foreground/15' style={{ background: hex }} />{n}</Button>)}
+                      {colours.map(({ n, hex }) => <Button key={n} variant='secondary' size='lg' className={`${chipLg} pl-3.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full ring-1 ring-foreground/15' style={{ background: hex }} />{n}</Button>)}
                     </div>
                   </section>
                 )}
@@ -1635,7 +1632,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
           </div>
           <div className='flex items-center gap-3 px-4 pb-4'>
             <div className='flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap text-sm text-muted-foreground max-[1180px]:invisible'>
-              {it.collections.length ? <><span className='flex-none'>Found in</span><Badge variant='secondary' className='h-7 min-w-0 shrink justify-start rounded-full px-3.5 text-sm text-foreground'><span className='truncate'>{it.collections[0]}</span></Badge>{it.collections.length > 1 && <span className='flex-none'>+{it.collections.length - 1}</span>}</> : <span>Unsorted</span>}
+              {it.collections.length ? <><span className='flex-none'>Found in</span><Badge variant='secondary' className='h-7 min-w-0 shrink justify-start rounded-full px-[18px] text-sm text-foreground'><span className='truncate'>{it.collections[0]}</span></Badge>{it.collections.length > 1 && <span className='flex-none'>+{it.collections.length - 1}</span>}</> : <span>Unsorted</span>}
             </div>
             <div className='flex items-center gap-2'>
               {it.image && <Button size='lg' title='Download' onClick={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}><span className='max-[960px]:sr-only'>Download</span><DownloadIcon data-icon='inline-end' /></Button>}
@@ -1742,7 +1739,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                   <div className='flex flex-wrap gap-1.5'>
                     {shown(it, it.text, reveal).split('\n').slice(0, 14).map((line, k) => (
                       <button key={k} type='button' title={`Copy “${line}”`} aria-label={`Copy ${line}`} onClick={() => { copyText(line); flash(`t${k}`); }}
-                        className='group/kw flex h-6 max-w-full items-center gap-1.5 rounded-full bg-secondary px-3 text-xs text-secondary-foreground/85 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>
+                        className='group/kw flex h-6 max-w-full items-center gap-1.5 rounded-full bg-secondary px-4 text-xs text-secondary-foreground/85 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>
                         <span className='truncate'>{line}</span>
                         {copied === `t${k}`
                           ? <CheckIcon className='size-3 flex-none text-success' />
@@ -1765,7 +1762,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                 <div ref={chipsRef} className='flex flex-wrap items-center gap-1.5'>
                   {it.collections.map((name) => (
                     <button key={name} type='button' title={name} onClick={() => setPop(true)}
-                      className='flex h-7 min-w-0 max-w-full items-center gap-2 rounded-full bg-secondary pl-2.5 pr-3.5 text-sm outline-none transition-colors hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] focus-visible:ring-3 focus-visible:ring-ring/50'>
+                      className='flex h-7 min-w-0 max-w-full items-center gap-2 rounded-full bg-secondary pl-3.5 pr-[18px] text-sm outline-none transition-colors hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] focus-visible:ring-3 focus-visible:ring-ring/50'>
                       <CollDot name={name} /><span className='min-w-0 truncate'>{name}</span>
                     </button>
                   ))}
@@ -1923,8 +1920,8 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
                     {covers.map((v, k) => <span key={v.id} className='-ml-2 size-11 overflow-hidden rounded-xl ring-2 ring-card first:ml-0' style={{ zIndex: 4 - k, '--k': k } as React.CSSProperties}><Thumb it={v} /></span>)}
                   </span>
                 )}
-                {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/80 px-3 backdrop-blur-sm'><span className='text-highlight'><Mark size={12} /></span>In widget</Badge>}
-                {n === 0 && <Badge variant='secondary' className='absolute left-1/2 top-1/2 h-7 -translate-x-1/2 -translate-y-1/2 bg-background/80 px-3.5 backdrop-blur-sm'>Empty — drag saves here</Badge>}
+                {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/80 px-4 backdrop-blur-sm'><span className='text-highlight'><Mark size={12} /></span>In widget</Badge>}
+                {n === 0 && <Badge variant='secondary' className='absolute left-1/2 top-1/2 h-7 -translate-x-1/2 -translate-y-1/2 bg-background/80 px-[18px] backdrop-blur-sm'>Empty — drag saves here</Badge>}
               </button>
               <div className='flex items-start gap-2 px-0.5'>
                 <div className='flex min-w-0 flex-1 flex-col gap-0.5'>

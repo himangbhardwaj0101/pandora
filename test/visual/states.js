@@ -11,7 +11,8 @@ const article = (p, title) => p.locator('article').filter({ has: p.getByRole('bu
 // The card menu closes on any scroll, so bring the card into view first, then right-click it.
 const rightClick = async (p, title) => { const a = article(p, title); await a.scrollIntoViewIfNeeded(); await settle(p, 500); await a.click({ button: 'right' }); await settle(p); };
 const openSave = async (p, title) => { await p.getByRole('button', { name: `Open ${title}`, exact: true }).first().click(); await settle(p, 1200); };
-const sidebar = async (p, label) => { await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: label }).first().click(); await settle(p, 900); };
+const openSections = (p) => p.evaluate(() => document.querySelectorAll('nav[aria-label="Library"] button[aria-expanded="false"]').forEach((b) => b.click()));
+const sidebar = async (p, label) => { await openSections(p); await settle(p, 500); await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: label }).first().click(); await settle(p, 900); };
 const settingsPage = async (p, page) => { await btn(p, 'Settings', true).click(); await settle(p, 900); if (page) { await p.locator(`[data-page="${page}"]`).click(); await settle(p, 700); } };
 const T0 = '2026-12-01T10:00:00.000Z';
 const RELEASES = [

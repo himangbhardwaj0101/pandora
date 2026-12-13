@@ -59,7 +59,7 @@ function fill(node: HTMLDivElement, s: string) {
   for (const k of keys) {
     const b = document.createElement('span');
     if (k.toLowerCase() === 'then') { b.className = 'px-0.5 text-[12px] text-muted-foreground'; b.textContent = 'then'; }
-    else { b.className = 'inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] bg-foreground/10 px-[5px] text-[11px] font-medium text-muted-foreground'; b.textContent = k; }
+    else { b.className = 'inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] bg-foreground/10 px-[6px] text-[11px] font-medium text-muted-foreground'; b.textContent = k; }
     g.appendChild(b);
   }
   node.appendChild(g);
