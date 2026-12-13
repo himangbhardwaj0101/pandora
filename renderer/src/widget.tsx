@@ -642,16 +642,15 @@ function Widget() {
 
   if (step === 'savefail') {
     return (
-      <div data-pd-pill='alert' className='h-14 w-[min(392px,100vw)]'>
-        <Kyma play outcome='fail' className='size-full rounded-full bg-card' row='flex h-14 items-center gap-2.5 pl-2 pr-2'>
-        <span className='flex size-10 flex-none items-center justify-center rounded-full bg-destructive/15'><HeatCross size={18} /></span>
+      <div data-pd-pill='alert' className='flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>
+        {/* A failure is calm: no wave, no grain. A soft red tile, the reason in plain words, Retry. */}
+        <span className='flex size-10 flex-none items-center justify-center rounded-full bg-destructive/12 text-destructive'><HeatCross size={18} /></span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>Couldn't save</span>
           <span className='truncate text-xs text-muted-foreground' title={saveError}>{saveError || 'Something went wrong'}</span>
         </span>
         <Button variant='secondary' size='lg' className='rounded-full' onClick={() => { const p = pendingRef.current; if (p) commit(p, coll); else { setStep('idle'); pasteFromStar(); } }}>Retry</Button>
         <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Dismiss' onClick={reset}><CloseIcon /></Button>
-        </Kyma>
       </div>
     );
   }

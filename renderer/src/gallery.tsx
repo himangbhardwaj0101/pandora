@@ -1602,8 +1602,10 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
         {/* viewer */}
         <div role='dialog' aria-modal='true' aria-label={it.title || 'Save'} className='relative flex min-w-0 max-w-[900px] flex-1 flex-col rounded-3xl bg-popover text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10'>
           <div className='flex items-center gap-1.5 px-4 pt-4'>
-            <SourceMark source={sourceOf(it)} size={32} className='mr-1' />
-            <span className='font-heading text-base font-semibold tracking-tight'>{sourceOf(it) === 'Web' ? it.site : sourceOf(it)}</span>
+            {it.kind === 'note'
+              ? <span aria-hidden className='mr-1 flex size-8 flex-none items-center justify-center rounded-[9px] bg-muted text-foreground ring-1 ring-white/10'><NoteIcon className='size-4.5' /></span>
+              : <SourceMark source={sourceOf(it)} size={32} className='mr-1' />}
+            <span className='font-heading text-base font-semibold tracking-tight'>{it.kind === 'note' ? 'Note' : sourceOf(it) === 'Web' ? it.site : sourceOf(it)}</span>
             <span className='flex-1' />
             <div className='flex items-center gap-1'>
               <Button variant='ghost' size='icon-lg' className={`rounded-full ${it.masked ? 'text-highlight' : ''}`} aria-pressed={!!it.masked} aria-label={it.masked ? 'Stop masking' : 'Mask this save'} title={it.masked ? 'Stop masking' : 'Mask this save (hide it until you choose Show)'} onClick={() => setMasked(!it.masked)}>{it.masked ? <PadlockIcon /> : <HideIcon />}</Button>
@@ -1616,14 +1618,21 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
           <div className='relative flex flex-1 items-center justify-center px-4 pb-4 pt-3'>
             <Button variant='secondary' size='icon-lg' onClick={() => step(-1)} aria-label='Previous save' title='Previous save (←)' className='absolute left-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronLeftIcon className='size-5' /></Button>
             <Button variant='secondary' size='icon-lg' onClick={() => step(1)} aria-label='Next save' title='Next save (→)' className='absolute right-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronRightIcon className='size-5' /></Button>
+            {it.kind === 'note' ? (
+              /* A note is a sheet of paper that fits its words, not a picture frame. */
+              <div key={it.id} className='pd-section-in relative flex max-h-full w-[min(680px,100%)] flex-col overflow-hidden rounded-2xl bg-[color-mix(in_oklch,var(--card),var(--foreground)_3%)]'>
+                {masked ? (
+                  <div className='relative min-h-[220px]'><NoteFace it={it} className='min-h-[220px] p-6 text-base' /><span className='absolute right-3 top-3'><Button variant='secondary' className='h-9 gap-1.5 rounded-full px-3.5' onClick={() => setReveal(true)}><ShowIcon data-icon='inline-start' />Show</Button></span></div>
+                ) : (
+                  <Textarea aria-label='Note' value={bodyDraft} onChange={(e) => setBodyDraft(e.target.value)} onBlur={saveBody} placeholder='Write your note…'
+                    className='max-h-[min(560px,calc(100vh-220px))] min-h-[220px] resize-none rounded-none border-0 bg-transparent p-6 text-base leading-6 shadow-none [field-sizing:content] focus-visible:ring-0 md:text-base' />
+                )}
+              </div>
+            ) : (
             <div className='relative max-w-full overflow-hidden rounded-2xl bg-background' style={{ height: 'min(560px, calc(100vh - 220px))', aspectRatio: ratio }}>
               <AnimatePresence initial={false} custom={dir} mode='popLayout'>
                 <motion.div key={it.id} custom={dir} variants={slide} initial='initial' animate='animate' exit='exit' className='absolute inset-0'>
-                  {it.kind === 'note' ? (
-                    masked ? <div className='relative size-full'><NoteFace it={it} className='p-6 text-base' /><span className='absolute right-3 top-3'><Button variant='secondary' className='h-9 gap-1.5 rounded-full px-3.5' onClick={() => setReveal(true)}><ShowIcon data-icon='inline-start' />Show</Button></span></div>
-                    : <Textarea aria-label='Note' value={bodyDraft} onChange={(e) => setBodyDraft(e.target.value)} onBlur={saveBody}
-                        className='size-full resize-none rounded-none border-0 bg-[color-mix(in_oklch,var(--card),var(--foreground)_3%)] p-6 text-base leading-6 shadow-none focus-visible:ring-0 md:text-base' />
-                  ) : masked && (it.image || it.thumb) ? (
+                  {masked && (it.image || it.thumb) ? (
                     <div className='relative size-full overflow-hidden'><img src={imgSrc(it) || thumbSrc(it)!} alt='' className='size-full scale-110 object-cover blur-3xl' /><MaskVeil onShow={() => setReveal(true)} /></div>
                   ) : it.video ? <video src={videoSrc(it)!} poster={imgSrc(it) || undefined} controls autoPlay loop playsInline className='size-full bg-black object-contain' />
                     : it.image ? <img src={imgSrc(it)!} alt={shown(it, it.title, reveal)} className='size-full object-contain' /> : <Thumb it={it} full reveal={reveal} />}
@@ -1636,14 +1645,15 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                 </motion.div>
               </AnimatePresence>
             </div>
+            )}
           </div>
           <div className='flex items-center gap-3 px-4 pb-4'>
             <div className='flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap text-sm text-muted-foreground max-[1180px]:invisible'>
-              {it.collections.length ? <><span className='flex-none'>Found in</span><Badge variant='secondary' className='h-7 min-w-0 shrink justify-start rounded-full px-[18px] text-sm text-foreground'><span className='truncate'>{it.collections[0]}</span></Badge>{it.collections.length > 1 && <span className='flex-none'>+{it.collections.length - 1}</span>}</> : <span>Unsorted</span>}
+              {it.kind === 'note' ? null : it.collections.length ? <><span className='flex-none'>Found in</span><Badge variant='secondary' className='h-7 min-w-0 shrink justify-start rounded-full px-[18px] text-sm text-foreground'><span className='truncate'>{it.collections[0]}</span></Badge>{it.collections.length > 1 && <span className='flex-none'>+{it.collections.length - 1}</span>}</> : <span>Unsorted</span>}
             </div>
             <div className='flex items-center gap-2'>
               {it.image && <Button size='lg' title='Download' onClick={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}><span className='max-[960px]:sr-only'>Download</span><DownloadIcon data-icon='inline-end' /></Button>}
-              <Button variant='secondary' size='lg' disabled={!link} onClick={() => link && api.openExternal(link)} title={link ? 'Open in browser' : 'Add where it is from to open it in the browser'}><span className='max-[960px]:sr-only'>Open in browser</span><ExternalIcon data-icon='inline-end' /></Button>
+              {it.kind !== 'note' && <Button variant='secondary' size='lg' disabled={!link} onClick={() => link && api.openExternal(link)} title={link ? 'Open in browser' : 'Add where it is from to open it in the browser'}><span className='max-[960px]:sr-only'>Open in browser</span><ExternalIcon data-icon='inline-end' /></Button>}
             </div>
             {/* The picture's size is under Shape in the details panel; here only where you are in the set. */}
             <div className='flex min-w-0 flex-1 justify-end whitespace-nowrap text-sm font-medium tabular-nums text-muted-foreground'>{pos}</div>
@@ -1699,6 +1709,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
               </div>
             )}
 
+            {it.kind !== 'note' && (
             <div className='flex flex-col gap-2'>
               <div className='text-xs text-muted-foreground'>Source</div>
               {it.kind === 'link' ? (
@@ -1717,6 +1728,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                 </InputGroup>
               )}
             </div>
+            )}
 
             {it.palette.length > 0 && (
               <div className='flex flex-col gap-2.5'>
@@ -1761,9 +1773,11 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
             <div className='flex flex-col gap-4 rounded-2xl bg-muted/50 p-4'>
               <div className='grid grid-cols-2 gap-3'>
                 <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Saved on</span><span className='text-sm font-medium'>{shortDate(it.createdAt)}</span></div>
-                <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Background</span><span className='text-sm font-medium'>{it.tone ? (it.tone === 'dark' ? 'Dark' : 'Light') : '—'}</span></div>
+                {it.kind === 'note'
+                  ? <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Length</span><span className='text-sm font-medium'>{(() => { const w = (it.text || '').trim().split(/\s+/).filter(Boolean).length; return `${w} ${w === 1 ? 'word' : 'words'}`; })()}</span></div>
+                  : <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Background</span><span className='text-sm font-medium'>{it.tone ? (it.tone === 'dark' ? 'Dark' : 'Light') : '—'}</span></div>}
               </div>
-              <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Shape</span><span className='text-sm font-medium'>{shape}</span></div>
+              {it.kind !== 'note' && <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Shape</span><span className='text-sm font-medium'>{shape}</span></div>}
               <div className='flex flex-col gap-2'>
                 <span className='text-xs text-muted-foreground'>Collections</span>
                 <div ref={chipsRef} className='flex flex-wrap items-center gap-1.5'>
@@ -1783,7 +1797,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
               </div>
             </div>
 
-            {similar.length > 0 && (
+            {it.kind !== 'note' && similar.length > 0 && (
               <div className='flex flex-col gap-3'>
                 <div className='flex items-center gap-1.5'><span className='text-highlight'><Mark size={12} /></span><span className='flex-1 font-heading text-sm font-semibold'>Similar saves</span><span className='text-xs text-muted-foreground'>by colour &amp; collection</span></div>
                 <div className='grid grid-cols-3 gap-2'>
