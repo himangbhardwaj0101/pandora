@@ -19,11 +19,11 @@ import { GLYPH, GlyphLayer, type Glyph } from './grammata';
 
 export type KymaOutcome = 'saved' | 'dupe' | 'fail';
 
-// The approved motion ("more relaxed"), over the package's horizontal defaults.
+// The final motion ("Himang 2": fast, strong, small), over the package's horizontal defaults.
 export const KYMA_STYLE = {
-  anticipation: 0.7, travel: 3.4, returnSpeed: 1.1, linger: -0.1, rimFade: 3.8, easeX1: 0.33, easeY1: 1, easeX2: 0.68, easeY2: 1,
-  pull: 16, inhale: 40, amplitude: 24, aberration: 0.5, swell: 16, blur: 14, strength: 0.75, rimStrength: 0.7, rimPulse: 0.4,
-  hairlineLinger: 0.8, hairlineFade: 3.6, particleCount: 40, particleFlight: 20, particleLife: 2.8,
+  anticipation: 0.28, travel: 1.36, returnSpeed: 2.75, linger: -0.1, rimFade: 1.52, easeX1: 0.33, easeY1: 1, easeX2: 0.68, easeY2: 1,
+  pull: 11.2, inhale: 28, amplitude: 48, aberration: 1, swell: 11.2, blur: 9.8, strength: 1.5, rimStrength: 0.7, rimPulse: 0.4,
+  hairlineLinger: 0.32, hairlineFade: 1.44, particleCount: 40, particleFlight: 14, particleLife: 1.12,
 };
 // Grammata: the Greek key, small and sparse, turned at random, in the theme's heat.
 export const KYMA_GLYPH: Glyph = { ...GLYPH, source: 'key', size: 5, spacing: 3.05, density: 0.43, strength: 0.45, opacity: 0.7, ripples: 6, rippleGap: 1, colour: 'accent', rotate: 'random', flicker: 0 };
@@ -44,7 +44,11 @@ export function kymaColours(outcome: KymaOutcome, theme = document.documentEleme
   return { palette: paletteOf(wave), glyph: ACCENT[theme] || ACCENT.default, list: wave };
 }
 
-export function Kyma({ play, outcome = 'saved', className, row, children }: { play: boolean; outcome?: KymaOutcome; className: string; row: string; children: React.ReactNode }) {
+// Where a wave starts (Himang, 2026-12-13): the thumbnail at the left (Already saved, drops), the left edge
+// (In the box), the top edge (Pyxis paste), or a button anywhere on the page (Tour, empty Trash), given as `sourceEl`.
+export type KymaFrom = 'thumb' | 'left' | 'top' | 'button';
+
+export function Kyma({ play, outcome = 'saved', from = 'thumb', sourceEl, className, row, children }: { play: boolean; outcome?: KymaOutcome; from?: KymaFrom; sourceEl?: () => Element | null; className: string; row: string; children: React.ReactNode }) {
   // Light mode: no wave, no canvas. The pill just fades in.
   if (useLite()) return <div className={`${className} pd-lite-in`} data-kyma={play ? outcome : undefined}><div className={row}>{children}</div></div>;
   const wave = React.useRef<DistortionWaveHandle>(null);
@@ -55,14 +59,17 @@ export function Kyma({ play, outcome = 'saved', className, row, children }: { pl
     // picture the pill first, so the wave starts with its lens
     const t = window.setTimeout(async () => {
       try { await wave.current?.prepare(); } catch { /* falls back to colour alone */ }
-      if (!gone) wave.current?.play({ source: { x: 8, y: 8, w: 40, h: 40 } });
+      if (gone) return;
+      if (from === 'thumb') wave.current?.play({ source: { x: 8, y: 8, w: 40, h: 40 } });
+      else if (from === 'button') { const el = sourceEl?.(); wave.current?.play(el ? { source: el } : undefined); }
+      else wave.current?.play(); // the type's own start: the left edge (horizontal), the top edge (vertical)
     }, 60);
     return () => { gone = true; window.clearTimeout(t); };
   }, [play]);
   return (
     <DistortionWave
       ref={wave}
-      type='horizontal'
+      type={from === 'top' ? 'vertical' : from === 'button' ? 'center' : 'horizontal'}
       palette={c.palette}
       waveStyle={KYMA_STYLE}
       live

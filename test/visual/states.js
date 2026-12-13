@@ -93,6 +93,7 @@ const GALLERY = [
   { name: 'tour-1', sizes: 'all', go: async (p) => { await settingsPage(p, 'about'); await clickBtn(p, 'Replay the tour'); await settle(p, 900); } },
   { name: 'tour-2', sizes: 'half', go: async (p) => { await settingsPage(p, 'about'); await clickBtn(p, 'Replay the tour'); await settle(p, 600); await clickBtn(p, 'Next', true); await settle(p, 600); } },
   { name: 'tour-3', sizes: 'half', go: async (p) => { await settingsPage(p, 'about'); await clickBtn(p, 'Replay the tour'); await settle(p, 600); await clickBtn(p, 'Next', true); await clickBtn(p, 'Next', true); await settle(p, 600); } },
+  { name: 'trash-emptied-wave', sizes: 'half', go: async (p) => { await sidebar(p, 'Trash'); await p.getByRole('button', { name: 'Empty Trash' }).first().click(); await settle(p, 500); await p.getByRole('dialog').getByRole('button', { name: 'Empty Trash' }).click(); await settle(p, 500); } },
 ];
 
 // Separate app starts: a brand-new install (setup), an empty box, a library that went missing.

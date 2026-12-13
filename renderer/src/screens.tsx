@@ -16,6 +16,7 @@ import { KeyBand } from './GreekKey';
 import { TimerPicker } from './trash';
 import { UpdatePanel } from './updates';
 import { WhatsNew } from './whatsNew';
+import { Kyma } from './kyma';
 export { UpdateBanner } from './updates';
 import { Mark } from './Mark';
 import { Button } from '@/components/ui/button';
@@ -396,6 +397,15 @@ const EDGE = 12; // nothing in the tour gets closer than this to the window edge
 const PAD = 6;   // gap between the highlighted thing and the ring
 
 export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: number) => void; onDone: () => void }) {
+  // Last step: Kyma crosses the card from the button, then the tour closes.
+  const [finishing, setFinishing] = React.useState(false);
+  const gotItRef = React.useRef<HTMLButtonElement>(null);
+  const last = step >= TOUR.length - 1;
+  const finish = () => {
+    if (finishing) return;
+    if (document.documentElement.dataset.lite !== undefined || matchMedia('(prefers-reduced-motion: reduce)').matches) { onDone(); return; }
+    setFinishing(true); window.setTimeout(onDone, 1000);
+  };
   const [rect, setRect] = React.useState<{ left: number; top: number; width: number; height: number; radius: number } | null>(null);
   const [size, setSize] = React.useState({ w: 360, h: 240 });
   const [view, setView] = React.useState({ w: window.innerWidth, h: window.innerHeight });
@@ -435,7 +445,7 @@ export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: numbe
   }, [rect !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onDone(); if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); step < TOUR.length - 1 ? onStep(step + 1) : onDone(); } };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onDone(); if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); step < TOUR.length - 1 ? onStep(step + 1) : finish(); } };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
@@ -461,6 +471,7 @@ export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: numbe
       <motion.div ref={cardRef} className='fixed left-0 top-0 flex w-[360px] flex-col gap-3 rounded-3xl bg-popover p-6 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10'
         initial={{ x: Math.round(card.left), y: Math.round(card.top) + 8, opacity: 0, scale: 0.97 }}
         animate={{ x: Math.round(card.left), y: Math.round(card.top), opacity: 1, scale: 1 }} transition={spring}>
+        <Kyma play={finishing} from='button' sourceEl={() => gotItRef.current} outcome='saved' className='-m-6 rounded-3xl bg-popover p-6' row='flex flex-col gap-3'>
         <AnimatePresence mode='popLayout' initial={false}>
           <motion.div key={step} className='flex flex-col gap-3'
             initial={{ opacity: 0, filter: 'blur(4px)' }} animate={{ opacity: 1, filter: 'blur(0px)', transition: base }} exit={{ opacity: 0, filter: 'blur(4px)', transition: quick }}>
@@ -473,8 +484,9 @@ export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: numbe
         <div className='mt-3 flex items-center gap-2 border-t border-divider pt-4'>
           <span className='flex flex-1 gap-1.5' aria-hidden>{TOUR.map((_, k) => <span key={k} className={`h-1.5 rounded-full transition-all duration-300 ${k === step ? 'w-5 bg-foreground' : 'w-1.5 bg-foreground/25'}`} />)}</span>
           {step < TOUR.length - 1 && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onDone}>Skip</Button>}
-          <Button className='rounded-full' autoFocus onClick={() => (step < TOUR.length - 1 ? onStep(step + 1) : onDone())}>{step < TOUR.length - 1 ? <>Next<LearnChevron /></> : 'Got it'}</Button>
+          <Button ref={gotItRef} className='rounded-full' autoFocus onClick={() => (last ? finish() : onStep(step + 1))}>{last ? 'Got it' : <>Next<LearnChevron /></>}</Button>
         </div>
+        </Kyma>
       </motion.div>
     </div>
   );

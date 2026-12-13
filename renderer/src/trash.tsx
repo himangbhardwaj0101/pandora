@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { CheckIcon, ChevronDownIcon, CloseIcon, DeleteIcon, RestoreIcon, TimerIcon, DeleteForeverIcon } from './icons';
 import { HeatEmpty } from './HeatIcons';
 import { spring, quick, pop } from './motion';
+import { Kyma } from './kyma';
 
 export const TRASH_DAYS = [30, 45, 60, 90];
 const DAY = 86400000;
@@ -96,7 +97,11 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
     try { await api.restoreFromTrash(ids); showToast({ kind: 'ok', text: `Restored ${plural(ids.length)}`, sub: 'Back in the gallery and their collections', ms: 3000 }); }
     catch (e) { setGone((g) => g.filter((x) => !ids.includes(x))); showToast({ kind: 'bad', text: 'Couldn\'t restore', sub: errText(e) }); }
   };
+  const [waveOn, setWaveOn] = React.useState(false); // Trash was just emptied: Kyma crosses the empty page
+  React.useEffect(() => { if (list.length) setWaveOn(false); }, [list.length]);
+  const iconRef = React.useRef<HTMLDivElement>(null);
   const forever = async (ids: string[]) => {
+    if (confirm === 'all') setWaveOn(true);
     setGone((g) => [...g, ...ids]); endSelect(); setConfirm(null);
     try { await api.deleteForever(ids); showToast({ kind: 'ok', text: `Deleted ${plural(ids.length)} forever`, ms: 3000 }); }
     catch (e) { setGone((g) => g.filter((x) => !ids.includes(x))); showToast({ kind: 'bad', text: 'Couldn\'t delete', sub: errText(e) }); }
@@ -151,12 +156,18 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
           </AnimatePresence>
         </motion.div>
       ) : (
-        <motion.div variants={pop} initial='initial' animate='animate' className='flex flex-1 flex-col items-center justify-center gap-3 py-24 text-center'>
-          <HeatEmpty size={64} />
-          <div className='font-heading text-lg font-semibold'>Nothing waiting in Trash</div>
-          <p className='m-0 text-sm leading-5 text-muted-foreground'>Like hope in the jar, deleted saves wait here {days} days.</p>
-          <KeyBand unit={8} className='mt-1 max-w-[160px] text-foreground/15' />
-        </motion.div>
+        (() => {
+          const inner = (<>
+            <div ref={iconRef}><HeatEmpty size={64} /></div>
+            <div className='font-heading text-lg font-semibold'>Nothing waiting in Trash</div>
+            <p className='m-0 text-sm leading-5 text-muted-foreground'>Like hope in the jar, deleted saves wait here {days} days.</p>
+            <KeyBand unit={8} className='mt-1 max-w-[160px] text-foreground/15' />
+          </>);
+          const rowCls = 'flex w-full flex-1 flex-col items-center justify-center gap-3 py-24 text-center';
+          return waveOn
+            ? <Kyma play from='button' sourceEl={() => iconRef.current} outcome='saved' className='flex flex-1 flex-col rounded-3xl bg-background' row={rowCls}>{inner}</Kyma>
+            : <motion.div variants={pop} initial='initial' animate='animate' className={rowCls}>{inner}</motion.div>;
+        })()
       )}
 
 

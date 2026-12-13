@@ -168,7 +168,9 @@ function Widget() {
     setBar({ ms: 4000, at: Date.now() });
     timer.current = window.setTimeout(() => { if (stepRef.current === 'undone') reset(); }, 4000);
   };
+  const viaPaste = React.useRef(false); // the last save came from pasting on the P (its wave starts at the top edge)
   const reset = () => {
+    viaPaste.current = false;
     window.clearTimeout(timer.current);
     discard(); setPending(null); setMenu(false); setNaming(false); setSourceLink(''); setLinkText(''); setClipEmpty(false);
     const rest = restRef.current;
@@ -248,6 +250,7 @@ function Widget() {
   const pasteFromStar = async () => {
     if (grabbing) return;
     setGrabbing(true);
+    viaPaste.current = true;
     try {
       let r: Pending & { needsLink?: string; needsText?: string };
       try { r = await api.pasteClipboard(); } catch { setStep('empty'); return; }
@@ -493,11 +496,13 @@ function Widget() {
 
   const pill = (tone: string, role: 'status' | 'alert', children: React.ReactNode) => {
     // Kyma, the wave, crosses the pill when something was added (or wasn't): see kyma.tsx
-    const outcome = step === 'saved' ? 'saved' : step === 'dupe' || step === 'savefail' ? 'fail' : null;
+    const outcome = step === 'saved' ? 'saved' : step === 'dupe' ? 'dupe' : step === 'savefail' ? 'fail' : null;
+    // Where the wave starts: pasting on the P = top edge, In the box = left edge, Already saved = the thumbnail
+    const from = step === 'dupe' ? 'thumb' : step === 'saved' && viaPaste.current ? 'top' : 'left';
     if (!outcome) return <div data-pd-pill={role} data-tone={tone} className='relative flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>{children}</div>;
     return (
       <div data-pd-pill={role} data-tone={tone} className='relative h-14 w-[min(392px,100vw)]'>
-        <Kyma key={step} play outcome={outcome} className='size-full rounded-full bg-card' row='relative flex h-14 items-center gap-2.5 pl-2 pr-2'>{children}</Kyma>
+        <Kyma key={step} play outcome={outcome} from={from} className='size-full rounded-full bg-card' row='relative flex h-14 items-center gap-2.5 pl-2 pr-2'>{children}</Kyma>
       </div>
     );
   };
