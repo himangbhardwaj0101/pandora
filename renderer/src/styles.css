@@ -462,3 +462,11 @@ body:has([data-slot=dialog-content]) .pd-bar-left button { background: transpare
 
 /* Idle: pause every looping animation while the window is hidden or unfocused (set in main.tsx / widget entry) */
 html[data-idle] *, html[data-idle] *::before, html[data-idle] *::after { animation-play-state: paused !important; }
+
+/* Kyma pictures the pill by copying each element's styles that differ from a plain element. Tailwind's
+   reset gives every element `border: 0 solid`; the copy keeps the "solid" but drops the 0 width (a plain
+   element's is 0 too), so in the picture every box got a 3 px border: dark boxes, cut-off text, ghosting.
+   Inside a wave, only elements with a border utility keep a border style. */
+@layer base {
+  [data-distortion-wave] *, [data-distortion-wave] *::before, [data-distortion-wave] *::after { border-style: none; }
+}

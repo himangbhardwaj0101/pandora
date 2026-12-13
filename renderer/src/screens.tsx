@@ -404,7 +404,7 @@ export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: numbe
   const finish = () => {
     if (finishing) return;
     if (document.documentElement.dataset.lite !== undefined || matchMedia('(prefers-reduced-motion: reduce)').matches) { onDone(); return; }
-    setFinishing(true); window.setTimeout(onDone, 1000);
+    setFinishing(true); window.setTimeout(onDone, 1500); // the wave runs ~1.4 s
   };
   const [rect, setRect] = React.useState<{ left: number; top: number; width: number; height: number; radius: number } | null>(null);
   const [size, setSize] = React.useState({ w: 360, h: 240 });

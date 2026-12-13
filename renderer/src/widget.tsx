@@ -30,6 +30,7 @@ import './autotitle';
 import { announce } from './announce';
 import { DropSave, tagOf, type DropRun } from './DropSave';
 import { Kyma } from './kyma';
+import { warmUp } from './warm';
 import { Shimmer } from './kit';
 
 // idle: just the icon · open: waiting for a paste · drag: image held over it
@@ -906,4 +907,5 @@ function Row({ name, on, hint, onPick, round = 'rounded-xl' }: { name: string; o
   );
 }
 
+warmUp();
 createRoot(document.getElementById('root')!).render(<Widget />);

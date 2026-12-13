@@ -14,6 +14,9 @@ export default defineConfig({
     outDir: path.resolve(__dirname, '../dist-renderer'),
     emptyOutDir: true,
     target: 'chrome128',
+    // Fonts go inline (data: URLs): Kyma pictures the pill as an SVG, and an SVG picture can't load
+    // fonts from file://, so without this the wave shows the pill in a fallback font (wider, cut off).
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? true : undefined),
     // lib/sensitive.js is shared with main (CommonJS); let Rollup turn it into a module.
     commonjsOptions: { include: [/node_modules/, /lib[\\/]sensitive\.js$/] },
     rollupOptions: { input: { widget: path.resolve(__dirname, 'widget.html'), gallery: path.resolve(__dirname, 'gallery.html'), preview: path.resolve(__dirname, 'preview.html'), startup: path.resolve(__dirname, 'startup.html'), splash: path.resolve(__dirname, 'splash.html') } }
