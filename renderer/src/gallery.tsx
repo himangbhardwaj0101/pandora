@@ -460,6 +460,8 @@ function Gallery() {
     setDrop({ key, phase: 'catch', kind: link ? 'link' : 'image', thumbs, tag: link ? 'LINK' : tagOf(files[0]), total: link ? 1 : files.length, done: 0,
       title: 'Into the box…', sub: link ? `Getting the picture from ${host || 'the page'}` : into ? `Going into ${into}` : undefined });
     dropAt.current = performance.now();
+    // Taking a while (about a second): say so, in words, instead of leaving the pill silent.
+    window.setTimeout(() => setDrop((d) => d && d.key === key && d.phase !== 'done' && d.total === 1 && !calm() ? { ...d, title: 'Still saving…', sub: 'This one is taking a moment' } : d), 1800);
     dropTimer.current = window.setTimeout(() => setDrop((d) => d && d.key === key && d.phase === 'catch' ? { ...d, phase: 'carry' } : d), calm() ? 0 : 380);
     return key;
   };
