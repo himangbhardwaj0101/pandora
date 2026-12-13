@@ -940,7 +940,7 @@ function NoteFace({ it, reveal = false, className = '' }: { it: Item; reveal?: b
   const first = (body.split('\n').find((l) => l.trim()) || '').trim();
   return (
     <div className={`flex size-full flex-col gap-1.5 overflow-hidden bg-[color-mix(in_oklch,var(--card),var(--foreground)_3%)] p-4 text-left ${className}`}>
-      <span className='flex min-w-0 flex-none items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground'><NoteIcon className='size-3.5 flex-none' />Note{it.masked && !reveal && <><span aria-hidden>·</span><PadlockIcon className='size-3 flex-none' /><span className='min-w-0 truncate'>Masked</span></>}</span>
+      <span className='flex min-w-0 flex-none items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground'><NoteIcon className='size-3.5 flex-none' />Note{it.masked && !reveal && <PadlockIcon aria-label='Masked' className='size-3 flex-none text-highlight' />}</span>
       {title && !first.startsWith(title.replace(/…$/, '')) && <span className='line-clamp-2 flex-none font-heading text-sm font-semibold leading-5 [overflow-wrap:anywhere]'>{title}</span>}
       {/* Long notes fade out at the bottom of the card. line-clamp marks the cut as intended (no "…", the fade shows it). */}
       <p className='m-0 line-clamp-[99] min-h-0 flex-1 overflow-hidden whitespace-pre-wrap text-sm leading-5 text-foreground/85 [overflow-wrap:anywhere] [mask-image:linear-gradient(to_bottom,black_75%,transparent)]'>{body}</p>
