@@ -454,3 +454,8 @@ body.pd-gallery { --pd-bar: 44px; overflow-x: hidden; } /* the page scrolls down
 
 /* The title bar sits above dialogs. While one is open its left-hand buttons stay quiet: no hover or focus highlight left over from the click that opened it. */
 body:has([data-slot=dialog-content]) .pd-bar-left button { background: transparent !important; color: var(--muted-foreground) !important; box-shadow: none !important; }
+
+/* Light mode: pills fade in plainly (no wave canvas). */
+@keyframes pd-lite-in { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+.pd-lite-in { animation: pd-lite-in 200ms var(--pd-out, ease-out); }
+@media (prefers-reduced-motion: reduce) { .pd-lite-in { animation: none; } }

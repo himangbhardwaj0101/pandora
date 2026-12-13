@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('pandora', {
   onNav: (fn) => ipcRenderer.on('nav', (_e, dir) => fn(dir)),
   onTheme: (fn) => ipcRenderer.on('theme', (_e, t) => fn(t)),
   onContrast: (fn) => ipcRenderer.on('contrast', (_e, on) => fn(!!on)),
+  onLite: (fn) => ipcRenderer.on('lite', (_e, on) => fn(!!on)),
   onCorner: (fn) => ipcRenderer.on('widget:corner', (_e, on) => fn(on)),
   getUpdate: () => ipcRenderer.invoke('update:get'),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),

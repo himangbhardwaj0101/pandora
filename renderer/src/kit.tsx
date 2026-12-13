@@ -4,6 +4,9 @@
 // motion blur (an SVG feGaussianBlur per column, 3 → 0). Reduced motion: the
 // number is simply there. Styles: .pd-reel* in styles.css.
 import * as React from 'react';
+import { ThinkingOrb } from 'thinking-orbs';
+import { Spinner } from '@/components/ui/spinner';
+import { useLite } from './theme';
 
 const DIGITS = '0123456789';
 const SPINS = 3, DUR = 1400, STAGGER = 90, BLUR = 3, EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
@@ -84,4 +87,11 @@ export function LearnChevron({ className = 'size-4' }: { className?: string }) {
       </svg>
     </span>
   );
+}
+
+// The thinking orb (WebGL), or a plain spinner in Light mode.
+export function Orb({ size = 20, className = '', state = 'searching' }: { size?: number; className?: string; state?: 'searching' | 'thinking'; }) {
+  const lite = useLite();
+  if (lite) return <Spinner style={{ width: size * 0.7, height: size * 0.7 }} className={`text-highlight ${className}`} />;
+  return <ThinkingOrb state={state as never} theme='dark' size={size as never} className={className} />;
 }

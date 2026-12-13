@@ -544,7 +544,7 @@ function registerIpc() {
     libraryPath: lib.root, shortcut: settings.shortcut.replace('CommandOrControl', 'Ctrl'), alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: startup.get(), version: app.getVersion(), libraryMissing,
     autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
-    trashDays: settings.trashDays, theme: settings.theme, highContrast: !!settings.highContrast, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, shortcutTaken, autoUpdate: settings.autoUpdate !== false,
+    trashDays: settings.trashDays, theme: settings.theme, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, shortcutTaken, autoUpdate: settings.autoUpdate !== false,
   });
   ipcMain.handle('settings:get', () => settingsSnap());
   ipcMain.handle('update:get', () => updates.get());
@@ -556,6 +556,7 @@ function registerIpc() {
     else if (key === 'autoBackup') { settings.autoBackup = !!value; saveSettings(); if (value) autoBackupSoon(5000); }
     else if (key === 'trashDays') { const d = Number(value); if (![30, 45, 60, 90].includes(d)) throw new Error('Pick 30, 45, 60 or 90 days'); settings.trashDays = d; saveSettings(); purgeTrash(); }
     else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.setIcon(appIcon()); }
+    else if (key === 'lite') { settings.lite = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('lite', settings.lite); }
     else if (key === 'highContrast') { settings.highContrast = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('contrast', settings.highContrast); }
     else if (key === 'autoUpdate') { settings.autoUpdate = !!value; saveSettings(); if (value) updates.check({ quiet: true }); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }

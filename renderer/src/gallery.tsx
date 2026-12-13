@@ -51,8 +51,7 @@ import { AnimatePresence, LayoutGroup, MotionConfig, motion, type Variants } fro
 import { spring, soft, quick, slide } from './motion';
 import './styles.css';
 import './autotitle';
-import { Shimmer } from './kit';
-import { ThinkingOrb } from 'thinking-orbs';
+import { Shimmer, Orb } from './kit';
 
 type Browse = 'all' | 'images' | 'links' | 'notes';
 const isBrowse = (i: Item, b: Browse) => b === 'all' || (b === 'images' ? i.kind === 'image' : b === 'notes' ? i.kind === 'note' : i.kind === 'link');
@@ -1760,7 +1759,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                   {!!it.text && !masked && <Button variant='ghost' size='xs' className='-mr-2 text-highlight' onClick={() => { copyText(it.text || ''); showToast({ kind: 'ok', text: 'Text copied', ms: 2000 }); }}>Copy all</Button>}
                 </div>
                 {it.text === null && !!it.image ? (
-                  <div className='flex flex-col gap-1.5'><span className='flex items-center gap-1.5 text-xs text-muted-foreground'><ThinkingOrb state='searching' theme='dark' size={20} className='-my-1' /><Shimmer>Reading the text…</Shimmer></span><div className='flex gap-1.5'><Skeleton className='h-6 w-20 rounded-full' /><Skeleton className='h-6 w-28 rounded-full' /><Skeleton className='h-6 w-14 rounded-full' /></div></div>
+                  <div className='flex flex-col gap-1.5'><span className='flex items-center gap-1.5 text-xs text-muted-foreground'><Orb state='searching' size={20} className='-my-1' /><Shimmer>Reading the text…</Shimmer></span><div className='flex gap-1.5'><Skeleton className='h-6 w-20 rounded-full' /><Skeleton className='h-6 w-28 rounded-full' /><Skeleton className='h-6 w-14 rounded-full' /></div></div>
                 ) : it.text ? (
                   <div className='flex flex-wrap gap-1.5'>
                     {shown(it, it.text, reveal).split('\n').slice(0, 14).map((line, k) => (

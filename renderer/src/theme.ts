@@ -1,3 +1,4 @@
+import * as React from 'react';
 import type {} from './api';
 // Themes. Default = preset b6AoSqhs4A (mist). Magma = preset b6BRBQM5ac (orange on taupe).
 // Jade = preset b69sOHG4Xa (emerald buttons on the default grey).
@@ -38,13 +39,36 @@ export function applyContrast(on: boolean) {
   paintContrast(on);
   window.pandora?.setSetting?.('highContrast', on).catch(() => {});
 }
+// Light mode (low resource): plain fades and spinners instead of the colour wave, metal ring,
+// glowing orb and heat text, so no WebGL contexts are made. Off by default.
+export function getLite(): boolean {
+  try { return localStorage.getItem('pd-lite') === 'on'; } catch { return false; }
+}
+function paintLite(on: boolean) {
+  if (on) document.documentElement.dataset.lite = ''; else delete document.documentElement.dataset.lite;
+  try { localStorage.setItem('pd-lite', on ? 'on' : 'off'); } catch { /* ignore */ }
+  window.dispatchEvent(new Event('pd-lite'));
+}
+export function applyLite(on: boolean) {
+  paintLite(on);
+  window.pandora?.setSetting?.('lite', on).catch(() => {});
+}
+export function isLite() { return document.documentElement.dataset.lite !== undefined; }
+export function useLite() {
+  const [v, setV] = React.useState(isLite);
+  React.useEffect(() => { const on = () => setV(isLite()); window.addEventListener('pd-lite', on); return () => window.removeEventListener('pd-lite', on); }, []);
+  return v;
+}
 paint(getTheme());
 paintContrast(getContrast());
+paintLite(getLite());
 if (window.pandora) {
   window.pandora.getSettings?.().then((s) => {
     if (valid(s?.theme) && s.theme !== getTheme()) paint(s.theme);
     if (typeof s?.highContrast === 'boolean' && s.highContrast !== getContrast()) paintContrast(s.highContrast);
+    if (typeof s?.lite === 'boolean' && s.lite !== getLite()) paintLite(s.lite);
   }).catch(() => {});
   window.pandora.onTheme?.((t) => { if (valid(t)) paint(t); });
   window.pandora.onContrast?.((on) => paintContrast(on));
+  window.pandora.onLite?.((on) => paintLite(on));
 }

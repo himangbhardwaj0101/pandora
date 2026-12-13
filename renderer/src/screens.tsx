@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import { THEMES, getTheme, applyTheme, getContrast, applyContrast, type ThemeName } from './theme';
+import { THEMES, getTheme, applyTheme, getContrast, applyContrast, getLite, applyLite, type ThemeName } from './theme';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuCheckboxItem, DropdownMenuTrigger,
@@ -65,6 +65,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
   const [trashOpen, setTrashOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<ThemeName>(getTheme());
   const [contrast, setContrast] = React.useState(getContrast());
+  const [lite, setLite] = React.useState(getLite());
   React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
   const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
     try { setS(await api.setSetting(key, v)); setKeyErr(''); return true; }
@@ -211,6 +212,8 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         <p className='m-0 px-1 text-sm leading-5 text-muted-foreground'>Your saves stay exactly the same.</p>
         {group(row('More contrast', 'Brighter text, edges and lines. Easier in a bright room.',
           <Switch id='st-contrast' checked={contrast} onCheckedChange={(v) => { setContrast(v); applyContrast(v); }} />, 'st-contrast'))}
+        {group(row('Light mode', 'Plain fades instead of the colour wave, metal buttons, glowing orb and heat text. Uses less memory and graphics power.',
+          <Switch id='st-lite' checked={lite} onCheckedChange={(v) => { setLite(v); applyLite(v); }} />, 'st-lite'))}
       </>;
       case 'windows': return <>
         {group(row('Start with Windows', 'The P comes back to its corner when you sign in.', <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}

@@ -14,6 +14,7 @@
 import * as React from 'react';
 import { DistortionWave, hexToRgb, type DistortionWaveHandle, type Palette } from 'distortion-waves';
 import { LOGO_PALETTES } from './logoPalettes';
+import { useLite } from './theme';
 import { GLYPH, GlyphLayer, type Glyph } from './grammata';
 
 export type KymaOutcome = 'saved' | 'dupe' | 'fail';
@@ -44,6 +45,8 @@ export function kymaColours(outcome: KymaOutcome, theme = document.documentEleme
 }
 
 export function Kyma({ play, outcome = 'saved', className, row, children }: { play: boolean; outcome?: KymaOutcome; className: string; row: string; children: React.ReactNode }) {
+  // Light mode: no wave, no canvas. The pill just fades in.
+  if (useLite()) return <div className={`${className} pd-lite-in`} data-kyma={play ? outcome : undefined}><div className={row}>{children}</div></div>;
   const wave = React.useRef<DistortionWaveHandle>(null);
   const c = React.useMemo(() => kymaColours(outcome), [outcome]);
   React.useEffect(() => {

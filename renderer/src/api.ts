@@ -69,7 +69,7 @@ type Api = {
   info(): Promise<{ shortcut: string; libraryPath: string }>;
 
   getSettings(): Promise<Settings>;
-  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'theme' | 'highContrast' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone', value: boolean | string | number): Promise<Settings>;
+  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'theme' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone', value: boolean | string | number): Promise<Settings>;
   restoreFromTrash(ids: string[]): Promise<number>;
   deleteForever(ids: string[]): Promise<number>;
   win(action: 'min' | 'toggle-max' | 'close'): void;
@@ -78,6 +78,7 @@ type Api = {
   onNav(fn: (dir: 'back' | 'forward') => void): void;
   onTheme(fn: (t: string) => void): void;
   onContrast?(fn: (on: boolean) => void): void;
+  onLite?(fn: (on: boolean) => void): void;
   onCorner(fn: (on: boolean) => void): void;
   resetWidgetPosition(): Promise<void>;
   openLibraryFolder(): Promise<void>;
@@ -99,7 +100,7 @@ type Api = {
   restartToUpdate(): void;
 };
 export type Settings = { libraryPath: string; shortcut: string; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
-  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; highContrast?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; shortcutTaken: boolean; autoUpdate: boolean };
+  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; shortcutTaken: boolean; autoUpdate: boolean };
 
 declare global { interface Window { pandora: Api } }
 export const api = window.pandora;

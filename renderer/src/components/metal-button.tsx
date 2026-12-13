@@ -4,7 +4,7 @@
 // Without WebGL2 metal-fx renders the plain pill. Reduced motion holds one still frame.
 import * as React from 'react';
 import { MetalFx, PRESETS, setSharedPresetMode, type PresetMode } from 'metal-fx';
-import { getTheme, type ThemeName } from '../theme';
+import { getTheme, useLite, type ThemeName } from '../theme';
 import './metal-button.css';
 
 // Each theme's shade comes from its P logo colours (logoPalettes.ts): the ring is
@@ -48,6 +48,8 @@ function useReducedMotion() {
 export function MetalButton({ children, className = '', type = 'button', ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const s = useShade();
   const still = useReducedMotion();
+  // Light mode: the same pill in its face colour, no shader.
+  if (useLite()) return <button {...props} type={type} className={`pd-metal-btn ${className}`.trim()} style={{ background: s.face, color: s.text, borderRadius: 999, boxShadow: `inset 0 0 0 1.5px ${s.tint}99` }}>{children}</button>;
   return (
     <MetalFx variant='button' theme='dark' strength={1} glowGain={1} innerShadow ringCssPx={1.5} paused={still}
       className='pd-metal' style={{ background: s.face, color: s.text, borderRadius: 999 }}>
