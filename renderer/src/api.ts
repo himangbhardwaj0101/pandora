@@ -5,7 +5,7 @@ export type Item = {
   palette: string[]; tone: 'light' | 'dark' | null; color: string | null; createdAt: string;
   video?: string | null; isVideo?: boolean; deletedAt?: string;
   /** what looks private in it (set by main); masked: true = hidden behind dots, false = kept visible, absent = not asked */
-  sensitive?: SecretKind[]; masked?: boolean;
+  sensitive?: SecretKind[]; masked?: boolean; noteKind?: 'plain' | 'link' | 'colour' | 'list';
 };
 export type SecretKind = 'password' | 'key' | 'card';
 export type Trashed = Item & { deletedAt: string };
@@ -41,7 +41,7 @@ type Api = {
   quickSaveImage(bytes: Uint8Array, ext: string, collection: string | null): Promise<Item>;
   quickSaveLink(text: string, collection: string | null): Promise<{ item: Item; warning: string | null }>;
   quickSaveText(text: string, collection: string | null, title?: string, masked?: boolean): Promise<Item>;
-  updateItem(id: string, patch: { title?: string; url?: string; collections?: string[]; text?: string; masked?: boolean }): Promise<Item>;
+  updateItem(id: string, patch: { title?: string; url?: string; collections?: string[]; text?: string; masked?: boolean; noteKind?: 'plain' | 'link' | 'colour' | 'list' | null }): Promise<Item>;
   setInCollection(id: string, name: string, on: boolean): Promise<Item>;
   addComment(id: string, text: string): Promise<Item>;
   deleteItem(id: string): Promise<void>;

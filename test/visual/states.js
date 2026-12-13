@@ -8,6 +8,8 @@ const settle = (p, ms = 700) => p.waitForTimeout(ms);
 const btn = (p, name, exact = false) => p.getByRole('button', { name, exact }).first();
 const clickBtn = async (p, name, exact) => { await btn(p, name, exact).click(); await settle(p); };
 // A card's button is "Open <title>", plus ", <site>" when the card shows a site name instead of a picture.
+// a note made on the spot, so a screen can show a kind the fixture doesn't have
+const newNote = async (p, text, title) => { await p.evaluate(([t, ti]) => window.pandora.quickSaveText(t, null, ti), [text, title]); await settle(p, 900); };
 const openName = (title) => new RegExp(`^Open ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(, .*)?$`);
 const article = (p, title) => p.locator('article').filter({ has: p.getByRole('button', { name: openName(title) }) }).first();
 // The card menu closes on any scroll, so bring the card into view first, then right-click it.
@@ -51,8 +53,11 @@ const GALLERY = [
   // notes and masking: the Notes view, a note open, a masked note (hidden, then shown), a picture whose text holds a key, writing a note
   { name: 'notes', sizes: 'all', go: (p) => sidebar(p, 'Notes') },
   { name: 'details-note', sizes: 'all', go: (p) => openSave(p, 'Prompt for hero illustrations') },
+  { name: 'details-note-colour', sizes: 'half', go: async (p) => { await newNote(p, '#7735FF', '#7735FF'); await openSave(p, '#7735FF'); } },
+  { name: 'details-note-link', sizes: 'half', go: async (p) => { await newNote(p, 'https://transitions.dev/components/to-do-reorder', 'transitions.dev'); await openSave(p, 'transitions.dev'); } },
+  { name: 'details-note-list', sizes: 'half', go: async (p) => { await newNote(p, "Before 1.4\n- [x] Fix the gallery gap\n- [x] Light mode switch\n- [ ] What's new list\n- [ ] Nested folders\n- [ ] Column picker", 'Before 1.4'); await openSave(p, 'Before 1.4'); } },
   { name: 'details-note-masked', sizes: 'all', go: (p) => openSave(p, 'Studio wifi') },
-  { name: 'details-note-shown', sizes: 'half', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: 'Show', exact: true }).first().click(); await settle(p, 600); await p.getByRole('dialog', { name: /Show this save/ }).getByRole('button', { name: 'Show', exact: true }).click(); await settle(p); } },
+  { name: 'details-note-shown', sizes: 'half', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: /^Show( for 30 s)?$/ }).first().click(); await settle(p, 600); await p.getByRole('dialog', { name: /Show this save/ }).getByRole('button', { name: 'Show', exact: true }).click(); await settle(p); } },
   { name: 'reveal-ask', sizes: 'all', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: 'Show', exact: true }).first().click(); await settle(p, 800); } },
   { name: 'unmask-ask', sizes: 'all', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: 'Stop masking', exact: true }).first().click(); await settle(p, 800); } },
   { name: 'selection-masked', sizes: 'half', go: async (p) => { const b = p.getByRole('button', { name: openName('Studio wifi') }); await b.scrollIntoViewIfNeeded(); await b.click({ modifiers: ['Control'] }); await settle(p, 900); } },

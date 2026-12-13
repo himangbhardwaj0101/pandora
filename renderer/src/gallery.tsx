@@ -25,6 +25,7 @@ import { SourceMark } from './SourceMark';
 import { MetalButton } from './components/metal-button';
 import { SettingsDialog, type SettingsPage, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk, UnmaskAsk, RevealAsk, askUnmask, askReveal } from './screens';
 import { DropSave, tagOf, type DropRun } from './DropSave';
+import { KindPicker, ColourBody, LinkBody, ListBody, MaskedBody, detectKind, colourCodes, linkOf, KIND_LABEL, type NoteKind } from './NoteKinds';
 import { CollectionPicker, CollDot } from './CollectionPicker';
 import { NoteDialog } from './NoteDialog';
 import { describe, kindsIn, shown } from './secrets';
@@ -1558,7 +1559,18 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
   const masked = !!it.masked && !reveal;
   const setMasked = (v: boolean) => { if (!v) { askUnmask([it.id]); return; } api.updateItem(it.id, { masked: v }); if (v) setReveal(false); showToast({ kind: 'ok', icon: v ? 'lock' : undefined, text: v ? 'Masked' : 'No longer masked', sub: v ? 'It stays hidden until you choose Show' : undefined, ms: 2400 }); };
   // Showing a masked save asks first, like unmasking does. The reveal itself is temporary: it hides again when you move on.
-  const reveal_ = () => askReveal(() => setReveal(true));
+  // A shown note hides again by itself after 30 seconds.
+  const [left, setLeft] = React.useState(0);
+  const reveal_ = () => askReveal(() => { setReveal(true); if (it.kind === 'note') setLeft(30); });
+  React.useEffect(() => {
+    if (it.kind !== 'note' || !reveal || left <= 0) return;
+    const t = window.setTimeout(() => { if (left <= 1) setReveal(false); setLeft((n) => Math.max(0, n - 1)); }, 1000);
+    return () => window.clearTimeout(t);
+  }, [left, reveal, it.kind]);
+  const [rawEdit, setRawEdit] = React.useState(false);
+  const autoKind: NoteKind = it.kind === 'note' ? detectKind(it.text || '') : 'plain';
+  const noteKind: NoteKind = it.noteKind || autoKind;
+  const pickKind = (k: NoteKind) => { setRawEdit(false); api.updateItem(it.id, { noteKind: k === autoKind ? null : k }); };
   // The picker hangs off the collection chips, so bring them into view first (the panel may be scrolled).
   const chipsRef = React.useRef<HTMLDivElement>(null);
   const openPicker = () => { chipsRef.current?.scrollIntoView({ block: 'center' }); requestAnimationFrame(() => setPop(true)); };
@@ -1573,7 +1585,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
   const step = (d: number) => { setDir(d); onStep(d); };
   // Moving to another save keeps the panel open and resets what was being edited.
   React.useEffect(() => {
-    setEditing(false); setTitleDraft(it.title); setPop(false); setReveal(false); setBodyDraft(it.text || ''); setNote(''); setSrc(it.url || ''); setCopied(null);
+    setEditing(false); setTitleDraft(it.title); setPop(false); setReveal(false); setLeft(0); setRawEdit(false); setBodyDraft(it.text || ''); setNote(''); setSrc(it.url || ''); setCopied(null);
     asideRef.current?.scrollTo({ top: 0 });
   }, [it.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1630,17 +1642,37 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
               <Button variant='secondary' size='icon-lg' className='ml-2 rounded-full' onClick={onClose} aria-label='Close' title='Close (Esc)'><CloseIcon /></Button>
             </div>
           </div>
+          {it.kind === 'note' && !masked && <div className='pt-3'><KindPicker value={noteKind} auto={autoKind} onPick={pickKind} /></div>}
           <div className='relative flex flex-1 items-center justify-center px-4 pb-4 pt-3'>
             <Button variant='secondary' size='icon-lg' onClick={() => step(-1)} aria-label='Previous save' title='Previous save (←)' className='absolute left-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/92'><ChevronLeftIcon className='size-5' /></Button>
             <Button variant='secondary' size='icon-lg' onClick={() => step(1)} aria-label='Next save' title='Next save (→)' className='absolute right-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/92'><ChevronRightIcon className='size-5' /></Button>
             {it.kind === 'note' ? (
-              /* A note is a sheet of paper that fits its words, not a picture frame. */
-              <div key={it.id} className='pd-section-in relative flex max-h-full w-[min(680px,100%)] flex-col overflow-hidden rounded-2xl bg-[color-mix(in_oklch,var(--card),var(--foreground)_3%)]'>
-                {masked ? (
-                  <div className='relative min-h-[220px]'><NoteFace it={it} className='min-h-[220px] p-6 text-base' /><span className='absolute right-3 top-3'><Button variant='secondary' className='h-9 gap-1.5 rounded-full px-3.5' onClick={reveal_}><ShowIcon data-icon='inline-start' />Show</Button></span></div>
-                ) : (
-                  <Textarea aria-label='Note' value={bodyDraft} onChange={(e) => setBodyDraft(e.target.value)} onBlur={saveBody} placeholder='Write your note…'
-                    className='max-h-[min(560px,calc(100vh-220px))] min-h-[220px] resize-none rounded-none border-0 bg-transparent p-6 text-base leading-6 shadow-none [field-sizing:content] focus-visible:ring-0 md:text-base' />
+              /* A note is a sheet of paper that fits its words, not a picture frame. Its kind (plain, link, colour, list) decides how it opens. */
+              <div key={it.id} className='pd-section-in relative flex max-h-full w-[min(680px,calc(100%-112px))] max-[860px]:w-[calc(100%-64px)] flex-col overflow-hidden rounded-2xl bg-[color-mix(in_oklch,var(--card),var(--foreground)_3%)]'>
+                <div className='min-h-0 flex-1 overflow-y-auto'>
+                  {masked ? <MaskedBody title='' text={it.text || ''} />
+                    : noteKind === 'colour' && colourCodes(bodyDraft) && !rawEdit ? <ColourBody text={bodyDraft} />
+                    : noteKind === 'link' && linkOf(bodyDraft) && !rawEdit ? <LinkBody text={bodyDraft} title={it.title} />
+                    : noteKind === 'list' && !rawEdit ? <ListBody text={bodyDraft} onChange={(t) => { setBodyDraft(t); api.updateItem(it.id, { text: t }); }} />
+                    : <>
+                      {noteKind !== 'plain' && !rawEdit && <p className='m-0 px-6 pt-5 text-sm text-muted-foreground'>{noteKind === 'colour' ? 'No colour code in this note yet.' : 'This note isn’t one link.'} Pick Plain text, or edit it.</p>}
+                      <Textarea aria-label='Note' value={bodyDraft} onChange={(e) => setBodyDraft(e.target.value)} onBlur={saveBody} placeholder='Write your note…'
+                        className='max-h-[min(560px,calc(100vh-290px))] min-h-[220px] resize-none rounded-none border-0 bg-transparent p-6 text-base leading-6 shadow-none [field-sizing:content] focus-visible:ring-0 md:text-base' />
+                    </>}
+                </div>
+                {(masked || (it.masked && reveal) || (noteKind !== 'plain' && !masked)) && (
+                  <div className='flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider px-4 py-3'>
+                    {masked ? <>
+                      <span className='flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted-foreground'><PadlockIcon className='size-3.5 flex-none text-highlight' />Masked</span>
+                      <Button variant='secondary' className='h-9 flex-none gap-1.5 rounded-full px-3.5' onClick={reveal_}><ShowIcon data-icon='inline-start' />Show for 30 s</Button>
+                    </> : it.masked && reveal ? <>
+                      <span className='flex flex-1 items-center gap-1.5 text-sm text-muted-foreground'><ShowIcon className='size-3.5' />Hides in {left} s</span>
+                      <Button variant='secondary' className='h-9 gap-1.5 rounded-full px-3.5' onClick={() => { setReveal(false); setLeft(0); }}><PadlockIcon data-icon='inline-start' />Hide now</Button>
+                    </> : <>
+                      <span className='flex-1 text-sm text-muted-foreground'>{KIND_LABEL[noteKind]}</span>
+                      <Button variant='ghost' className='h-9 rounded-full px-3.5' onClick={() => { if (rawEdit) saveBody(); setRawEdit(!rawEdit); }}>{rawEdit ? 'Done' : 'Edit text'}</Button>
+                    </>}
+                  </div>
                 )}
               </div>
             ) : (
@@ -1707,7 +1739,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                   <span className='flex size-7 flex-none items-center justify-center rounded-full bg-background text-highlight'><PadlockIcon className='size-3.5' /></span>
                   <div className='flex min-w-0 flex-col gap-0.5'>
                     <span className='text-sm font-semibold'>{it.masked ? 'Masked' : it.masked === false ? 'Kept visible' : 'This looks private'}</span>
-                    <span className='text-xs leading-4 text-muted-foreground'>{it.sensitive?.length ? `Looks like ${describe(it.sensitive)}.` : 'You masked this save.'} {it.masked ? (reveal ? 'Shown for now; it hides again when you move on.' : 'Hidden until you choose Show.') : it.masked === false ? '' : 'Mask it so it stays hidden until you choose Show?'}</span>
+                    <span className='text-xs leading-4 text-muted-foreground'>{it.sensitive?.length ? `Looks like ${describe(it.sensitive)}.` : 'You masked this save.'} {it.masked ? (reveal ? (it.kind === 'note' ? 'Shown for 30 seconds, then it hides again.' : 'Shown for now; it hides again when you move on.') : 'Hidden until you choose Show.') : it.masked === false ? '' : 'Mask it so it stays hidden until you choose Show?'}</span>
                   </div>
                 </div>
                 <div className='flex flex-wrap gap-2'>
