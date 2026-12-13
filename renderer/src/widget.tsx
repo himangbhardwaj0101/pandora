@@ -493,7 +493,7 @@ function Widget() {
 
   const pill = (tone: string, role: 'status' | 'alert', children: React.ReactNode) => {
     // Kyma, the wave, crosses the pill when something was added (or wasn't): see kyma.tsx
-    const outcome = step === 'saved' ? 'saved' : step === 'dupe' ? 'dupe' : null;
+    const outcome = step === 'saved' ? 'saved' : step === 'dupe' || step === 'savefail' ? 'fail' : null;
     if (!outcome) return <div data-pd-pill={role} data-tone={tone} className='relative flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>{children}</div>;
     return (
       <div data-pd-pill={role} data-tone={tone} className='relative h-14 w-[min(392px,100vw)]'>
@@ -641,18 +641,16 @@ function Widget() {
   }
 
   if (step === 'savefail') {
-    return (
-      <div data-pd-pill='alert' className='flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>
-        {/* A failure is calm: no wave, no grain. A soft red tile, the reason in plain words, Retry. */}
-        <span className='flex size-10 flex-none items-center justify-center rounded-full bg-destructive/12 text-destructive'><HeatCross size={18} /></span>
-        <span className='flex min-w-0 flex-1 flex-col'>
-          <span className='text-sm font-semibold'>Couldn't save</span>
-          <span className='truncate text-xs text-muted-foreground' title={saveError}>{saveError || 'Something went wrong'}</span>
-        </span>
-        <Button variant='secondary' size='lg' className='rounded-full' onClick={() => { const p = pendingRef.current; if (p) commit(p, coll); else { setStep('idle'); pasteFromStar(); } }}>Retry</Button>
-        <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Dismiss' onClick={reset}><CloseIcon /></Button>
-      </div>
-    );
+    // Calm layout, red Kyma wave across it (the same wave as "Already saved").
+    return pill('', 'alert', <>
+      <span className='relative flex size-10 flex-none items-center justify-center rounded-full bg-destructive/12 text-destructive'><HeatCross size={18} /></span>
+      <span className='relative flex min-w-0 flex-1 flex-col'>
+        <span className='text-sm font-semibold'>Couldn't save</span>
+        <span className='truncate text-xs text-muted-foreground' title={saveError}>{saveError || 'Something went wrong'}</span>
+      </span>
+      <Button variant='secondary' size='lg' className='relative rounded-full' onClick={() => { const p = pendingRef.current; if (p) commit(p, coll); else { setStep('idle'); pasteFromStar(); } }}>Retry</Button>
+      <Button variant='ghost' size='icon-lg' className='relative rounded-full text-muted-foreground' aria-label='Dismiss' onClick={reset}><CloseIcon /></Button>
+    </>);
   }
 
   // ---------- the card ----------
