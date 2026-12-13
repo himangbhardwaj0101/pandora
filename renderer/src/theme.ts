@@ -48,13 +48,3 @@ if (window.pandora) {
   window.pandora.onTheme?.((t) => { if (valid(t)) paint(t); });
   window.pandora.onContrast?.((on) => paintContrast(on));
 }
-
-// The Chromatic Button draws in WebGL and needs a hex colour, so each theme
-// names its own. Components re-render when the theme changes.
-import * as React from 'react';
-export function useAccent() {
-  const pick = () => (THEMES.find((t) => t.id === getTheme()) || THEMES[0]).accent;
-  const [a, setA] = React.useState(pick);
-  React.useEffect(() => { const on = () => setA(pick()); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
-  return a;
-}
