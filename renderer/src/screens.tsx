@@ -542,7 +542,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       </div>
       {it.image && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
       {it.image && <button type='button' role='menuitem' className={item} onClick={act(() => api.revealItem(it.id))}><FolderOpenIcon2 className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Show in folder</span></button>}
-      <button type='button' role='menuitem' className={item} onClick={act(() => { api.updateItem(it.id, { masked: !it.masked }); })}>{it.masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{it.masked ? 'Stop masking' : 'Mask'}</span></button>
+      <button type='button' role='menuitem' className={item} onClick={act(() => { if (it.masked) askUnmask([it.id]); else api.updateItem(it.id, { masked: true }); })}>{it.masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{it.masked ? 'Stop masking' : 'Mask'}</span></button>
       <button type='button' role='menuitem' className={item} onClick={act(onSelect)}><SelectIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Select</span><Kbd>Ctrl Click</Kbd></button>
       <Separator className='-mx-1 my-1 data-horizontal:w-auto' />
       <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={act(onDelete)}><DeleteIcon className='size-4' /><span className='flex-1 text-left'>Delete</span><Kbd>Del</Kbd></button>
@@ -551,8 +551,8 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
 }
 
 // ---------------- several selected ----------------
-export function SelectionBar({ count, total, collections, onMove, onDownload, onDelete, onAll, onClear }: {
-  count: number; total: number; collections: string[]; onMove: (name: string) => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void;
+export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onDownload, onDelete, onAll, onClear }: {
+  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void;
 }) {
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
@@ -575,9 +575,44 @@ export function SelectionBar({ count, total, collections, onMove, onDownload, on
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Button variant='secondary' className='rounded-full' onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}{allMasked ? 'Stop masking' : 'Mask'}</Button>
       <Button variant='secondary' className='rounded-full' onClick={onDownload}><DownloadIcon data-icon='inline-start' />Download</Button>
       <Button className='rounded-full bg-destructive text-background hover:bg-destructive/85' onClick={onDelete}><DeleteIcon data-icon='inline-start' />Delete</Button>
     </motion.div>
+  );
+}
+
+// ---------------- unmasking asks first ----------------
+// Anything that stops masking a save for good goes through here (card menu, details, the selection bar).
+// A quick Show in details is only a peek and doesn't ask.
+let unmaskListener: ((ids: string[]) => void) | null = null;
+export function askUnmask(ids: string[]) { if (ids.length) unmaskListener?.(ids); }
+
+export function UnmaskAsk({ showToast }: { showToast: ToastFn }) {
+  const [ids, setIds] = React.useState<string[] | null>(null);
+  React.useEffect(() => { unmaskListener = setIds; return () => { if (unmaskListener === setIds) unmaskListener = null; }; }, []);
+  const n = ids?.length || 0;
+  const yes = async () => {
+    const list = ids || []; setIds(null);
+    for (const id of list) await api.updateItem(id, { masked: false });
+    showToast({ kind: 'ok', text: n === 1 ? 'No longer masked' : `${n} saves no longer masked`, sub: 'Mask it again any time from its menu', ms: 2600 });
+  };
+  return (
+    <Dialog open={!!ids} onOpenChange={(o) => { if (!o) setIds(null); }}>
+      <DialogContent showCloseButton={false} className='sm:max-w-[420px]'>
+        <DialogHeader className='flex-row items-center gap-3'>
+          <span className='flex size-12 flex-none items-center justify-center rounded-2xl bg-muted'><ShowIcon className='size-6' /></span>
+          <div className='flex min-w-0 flex-col gap-1'>
+            <DialogTitle className='text-xl font-semibold'>{n === 1 ? 'Unmask this save?' : `Unmask ${n} saves?`}</DialogTitle>
+            <DialogDescription>{n === 1 ? 'Its text and picture show again for anyone who can see your screen, and its words turn up in search.' : 'Their text and pictures show again for anyone who can see your screen, and their words turn up in search.'}</DialogDescription>
+          </div>
+        </DialogHeader>
+        <div className='flex justify-end gap-2'>
+          <Button variant='outline' size='lg' className='rounded-full' autoFocus onClick={() => setIds(null)}>Keep masked</Button>
+          <Button size='lg' className='rounded-full' onClick={yes}>Unmask</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

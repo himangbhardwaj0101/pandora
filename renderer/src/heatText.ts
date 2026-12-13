@@ -119,13 +119,18 @@ export function playHeatText(el: HTMLElement, opts: HeatTextOptions): () => void
   const cleanup = () => {
     if (stopped) return; stopped = true;
     cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(safety);
-    window.removeEventListener('resize', cleanup);
+    window.removeEventListener('resize', onResize);
     el.style.color = prevColor; el.style.position = prevPos;
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
     canvas?.remove();
     done();
   };
-  window.addEventListener('resize', cleanup);
+  // Only a real change of the text's size stops it. Windows sends resize events when a
+  // window first shows or moves between 100/125/150 % screens, which used to cut the
+  // effect off half way.
+  const w0 = el.offsetWidth, h0 = el.offsetHeight;
+  const onResize = () => { if (Math.abs(el.offsetWidth - w0) > 1 || Math.abs(el.offsetHeight - h0) > 1) cleanup(); };
+  window.addEventListener('resize', onResize);
   // never leave the text invisible, e.g. when frames stop while the window is hidden
   const safety = window.setTimeout(cleanup, (opts.delay ?? 0) + (opts.duration ?? 1600) + 2500);
 
@@ -273,4 +278,35 @@ export function playHeatText(el: HTMLElement, opts: HeatTextOptions): () => void
   const fontReady = document.fonts?.ready ?? Promise.resolve();
   timer = window.setTimeout(() => { fontReady.then(() => requestAnimationFrame(start), () => cleanup()); }, opts.delay ?? 0);
   return cleanup;
+}
+
+// The same idea without WebGL, for small or transparent windows (the launch splash):
+// letters arrive one after another, white-hot and blurred, and cool into the text
+// colour through the theme's heat ramp. Plain CSS, so it can't glitch on any GPU.
+export function playHeatTextCss(el: HTMLElement, opts: HeatTextOptions): () => void {
+  const text = el.textContent || '';
+  const ramp = [...opts.ramp].sort((a, b) => lum(a) - lum(b));
+  const hot = ramp[ramp.length - 1] || '#fff', mid = ramp[Math.floor(ramp.length / 2)] || hot;
+  const dur = opts.duration ?? 1300, delay = opts.delay ?? 0;
+  const n = Math.max(1, text.length);
+  const each = Math.max(260, dur * 0.55), stagger = (dur - each) / Math.max(1, n - 1);
+  const fg = getComputedStyle(el).color;
+  el.setAttribute('aria-label', text);
+  el.textContent = '';
+  const spans = [...text].map((ch, i) => {
+    const sp = document.createElement('span');
+    sp.textContent = ch; sp.setAttribute('aria-hidden', 'true');
+    sp.style.display = 'inline-block'; sp.style.whiteSpace = 'pre';
+    el.appendChild(sp);
+    return sp.animate([
+      { opacity: 0, color: hot, filter: 'blur(5px)', transform: 'translateY(2px) scale(1.08)', textShadow: `0 0 10px ${mid}` },
+      { opacity: 1, color: hot, filter: 'blur(1.5px)', transform: 'translateY(0) scale(1.02)', textShadow: `0 0 8px ${mid}`, offset: 0.35 },
+      { opacity: 1, color: mid, filter: 'blur(0px)', transform: 'none', textShadow: `0 0 4px ${mid}`, offset: 0.65 },
+      { opacity: 1, color: fg, filter: 'blur(0px)', transform: 'none', textShadow: '0 0 0 transparent' },
+    ], { duration: each, delay: delay + i * stagger, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both' });
+  });
+  let stopped = false;
+  const stop = () => { if (stopped) return; stopped = true; spans.forEach((a) => a.cancel()); el.textContent = text; el.removeAttribute('aria-label'); opts.onDone?.(); };
+  Promise.all(spans.map((a) => a.finished)).then(stop, stop);
+  return stop;
 }

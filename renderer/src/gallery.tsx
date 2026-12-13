@@ -20,7 +20,7 @@ import { WindowBar } from './titlebar';
 import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { ChromaticButton } from './components/chromatic-button';
-import { SettingsDialog, type SettingsPage, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk } from './screens';
+import { SettingsDialog, type SettingsPage, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk, UnmaskAsk, askUnmask } from './screens';
 import { DropSave, tagOf, type DropRun } from './DropSave';
 import { CollectionPicker, CollDot } from './CollectionPicker';
 import { NoteDialog } from './NoteDialog';
@@ -847,6 +847,12 @@ function Gallery() {
       <AnimatePresence>
         {selected.length > 0 && !openItem && (
           <SelectionBar key='sel' count={selected.length} total={visible.length} collections={lib.collections}
+            allMasked={selected.every((id) => all.find((i) => i.id === id)?.masked)}
+            onMask={async () => {
+              if (selected.every((id) => all.find((i) => i.id === id)?.masked)) { askUnmask(selected); return; }
+              for (const id of selected) await api.updateItem(id, { masked: true });
+              showToast({ kind: 'ok', icon: 'lock', text: `Masked ${selected.length} ${selected.length === 1 ? 'save' : 'saves'}`, sub: 'They stay hidden until you choose Show', ms: 2600 });
+            }}
             onAll={() => setSelected(visible.map((i) => i.id))} onClear={() => setSelected([])}
             onMove={async (c) => { for (const id of selected) { if (c === UNSORTED) await api.updateItem(id, { collections: [] }); else await api.setInCollection(id, c, true); } showToast({ kind: 'ok', text: `Added ${selected.length} to ${c}`, ms: 3000 }); setSelected([]); }}
             onDownload={async () => { const n = await api.downloadItems(selected); if (n) showToast({ kind: 'ok', text: `Downloaded ${n} ${n === 1 ? 'image' : 'images'}`, ms: 3000, icon: 'download' }); }}
@@ -856,6 +862,7 @@ function Gallery() {
 
       {folderAsk && <FolderAsk name={folderAsk.name} count={folderAsk.files.length} into={folderAsk.into && folderAsk.into !== UNSORTED ? folderAsk.into : intoColl}
         onNo={() => setFolderAsk(null)} onYes={() => { const a = folderAsk; setFolderAsk(null); saveFiles(a.files, a.into); }} />}
+      <UnmaskAsk showToast={showToast} />
       <NoteDialog open={noteOpen} onOpenChange={setNoteOpen} into={intoColl} onSave={(text, title, masked) => { quickNote(text, title || undefined, masked); }} />
       <SettingsDialog open={settingsOpen} page={settingsPage} onOpenChange={(o) => { setSettingsOpen(o); if (!o) setSettingsPage(undefined); }} showToast={showToast} onTour={() => { setView('gallery'); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setWidgetKey(st.shortcut); }} />
       <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} widgetKey={widgetKey} />
@@ -935,7 +942,7 @@ function NoteFace({ it, reveal = false, className = '' }: { it: Item; reveal?: b
   const first = (body.split('\n').find((l) => l.trim()) || '').trim();
   return (
     <div className={`flex size-full flex-col gap-1.5 overflow-hidden bg-[color-mix(in_oklch,var(--card),var(--foreground)_3%)] p-4 text-left ${className}`}>
-      <span className='flex flex-none items-center gap-1.5 text-xs text-muted-foreground'><NoteIcon className='size-3.5' />Note{it.masked && !reveal && <><span aria-hidden>·</span><PadlockIcon className='size-3' />Masked</>}</span>
+      <span className='flex min-w-0 flex-none items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground'><NoteIcon className='size-3.5 flex-none' />Note{it.masked && !reveal && <><span aria-hidden>·</span><PadlockIcon className='size-3 flex-none' /><span className='min-w-0 truncate'>Masked</span></>}</span>
       {title && !first.startsWith(title.replace(/…$/, '')) && <span className='line-clamp-2 flex-none font-heading text-sm font-semibold leading-5 [overflow-wrap:anywhere]'>{title}</span>}
       {/* Long notes fade out at the bottom of the card. line-clamp marks the cut as intended (no "…", the fade shows it). */}
       <p className='m-0 line-clamp-[99] min-h-0 flex-1 overflow-hidden whitespace-pre-wrap text-sm leading-5 text-foreground/85 [overflow-wrap:anywhere] [mask-image:linear-gradient(to_bottom,black_75%,transparent)]'>{body}</p>
@@ -949,7 +956,7 @@ function MaskVeil({ onShow }: { onShow?: () => void }) {
     <span className='absolute inset-0 flex items-center justify-center'>
       {onShow
         ? <Button variant='secondary' className='h-9 gap-1.5 rounded-full bg-background/85 px-3.5 backdrop-blur-md' onClick={(e) => { e.stopPropagation(); onShow(); }}><ShowIcon data-icon='inline-start' />Show</Button>
-        : <span className='flex h-8 items-center gap-1.5 rounded-full bg-background/85 px-3 text-sm font-medium backdrop-blur-md'><PadlockIcon className='size-3.5' />Masked</span>}
+        : <span className='flex h-8 items-center gap-1.5 rounded-full bg-background/85 pl-3 pr-4 text-sm font-medium backdrop-blur-md'><PadlockIcon className='size-3.5' />Masked</span>}
     </span>
   );
 }
@@ -992,14 +999,14 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
   const named = !genericTitle(it.title) && it.kind !== 'note';
   const title = shown(it, it.title);
   const show = selecting ? 'opacity-0 invisible' : menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
-  const chip = 'h-9 gap-2 rounded-full border-0 bg-background/80 px-4 text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
+  const chip = 'h-9 gap-2 rounded-full border-0 bg-background/80 pl-3.5 pr-4.5 text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
   return (
     <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu} aria-selected={selecting ? selected : undefined}
       style={{ '--d': `${Math.min(index, 14) * 28}ms`, height } as React.CSSProperties}
       className={`pd-card pd-card-img block w-full min-w-0 ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-heat-ring' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
       <button type='button' onClick={onOpen} aria-label={selecting ? `${selected ? 'Unselect' : 'Select'} ${title || 'save'}` : `Open ${title || 'save'}`} title={named ? title : undefined}
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
-        <motion.div layoutId={`img-${it.id}`} transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
+        <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
       </button>
       {it.isVideo && (
         <span aria-label='Video' className={`pointer-events-none absolute left-1/2 top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground ring-1 ring-foreground/15 backdrop-blur-md transition-opacity ${selecting ? 'opacity-0' : ''}`}>
@@ -1017,7 +1024,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
       <AnimatePresence>
       {it.text === null && (
         <motion.span key='analysing' exit={{ opacity: 0, y: 6, filter: 'blur(4px)', transition: { duration: 0.3 } }} className='contents'>
-        <Badge variant='secondary' className={`pointer-events-none absolute bottom-2.5 left-2.5 h-7 gap-1.5 bg-background/80 pl-2.5 pr-3 backdrop-blur-md transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>
+        <Badge variant='secondary' className={`pointer-events-none absolute bottom-2.5 left-2.5 h-7 gap-1.5 bg-background/80 pl-2.5 pr-3.5 backdrop-blur-md transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>
           <Spinner className='size-3 text-highlight' />Analysing…
         </Badge>
         </motion.span>
@@ -1031,7 +1038,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
         <CollectionPicker open={menu} onOpenChange={setMenu} applied={it.collections} collections={collections}
           count={countColl} onToggle={onToggleColl}
           onCreate={async (name) => { const n = await api.addCollection(name, true); onToggleColl(n, true); }}
-          trigger={<Button variant='ghost' title='Change collections' className={`pointer-events-auto min-w-0 max-w-[60%] justify-start gap-1.5 ${chip}`}>
+          trigger={<Button variant='ghost' title='Change collections' className={`pointer-events-auto min-w-0 max-w-[60%] justify-start gap-1.5 ${chip} pr-3.5`}>
             {it.collections[0] && <CollDot name={it.collections[0]} />}
             <span className='truncate'>{it.collections[0] || UNSORTED}{it.collections.length > 1 ? ` +${it.collections.length - 1}` : ''}</span>
             <ChevronDownIcon className='size-3.5 flex-none opacity-70' />
@@ -1207,7 +1214,9 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   const cur = rows[hover] || null;
   const curPics = cur ? all.filter(cur.match).slice(0, 2) : [];
   const fan = (c: string) => all.filter((i) => i.collections.includes(c) && i.image).slice(0, 3);
-  const chip = 'gap-2 rounded-full px-4'; // pill chips: side padding about half their height
+  // Chip rule: text side = half the height, a side with an icon or dot = half the height − 4 px.
+  const chip = 'gap-2 rounded-full px-4 has-data-[icon=inline-start]:pl-3'; // h-8
+  const chipLg = 'gap-2 rounded-full px-4.5 has-data-[icon=inline-start]:pl-3.5'; // h-9
 
   return (
     <div className='fixed inset-0 z-40 flex items-start justify-center px-6 pb-6 pt-[100px]'>
@@ -1229,8 +1238,8 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
 
         {recent.length > 0 && (
           <div className='flex flex-none items-center gap-2 overflow-x-auto px-6 pb-3.5 pt-2.5 [scrollbar-width:none]'>
-            {recent.map((r) => <Button key={r} variant='secondary' size='lg' className={`flex-none ${chip}`} onClick={() => setQ(r)}><SearchIcon data-icon='inline-start' />{r}</Button>)}
-            <Button variant='ghost' size='lg' className={`flex-none text-muted-foreground ${chip}`} onClick={() => { setRecent([]); try { localStorage.removeItem('pd-recent'); } catch { /* ignore */ } }}>Clear</Button>
+            {recent.map((r) => <Button key={r} variant='secondary' size='lg' className={`flex-none ${chipLg}`} onClick={() => setQ(r)}><SearchIcon data-icon='inline-start' />{r}</Button>)}
+            <Button variant='ghost' size='lg' className={`flex-none text-muted-foreground ${chipLg}`} onClick={() => { setRecent([]); try { localStorage.removeItem('pd-recent'); } catch { /* ignore */ } }}>Clear</Button>
           </div>
         )}
 
@@ -1341,7 +1350,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                   <section>
                     {head('Text in screenshot')}
                     <div className='flex flex-wrap gap-2'>
-                      {phrases.slice(0, 8).map((p) => <Button key={p.label} variant='secondary' size='lg' className={chip} onClick={() => setQ(p.label)}>“{p.label}”</Button>)}
+                      {phrases.slice(0, 8).map((p) => <Button key={p.label} variant='secondary' size='lg' className={chipLg} onClick={() => setQ(p.label)}>“{p.label}”</Button>)}
                     </div>
                   </section>
                 )}
@@ -1349,7 +1358,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                   <section>
                     {head('Colours')}
                     <div className='flex flex-wrap gap-2'>
-                      {colours.map(({ n, hex }) => <Button key={n} variant='secondary' size='lg' className={`${chip} pl-2.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full ring-1 ring-foreground/15' style={{ background: hex }} />{n}</Button>)}
+                      {colours.map(({ n, hex }) => <Button key={n} variant='secondary' size='lg' className={`${chipLg} pl-2.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full ring-1 ring-foreground/15' style={{ background: hex }} />{n}</Button>)}
                     </div>
                   </section>
                 )}
@@ -1531,7 +1540,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
   const [reveal, setReveal] = React.useState(false);
   const [bodyDraft, setBodyDraft] = React.useState(it.text || '');
   const masked = !!it.masked && !reveal;
-  const setMasked = (v: boolean) => { api.updateItem(it.id, { masked: v }); if (v) setReveal(false); showToast({ kind: 'ok', icon: v ? 'lock' : undefined, text: v ? 'Masked' : 'No longer masked', sub: v ? 'It stays hidden until you choose Show' : undefined, ms: 2400 }); };
+  const setMasked = (v: boolean) => { if (!v) { askUnmask([it.id]); return; } api.updateItem(it.id, { masked: v }); if (v) setReveal(false); showToast({ kind: 'ok', icon: v ? 'lock' : undefined, text: v ? 'Masked' : 'No longer masked', sub: v ? 'It stays hidden until you choose Show' : undefined, ms: 2400 }); };
   // The picker hangs off the collection chips, so bring them into view first (the panel may be scrolled).
   const chipsRef = React.useRef<HTMLDivElement>(null);
   const openPicker = () => { chipsRef.current?.scrollIntoView({ block: 'center' }); requestAnimationFrame(() => setPop(true)); };
@@ -1579,9 +1588,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
 
   const createAndAdd = async (name: string) => { try { const n = await api.addCollection(name, true); await api.setInCollection(it.id, n, true); } catch (e) { showToast({ kind: 'bad', text: errText(e) }); } };
   const ratio = it.width && it.height ? `${it.width} / ${it.height}` : '4 / 3';
-  // The picture zooms out of (and back into) the card you clicked; stepping
-  // to the next save just swaps it in place.
-  const zoomId = React.useRef(it.id);
+  // The picture arrives with the panel (no zoom out of the card); stepping to the next save swaps it in place.
   const shape = !it.width || !it.height ? '—' : Math.abs(it.width / it.height - 1) < 0.08 ? 'Square' : it.width > it.height ? `Landscape · ${it.width} × ${it.height}` : `Portrait · ${it.width} × ${it.height}`;
 
   return (
@@ -1605,7 +1612,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
           <div className='relative flex flex-1 items-center justify-center px-4 pb-4 pt-3'>
             <Button variant='secondary' size='icon-lg' onClick={() => step(-1)} aria-label='Previous save' title='Previous save (←)' className='absolute left-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronLeftIcon className='size-5' /></Button>
             <Button variant='secondary' size='icon-lg' onClick={() => step(1)} aria-label='Next save' title='Next save (→)' className='absolute right-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronRightIcon className='size-5' /></Button>
-            <motion.div layout layoutId={it.id === zoomId.current ? `img-${it.id}` : undefined} transition={spring} className='relative max-w-full overflow-hidden rounded-2xl bg-background' style={{ height: 'min(560px, calc(100vh - 220px))', aspectRatio: ratio }}>
+            <div className='relative max-w-full overflow-hidden rounded-2xl bg-background' style={{ height: 'min(560px, calc(100vh - 220px))', aspectRatio: ratio }}>
               <AnimatePresence initial={false} custom={dir} mode='popLayout'>
                 <motion.div key={it.id} custom={dir} variants={slide} initial='initial' animate='animate' exit='exit' className='absolute inset-0'>
                   {it.kind === 'note' ? (
@@ -1624,7 +1631,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                   )}
                 </motion.div>
               </AnimatePresence>
-            </motion.div>
+            </div>
           </div>
           <div className='flex items-center gap-3 px-4 pb-4'>
             <div className='flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap text-sm text-muted-foreground max-[1180px]:invisible'>
@@ -1758,7 +1765,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                 <div ref={chipsRef} className='flex flex-wrap items-center gap-1.5'>
                   {it.collections.map((name) => (
                     <button key={name} type='button' title={name} onClick={() => setPop(true)}
-                      className='flex h-7 min-w-0 max-w-full items-center gap-2 rounded-full bg-secondary pl-3 pr-3.5 text-sm outline-none transition-colors hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] focus-visible:ring-3 focus-visible:ring-ring/50'>
+                      className='flex h-7 min-w-0 max-w-full items-center gap-2 rounded-full bg-secondary pl-2.5 pr-3.5 text-sm outline-none transition-colors hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] focus-visible:ring-3 focus-visible:ring-ring/50'>
                       <CollDot name={name} /><span className='min-w-0 truncate'>{name}</span>
                     </button>
                   ))}

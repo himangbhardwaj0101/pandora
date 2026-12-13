@@ -166,6 +166,23 @@ function Widget() {
 
   resetRef.current = reset;
 
+  // Every note pill shrinks back on its own (Already saved, Nothing to save, Couldn't save), like Saved does.
+  // While the pointer is on Pyxis it waits, so Save again or Try again can still be pressed.
+  const overRef = React.useRef(false);
+  React.useEffect(() => {
+    const on = () => { overRef.current = true; }; const off = () => { overRef.current = false; };
+    document.documentElement.addEventListener('pointerenter', on); document.documentElement.addEventListener('pointerleave', off);
+    return () => { document.documentElement.removeEventListener('pointerenter', on); document.documentElement.removeEventListener('pointerleave', off); };
+  }, []);
+  React.useEffect(() => {
+    const ms = ({ dupe: 6000, empty: 4000, savefail: 7000 } as Partial<Record<Step, number>>)[step];
+    if (!ms) return;
+    let t = 0;
+    const wait = (n: number) => { t = window.setTimeout(() => { if (overRef.current) wait(1500); else if (stepRef.current === step) reset(); }, n); };
+    wait(ms);
+    return () => window.clearTimeout(t);
+  }, [step]);
+
   const show = (p: Pending) => {
     setPending(p); pickDefault(p); setMenu(false); setNaming(false);
     if (p.kind === 'note') { setStep('preview'); setTimeout(() => saveBtn.current?.focus(), 30); return; }
@@ -678,7 +695,7 @@ function Widget() {
               <div className='flex flex-1 gap-1.5'><Skeleton className='flex-1 rounded-md' /><Skeleton className='flex-1 rounded-md' /><Skeleton className='flex-1 rounded-md' /></div>
               <Skeleton className='h-11 rounded-md' />
             </div>
-            <Badge role='status' variant='secondary' className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-2 bg-background/85 pl-2 pr-3 backdrop-blur-sm'>
+            <Badge role='status' variant='secondary' className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-2 bg-background/85 pl-[9px] pr-[13px] backdrop-blur-sm'>
               <Spinner className='size-3 text-highlight' />
               <span className='truncate'>Getting the full-size image from {fetchHost}…</span>
             </Badge>
@@ -711,7 +728,7 @@ function Widget() {
         {step === 'preview' && pending?.preview && (
           <>
             <img key={pending.token} src={pending.preview} alt='' className='pd-pop-in absolute inset-0 size-full object-contain' />
-            <Badge variant='secondary' title={pending.url || undefined} className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-1.5 bg-background/80 pl-1.5 pr-3 backdrop-blur-sm'>
+            <Badge variant='secondary' title={pending.url || undefined} className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-1.5 bg-background/80 pl-1.5 pr-[13px] backdrop-blur-sm'>
               <span className={`flex size-4 flex-none items-center justify-center rounded-full ${isShot ? 'bg-foreground text-background' : 'bg-primary text-primary-foreground'}`}>
                 {isShot ? <SnipIcon className='size-2.5' /> : <LinkIcon className='size-2.5' />}
               </span>
