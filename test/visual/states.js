@@ -54,7 +54,7 @@ const GALLERY = [
   { name: 'details-note-masked', sizes: 'all', go: (p) => openSave(p, 'Studio wifi') },
   { name: 'details-note-shown', sizes: 'half', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: 'Show', exact: true }).first().click(); await settle(p); } },
   { name: 'unmask-ask', sizes: 'all', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: 'Stop masking', exact: true }).first().click(); await settle(p, 800); } },
-  { name: 'selection-masked', sizes: 'half', go: async (p) => { const b = p.getByRole('button', { name: 'Open Studio wifi', exact: true }); await b.scrollIntoViewIfNeeded(); await b.click({ modifiers: ['Control'] }); await settle(p, 900); } },
+  { name: 'selection-masked', sizes: 'half', go: async (p) => { const b = p.getByRole('button', { name: openName('Studio wifi') }); await b.scrollIntoViewIfNeeded(); await b.click({ modifiers: ['Control'] }); await settle(p, 900); } },
   { name: 'details-sensitive', sizes: 'all', go: (p) => openSave(p, 'Dashboard with an API key showing') },
   { name: 'note-dialog', sizes: 'all', go: async (p) => { await p.mouse.click(5, 300); await p.keyboard.press('n'); await settle(p, 700); await p.keyboard.type('Client portal\nlogin: studio@acme.test\npassword: Orchard-77-blue'); await settle(p, 600); } },
   { name: 'search-note', sizes: 'half', go: async (p) => { await clickBtn(p, 'Search saves'); await p.keyboard.type('wifi'); await settle(p); } },

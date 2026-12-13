@@ -903,13 +903,13 @@ function Gallery() {
 // ---------------- small pieces ----------------
 function Section({ id, title, extra, children, collapsed, setCollapsed }: {
   id: string; title: string; extra?: React.ReactNode; children: React.ReactNode;
-  collapsed: Record<string, boolean>; setCollapsed: (c: Record<string, boolean>) => void;
+  collapsed: Record<string, boolean>; setCollapsed: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
 }) {
   const open = !collapsed[id];
   return (
     <div className='flex flex-col gap-0.5'>
       <div className='flex items-center'>
-        <button type='button' aria-expanded={open} onClick={() => setCollapsed({ ...collapsed, [id]: open })}
+        <button type='button' aria-expanded={open} onClick={() => setCollapsed((c) => ({ ...c, [id]: !c[id] }))}
           className='flex h-7 min-w-0 flex-1 items-center gap-2 rounded-full px-2 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>
           <span className='flex-1 text-left'>{title}</span>
           <ChevronDownIcon className={`size-3.5 transition-transform ${open ? '' : '-rotate-90'}`} />
