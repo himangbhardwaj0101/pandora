@@ -451,3 +451,6 @@ body.pd-gallery { --pd-bar: 44px; overflow-x: hidden; } /* the page scrolls down
   img, video, canvas, .pd-heat { forced-color-adjust: none; }
   .pd-heat { background: Highlight; color: HighlightText; }
 }
+
+/* The title bar sits above dialogs. While one is open its left-hand buttons stay quiet: no hover or focus highlight left over from the click that opened it. */
+body:has([data-slot=dialog-content]) .pd-bar-left button { background: transparent !important; color: var(--muted-foreground) !important; box-shadow: none !important; }

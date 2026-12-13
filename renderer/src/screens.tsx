@@ -15,6 +15,7 @@ import { HeatLogo } from './HeatLogo';
 import { KeyBand } from './GreekKey';
 import { TimerPicker } from './trash';
 import { UpdatePanel } from './updates';
+import { WhatsNew } from './whatsNew';
 export { UpdateBanner } from './updates';
 import { Mark } from './Mark';
 import { Button } from '@/components/ui/button';
@@ -45,7 +46,7 @@ const PAGES: { id: SettingsPage; name: string; sub: string; icon: React.ReactNod
   { id: 'shortcuts', name: 'Shortcuts', sub: 'Keys that work in the box and from any app.', icon: <KeyboardIcon /> },
   { id: 'look', name: 'Look', sub: 'Changes the greys, the buttons and the P.', icon: <PaletteIcon /> },
   { id: 'windows', name: 'Windows', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },
-  { id: 'about', name: 'About', sub: 'The box, its story, the tour and updates.', icon: <InfoIcon /> },
+  { id: 'about', name: 'About', sub: 'The box, what’s new, the tour and updates.', icon: <InfoIcon /> },
 ];
 
 export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChanged, page: startPage }: {
@@ -230,6 +231,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
             </div>
           ))}
         </div>}
+        <WhatsNew version={s.version} />
         <UpdatePanel auto={s.autoUpdate !== false} onAuto={(v) => set('autoUpdate', v)} />
         <div className='flex flex-col gap-3 px-1'>
           <KeyBand unit={10} className='text-foreground/15' />

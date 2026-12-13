@@ -1021,10 +1021,13 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
         <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
       </button>
-      {it.isVideo && !(it.masked) && (
-        <span aria-label='Video' className={`pointer-events-none absolute left-1/2 top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground ring-1 ring-foreground/15 backdrop-blur-md transition-opacity ${selecting ? 'opacity-0' : ''}`}>
+      {it.isVideo && !(it.masked) && !selecting && (
+        /* The Play button does what it says: a video file plays in the viewer, a video that lives on a site opens that site. */
+        <button type='button' aria-label={`Play ${title || 'video'}`} title={link && !it.video ? 'Play on the site' : 'Play'}
+          onClick={(e) => { e.stopPropagation(); if (link && !it.video) api.openExternal(link); else onOpen(e); }}
+          className='absolute left-1/2 top-1/2 z-[1] flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground outline-none ring-1 ring-foreground/15 backdrop-blur-md transition-[transform,background-color] hover:scale-105 hover:bg-background/85 focus-visible:ring-3 focus-visible:ring-ring/50'>
           <PlayIcon className='ml-0.5 size-5' />
-        </span>
+        </button>
       )}
       <AnimatePresence>
         {selecting && (
