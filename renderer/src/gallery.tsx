@@ -413,7 +413,8 @@ function Gallery() {
     let checked = false;
     if (imgs.length === 1 && !others.length) {
       const dup = await api.findDuplicateImage(new Uint8Array(await imgs[0].arrayBuffer())).catch(() => null);
-      if (dup) { showToast({ kind: 'info', text: 'Already in your box', sub: `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${dup.collections[0]}` : ''}`, action: 'View', act: () => setOpenId(dup.id) }); return; }
+      // Already in the box: the drop pill lands red (Kyma), with View.
+      if (dup) { const key = startDrop(imgs, target); landDrop(key, 'Already saved', `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${dup.collections[0]}` : ''}`, [dup.id], true); return; }
       checked = true;
     }
     const key = startDrop(imgs, target);
@@ -437,6 +438,7 @@ function Gallery() {
     const parts = [dupes && `${dupes} already saved, skipped`, failed && `${failed} couldn't be read`, others.length && `skipped ${others.length} other ${others.length === 1 ? 'file' : 'files'}`].filter(Boolean);
     const stopped = cancelUpload.current ? ' (stopped)' : '';
     if (saved) landDrop(key, saved > 1 ? `${saved} in the box${stopped}` : 'In the box', [to || UNSORTED, ...parts].join(' · '), ids);
+    else if (dupes && !failed && !stopped) landDrop(key, `All ${dupes} were already saved`, parts.slice(1).join(' · ') || 'Nothing new went in', [], true);
     else { clearDrop(); showToast({ kind: dupes ? 'info' : 'bad', text: dupes ? `All ${dupes} were already saved` : `Nothing was saved${stopped}`, sub: parts.join(' · ') || undefined }); }
   };
   // The drop pill: starts as soon as something lands, fills as it saves,
@@ -460,13 +462,13 @@ function Gallery() {
     dropTimer.current = window.setTimeout(() => setDrop((d) => d && d.key === key && d.phase === 'catch' ? { ...d, phase: 'carry' } : d), calm() ? 0 : 380);
     return key;
   };
-  const landDrop = async (key: number, title: string, sub: string, ids: string[]) => {
+  const landDrop = async (key: number, title: string, sub: string, ids: string[], dupe = false) => {
     // A fast save still gets its moment: the card lands and the fill gets going first.
     const wait = calm() ? 0 : 900 - (performance.now() - dropAt.current);
     if (wait > 0) await new Promise((r) => window.setTimeout(r, wait));
     window.clearTimeout(dropTimer.current);
     dropIds.current = ids;
-    setDrop((d) => d && d.key === key ? { ...d, phase: 'done', done: ids.length, title, sub } : d);
+    setDrop((d) => d && d.key === key ? { ...d, phase: 'done', done: ids.length, title, sub, dupe } : d);
     dropTimer.current = window.setTimeout(clearDrop, 4600);
   };
   React.useEffect(() => () => { dropUrls.current.forEach((u) => URL.revokeObjectURL(u)); }, []);

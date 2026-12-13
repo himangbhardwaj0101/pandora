@@ -4,8 +4,8 @@
 // Used only when something is added (Himang, 2026-12-13): the Pyxis pills
 // "In the box", "Already saved" and "Couldn't save", and the gallery's drop
 // pill. One motion for every theme (tuned in the Kyma studio and approved):
-// the wave takes the theme's P colours and the glyphs its heat; a failed
-// save is red in any theme.
+// the wave takes the theme's P colours and the glyphs its heat; "Already
+// saved" (and a failed save) is red in any theme.
 //
 // <Kyma> wraps a pill's row (`row` keeps the pill's own layout; `className`
 // gives the wave an opaque, rounded face) and, when it mounts with `play`, sends one wave across them from the
@@ -28,7 +28,7 @@ export const KYMA_STYLE = {
 export const KYMA_GLYPH: Glyph = { ...GLYPH, source: 'key', size: 5, spacing: 3.05, density: 0.43, strength: 0.45, opacity: 0.7, ripples: 6, rippleGap: 1, colour: 'accent', rotate: 'random', flicker: 0 };
 // Each theme's glyph colour: its brightest heat.
 const ACCENT: Record<string, string> = { default: '#D44DFF', magma: '#FFAC32', jade: '#99FF32', pink: '#FF80FF' };
-// A failed save, whatever the theme.
+// Already saved, or a failed save: red, whatever the theme (Himang, 2026-12-13).
 export const KYMA_FAIL = { wave: ['#3B0A12', '#B3132B', '#FF3250', '#FF8A8A', '#FFD1D1'], accent: '#FF5A6E' };
 
 const lum = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -38,7 +38,7 @@ function paletteOf(hexes: string[]): Palette {
   return { colors: cols, ahead: bright[0], behind: bright[1] || bright[0] };
 }
 export function kymaColours(outcome: KymaOutcome, theme = document.documentElement.dataset.theme || 'default') {
-  if (outcome === 'fail') return { palette: paletteOf(KYMA_FAIL.wave), glyph: KYMA_FAIL.accent, list: KYMA_FAIL.wave };
+  if (outcome === 'fail' || outcome === 'dupe') return { palette: paletteOf(KYMA_FAIL.wave), glyph: KYMA_FAIL.accent, list: KYMA_FAIL.wave };
   const wave = (LOGO_PALETTES[theme] || LOGO_PALETTES.default).colors;
   return { palette: paletteOf(wave), glyph: ACCENT[theme] || ACCENT.default, list: wave };
 }

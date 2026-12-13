@@ -29,6 +29,7 @@ export type DropRun = {
   done: number;       // how many are in so far
   title: string;      // "Into the box…", "In the box", "12 in the box"
   sub?: string;       // where it's going, or what was skipped
+  dupe?: boolean;     // nothing new: it was already in the box (red wave)
 };
 
 // What a dropped file is called on its little card.
@@ -67,7 +68,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
       exit={{ opacity: 0, y: bare || reduce ? 0 : 10, scale: bare || reduce ? 1 : 0.97, transition: quick }}
       className={bare
         ? 'relative flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'
-        : `pointer-events-auto relative h-14 w-[min(360px,calc(100vw-288px))] min-w-[248px] rounded-full border bg-popover text-popover-foreground shadow-xl ring-1 ring-black/40 transition-[border-color] duration-300 ${done ? 'border-[color-mix(in_oklch,var(--heat-2)_60%,transparent)]' : 'border-foreground/10'}`}
+        : `pointer-events-auto relative h-14 w-[min(360px,calc(100vw-288px))] min-w-[248px] rounded-full border bg-popover text-popover-foreground shadow-xl ring-1 ring-black/40 transition-[border-color] duration-300 ${done ? (run.dupe ? 'border-destructive/50' : 'border-[color-mix(in_oklch,var(--heat-2)_60%,transparent)]') : 'border-foreground/10'}`}
     >
       {(() => { const body = (<>
       {/* the fill: slides in from the left (a transform, so it stays cheap) */}
@@ -107,12 +108,12 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
             className='absolute bottom-0.5 left-0.5 rounded-[3px] bg-foreground px-[3px] text-[7px] font-bold leading-[10px] tracking-wide text-background'
             animate={{ opacity: done ? 0 : 1 }} transition={quick}>{run.tag}</motion.span>
         </motion.span>
-        {done && (
+        {done && !run.dupe && (
           <span className='pd-badge pd-heat absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full ring-2 ring-card'>
             <HeatTick size={10} on />
           </span>
         )}
-        {done && !reduce && EMBERS.map(([x, y, s], k) => (
+        {done && !run.dupe && !reduce && EMBERS.map(([x, y, s], k) => (
           <motion.span key={`${run.key}-${k}`} aria-hidden
             className='pd-heat pointer-events-none absolute left-1/2 top-1/2 size-1.5 rounded-full'
             initial={{ opacity: 0, x: 0, y: 0, scale: s }}
@@ -134,7 +135,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
       {!done && many && onCancel && (
         <Button variant='ghost' size='lg' className='relative z-[1] rounded-full px-3' onClick={onCancel}>Stop</Button>
       )}
-      {done && onUndo && (
+      {done && !run.dupe && onUndo && (
         <Button variant='ghost' size='icon-lg' className='relative z-[1] rounded-full text-muted-foreground hover:text-foreground' aria-label={run.done > 1 ? 'Undo, take these out' : 'Undo, take it out'} title='Undo' onClick={onUndo}><UndoIcon /></Button>
       )}
       {done && onView && (
@@ -144,7 +145,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
       // the gallery's pill: Kyma crosses it once the drop is in (the widget's
       // bare pill hands over to its own "In the box" pill, which has Kyma too)
       return bare ? body : (
-        <Kyma play={done} className='size-full rounded-[inherit] bg-popover' row='relative flex h-full items-center gap-2.5 pl-2 pr-2'>{body}</Kyma>
+        <Kyma play={done} outcome={run.dupe ? 'dupe' : 'saved'} className='size-full rounded-[inherit] bg-popover' row='relative flex h-full items-center gap-2.5 pl-2 pr-2'>{body}</Kyma>
       ); })()}
     </Root>
   );
