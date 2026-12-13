@@ -631,6 +631,32 @@ export function UnmaskAsk({ showToast }: { showToast: ToastFn }) {
   );
 }
 
+// Showing a masked save (a peek that hides again) asks first too.
+let revealListener: ((go: () => void) => void) | null = null;
+export function askReveal(go: () => void) { if (revealListener) revealListener(go); else go(); }
+
+export function RevealAsk() {
+  const [go, setGo] = React.useState<null | (() => void)>(null);
+  React.useEffect(() => { revealListener = (fn) => setGo(() => fn); return () => { revealListener = null; }; }, []);
+  return (
+    <Dialog open={!!go} onOpenChange={(o) => { if (!o) setGo(null); }}>
+      <DialogContent showCloseButton={false} className='sm:max-w-[420px]'>
+        <DialogHeader className='flex-row items-center gap-3'>
+          <span className='flex size-12 flex-none items-center justify-center rounded-2xl bg-muted'><ShowIcon className='size-6' /></span>
+          <div className='flex min-w-0 flex-col gap-1'>
+            <DialogTitle className='text-xl font-semibold'>Show this save?</DialogTitle>
+            <DialogDescription>Anyone who can see your screen will see it. It hides again when you move on.</DialogDescription>
+          </div>
+        </DialogHeader>
+        <div className='flex justify-end gap-2'>
+          <Button variant='outline' size='lg' className='rounded-full' autoFocus onClick={() => setGo(null)}>Keep hidden</Button>
+          <Button size='lg' className='rounded-full' onClick={() => { const f = go; setGo(null); f?.(); }}>Show</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ---------------- dropping many files ----------------
 export function FolderAsk({ name, count, into, onYes, onNo }: { name: string; count: number; into: string | null; onYes: () => void; onNo: () => void }) {
   return (

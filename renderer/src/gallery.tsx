@@ -22,7 +22,7 @@ import { WindowBar } from './titlebar';
 import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { MetalButton } from './components/metal-button';
-import { SettingsDialog, type SettingsPage, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk, UnmaskAsk, askUnmask } from './screens';
+import { SettingsDialog, type SettingsPage, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk, UnmaskAsk, RevealAsk, askUnmask, askReveal } from './screens';
 import { DropSave, tagOf, type DropRun } from './DropSave';
 import { CollectionPicker, CollDot } from './CollectionPicker';
 import { NoteDialog } from './NoteDialog';
@@ -865,6 +865,7 @@ function Gallery() {
       {folderAsk && <FolderAsk name={folderAsk.name} count={folderAsk.files.length} into={folderAsk.into && folderAsk.into !== UNSORTED ? folderAsk.into : intoColl}
         onNo={() => setFolderAsk(null)} onYes={() => { const a = folderAsk; setFolderAsk(null); saveFiles(a.files, a.into); }} />}
       <UnmaskAsk showToast={showToast} />
+      <RevealAsk />
       <NoteDialog open={noteOpen} onOpenChange={setNoteOpen} into={intoColl} onSave={(text, title, masked) => { quickNote(text, title || undefined, masked); }} />
       <SettingsDialog open={settingsOpen} page={settingsPage} onOpenChange={(o) => { setSettingsOpen(o); if (!o) setSettingsPage(undefined); }} showToast={showToast} onTour={() => { setView('gallery'); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setWidgetKey(st.shortcut); }} />
       <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} widgetKey={widgetKey} />
@@ -1545,6 +1546,8 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
   const [bodyDraft, setBodyDraft] = React.useState(it.text || '');
   const masked = !!it.masked && !reveal;
   const setMasked = (v: boolean) => { if (!v) { askUnmask([it.id]); return; } api.updateItem(it.id, { masked: v }); if (v) setReveal(false); showToast({ kind: 'ok', icon: v ? 'lock' : undefined, text: v ? 'Masked' : 'No longer masked', sub: v ? 'It stays hidden until you choose Show' : undefined, ms: 2400 }); };
+  // Showing a masked save asks first, like unmasking does. The reveal itself is temporary: it hides again when you move on.
+  const reveal_ = () => askReveal(() => setReveal(true));
   // The picker hangs off the collection chips, so bring them into view first (the panel may be scrolled).
   const chipsRef = React.useRef<HTMLDivElement>(null);
   const openPicker = () => { chipsRef.current?.scrollIntoView({ block: 'center' }); requestAnimationFrame(() => setPop(true)); };
@@ -1622,7 +1625,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
               /* A note is a sheet of paper that fits its words, not a picture frame. */
               <div key={it.id} className='pd-section-in relative flex max-h-full w-[min(680px,100%)] flex-col overflow-hidden rounded-2xl bg-[color-mix(in_oklch,var(--card),var(--foreground)_3%)]'>
                 {masked ? (
-                  <div className='relative min-h-[220px]'><NoteFace it={it} className='min-h-[220px] p-6 text-base' /><span className='absolute right-3 top-3'><Button variant='secondary' className='h-9 gap-1.5 rounded-full px-3.5' onClick={() => setReveal(true)}><ShowIcon data-icon='inline-start' />Show</Button></span></div>
+                  <div className='relative min-h-[220px]'><NoteFace it={it} className='min-h-[220px] p-6 text-base' /><span className='absolute right-3 top-3'><Button variant='secondary' className='h-9 gap-1.5 rounded-full px-3.5' onClick={reveal_}><ShowIcon data-icon='inline-start' />Show</Button></span></div>
                 ) : (
                   <Textarea aria-label='Note' value={bodyDraft} onChange={(e) => setBodyDraft(e.target.value)} onBlur={saveBody} placeholder='Write your note…'
                     className='max-h-[min(560px,calc(100vh-220px))] min-h-[220px] resize-none rounded-none border-0 bg-transparent p-6 text-base leading-6 shadow-none [field-sizing:content] focus-visible:ring-0 md:text-base' />
@@ -1633,7 +1636,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
               <AnimatePresence initial={false} custom={dir} mode='popLayout'>
                 <motion.div key={it.id} custom={dir} variants={slide} initial='initial' animate='animate' exit='exit' className='absolute inset-0'>
                   {masked && (it.image || it.thumb) ? (
-                    <div className='relative size-full overflow-hidden'><img src={imgSrc(it) || thumbSrc(it)!} alt='' className='size-full scale-110 object-cover blur-3xl' /><MaskVeil onShow={() => setReveal(true)} /></div>
+                    <div className='relative size-full overflow-hidden'><img src={imgSrc(it) || thumbSrc(it)!} alt='' className='size-full scale-110 object-cover blur-3xl' /><MaskVeil onShow={reveal_} /></div>
                   ) : it.video ? <video src={videoSrc(it)!} poster={imgSrc(it) || undefined} controls autoPlay loop playsInline className='size-full bg-black object-contain' />
                     : it.image ? <img src={imgSrc(it)!} alt={shown(it, it.title, reveal)} className='size-full object-contain' /> : <Thumb it={it} full reveal={reveal} />}
                   {it.isVideo && !it.video && link && !masked && (
@@ -1697,7 +1700,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                 </div>
                 <div className='flex flex-wrap gap-2'>
                   {it.masked ? <>
-                    <Button variant='secondary' size='sm' className='rounded-full' onClick={() => setReveal(!reveal)}>{reveal ? <><HideIcon data-icon='inline-start' />Hide</> : <><ShowIcon data-icon='inline-start' />Show</>}</Button>
+                    <Button variant='secondary' size='sm' className='rounded-full' onClick={() => (reveal ? setReveal(false) : reveal_())}>{reveal ? <><HideIcon data-icon='inline-start' />Hide</> : <><ShowIcon data-icon='inline-start' />Show</>}</Button>
                     <Button variant='ghost' size='sm' className='rounded-full' onClick={() => setMasked(false)}>Stop masking</Button>
                   </> : it.masked === false ? (
                     <Button variant='secondary' size='sm' className='rounded-full' onClick={() => setMasked(true)}><PadlockIcon data-icon='inline-start' />Mask it</Button>
