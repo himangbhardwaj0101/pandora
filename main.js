@@ -172,6 +172,18 @@ function openGallery(focusId) {
   gallery.on('app-command', (_e, cmd) => { if (cmd === 'browser-backward' || cmd === 'browser-forward') gallery.webContents.send('nav', cmd === 'browser-backward' ? 'back' : 'forward'); });
   gallery.on('close', keep);
   gallery.on('closed', () => { gallery = null; });
+  // Bigger or smaller text: Ctrl + / Ctrl − / Ctrl 0, and Ctrl + mouse wheel.
+  // Remembered between starts. Every screen is checked at 200% (test/a11y).
+  const zoomTo = (f) => { const z = Math.round(Math.min(3, Math.max(0.5, f)) * 100) / 100; gallery.webContents.setZoomFactor(z); settings.zoom = z; saveSettings(); };
+  gallery.webContents.on('did-finish-load', () => { if (settings.zoom && settings.zoom !== 1) gallery.webContents.setZoomFactor(settings.zoom); });
+  gallery.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) return;
+    const z = gallery.webContents.getZoomFactor();
+    if (input.key === '=' || input.key === '+' || input.code === 'NumpadAdd') { e.preventDefault(); zoomTo(z + 0.1); }
+    else if (input.key === '-' || input.code === 'NumpadSubtract') { e.preventDefault(); zoomTo(z - 0.1); }
+    else if (input.key === '0' || input.code === 'Numpad0') { e.preventDefault(); zoomTo(1); }
+  });
+  gallery.webContents.on('zoom-changed', (_e, dir) => zoomTo(gallery.webContents.getZoomFactor() + (dir === 'in' ? 0.1 : -0.1)));
 }
 
 function showWidget(open = true) {

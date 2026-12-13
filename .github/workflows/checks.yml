@@ -89,6 +89,33 @@ jobs:
           path: test/visual/__screenshots__/win32
           retention-days: 7
 
+  # Accessibility: axe-core (WCAG 2.1 AA) on every screen and theme, keyboard-only
+  # paths, reduced motion, Windows high contrast and text at 200%. Any problem fails the PR.
+  accessibility:
+    if: github.event.action != 'labeled'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:ui
+      - name: Accessibility checks
+        shell: pwsh
+        env:
+          PD_A11Y_REPORT: '1'
+        run: npm run test:a11y
+      - name: Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: accessibility-report
+          path: |
+            a11y-report.json
+            test-results-a11y
+          retention-days: 14
+
   approve:
     needs: screens
     if: always() && ((github.event.action == 'labeled' && github.event.label.name == 'approve-screenshots') || inputs.approve == true)

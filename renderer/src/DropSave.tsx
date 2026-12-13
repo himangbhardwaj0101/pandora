@@ -13,6 +13,7 @@ import * as React from 'react';
 import { motion, useReducedMotion, type Transition } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { HeatTick } from './HeatIcons';
+import { announce } from './announce';
 import { LinkIcon, UndoIcon, ArrowUpRightIcon } from './icons';
 import { spring, soft, quick, ease } from './motion';
 import { Kyma } from './kyma';
@@ -55,10 +56,12 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
     : { duration: 2.6, ease: [0.1, 0.7, 0.3, 1] };
   const back = Math.min(run.total, 3) - 1; // cards peeking out behind the first one
 
+  // Read out when it starts and when it's in (not every file along the way).
+  React.useEffect(() => { if (run.phase !== 'carry') announce([run.title, run.sub].filter(Boolean).join('. ')); }, [run.phase, run.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const Root = asLi ? motion.li : motion.div;
   return (
     <Root
-      role='status' aria-live='polite' data-drop-phase={run.phase}
+      data-drop-phase={run.phase}
       initial={bare || reduce ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.92 }}
       animate={reduce || bare ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1, transition: spring }}
       exit={{ opacity: 0, y: bare || reduce ? 0 : 10, scale: bare || reduce ? 1 : 0.97, transition: quick }}

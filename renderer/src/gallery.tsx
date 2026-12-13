@@ -1,4 +1,7 @@
 import './tips';
+import { announce } from './announce';
+import { useGridKeys } from './gridNav';
+useGridKeys();
 import { Setup, type SetupBackend } from './setup';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -189,6 +192,7 @@ function Gallery() {
   };
   const showToast = (t: Toast) => {
     const id = ++toastSeq; const ms = t.ms ?? 5000;
+    announce([t.text, t.sub, t.action && `${t.action} is in the notification`].filter(Boolean).join('. '), t.kind === 'bad');
     const live: LiveToast = { ...t, id, ms, act: t.act && (() => { t.act!(); dismiss(id); }) };
     setToasts((ts) => {
       // the same message again replaces the old one instead of stacking
@@ -579,7 +583,7 @@ function Gallery() {
             const on = view === 'gallery' && f.coll === name;
             return (
               <button
-                key={name} type='button' title={name}
+                key={name} type='button' title={name} aria-current={on ? 'page' : undefined}
                 onClick={() => { setF({ ...f, coll: f.coll === name ? null : name }); setView('gallery'); }}
                 onDragOver={(e) => { if (!dragId && !e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('text/uri-list')) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; if (dropTarget !== name) setDropTarget(name); }}
                 onDragLeave={() => { if (dropTarget === name) setDropTarget(null); }}
@@ -637,7 +641,7 @@ function Gallery() {
           {SOURCES.map((s) => {
             const n = count((i) => sourceOf(i) === s, 'source');
             if (!n && f.source !== s) return null;
-            return <SideRow key={s} on={f.source === s} label={s} count={n} icon={<SourceMark source={s} size={16} />} onClick={() => { setF({ ...f, source: f.source === s ? null : s }); setView('gallery'); }} />;
+            return <SideRow key={s} toggle on={f.source === s} label={s} count={n} icon={<SourceMark source={s} size={16} />} onClick={() => { setF({ ...f, source: f.source === s ? null : s }); setView('gallery'); }} />;
           })}
         </Section>
 
@@ -684,9 +688,9 @@ function Gallery() {
                 <h1 className='m-0 text-xl font-semibold tracking-tight'>{heading}</h1>
                 <span className='text-sm text-muted-foreground'>{f.coll ? `${all.filter((i) => memberOf(i, f.coll!)).length} saves` : f.browse === 'notes' ? 'Text you kept' : f.browse === 'images' ? 'Pictures you kept' : f.browse === 'links' ? 'Pages you kept' : 'Everything in your box'}</span>
               </div>
-              <InputGroup className='h-10 w-[420px] max-w-full'>
+              <InputGroup className='h-10 w-[420px] max-w-full has-[[data-pd=search]:focus-visible]:border-ring has-[[data-pd=search]:focus-visible]:ring-3 has-[[data-pd=search]:focus-visible]:ring-ring/50'>
                 <InputGroupAddon><SearchIcon /></InputGroupAddon>
-                <button type='button' ref={searchRef} onClick={() => setSearchOpen(true)} aria-label='Search saves'
+                <button type='button' ref={searchRef} onClick={() => setSearchOpen(true)} data-pd='search' aria-label={`Search saves: ${q || 'Search titles, notes, text in screenshots…'}`}
                   className={`h-full min-w-0 flex-1 truncate px-1.5 text-left text-sm outline-none ${q ? 'text-foreground' : 'text-muted-foreground'}`}>{q || 'Search titles, notes, text in screenshots…'}</button>
                 <InputGroupAddon align='inline-end'>
                   {q ? <InputGroupButton size='icon-xs' aria-label='Clear search' onClick={() => setQ('')}><CloseIcon /></InputGroupButton> : <Kbd>/</Kbd>}
@@ -701,17 +705,17 @@ function Gallery() {
                     <span key={visible.length} className='pd-tick inline-block font-semibold tabular-nums text-foreground'>{visible.length}</span> {chips.length ? `of ${all.length} saves match` : visible.length === 1 ? 'save' : 'saves'}
                   </span>
                   {chips.map((c) => (
-                    <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.label}`} className='pd-pop-in gap-1.5 rounded-full px-[18px] has-data-[icon=inline-end]:pr-3.5'>
+                    <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.kind ? `${c.kind} ` : ''}${c.label}`} className='pd-pop-in gap-1.5 rounded-full px-[18px] has-data-[icon=inline-end]:pr-3.5'>
                       {c.hex && <span className='size-3 rounded-full ring-1 ring-foreground/20' style={{ background: c.hex }} />}
-                      {c.kind && <span className='text-muted-foreground'>{c.kind}</span>}{c.label}
+                      {c.kind && <span className='text-muted-foreground'>{c.kind} </span>}{c.label}
                       <CloseIcon data-icon='inline-end' className='text-muted-foreground' />
                     </Button>
                   ))}
                   {chips.length > 0 && <Button variant='ghost' size='sm' className='rounded-full' onClick={clearAll}>Clear all</Button>}
                   <span className='flex-1' />
-                  <Button variant={filtersOpen ? 'default' : 'outline'} size='icon-lg' onClick={() => { setFiltersOpen(!filtersOpen); setSortOpen(false); }} aria-label='Filters' title='Filters' aria-expanded={filtersOpen} className='relative rounded-full'>
+                  <Button variant={filtersOpen ? 'default' : 'outline'} size='icon-lg' onClick={() => { setFiltersOpen(!filtersOpen); setSortOpen(false); }} aria-label={activeCount ? `Filters, ${activeCount} on` : 'Filters'} title='Filters' aria-expanded={filtersOpen} className='relative rounded-full'>
                     <FiltersIcon />
-                    {activeCount > 0 && <Badge className='absolute -right-1.5 -top-1.5 h-4.5 min-w-4.5 px-1 ring-2 ring-background'>{activeCount}</Badge>}
+                    {activeCount > 0 && <Badge aria-hidden className='absolute -right-1.5 -top-1.5 h-4.5 min-w-4.5 px-1 ring-2 ring-background'>{activeCount}</Badge>}
                   </Button>
                   <DropdownMenu open={sortOpen} onOpenChange={(o) => { setSortOpen(o); if (o) setFiltersOpen(false); }}>
                     <DropdownMenuTrigger render={<Button variant='outline' size='lg' className='rounded-full' />}>
@@ -759,7 +763,7 @@ function Gallery() {
                     collections={lib.collections} countColl={countColl}
                     selected={selected.includes(it.id)} selecting={selected.length > 0}
                     onOpen={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || selected.length) toggleSel(it.id, e.shiftKey); else setOpenId(it.id); }}
-                    onMenu={(e) => { e.preventDefault(); setCtx({ id: it.id, x: e.clientX, y: e.clientY }); }}
+                    onMenu={(e) => { e.preventDefault(); let x = e.clientX, y = e.clientY; if (!x && !y) { const r = e.currentTarget.getBoundingClientRect(); x = r.left + 16; y = r.top + 48; } setCtx({ id: it.id, x, y }); }}
                     onCopy={() => copyOne(it.id)}
                     onToggleColl={(name, on) => { api.setInCollection(it.id, name, on); }}
                     onDragStart={(e) => { e.dataTransfer.setData('text/plain', it.title); e.dataTransfer.effectAllowed = 'copy'; dragFrom.current = { rect: e.currentTarget.getBoundingClientRect(), src: thumbSrc(it) }; setDragId(it.id); }}
@@ -912,15 +916,16 @@ function Section({ id, title, extra, children, collapsed, setCollapsed }: {
         </button>
         {extra}
       </div>
-      <div className={`pd-collapse ${open ? '' : 'pd-closed'}`} aria-hidden={!open}><div className='flex flex-col gap-0.5'>{children}</div></div>
+      <div className={`pd-collapse ${open ? '' : 'pd-closed'}`} inert={!open}><div className='flex flex-col gap-0.5'>{children}</div></div>
     </div>
   );
 }
 
-function SideRow({ on, label, count, icon, onClick }: { on: boolean; label: string; count: number; icon?: React.ReactNode; onClick: () => void }) {
+function SideRow({ on, label, count, icon, onClick, toggle = false }: { on: boolean; label: string; count: number; icon?: React.ReactNode; onClick: () => void; toggle?: boolean }) {
+  // Places (Everything, Trash, a collection) say which one is open; filters (a source) say if they're on.
   return (
-    <button type='button' onClick={onClick}
-      className={`flex h-8 items-center gap-2.5 rounded-xl px-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}>
+    <button type='button' aria-current={!toggle && on ? 'page' : undefined} aria-pressed={toggle ? on : undefined} onClick={onClick}
+      className={`flex h-8 items-center gap-2.5 rounded-xl px-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}>
       {icon}<span className='flex-1 truncate text-left'>{label}</span><span key={count} className='pd-tick text-xs tabular-nums text-muted-foreground'>{count}</span>
     </button>
   );
@@ -928,7 +933,7 @@ function SideRow({ on, label, count, icon, onClick }: { on: boolean; label: stri
 
 function TypePill({ it }: { it: Item }) {
   return it.kind === 'link'
-    ? <Badge className='bg-primary/25 text-highlight'>Link</Badge>
+    ? <Badge className='bg-primary/15 text-highlight'>Link</Badge>
     : it.kind === 'note' ? <Badge variant='secondary'>Note</Badge>
     : <Badge variant='secondary'>Screenshot</Badge>;
 }
@@ -999,10 +1004,10 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
   const show = selecting ? 'opacity-0 invisible' : menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
   const chip = 'h-9 gap-2 rounded-full border-0 bg-background/80 pl-[18px] pr-[22px] text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
   return (
-    <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu} aria-selected={selecting ? selected : undefined}
+    <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu}
       style={{ '--d': `${Math.min(index, 14) * 28}ms`, height } as React.CSSProperties}
       className={`pd-card pd-card-img block w-full min-w-0 ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-heat-ring' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
-      <button type='button' onClick={onOpen} aria-label={selecting ? `${selected ? 'Unselect' : 'Select'} ${title || 'save'}` : `Open ${title || 'save'}`} title={named ? title : undefined}
+      <button type='button' data-grid-cell onClick={onOpen} aria-pressed={selecting ? selected : undefined} aria-label={`${selecting ? 'Select' : 'Open'} ${title || 'save'}${thumbSrc(it) || it.kind === 'note' ? '' : `, ${it.site || 'Link'}`}`} title={named ? title : undefined}
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
         <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
       </button>
@@ -1139,7 +1144,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   // The dialog grows out of the search bar it was opened from.
   const dlg = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
-    const bar = document.querySelector('[aria-label="Search saves"]')?.getBoundingClientRect();
+    const bar = document.querySelector('[data-pd="search"]')?.getBoundingClientRect();
     const box = dlg.current?.getBoundingClientRect();
     if (bar && box && dlg.current) dlg.current.style.transformOrigin = `${bar.left + bar.width / 2 - box.left}px ${bar.top - box.top}px`;
   }, []);
@@ -1395,7 +1400,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
 function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose: () => void }) {
   // Older toasts sit above the newest, a touch smaller and dimmer.
   return (
-    <motion.li role='status' layout='position'
+    <motion.li layout='position'
       initial={{ opacity: 0, y: 24, scale: 0.94 }} animate={{ opacity: 1 - depth * 0.18, y: 0, scale: 1 - depth * 0.04, transition: spring }}
       exit={{ opacity: 0, scale: 0.9, filter: 'blur(4px)', transition: quick }}
       className={`pointer-events-auto relative flex max-w-full items-center gap-3 overflow-hidden rounded-full bg-popover py-2 pl-3 pr-2 text-popover-foreground shadow-lg border ring-1 ring-black/50 ${t.kind === 'bad' ? 'border-destructive/45' : 'border-foreground/10'}`}>
@@ -1447,13 +1452,13 @@ function FirstRun() {
 // A source as its icon, with how many saves came from it in a bubble on the corner.
 function SourceChip({ source, n, on, onClick }: { source: string; n: number; on: boolean; onClick: () => void }) {
   return (
-    <button type='button' aria-pressed={on} aria-label={`${source}, ${n} ${n === 1 ? 'save' : 'saves'}`} title={`${source} · ${n}`} onClick={onClick} disabled={!n && !on}
-      className={`group/src flex w-[76px] flex-col items-center gap-2 rounded-xl pt-2 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${n ? '' : 'cursor-default opacity-40'}`}>
+    <button type='button' aria-pressed={on} title={`${source} · ${n}`} onClick={onClick} disabled={!n && !on}
+      className={`group/src relative flex w-[76px] flex-col items-center gap-2 rounded-xl pt-2 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${n ? '' : 'cursor-default opacity-40'}`}>
       <span className='relative'>
         <SourceMark source={source} size={52} className={`rounded-2xl! transition-transform duration-200 group-hover/src:scale-105 ${on ? 'ring-2! ring-foreground! ring-offset-2 ring-offset-card' : ''}`} />
-        <span key={n} className={`pd-tick absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ring-[3px] ring-card ${n ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground'}`}>{n > 99 ? '99+' : n}</span>
       </span>
       <span className='leading-4'>{source}</span>
+      <span className='sr-only'>, </span><span key={n} className={`pd-tick absolute right-1 top-0 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ring-[3px] ring-card ${n ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground'}`}>{n > 99 ? '99+' : n}</span><span className='sr-only'>{n === 1 ? ' save' : ' saves'}</span>
     </button>
   );
 }
@@ -1906,14 +1911,14 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
             <motion.div key={c} layout transition={spring}
               initial={{ opacity: 0, scale: 0.92, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.88, filter: 'blur(6px)', transition: { duration: 0.22 } }}
               className='group relative flex min-w-0 flex-col gap-3 pd-rise' style={{ animationDelay: `${Math.min(shown.indexOf(c), 12) * 30}ms` }}>
-              <button type='button' onClick={() => onOpen(c)} aria-label={`Open ${c}`} className='relative h-[240px] overflow-hidden rounded-2xl bg-card border border-foreground/10 outline-none transition-transform duration-300 [transition-timing-function:var(--pd-ease)] hover:-translate-y-1 focus-visible:ring-3 focus-visible:ring-ring/50'>
+              <button type='button' data-grid-cell onClick={() => onOpen(c)} aria-label={[`Open ${c}`, [widget && 'In widget', n === 0 && 'Empty — drag saves here'].filter(Boolean).join(' ')].filter(Boolean).join(', ')} className='relative h-[240px] overflow-hidden rounded-2xl bg-card border border-foreground/10 outline-none transition-transform duration-300 [transition-timing-function:var(--pd-ease)] hover:-translate-y-1 focus-visible:ring-3 focus-visible:ring-ring/50'>
                 <span aria-hidden className='absolute inset-0' style={{ background: collArt(c) }} />
                 {covers.length > 0 && (
                   <span aria-hidden className='pd-fan absolute bottom-3 left-3 flex'>
                     {covers.map((v, k) => <span key={v.id} className='-ml-2 size-11 overflow-hidden rounded-xl ring-2 ring-card first:ml-0' style={{ zIndex: 4 - k, '--k': k } as React.CSSProperties}><Thumb it={v} /></span>)}
                   </span>
                 )}
-                {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/80 px-4 backdrop-blur-sm'><span className='text-highlight'><Mark size={12} /></span>In widget</Badge>}
+                {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/80 px-4 backdrop-blur-sm'><span className='text-highlight'><Mark size={12} /></span>In widget</Badge>}{' '}
                 {n === 0 && <Badge variant='secondary' className='absolute left-1/2 top-1/2 h-7 -translate-x-1/2 -translate-y-1/2 bg-background/80 px-[18px] backdrop-blur-sm'>Empty — drag saves here</Badge>}
               </button>
               <div className='flex items-start gap-2 px-0.5'>
