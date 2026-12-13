@@ -1034,7 +1034,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
         )}
       </AnimatePresence>
       <AnimatePresence>
-      {it.text === null && (
+      {it.text === null && !!it.image && (
         <motion.span key='analysing' exit={{ opacity: 0, y: 6, filter: 'blur(4px)', transition: { duration: 0.3 } }} className='contents'>
         <Badge variant='secondary' className={`pointer-events-none absolute bottom-2.5 left-2.5 h-7 gap-1.5 bg-background/80 pl-3.5 pr-[18px] backdrop-blur-md transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>
           <Spinner className='size-3 text-highlight' />Analysing…
@@ -1740,7 +1740,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                   <span className='text-highlight'><Mark size={12} /></span><span className='flex-1 text-xs text-muted-foreground'>Text in image</span>
                   {!!it.text && !masked && <Button variant='ghost' size='xs' className='-mr-2 text-highlight' onClick={() => { copyText(it.text || ''); showToast({ kind: 'ok', text: 'Text copied', ms: 2000 }); }}>Copy all</Button>}
                 </div>
-                {it.text === null ? (
+                {it.text === null && !!it.image ? (
                   <div className='flex flex-col gap-1.5'><span className='flex items-center gap-1.5 text-xs text-muted-foreground'><ThinkingOrb state='searching' theme='dark' size={20} className='-my-1' /><Shimmer>Reading the text…</Shimmer></span><div className='flex gap-1.5'><Skeleton className='h-6 w-20 rounded-full' /><Skeleton className='h-6 w-28 rounded-full' /><Skeleton className='h-6 w-14 rounded-full' /></div></div>
                 ) : it.text ? (
                   <div className='flex flex-wrap gap-1.5'>
