@@ -6,6 +6,7 @@ import { Setup, type SetupBackend } from './setup';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { warmUp } from './warm';
+import { kymaRing } from './kyma';
 import {
   AddIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ArrowUpRightIcon, CheckIcon, CloseIcon,
   DeleteIcon, DownloadIcon, FiltersIcon, ExternalIcon, CopyIcon, FolderIcon,
@@ -527,6 +528,7 @@ function Gallery() {
     setFileOver(null);
     if (dragId) return;
     e.preventDefault();
+    if (e.dataTransfer.files.length || e.dataTransfer.types.includes('text/uri-list')) kymaRing(e.clientX, e.clientY);
     takeDrop(e.dataTransfer, null);
   };
   const peekDrag = (dt: DataTransfer) => {

@@ -16,6 +16,7 @@ import { DistortionWave, hexToRgb, type DistortionWaveHandle, type Palette } fro
 import { LOGO_PALETTES } from './logoPalettes';
 import { useLite } from './theme';
 import { GLYPH, GlyphLayer, type Glyph } from './grammata';
+import { createRoot } from 'react-dom/client';
 
 export type KymaOutcome = 'saved' | 'dupe' | 'fail';
 
@@ -82,4 +83,30 @@ export function Kyma({ play, outcome = 'saved', from = 'thumb', sourceEl, classN
       <div className={row}>{children}</div>
     </DistortionWave>
   );
+}
+
+// The drop ring: where a picture or link lands, one Kyma ring opens from that point across the
+// window. It bends an empty, see-through layer (no picture of the page is taken), so it stays light.
+export function kymaRing(x: number, y: number, outcome: KymaOutcome = 'saved') {
+  if (document.documentElement.dataset.lite !== undefined || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const host = document.createElement('div');
+  host.setAttribute('aria-hidden', 'true');
+  host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483000;';
+  document.body.appendChild(host);
+  const c = kymaColours(outcome);
+  const Ring = () => {
+    const wave = React.useRef<DistortionWaveHandle>(null);
+    React.useEffect(() => {
+      const t = window.setTimeout(() => wave.current?.play({ source: { x: x - 20, y: y - 20, w: 40, h: 40 } }), 16);
+      return () => window.clearTimeout(t);
+    }, []);
+    return (
+      <DistortionWave ref={wave} type='center' palette={c.palette} waveStyle={KYMA_STYLE} reducedMotion='system' prewarm={false} className='size-full' style={{ width: '100%', height: '100%' }}>
+        <div style={{ width: '100%', height: '100%' }} />
+      </DistortionWave>
+    );
+  };
+  const root = createRoot(host);
+  root.render(<Ring />);
+  window.setTimeout(() => { root.unmount(); host.remove(); }, 1900);
 }

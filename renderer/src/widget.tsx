@@ -319,7 +319,11 @@ function Widget() {
         // visual tests hold the pill mid-fill to photograph it
         while (n + skipped > 0 && (window as { __pdHoldDrop?: boolean }).__pdHoldDrop) await pause(150);
         const bytes = new Uint8Array(await f.arrayBuffer());
-        if (await api.findDuplicateImage(bytes)) { skipped++; continue; }
+        if (await api.findDuplicateImage(bytes)) {
+          // one picture that's already saved: the red Already saved pill (with Save again), not Couldn't save
+          if (files.length === 1) { const p = await api.pasteImage(bytes, fileExt(f.type), f.name && !/^image\.\w+$/.test(f.name) ? f.name : null); if (p.duplicate) { setDropRun(null); setPending(p); setColl(autoColl(p)); setStep('dupe'); return; } }
+          skipped++; continue;
+        }
         const p = await api.pasteImage(bytes, fileExt(f.type), f.name && !/^image\.\w+$/.test(f.name) ? f.name : null);
         if (to === null) to = autoColl(p);
         const { item } = await api.save(p.token, to ? [to] : [], p.title || '');
