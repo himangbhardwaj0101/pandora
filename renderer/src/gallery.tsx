@@ -111,8 +111,8 @@ function Gallery() {
   const [sortOpen, setSortOpen] = React.useState(false);
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [fGroup, setFGroup] = React.useState<'source' | 'color' | 'bg' | 'coll'>('source');
-  // Every sidebar section starts collapsed: just the headings, the way Himang wants the default look.
-  const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({ browse: true, colls: true, bg: true, colour: true, sources: true });
+  // Only Collections starts folded away; Browse, Background, Colour and Sources stay open.
+  const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({ colls: true });
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [hidden, setHidden] = React.useState<string[]>([]); // deleted, waiting out the undo window
   const [saving, setSaving] = React.useState(0);
@@ -606,6 +606,7 @@ function Gallery() {
           })}
         </Section>
 
+        {f.browse !== 'notes' && (
         <Section id='bg' title='Background' collapsed={collapsed} setCollapsed={setCollapsed}>
           <ToggleGroup aria-label='Background' value={[f.bg]} onValueChange={(v: string[]) => { if (v[0]) { setF({ ...f, bg: v[0] as Filters['bg'] }); setView('gallery'); } }}
             spacing={0} pill='rounded-full bg-background shadow-sm' className='mx-2 mt-1 w-auto rounded-full bg-muted p-0.5'>
@@ -614,7 +615,9 @@ function Gallery() {
             ))}
           </ToggleGroup>
         </Section>
+        )}
 
+        {f.browse !== 'notes' && (
         <Section id='colour' title='Colour' collapsed={collapsed} setCollapsed={setCollapsed}>
           <div className='grid grid-cols-7 gap-1.5 px-2 pt-1.5'>
             {COLOR_SWATCHES.map(([name, hex]) => (
@@ -635,7 +638,9 @@ function Gallery() {
             </Badge>
           )}
         </Section>
+        )}
 
+        {f.browse !== 'notes' && (
         <Section id='sources' title='Sources' collapsed={collapsed} setCollapsed={setCollapsed}>
           {SOURCES.map((s) => {
             const n = count((i) => sourceOf(i) === s, 'source');
@@ -643,6 +648,7 @@ function Gallery() {
             return <SideRow key={s} toggle on={f.source === s} label={s} count={n} icon={<SourceMark source={s} size={16} />} onClick={() => { setF({ ...f, source: f.source === s ? null : s }); setView('gallery'); }} />;
           })}
         </Section>
+        )}
 
         <section aria-label='Add to Pandora' className='mt-auto flex flex-col gap-3 rounded-2xl bg-card p-3 border border-foreground/10'>
           {/* Click the card (or Ctrl V anywhere, this field included) to save what you copied; with a link typed in, the click saves that link. */}

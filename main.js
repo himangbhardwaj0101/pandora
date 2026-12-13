@@ -171,7 +171,10 @@ function openGallery(focusId) {
   // Mouse back/forward buttons and touchpad swipes (Windows sends these as app commands)
   gallery.on('app-command', (_e, cmd) => { if (cmd === 'browser-backward' || cmd === 'browser-forward') gallery.webContents.send('nav', cmd === 'browser-backward' ? 'back' : 'forward'); });
   gallery.on('close', keep);
-  gallery.on('closed', () => { gallery = null; });
+  // Pyxis steps aside while the gallery fills the screen (maximised and in front), and comes back after.
+  const sync = () => syncPyxisWithGallery();
+  for (const ev of ['maximize', 'unmaximize', 'minimize', 'restore', 'show', 'hide', 'focus', 'blur']) gallery.on(ev, sync);
+  gallery.on('closed', () => { gallery = null; syncPyxisWithGallery(); });
   // Bigger or smaller text: Ctrl + / Ctrl − / Ctrl 0, and Ctrl + mouse wheel.
   // Remembered between starts. Every screen is checked at 200% (test/a11y).
   const zoomTo = (f) => { const z = Math.round(Math.min(3, Math.max(0.5, f)) * 100) / 100; gallery.webContents.setZoomFactor(z); settings.zoom = z; saveSettings(); };
@@ -184,6 +187,13 @@ function openGallery(focusId) {
     else if (input.key === '0' || input.code === 'Numpad0') { e.preventDefault(); zoomTo(1); }
   });
   gallery.webContents.on('zoom-changed', (_e, dir) => zoomTo(gallery.webContents.getZoomFactor() + (dir === 'in' ? 0.1 : -0.1)));
+}
+
+let pyxisAside = false; // true while we hid Pyxis because the gallery covers the screen
+function syncPyxisWithGallery() {
+  const covering = !!(gallery && !gallery.isDestroyed() && gallery.isVisible() && !gallery.isMinimized() && gallery.isMaximized());
+  if (covering && widget && !widget.isDestroyed() && widget.isVisible() && !widget.isFocused()) { pyxisAside = true; widget.hide(); }
+  else if (!covering && pyxisAside) { pyxisAside = false; if (widget && !widget.isDestroyed() && !widget.isVisible()) widget.showInactive(); }
 }
 
 function showWidget(open = true) {
