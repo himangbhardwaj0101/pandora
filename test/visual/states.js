@@ -60,7 +60,7 @@ const GALLERY = [
   { name: 'search-note', sizes: 'half', go: async (p) => { await clickBtn(p, 'Search saves'); await p.keyboard.type('wifi'); await settle(p); } },
   // tooltips: the first one after 1.2 s, with its shortcut as keys; a cut-off name shows in full
   { name: 'tooltip', sizes: 'half', keepMouse: true, go: async (p) => { await btn(p, 'Settings', true).hover(); await settle(p, 1700); } },
-  { name: 'tooltip-truncated', sizes: 'half', keepMouse: true, go: async (p) => { await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: /^Interfaces I want to steal/ }).first().hover(); await settle(p, 1700); } },
+  { name: 'tooltip-truncated', sizes: 'half', keepMouse: true, go: async (p) => { await openSections(p); await settle(p, 700); await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: /^Interfaces I want to steal/ }).first().hover(); await settle(p, 1700); } },
   { name: 'selection', sizes: 'all', go: async (p) => { await p.getByRole('button', { name: 'Open Navbar snip', exact: true }).click({ modifiers: ['Control'] }); await p.getByRole('button', { name: 'Open Pricing table snippet', exact: true }).click({ modifiers: ['Control'] }).catch(() => {}); await settle(p, 900); } },
   { name: 'collection-long-name', sizes: 'all', go: (p) => sidebar(p, 'Interfaces I want to steal for the redes') },
   { name: 'collection-empty', sizes: 'all', go: (p) => sidebar(p, 'Empty states') },
