@@ -362,11 +362,15 @@ body.pd-gallery { --pd-bar: 44px; overflow-x: hidden; } /* the page scrolls down
 .pd-press:active:not(:disabled) { transform: scale(var(--pd-press-scale)); }
 
 /* Sliding tabs: one pill that slides under the chosen item (ToggleGroup). */
-.pd-tabs-pill { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; border-radius: var(--radius-xl, 12px); background: var(--secondary); box-shadow: 0 1px 2px oklch(0 0 0 / .3);
+.pd-tabs-pill { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; border-radius: var(--radius-xl, 12px); background: color-mix(in oklch, var(--foreground) 20%, var(--secondary)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--foreground) 22%, transparent), 0 1px 2px oklch(0 0 0 / .3);
   transition: transform var(--pd-tabs-dur) var(--pd-out), width var(--pd-tabs-dur) var(--pd-out), height var(--pd-tabs-dur) var(--pd-out); will-change: transform, width; }
 .pd-tabs-pill[data-first] { transition: none; }
 [data-pill] > [data-slot=toggle-group-item] { position: relative; z-index: 1; background: transparent !important; transition: color var(--pd-tabs-dur) var(--pd-out), transform var(--pd-press-dur) var(--pd-out); }
 [data-pill] > [data-slot=toggle-group-item]:active { transform: scale(var(--pd-press-scale)); }
+/* Which tab is chosen must be obvious: bright, bold text on a lighter pill; the others stay quiet. */
+[data-pill] > [data-slot=toggle-group-item][aria-pressed=true] { color: var(--foreground); font-weight: 650; }
+[data-pill] > [data-slot=toggle-group-item][aria-pressed=false] { color: var(--muted-foreground); }
+[data-pill] > [data-slot=toggle-group-item][aria-pressed=false]:hover { color: var(--foreground); }
 
 /* Switch: the thumb overshoots 1 px and settles (350 ms). Animates only after a click. */
 .pd-switch { --toggle-travel: 12px; }
