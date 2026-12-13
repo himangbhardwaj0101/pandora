@@ -333,3 +333,98 @@ body.pd-gallery { --pd-bar: 44px; overflow-x: hidden; } /* the page scrolls down
 @keyframes pd-tip-in { from { opacity: 0; translate: 0 -2px; } to { opacity: 1; translate: 0 0; } }
 .pd-tip-in { animation: pd-tip-in 120ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .pd-tip-in { animation: none; } }
+
+/* ---- motion kit (transitions.dev + libraries.dev, 2026-12-13) ----
+   Durations and easings are the pasted originals, unchanged. Colours map the
+   --stage-* tokens to ours: surface → --popover, accent → --primary,
+   muted → --muted-foreground, border → --border, glow → --heat-2. */
+:root {
+  --pd-menu-open: 250ms; --pd-menu-close: 150ms; --pd-menu-pre-scale: .97; --pd-menu-closing-scale: .99;
+  --pd-out: cubic-bezier(.22, 1, .36, 1);
+  --pd-press-dur: 150ms; --pd-press-scale: .97;
+  --pd-tabs-dur: 250ms;
+  --toggle-dur: 350ms; --toggle-ov1: 1px; --toggle-ov2: 0px; --toggle-ease: cubic-bezier(.34, 1.35, .64, 1);
+  --shimmer-dur: 2000ms; --shimmer-band: 400%;
+  --learn-shift: 2px; --learn-spread: 8deg; --learn-in: 350ms; --learn-out: 350ms;
+  --reel-dur: 1400ms; --reel-ease: cubic-bezier(.16, 1, .3, 1); --reel-spin-blur: 3; --reel-stagger: 90ms;
+  --merge-dur: 700ms; --merge-ease: cubic-bezier(.76, 0, .24, 1); --seg-gap: 6px; --settle-dur: 860ms; --settle-stretch: 1.5;
+  --fill-dur: 400ms; --solid-dur: 200ms;
+  --morph-open: 350ms; --morph-open-ease: cubic-bezier(.34, 1.25, .64, 1); --morph-close: 250ms;
+}
+
+/* Menus, selects and popovers: nested-menu recipe (open 250 ms from .97, close 150 ms to .99). */
+.pd-menu-pop { transform-origin: var(--transform-origin); transition: opacity var(--pd-menu-open) var(--pd-out), transform var(--pd-menu-open) var(--pd-out); }
+.pd-menu-pop[data-starting-style] { opacity: 0; transform: scale(var(--pd-menu-pre-scale)); }
+.pd-menu-pop[data-ending-style] { opacity: 0; transform: scale(var(--pd-menu-closing-scale)); transition-duration: var(--pd-menu-close); }
+
+/* Press: every button and menu trigger shrinks to .97 over 150 ms. */
+.pd-press { transition-timing-function: var(--pd-out); }
+.pd-press:active:not(:disabled) { transform: scale(var(--pd-press-scale)); }
+
+/* Sliding tabs: one pill that slides under the chosen item (ToggleGroup). */
+.pd-tabs-pill { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; border-radius: var(--radius-xl, 12px); background: var(--secondary); box-shadow: 0 1px 2px oklch(0 0 0 / .3);
+  transition: transform var(--pd-tabs-dur) var(--pd-out), width var(--pd-tabs-dur) var(--pd-out), height var(--pd-tabs-dur) var(--pd-out); will-change: transform, width; }
+.pd-tabs-pill[data-first] { transition: none; }
+[data-pill] > [data-slot=toggle-group-item] { position: relative; z-index: 1; background: transparent !important; transition: color var(--pd-tabs-dur) var(--pd-out), transform var(--pd-press-dur) var(--pd-out); }
+[data-pill] > [data-slot=toggle-group-item]:active { transform: scale(var(--pd-press-scale)); }
+
+/* Switch: the thumb overshoots 1 px and settles (350 ms). Animates only after a click. */
+.pd-switch { --toggle-travel: 12px; }
+.pd-switch[data-size=sm] { --toggle-travel: 8px; }
+.pd-switch-thumb { translate: 0 0; }
+.pd-switch[data-checked] .pd-switch-thumb { translate: var(--toggle-travel) 0; }
+.pd-switch[data-init][data-checked] .pd-switch-thumb { animation: pd-toggle-on var(--toggle-dur) var(--toggle-ease) both; }
+.pd-switch[data-init][data-unchecked] .pd-switch-thumb { animation: pd-toggle-off var(--toggle-dur) var(--toggle-ease) both; }
+@keyframes pd-toggle-on { 0% { translate: 0 0; } 55% { translate: calc(var(--toggle-travel) + var(--toggle-ov1)) 0; } 80% { translate: calc(var(--toggle-travel) - var(--toggle-ov2)) 0; } 100% { translate: var(--toggle-travel) 0; } }
+@keyframes pd-toggle-off { 0% { translate: var(--toggle-travel) 0; } 55% { translate: calc(0px - var(--toggle-ov1)) 0; } 80% { translate: var(--toggle-ov2) 0; } 100% { translate: 0 0; } }
+
+/* Shimmer on words while something loads (blocks keep .pd-shimmer). */
+.pd-shimmer-text { position: relative; color: var(--muted-foreground); }
+.pd-shimmer-text::before { content: attr(data-text); position: absolute; inset: 0; pointer-events: none; white-space: inherit; overflow: hidden; text-overflow: inherit;
+  background-image: linear-gradient(90deg, transparent 0%, transparent 40%, var(--foreground) 50%, transparent 60%, transparent 100%);
+  background-size: var(--shimmer-band) 100%; background-position: 100% 0; background-repeat: no-repeat; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  animation: pd-text-shimmer var(--shimmer-dur) linear infinite; }
+@keyframes pd-text-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0% 0; } }
+
+/* Learn more: the chevron moves 2 px and its arms open 8°. */
+.pd-learn-chevron { display: inline-flex; transition: transform var(--learn-out) var(--pd-out); }
+.pd-learn-chevron svg { overflow: visible; }
+.pd-learn-arm { transform-box: view-box; transform-origin: 10px 8px; transition: transform var(--learn-out) var(--pd-out); }
+:is(a, button):hover > .pd-learn-chevron, :is(a, button):focus-visible > .pd-learn-chevron { transform: translateX(var(--learn-shift)); transition-duration: var(--learn-in); }
+:is(a, button):hover > .pd-learn-chevron .pd-learn-arm { transition-duration: var(--learn-in); }
+:is(a, button):is(:hover, :focus-visible) > .pd-learn-chevron .pd-learn-top { transform: rotate(var(--learn-spread)); }
+:is(a, button):is(:hover, :focus-visible) > .pd-learn-chevron .pd-learn-bot { transform: rotate(calc(var(--learn-spread) * -1)); }
+
+/* Spinning counter (About stats): vertical-only blur comes from an SVG filter per column. */
+.pd-reel { display: inline-flex; align-items: center; height: var(--reel-cell, 30px); line-height: var(--reel-cell, 30px); font-variant-numeric: tabular-nums; }
+.pd-reel-col { position: relative; width: .66em; height: var(--reel-cell, 30px); overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 78%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 78%, transparent 100%); }
+.pd-reel-strip { display: flex; flex-direction: column; will-change: transform, filter; }
+.pd-reel-strip > span { height: var(--reel-cell, 30px); display: flex; align-items: center; justify-content: center; }
+.pd-reel-sep { display: flex; align-items: center; height: var(--reel-cell, 30px); padding: 0 1px; }
+
+/* Liquid step progress (first-run setup): segments fill, then merge into one bar. */
+.pd-liquid { position: relative; height: 8px; }
+.pd-liquid-layer { position: absolute; inset: 0; display: flex; gap: var(--seg-gap); transition: gap var(--merge-dur) var(--merge-ease); }
+.pd-liquid-seg { flex: 1; min-width: 0; height: 100%; border-radius: 4px; }
+.pd-liquid-track .pd-liquid-seg { background: color-mix(in oklch, var(--foreground) 10%, transparent); }
+.pd-liquid-fill { filter: url(#pd-seg-goo); transform-origin: center; }
+.pd-liquid-fill .pd-liquid-seg { background: var(--foreground); clip-path: inset(0 100% 0 0 round 4px); transition: clip-path var(--fill-dur) var(--pd-out); }
+.pd-liquid-fill .pd-liquid-seg[data-on] { clip-path: inset(0 0 0 0 round 4px); }
+.pd-liquid[data-merged] .pd-liquid-layer { gap: 0px; }
+.pd-liquid[data-merged] .pd-liquid-fill { animation: pd-liquid-settle var(--settle-dur) var(--pd-out) var(--merge-dur) both; }
+.pd-liquid-solid { position: absolute; inset: 0; border-radius: 4px; background: var(--foreground); opacity: 0; transition: opacity var(--solid-dur) var(--pd-out); }
+.pd-liquid[data-merged] .pd-liquid-solid { opacity: 1; transition-delay: calc(var(--merge-dur) * .7); }
+@keyframes pd-liquid-settle { 0% { transform: scale(1, 1); } 30% { transform: scale(1.01, var(--settle-stretch)); } 55% { transform: scale(.997, calc(1 - (var(--settle-stretch) - 1) * .3)); } 80% { transform: scale(1.002, calc(1 + (var(--settle-stretch) - 1) * .12)); } 100% { transform: scale(1, 1); } }
+
+/* Reduced motion: the pasted fallbacks, kept exact (no slide, no bounce, no shimmer sweep). */
+@media (prefers-reduced-motion: reduce) {
+  .pd-menu-pop, .pd-menu-pop[data-ending-style] { transition: opacity var(--pd-menu-close) linear; transform: none !important; }
+  .pd-press:active:not(:disabled), [data-pill] > [data-slot=toggle-group-item]:active { transform: none; }
+  .pd-tabs-pill { transition: none !important; }
+  .pd-switch-thumb { animation: none !important; }
+  .pd-shimmer-text::before { animation: none !important; display: none; }
+  .pd-learn-chevron, .pd-learn-arm { transition: none !important; }
+  .pd-liquid-layer, .pd-liquid-fill .pd-liquid-seg, .pd-liquid-solid { transition: none !important; }
+  .pd-liquid[data-merged] .pd-liquid-fill { animation: none !important; }
+}

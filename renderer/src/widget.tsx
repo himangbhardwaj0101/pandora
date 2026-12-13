@@ -20,7 +20,7 @@ import { maskText, describe } from './secrets';
 import { HeatLogo } from './HeatLogo';
 import { HeatTick, HeatCross } from './HeatIcons';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { spring, soft, quick, swap, inner } from './motion';
+import { spring, soft, quick, inner, morphOpen, morphClose, morphSwap } from './motion';
 import './styles.css';
 
 const looksLikeLink = (t: string) => !/\s/.test(t.trim()) && /^(https?:\/\/|www\.)|^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/|$)/i.test(t.trim());
@@ -29,6 +29,7 @@ const savedNote = (p: Pending) => p.kind === 'note' ? (p.sensitive?.length ? 'No
 import './autotitle';
 import { DropSave, tagOf, type DropRun } from './DropSave';
 import { Kyma } from './kyma';
+import { Shimmer } from './kit';
 
 // idle: just the icon · open: waiting for a paste · drag: image held over it
 // fetching: link resolving · preview: ready to save · failed: link had no image
@@ -535,7 +536,7 @@ function Widget() {
   if (step === 'quick') {
     return pill('border-border', 'status', <>
       <span className='pd-heat-spinner flex size-10 flex-none items-center justify-center rounded-full bg-muted'><HeatLogo size={24} /></span>
-      <span className='min-w-0 flex-1 truncate text-sm font-medium'>{quickNote}</span>
+      <span className='min-w-0 flex-1 truncate text-sm font-medium'>{quickNote.endsWith('…') ? <Shimmer className='text-muted-foreground'>{quickNote}</Shimmer> : quickNote}</span>
     </>);
   }
 
@@ -697,7 +698,7 @@ function Widget() {
             </div>
             <Badge role='status' variant='secondary' className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-2 bg-background/85 pl-[9px] pr-[13px] backdrop-blur-sm'>
               <Spinner className='size-3 text-highlight' />
-              <span className='truncate'>Getting the full-size image from {fetchHost}…</span>
+              <Shimmer className='truncate'>{`Getting the full-size image from ${fetchHost}…`}</Shimmer>
             </Badge>
             {closeBtn('Cancel', true)}
           </>
@@ -841,6 +842,9 @@ function Widget() {
   })();
 
   const [w, h] = SIZES[step];
+  // Growing out of the P uses the morph's overshoot; going back to the P is the plain close.
+  const area = React.useRef(w * h); const grows = w * h >= area.current;
+  React.useEffect(() => { area.current = w * h; });
   // The edge is drawn on top (::after) so the views inside can never paint over it; an inset ring sat underneath them and broke.
   const tone = step === 'saved' ? 'after:border-[color-mix(in_oklch,var(--heat-2)_60%,transparent)]' : step === 'savefail' ? 'after:border-destructive/45'
     : step === 'idle' || step === 'mini' ? 'after:border-border hover:after:border-ring' : 'after:border-border';
@@ -851,12 +855,12 @@ function Widget() {
       <motion.div
         initial={false}
         animate={{ width: w, height: h, borderRadius: radiusOf(step) }}
-        transition={spring}
+        transition={grows ? morphOpen : morphClose}
         onAnimationComplete={settle}
         className={`fixed bottom-0 right-0 overflow-hidden transition-[background-color] duration-300 after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:border after:transition-colors after:duration-300 ${tone} ${glass}`}
       >
         <AnimatePresence initial={false} mode='popLayout'>
-          <motion.div key={shapeOf(step)} variants={swap} initial='initial' animate='animate' exit='exit'
+          <motion.div key={shapeOf(step)} variants={morphSwap} initial='initial' animate='animate' exit='exit'
             className='absolute bottom-0 right-0 origin-bottom-right'>
             {view}
           </motion.div>

@@ -26,7 +26,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuCheckboxItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { spring, soft, quick, base } from './motion';
+import { spring, soft, quick, base, menu, SUBMENU_GRACE } from './motion';
+import { Reel, LearnChevron } from './kit';
 
 type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number }) => void;
 
@@ -217,18 +218,26 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         {group(<div className='flex items-center gap-4 px-4 py-4'>
           <HeatLogo size={44} />
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-            <span className='font-heading text-base font-semibold'>Pandora {s.version}</span>
+            <span className='flex items-center gap-1.5 font-heading text-base font-semibold'>Pandora <Reel value={s.version} cell={22} /></span>
             <span className='text-sm text-muted-foreground'>Keeps what catches your eye. Only on this PC.</span>
           </div>
         </div>)}
+        {count && <div className='grid grid-cols-3 gap-2'>
+          {([[count.saves, 'in the box'], [count.colls, count.colls === 1 ? 'collection' : 'collections'], [count.trash, 'in Trash']] as const).map(([n, label]) => (
+            <div key={label} className='flex min-w-0 flex-col items-start gap-0.5 rounded-2xl border border-border bg-card px-3 pb-2.5 pt-3'>
+              <Reel value={n.toLocaleString('en-US')} className='font-heading text-[26px] font-semibold text-foreground' />
+              <span className='truncate text-xs text-muted-foreground'>{label}</span>
+            </div>
+          ))}
+        </div>}
         <UpdatePanel auto={s.autoUpdate !== false} onAuto={(v) => set('autoUpdate', v)} />
         <div className='flex flex-col gap-3 px-1'>
           <KeyBand unit={10} className='text-foreground/15' />
           <p className='m-0 text-sm leading-5.5 text-muted-foreground'>In the myth, Pandora was given a jar, a <span className='text-foreground'>pithos</span>, and told never to open it. Out came everything, and one thing stayed inside: <span className='text-foreground'>Elpis</span>, hope. The themes are named after the story: <span className='text-foreground'>Pithos</span> the jar, <span className='text-foreground'>Elpis</span> hope, <span className='text-foreground'>Aphrodite</span> who gave her grace, <span className='text-foreground'>Hephaestus</span> who made her.</p>
         </div>
         {group(<>
-          {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={() => { onOpenChange(false); onTour(); }}>Replay the tour</Button>)}
-          {row('First-run setup', 'The welcome and the three steps, once more. Your saves stay where they are.', <Button variant='outline' className='rounded-full' onClick={async () => { await api.setSetting('setupDone', false); location.reload(); }}>Replay setup</Button>)}
+          {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={() => { onOpenChange(false); onTour(); }}>Replay the tour<LearnChevron /></Button>)}
+          {row('First-run setup', 'The welcome and the three steps, once more. Your saves stay where they are.', <Button variant='outline' className='rounded-full' onClick={async () => { await api.setSetting('setupDone', false); location.reload(); }}>Replay setup<LearnChevron /></Button>)}
           {row('Nothing leaves the box', 'No accounts, no uploads. Plain files on this PC.', <span />)}
         </>)}
       </>;
@@ -453,7 +462,7 @@ export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: numbe
         <div className='mt-3 flex items-center gap-2 border-t border-divider pt-4'>
           <span className='flex flex-1 gap-1.5' aria-hidden>{TOUR.map((_, k) => <span key={k} className={`h-1.5 rounded-full transition-all duration-300 ${k === step ? 'w-5 bg-foreground' : 'w-1.5 bg-foreground/25'}`} />)}</span>
           {step < TOUR.length - 1 && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onDone}>Skip</Button>}
-          <Button className='rounded-full' autoFocus onClick={() => (step < TOUR.length - 1 ? onStep(step + 1) : onDone())}>{step < TOUR.length - 1 ? 'Next' : 'Got it'}</Button>
+          <Button className='rounded-full' autoFocus onClick={() => (step < TOUR.length - 1 ? onStep(step + 1) : onDone())}>{step < TOUR.length - 1 ? <>Next<LearnChevron /></> : 'Got it'}</Button>
         </div>
       </motion.div>
     </div>
@@ -471,6 +480,8 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
   // The collections submenu opens on whichever side has room, and never runs
   // past the bottom of the window (it scrolls when the list is long).
   const subRef = React.useRef<HTMLDivElement>(null);
+  const grace = React.useRef(0);
+  React.useEffect(() => () => window.clearTimeout(grace.current), []);
   const [subFit, setSubFit] = React.useState<{ left: boolean; shift: number; dx: number; max: number }>({ left: false, shift: 0, dx: 0, max: 9999 });
   React.useLayoutEffect(() => {
     if (!sub) return;
@@ -512,20 +523,20 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
   const act = (fn: () => void) => () => { fn(); onClose(); };
   return (
     <motion.div ref={ref} role='menu' aria-label={`Actions for ${shown(it, it.title) || 'save'}`}
-      initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1, transition: soft }} exit={{ opacity: 0, scale: 0.97, transition: quick }}
+      variants={menu} initial='initial' animate='animate' exit='exit'
       style={{ left: pos.left, top: pos.top, transformOrigin: pos.origin }}
       className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover/92 p-1 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
       <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span><Kbd>Enter</Kbd></button>
       <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{it.image ? 'Copy image' : it.kind === 'note' ? 'Copy text' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
       {it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
-      <div className='relative' onMouseEnter={() => setSub(true)} onMouseLeave={() => setSub(false)}>
+      <div className='relative' onMouseEnter={() => { window.clearTimeout(grace.current); setSub(true); }} onMouseLeave={() => { grace.current = window.setTimeout(() => setSub(false), SUBMENU_GRACE); }}>
         <button type='button' role='menuitem' aria-haspopup='menu' aria-expanded={sub} className={item} onClick={() => setSub(!sub)} onKeyDown={(e) => { if (e.key === 'ArrowRight') { setSub(true); window.setTimeout(() => (ref.current?.querySelector('[role="menuitemcheckbox"]') as HTMLElement | null)?.focus(), 0); } }}>
           <FolderIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Move to</span><ChevronRightIcon className='size-4 text-muted-foreground' />
         </button>
         <AnimatePresence>
           {sub && (
-            <motion.div ref={subRef} role='menu' aria-label='Collections' initial={{ opacity: 0, x: subFit.left ? 6 : -6 }} animate={{ opacity: 1, x: 0, transition: soft }} exit={{ opacity: 0, x: subFit.left ? 4 : -4, transition: quick }}
-              style={{ marginTop: subFit.shift, marginLeft: subFit.left ? undefined : subFit.dx, marginRight: subFit.left ? -subFit.dx : undefined, maxHeight: subFit.max }}
+            <motion.div ref={subRef} role='menu' aria-label='Collections' variants={menu} initial='initial' animate='animate' exit='exit'
+              style={{ transformOrigin: subFit.left ? '100% 0%' : '0% 0%', marginTop: subFit.shift, marginLeft: subFit.left ? undefined : subFit.dx, marginRight: subFit.left ? -subFit.dx : undefined, maxHeight: subFit.max }}
               className={`pd-thin absolute top-[-5px] flex w-52 flex-col overflow-y-auto [&>*]:flex-none rounded-2xl bg-popover/92 p-1 shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl ${subFit.left ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
               onKeyDown={(e) => { if (e.key === 'ArrowLeft') { setSub(false); (ref.current?.querySelector('[aria-haspopup]') as HTMLElement | null)?.focus(); } }}>
               {collections.map((c) => {

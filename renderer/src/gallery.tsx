@@ -49,6 +49,8 @@ import { AnimatePresence, LayoutGroup, MotionConfig, motion, type Variants } fro
 import { spring, soft, quick, slide } from './motion';
 import './styles.css';
 import './autotitle';
+import { Shimmer } from './kit';
+import { ThinkingOrb } from 'thinking-orbs';
 
 type Browse = 'all' | 'images' | 'links' | 'notes';
 const isBrowse = (i: Item, b: Browse) => b === 'all' || (b === 'images' ? i.kind === 'image' : b === 'notes' ? i.kind === 'note' : i.kind === 'link');
@@ -603,9 +605,9 @@ function Gallery() {
 
         <Section id='bg' title='Background' collapsed={collapsed} setCollapsed={setCollapsed}>
           <ToggleGroup aria-label='Background' value={[f.bg]} onValueChange={(v: string[]) => { if (v[0]) { setF({ ...f, bg: v[0] as Filters['bg'] }); setView('gallery'); } }}
-            spacing={0} className='mx-2 mt-1 w-auto rounded-full bg-muted p-0.5'>
+            spacing={0} pill='rounded-full bg-background shadow-sm' className='mx-2 mt-1 w-auto rounded-full bg-muted p-0.5'>
             {([['any', 'All'], ['light', 'Light'], ['dark', 'Dark']] as const).map(([k, label]) => (
-              <ToggleGroupItem key={k} value={k} size='sm' className='flex-1 rounded-full! aria-pressed:bg-background aria-pressed:shadow-sm'>{label}</ToggleGroupItem>
+              <ToggleGroupItem key={k} value={k} size='sm' className='flex-1 rounded-full! aria-pressed:shadow-none'>{label}</ToggleGroupItem>
             ))}
           </ToggleGroup>
         </Section>
@@ -750,7 +752,7 @@ function Gallery() {
                   <article key={`s${k}`} className='pd-card pd-heat-ring overflow-hidden rounded-2xl bg-card' style={{ height: LEAD_H }}>
                     <Skeleton className='h-[180px] rounded-none' />
                     <div className='flex flex-col gap-1.5 px-3 pb-3 pt-2.5'>
-                      <span className='flex items-center gap-1.5 text-xs text-highlight'><HeatSpinner size={12} />Pandora is fetching it…</span>
+                      <span className='flex items-center gap-1.5 text-xs text-highlight'><HeatSpinner size={12} /><Shimmer>Pandora is fetching it…</Shimmer></span>
                       <div className='flex gap-1.5'><Skeleton className='h-4 w-[42px]' /><Skeleton className='h-4 w-16' /></div>
                     </div>
                   </article>
@@ -1229,7 +1231,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
           <label htmlFor='sq' className='sr-only'>Search your saves</label>
           <input id='sq' autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }}
             placeholder='Search titles, notes, text in screenshots…' className='h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground' />
-          <ToggleGroup aria-label='Kind' value={[type]} onValueChange={(v: string[]) => { if (v[0]) setType(v[0] as Browse); }} spacing={0.5} className='flex-none'>
+          <ToggleGroup aria-label='Kind' value={[type]} onValueChange={(v: string[]) => { if (v[0]) setType(v[0] as Browse); }} spacing={0.5} pill='rounded-full bg-muted' className='flex-none'>
             {([['all', 'Everything', GridIcon], ['images', 'Screenshots', ImageIcon], ['links', 'Links', LinkIcon], ['notes', 'Notes', NoteIcon]] as [Browse, string, React.ElementType][]).map(([k, label, Icon]) => (
               <ToggleGroupItem key={k} value={k} size='sm' aria-label={label} title={label} className='size-8 rounded-full! px-0 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground'><Icon className='size-4.5' /></ToggleGroupItem>
             ))}
@@ -1737,7 +1739,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                   {!!it.text && !masked && <Button variant='ghost' size='xs' className='-mr-2 text-highlight' onClick={() => { copyText(it.text || ''); showToast({ kind: 'ok', text: 'Text copied', ms: 2000 }); }}>Copy all</Button>}
                 </div>
                 {it.text === null ? (
-                  <div className='flex flex-col gap-1.5'><span className='text-xs text-muted-foreground'>Reading the text…</span><div className='flex gap-1.5'><Skeleton className='h-6 w-20 rounded-full' /><Skeleton className='h-6 w-28 rounded-full' /><Skeleton className='h-6 w-14 rounded-full' /></div></div>
+                  <div className='flex flex-col gap-1.5'><span className='flex items-center gap-1.5 text-xs text-muted-foreground'><ThinkingOrb state='searching' theme='dark' size={20} className='-my-1' /><Shimmer>Reading the text…</Shimmer></span><div className='flex gap-1.5'><Skeleton className='h-6 w-20 rounded-full' /><Skeleton className='h-6 w-28 rounded-full' /><Skeleton className='h-6 w-14 rounded-full' /></div></div>
                 ) : it.text ? (
                   <div className='flex flex-wrap gap-1.5'>
                     {shown(it, it.text, reveal).split('\n').slice(0, 14).map((line, k) => (

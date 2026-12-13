@@ -36,3 +36,24 @@ export const slide: Variants = {
   animate: { opacity: 1, x: 0, transition: soft },
   exit: (d: number) => ({ opacity: 0, x: d * -48, transition: quick }),
 };
+
+// Menus (transitions.dev "Menu with nested items"): open 250 ms from .97,
+// close 150 ms to .99, same ease-out-quint. CSS twin: .pd-menu-pop.
+export const menu: Variants = {
+  initial: { opacity: 0, scale: 0.97 },
+  animate: { opacity: 1, scale: 1, transition: { duration: 0.25, ease } },
+  exit: { opacity: 0, scale: 0.99, transition: { duration: 0.15, ease } },
+};
+// Pointer can leave the "Move to" row for this long on its way into the submenu.
+export const SUBMENU_GRACE = 300;
+
+// Pyxis P → quick-save card (transitions.dev plus-to-menu morph timings):
+// open 350 ms with a little overshoot, close 250 ms ease-out-quint.
+export const morphOpen: Transition = { duration: 0.35, ease: [0.34, 1.25, 0.64, 1] };
+export const morphClose: Transition = { duration: 0.25, ease };
+// What's inside the morphing Pyxis shape: fade 200 ms with a 2 px blur from .97.
+export const morphSwap: Variants = {
+  initial: { opacity: 0, scale: 0.97, filter: 'blur(2px)' },
+  animate: { opacity: 1, scale: 1, filter: 'blur(0px)', transition: { duration: 0.2, ease, delay: 0.06 } },
+  exit: { opacity: 0, scale: 0.97, filter: 'blur(2px)', transition: { duration: 0.15, ease } },
+};
