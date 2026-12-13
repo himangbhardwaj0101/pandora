@@ -18,6 +18,7 @@ import { soft, base, quick, ease } from './motion';
 import construct from './assets/p-construct.svg?raw';
 import { playHeatText, heatTextCan } from './heatText';
 import { LOGO_PALETTES } from './logoPalettes';
+import { LearnChevron } from './kit';
 
 // What setup needs from the app. The real app passes window.pandora through
 // realBackend(); the design preview passes a pretend one.
@@ -294,10 +295,24 @@ function Ready({ onOpen, returning }: { onOpen: () => void; returning: boolean }
   );
 }
 
+// Liquid step progress (transitions.dev "Liquid Segmented Progress"): each step
+// fills its segment (400 ms); on the last step the three melt into one bar
+// (gap closes over 700 ms, then a 860 ms jelly settle). Goo = blur 3 + alpha 18/-7.
 function Dots({ at }: { at: number }) {
+  const merged = at >= 2;
   return (
-    <span className='flex items-center gap-1.5' aria-hidden>
-      {[0, 1, 2].map((i) => <motion.span key={i} className={`h-1.5 rounded-full ${i === at ? 'bg-foreground' : i < at ? 'bg-foreground/50' : 'bg-foreground/15'}`} animate={{ width: i === at ? 20 : 6 }} transition={soft} />)}
+    <span role='progressbar' aria-label='Setup progress' aria-valuemin={0} aria-valuemax={3} aria-valuenow={at + 1} className='pd-liquid block w-[clamp(72px,22vw,132px)]' data-merged={merged ? '' : undefined}>
+      <svg aria-hidden width='0' height='0' style={{ position: 'absolute' }}>
+        <defs><filter id='pd-seg-goo' x='-10%' y='-200%' width='120%' height='500%' colorInterpolationFilters='sRGB'>
+          <feGaussianBlur in='SourceGraphic' stdDeviation='3' result='b' />
+          <feColorMatrix in='b' mode='matrix' values='1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7' />
+        </filter></defs>
+      </svg>
+      <span aria-hidden className='pd-liquid-layer pd-liquid-track'>{[0, 1, 2].map((i) => <span key={i} className='pd-liquid-seg' />)}</span>
+      <span aria-hidden className='pd-liquid-layer pd-liquid-fill'>
+        {[0, 1, 2].map((i) => <span key={i} className='pd-liquid-seg' data-on={i <= at ? '' : undefined} />)}
+        <span className='pd-liquid-solid' />
+      </span>
     </span>
   );
 }
@@ -439,7 +454,7 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
             initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: soft }} exit={{ opacity: 0, transition: quick }}>
             <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={() => (idx === 0 ? setStep('welcome') : go(ORDER[idx - 1]))}>Back</Button>
             <Dots at={idx} />
-            <Button className='h-10 rounded-full px-5' onClick={next}>{idx === 2 ? 'Finish' : 'Continue'}</Button>
+            <Button className='h-10 rounded-full px-5' onClick={next}>{idx === 2 ? 'Finish' : <>Continue<LearnChevron /></>}</Button>
           </motion.footer>
         )}
       </AnimatePresence>

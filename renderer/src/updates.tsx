@@ -10,6 +10,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { CheckIcon, DownloadIcon, ExternalIcon, RestartIcon, RetryIcon } from './icons';
 import { soft, quick } from './motion';
+import { Shimmer } from './kit';
+import { ThinkingOrb } from 'thinking-orbs';
 
 // ---------------- patch notes ----------------
 // A small Markdown reader for GitHub release notes: headings, lists, bold,
@@ -118,7 +120,7 @@ export function UpdatePanel({ auto, onAuto }: { auto: boolean; onAuto: (v: boole
   const notes = u.releases || [];
 
   let head: React.ReactNode;
-  if (u.phase === 'checking') head = <div className={rowCls}>{text('Looking for a newer box…', `You have Pandora ${u.current}.`)}<Spinner className='size-5 text-muted-foreground' /></div>;
+  if (u.phase === 'checking') head = <div className={rowCls}>{text(<Shimmer className='text-muted-foreground'>Looking for a newer box…</Shimmer>, `You have Pandora ${u.current}.`)}<ThinkingOrb state='searching' theme='dark' size={20} className='flex-none' /></div>;
   else if (u.phase === 'none') head = <div className={rowCls}>{text(<span className='flex items-center gap-1.5'><CheckIcon className='size-4' />You have the newest box</span>, `Pandora ${u.current} is the latest.${looked}`)}<Button variant='outline' className='rounded-full' onClick={check}>Check again</Button></div>;
   else if (u.phase === 'error' && u.during !== 'download') head = <div className={rowCls}>{text('Couldn’t look for updates', <span className='text-destructive'>{u.error}</span>)}<Button variant='outline' className='rounded-full' onClick={check}><RetryIcon data-icon='inline-start' />Try again</Button></div>;
   else if (!big) head = <div className={rowCls}>{text('Is there a newer box?', `You have Pandora ${u.current}.${looked}`)}<Button variant='secondary' className='rounded-full' onClick={check}>Check for updates</Button></div>;
