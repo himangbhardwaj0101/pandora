@@ -938,6 +938,15 @@ function TypePill({ it }: { it: Item }) {
     : <Badge variant='secondary'>Screenshot</Badge>;
 }
 
+// What a note's face says in words, in reading order. A card's accessible name carries it too,
+// so the visible text is part of the name (WCAG 2.5.3, Label in Name).
+function noteWords(it: Item, reveal = false) {
+  const body = shown(it, it.text, reveal);
+  const title = shown(it, it.title, reveal);
+  const first = (body.split('\n').find((l) => l.trim()) || '').trim();
+  return ['Note', title && !first.startsWith(title.replace(/…$/, '')) ? title : '', body].filter(Boolean).join(' ').replace(/\s+/g, ' ');
+}
+
 // A note's face: its words on paper. While masked, secrets show as dots.
 function NoteFace({ it, reveal = false, className = '' }: { it: Item; reveal?: boolean; className?: string }) {
   const body = shown(it, it.text, reveal);
@@ -1007,7 +1016,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
     <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu}
       style={{ '--d': `${Math.min(index, 14) * 28}ms`, height } as React.CSSProperties}
       className={`pd-card pd-card-img block w-full min-w-0 ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-heat-ring' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
-      <button type='button' data-grid-cell onClick={onOpen} aria-pressed={selecting ? selected : undefined} aria-label={`${selecting ? 'Select' : 'Open'} ${title || 'save'}${thumbSrc(it) || it.kind === 'note' ? '' : `, ${it.site || 'Link'}`}`} title={named ? title : undefined}
+      <button type='button' data-grid-cell onClick={onOpen} aria-pressed={selecting ? selected : undefined} aria-label={`${selecting ? 'Select' : 'Open'} ${title || 'save'}${it.kind === 'note' ? `, ${noteWords(it)}` : thumbSrc(it) ? '' : `, ${it.site || 'Link'}`}`} title={named ? title : undefined}
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
         <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
       </button>
