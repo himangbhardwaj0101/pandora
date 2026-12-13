@@ -228,9 +228,9 @@ body.pd-widget ::-webkit-scrollbar { width: 6px; }
 .pd-img-load { opacity: 0; }
 .pd-img-load.pd-loaded { opacity: 1; }
 
-.pd-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--pd-med) var(--pd-ease), opacity var(--pd-med) ease; }
-.pd-collapse > div { min-height: 0; overflow: hidden; }
-.pd-collapse.pd-closed { grid-template-rows: 0fr; opacity: 0; }
+.pd-collapse { height: auto; overflow: clip; interpolate-size: allow-keywords; transition: height 150ms var(--pd-ease), opacity 120ms ease; }
+.pd-collapse > div { contain: layout paint style; }
+.pd-collapse.pd-closed { height: 0; opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
@@ -280,7 +280,7 @@ path.pd-draw { stroke-dasharray: 26; animation: pd-draw 420ms 120ms var(--pd-eas
 @media (prefers-reduced-motion: reduce) { .pd-section-in, .pd-chips-in > * { animation: none; } }
 
 /* a brand-new save drops in from above; the window opens from 98% */
-@keyframes pd-card-new { from { opacity: 0; transform: translateY(-28px) scale(.9); filter: blur(6px); } 60% { filter: none; } to { opacity: 1; transform: none; } }
+@keyframes pd-card-new { from { opacity: 0; transform: translateY(-16px) scale(.96); } to { opacity: 1; transform: none; } }
 .pd-card.pd-card-new { animation: pd-card-new .55s cubic-bezier(.34,1.4,.64,1) backwards; }
 @keyframes pd-window-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
 .pd-window-in { animation: pd-window-in .32s cubic-bezier(.22,1,.36,1) backwards; transform-origin: 50% 40%; }
@@ -459,3 +459,6 @@ body:has([data-slot=dialog-content]) .pd-bar-left button { background: transpare
 @keyframes pd-lite-in { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
 .pd-lite-in { animation: pd-lite-in 200ms var(--pd-out, ease-out); }
 @media (prefers-reduced-motion: reduce) { .pd-lite-in { animation: none; } }
+
+/* Idle: pause every looping animation while the window is hidden or unfocused (set in main.tsx / widget entry) */
+html[data-idle] *, html[data-idle] *::before, html[data-idle] *::after { animation-play-state: paused !important; }

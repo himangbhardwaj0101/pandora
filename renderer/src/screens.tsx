@@ -60,6 +60,8 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
   React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); if (startPage) setPage(startPage); } }, [open, startPage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [count, setCount] = React.useState<{ saves: number; colls: number; trash: number } | null>(null);
+  const [gfx, setGfx] = React.useState<{ hardware: boolean; webgl: string; compositing: string } | null>(null);
+  React.useEffect(() => { if (open) api.getGraphics?.().then(setGfx).catch(() => {}); }, [open]);
   React.useEffect(() => { if (open) api.getLibrary().then((l) => setCount({ saves: l.items.length, colls: l.collections.length, trash: l.trash?.length || 0 })).catch(() => {}); }, [open]);
   const [busy, setBusy] = React.useState<'' | 'backup' | 'restore'>('');
   const [trashOpen, setTrashOpen] = React.useState(false);
@@ -233,6 +235,10 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
               <span className='truncate text-xs text-muted-foreground'>{label}</span>
             </div>
           ))}
+        </div>}
+        {gfx && <div className='flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3'>
+          <div className='flex min-w-0 flex-col'><span className='text-sm font-medium'>Graphics</span><span className='text-xs text-muted-foreground'>{gfx.hardware ? 'Your graphics card draws Pandora.' : 'Drawn by the processor, so effects can feel heavy. Light mode helps.'}</span></div>
+          <span className='shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground'>{gfx.hardware ? 'Hardware' : 'Software'}</span>
         </div>}
         <WhatsNew version={s.version} />
         <UpdatePanel auto={s.autoUpdate !== false} onAuto={(v) => set('autoUpdate', v)} />
@@ -534,7 +540,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
     <motion.div ref={ref} role='menu' aria-label={`Actions for ${shown(it, it.title) || 'save'}`}
       variants={menu} initial='initial' animate='animate' exit='exit'
       style={{ left: pos.left, top: pos.top, transformOrigin: pos.origin }}
-      className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover/92 p-1 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
+      className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover p-1 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
       <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span><Kbd>Enter</Kbd></button>
       <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{it.image ? 'Copy image' : it.kind === 'note' ? 'Copy text' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
       {it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
@@ -546,7 +552,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
           {sub && (
             <motion.div ref={subRef} role='menu' aria-label='Collections' variants={menu} initial='initial' animate='animate' exit='exit'
               style={{ transformOrigin: subFit.left ? '100% 0%' : '0% 0%', marginTop: subFit.shift, marginLeft: subFit.left ? undefined : subFit.dx, marginRight: subFit.left ? -subFit.dx : undefined, maxHeight: subFit.max }}
-              className={`pd-thin absolute top-[-5px] flex w-52 flex-col overflow-y-auto [&>*]:flex-none rounded-2xl bg-popover/92 p-1 shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl ${subFit.left ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
+              className={`pd-thin absolute top-[-5px] flex w-52 flex-col overflow-y-auto [&>*]:flex-none rounded-2xl bg-popover p-1 shadow-xl border ring-1 ring-black/50 border-foreground/10  ${subFit.left ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
               onKeyDown={(e) => { if (e.key === 'ArrowLeft') { setSub(false); (ref.current?.querySelector('[aria-haspopup]') as HTMLElement | null)?.focus(); } }}>
               {collections.map((c) => {
                 const on = it.collections.includes(c);
@@ -577,7 +583,7 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
       initial={{ opacity: 0, y: 32, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 24, scale: 0.97, transition: quick }}
-      className='fixed bottom-7 left-[240px] right-0 z-[78] mx-auto flex w-fit max-w-[calc(100%-240px-24px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover/92 py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl'>
+      className='fixed bottom-7 left-[240px] right-0 z-[78] mx-auto flex w-fit max-w-[calc(100%-240px-24px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Clear selection' onClick={onClear}><CloseIcon /></Button>
       <span className='pr-2 text-sm font-semibold tabular-nums'><span key={count} className='pd-tick'>{count}</span> selected</span>
       {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}>Select all {total}</Button>}

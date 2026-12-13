@@ -664,7 +664,7 @@ function Widget() {
   const withLink = step === 'open' || step === 'drag' || (step === 'preview' && isShot);
   const closeBtn = (label: string, onTop = false) => (
     <Button variant='secondary' size='icon-sm' aria-label={label} onClick={reset}
-      className={`absolute right-2 top-2 rounded-full ${onTop ? 'z-[1] bg-background/75 backdrop-blur-sm' : ''}`}><CloseIcon /></Button>
+      className={`absolute right-2 top-2 rounded-full ${onTop ? 'z-[1] bg-background/92' : ''}`}><CloseIcon /></Button>
   );
 
   return (
@@ -707,7 +707,7 @@ function Widget() {
               <div className='flex flex-1 gap-1.5'><Skeleton className='flex-1 rounded-md' /><Skeleton className='flex-1 rounded-md' /><Skeleton className='flex-1 rounded-md' /></div>
               <Skeleton className='h-11 rounded-md' />
             </div>
-            <Badge data-pd-pill='status' variant='secondary' className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-2 bg-background/85 pl-[13px] pr-[17px] backdrop-blur-sm'>
+            <Badge data-pd-pill='status' variant='secondary' className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-2 bg-background/92 pl-[13px] pr-[17px]'>
               <Spinner className='size-3 text-highlight' />
               <Shimmer className='truncate'>{`Getting the full-size image from ${fetchHost}…`}</Shimmer>
             </Badge>
@@ -722,13 +722,13 @@ function Widget() {
               <p className='m-0 line-clamp-5 whitespace-pre-wrap text-sm leading-5 [overflow-wrap:anywhere]'>{pending.sensitive?.length ? maskText(pending.text || '') : pending.text}</p>
             </div>
             {!!pending.sensitive?.length && (
-              <div className='pd-drop absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-xl bg-background/90 px-2.5 py-2 text-xs font-medium leading-4 backdrop-blur-sm'>
+              <div className='pd-drop absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-xl bg-background/92 px-2.5 py-2 text-xs font-medium leading-4'>
                 <span className='flex size-5 flex-none items-center justify-center rounded-full bg-primary text-primary-foreground'><PadlockIcon className='size-3' /></span>
                 <span className='min-w-0 flex-1'>Looks like {describe(pending.sensitive)}. It’ll be saved masked.</span>
               </div>
             )}
             {dup && !pending.sensitive?.length && (
-              <div className='pd-drop absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-xl bg-background/90 px-2.5 py-2 text-xs font-medium leading-4 backdrop-blur-sm'>
+              <div className='pd-drop absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-xl bg-background/92 px-2.5 py-2 text-xs font-medium leading-4'>
                 <span className='flex size-5 flex-none items-center justify-center rounded-full bg-primary text-primary-foreground'><CopyIcon className='size-3' /></span>
                 <span className='min-w-0 flex-1'>Already saved on {shortDate(dup.createdAt)}</span>
               </div>
@@ -740,14 +740,14 @@ function Widget() {
         {step === 'preview' && pending?.preview && (
           <>
             <img key={pending.token} src={pending.preview} alt='' className='pd-pop-in absolute inset-0 size-full object-contain' />
-            <Badge variant='secondary' title={pending.url || undefined} className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-1.5 bg-background/80 pl-2.5 pr-[17px] backdrop-blur-sm'>
+            <Badge variant='secondary' title={pending.url || undefined} className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-1.5 bg-background/92 pl-2.5 pr-[17px]'>
               <span className={`flex size-4 flex-none items-center justify-center rounded-full ${isShot ? 'bg-foreground text-background' : 'bg-primary text-primary-foreground'}`}>
                 {isShot ? <SnipIcon className='size-2.5' /> : <LinkIcon className='size-2.5' />}
               </span>
               <span className='truncate'>{isShot ? 'Screenshot' : pending.site}{pending.width ? ` · ${pending.width} × ${pending.height}` : ''}</span>
             </Badge>
             {dup && (
-              <div className='pd-drop absolute inset-x-2 top-2 flex items-center gap-2 rounded-xl bg-background/90 px-2.5 py-2 pr-10 text-xs font-medium leading-4 backdrop-blur-sm' style={{ animationDelay: '180ms' }}>
+              <div className='pd-drop absolute inset-x-2 top-2 flex items-center gap-2 rounded-xl bg-background/92 px-2.5 py-2 pr-10 text-xs font-medium leading-4' style={{ animationDelay: '180ms' }}>
                 <span className='flex size-5 flex-none items-center justify-center rounded-full bg-primary text-primary-foreground'><CopyIcon className='size-3' /></span>
                 <span className='min-w-0 flex-1'>Already saved on {shortDate(dup.createdAt)}{dup.collections.length ? <>, in <b className='font-semibold'>{dup.collections[0]}</b></> : ''}</span>
               </div>

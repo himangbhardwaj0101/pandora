@@ -557,6 +557,7 @@ function registerIpc() {
     trashDays: settings.trashDays, theme: settings.theme, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, shortcutTaken, autoUpdate: settings.autoUpdate !== false,
   });
   ipcMain.handle('settings:get', () => settingsSnap());
+  ipcMain.handle('app:graphics', () => { try { const f = app.getGPUFeatureStatus(); return { hardware: f.gpu_compositing === 'enabled' || f.gpu_compositing === 'enabled_on', webgl: f.webgl2 || f.webgl || 'unknown', compositing: f.gpu_compositing }; } catch { return null; } });
   ipcMain.handle('update:get', () => updates.get());
   ipcMain.handle('update:check', () => updates.check());
   ipcMain.handle('update:download', () => updates.download());

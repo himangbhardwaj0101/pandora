@@ -72,3 +72,9 @@ if (window.pandora) {
   window.pandora.onContrast?.((on) => paintContrast(on));
   window.pandora.onLite?.((on) => paintLite(on));
 }
+// Looping animations stop while the window is hidden (nothing to see, nothing to spend).
+function paintIdle() {
+  if (document.hidden) document.documentElement.dataset.idle = ''; else delete document.documentElement.dataset.idle;
+}
+document.addEventListener('visibilitychange', paintIdle);
+paintIdle();

@@ -5,6 +5,7 @@ useGridKeys();
 import { Setup, type SetupBackend } from './setup';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
+import { warmUp } from './warm';
 import {
   AddIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ArrowUpRightIcon, CheckIcon, CloseIcon,
   DeleteIcon, DownloadIcon, FiltersIcon, ExternalIcon, CopyIcon, FolderIcon,
@@ -973,8 +974,8 @@ function MaskVeil({ onShow, video = false }: { onShow?: () => void; video?: bool
   return (
     <span className='absolute inset-0 flex items-center justify-center'>
       {onShow
-        ? <Button variant='secondary' className='h-9 gap-1.5 rounded-full bg-background/85 px-3.5 backdrop-blur-md' onClick={(e) => { e.stopPropagation(); onShow(); }}><ShowIcon data-icon='inline-start' />Show</Button>
-        : <span className='flex h-8 items-center gap-1.5 rounded-full bg-background/85 pl-4 pr-5 text-sm font-medium backdrop-blur-md'><PadlockIcon className='size-3.5' />{video ? 'Masked video' : 'Masked'}</span>}
+        ? <Button variant='secondary' className='h-9 gap-1.5 rounded-full bg-background/92 px-3.5' onClick={(e) => { e.stopPropagation(); onShow(); }}><ShowIcon data-icon='inline-start' />Show</Button>
+        : <span className='flex h-8 items-center gap-1.5 rounded-full bg-background/92 pl-4 pr-5 text-sm font-medium'><PadlockIcon className='size-3.5' />{video ? 'Masked video' : 'Masked'}</span>}
     </span>
   );
 }
@@ -1017,7 +1018,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
   const named = !genericTitle(it.title) && it.kind !== 'note';
   const title = shown(it, it.title);
   const show = selecting ? 'opacity-0 invisible' : menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
-  const chip = 'h-9 gap-2 rounded-full border-0 bg-background/80 pl-[18px] pr-[22px] text-sm font-medium text-foreground backdrop-blur-md hover:bg-background/95';
+  const chip = 'h-9 gap-2 rounded-full border-0 bg-background/92 pl-[18px] pr-[22px] text-sm font-medium text-foreground hover:bg-background/95';
   return (
     <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu}
       style={{ '--d': `${Math.min(index, 14) * 28}ms`, height } as React.CSSProperties}
@@ -1030,22 +1031,22 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
         /* The Play button does what it says: a video file plays in the viewer, a video that lives on a site opens that site. */
         <button type='button' aria-label={`Play ${title || 'video'}`} title={link && !it.video ? 'Play on the site' : 'Play'}
           onClick={(e) => { e.stopPropagation(); if (link && !it.video) api.openExternal(link); else onOpen(e); }}
-          className='absolute left-1/2 top-1/2 z-[1] flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground outline-none ring-1 ring-foreground/15 backdrop-blur-md transition-[transform,background-color] hover:scale-105 hover:bg-background/85 focus-visible:ring-3 focus-visible:ring-ring/50'>
+          className='absolute left-1/2 top-1/2 z-[1] flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background/92 text-foreground outline-none ring-1 ring-foreground/15 transition-[transform,background-color] hover:scale-105 hover:bg-background/92 focus-visible:ring-3 focus-visible:ring-ring/50'>
           <PlayIcon className='ml-0.5 size-5' />
         </button>
       )}
       <AnimatePresence>
         {selecting && (
           <motion.span key='sel' aria-hidden initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1, transition: spring }} exit={{ opacity: 0, scale: 0.6, transition: quick }}
-            className={`pointer-events-none absolute left-2.5 top-2.5 flex size-6 items-center justify-center rounded-full ring-2 ${selected ? 'pd-heat ring-transparent' : 'bg-background/70 ring-foreground/40 backdrop-blur-sm'}`}>
+            className={`pointer-events-none absolute left-2.5 top-2.5 flex size-6 items-center justify-center rounded-full ring-2 ${selected ? 'pd-heat ring-transparent' : 'bg-background/92 ring-foreground/40'}`}>
             {selected && <HeatTick size={14} on />}
           </motion.span>
         )}
       </AnimatePresence>
       <AnimatePresence>
       {it.text === null && !!it.image && (
-        <motion.span key='analysing' exit={{ opacity: 0, y: 6, filter: 'blur(4px)', transition: { duration: 0.3 } }} className='contents'>
-        <Badge variant='secondary' className={`pointer-events-none absolute bottom-2.5 left-2.5 h-7 gap-1.5 bg-background/80 pl-3.5 pr-[18px] backdrop-blur-md transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>
+        <motion.span key='analysing' exit={{ opacity: 0, transition: { duration: 0.12 } }} className='contents'>
+        <Badge variant='secondary' className={`pointer-events-none absolute bottom-2.5 left-2.5 h-7 gap-1.5 bg-background/92 pl-3.5 pr-[18px] transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>
           <Spinner className='size-3 text-highlight' />Analysing…
         </Badge>
         </motion.span>
@@ -1094,7 +1095,7 @@ function searchable(i: Item) {
 const cardOut = (id: string): Variants => ({
   gone: (ids: Set<string> | undefined) => ids?.has(id)
     ? { opacity: 0, transition: { duration: 0 } }
-    : { opacity: 0, scale: 0.86, filter: 'blur(6px)', transition: { duration: 0.22, ease: [0.4, 0, 1, 1] } },
+    : { opacity: 0, transition: { duration: 0.12 } },
 });
 
 // The height a card really takes at a given width. Masonry uses it to pick
@@ -1137,7 +1138,7 @@ function Masonry<T extends Item>({ items, render, lead }: { items: T[]; render: 
   (lead || []).forEach((node) => put(node, LEAD_H));
   items.forEach((it, k) => {
     const ch = Math.round(cardHeight(it, colW));
-    put(<motion.div key={it.id} layoutId={`c-${it.id}`} layout='position' transition={spring} variants={cardOut(it.id)} exit='gone' className='min-w-0'>{render(it, k, ch)}</motion.div>, ch);
+    put(<motion.div key={it.id} variants={cardOut(it.id)} exit='gone' className='min-w-0'>{render(it, k, ch)}</motion.div>, ch);
   });
   // A card that only moved to another column just hands over to its twin;
   // a card that left the list (deleted, filtered out) shrinks away.
@@ -1418,20 +1419,20 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
 function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose: () => void }) {
   // Older toasts sit above the newest, a touch smaller and dimmer.
   return (
-    <motion.li layout='position'
+    <motion.li
       initial={{ opacity: 0, y: 24, scale: 0.94 }} animate={{ opacity: 1 - depth * 0.18, y: 0, scale: 1 - depth * 0.04, transition: spring }}
-      exit={{ opacity: 0, scale: 0.9, filter: 'blur(4px)', transition: quick }}
-      className={`pointer-events-auto relative flex max-w-full items-center gap-3 overflow-hidden rounded-full bg-popover py-2 pl-3 pr-2 text-popover-foreground shadow-lg border ring-1 ring-black/50 ${t.kind === 'bad' ? 'border-destructive/45' : 'border-foreground/10'}`}>
-      {t.action && <span aria-hidden className='pd-timer absolute inset-x-6 bottom-0 h-0.5 origin-left rounded-full bg-[linear-gradient(90deg,var(--heat-1),var(--heat-2))]' style={{ animationDuration: `${t.ms}ms` }} />}
-      <span className={`flex size-7 flex-none items-center justify-center rounded-full ${t.kind === 'bad' ? 'bg-destructive/15' : t.kind === 'info' || t.icon ? 'bg-muted' : 'pd-heat'}`}>
+      exit={{ opacity: 0, transition: { duration: 0.1 } }}
+      className={`pointer-events-auto relative flex max-w-full items-center gap-3 overflow-hidden rounded-2xl bg-popover py-2.5 pl-3 pr-2.5 text-popover-foreground shadow-lg border ring-1 ring-black/50 ${t.kind === 'bad' ? 'border-destructive/45' : 'border-foreground/10'}`}>
+      {t.action && <span aria-hidden className='pd-timer absolute inset-x-4 bottom-0 h-0.5 origin-left rounded-full bg-foreground/25' style={{ animationDuration: `${t.ms}ms` }} />}
+      <span className={`flex size-7 flex-none items-center justify-center rounded-full ${t.kind === 'bad' ? 'bg-destructive/15' : 'bg-muted'}`}>
         {t.icon === 'download' ? <HeatDownload size={16} /> : t.icon === 'lock' ? <PadlockIcon className='size-3.5' /> : t.kind === 'ok' ? <HeatTick size={14} on /> : t.kind === 'bad' ? <HeatCross size={14} /> : <DeleteIcon className='size-3.5' />}
       </span>
       <span className='flex min-w-0 flex-col'>
         <span className='line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere]'>{t.text}</span>
         {t.sub && <span className='line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]'>{t.sub}</span>}
       </span>
-      {t.action && <Button className='rounded-full' onClick={t.act}>{t.action}</Button>}
-      <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' onClick={onClose} aria-label='Dismiss'><CloseIcon /></Button>
+      {t.action && <Button variant='secondary' size='sm' className='rounded-full' onClick={t.act}>{t.action}</Button>}
+      <Button variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground' onClick={onClose} aria-label='Dismiss'><CloseIcon /></Button>
     </motion.li>
   );
 }
@@ -1476,7 +1477,7 @@ function SourceChip({ source, n, on, onClick }: { source: string; n: number; on:
         <SourceMark source={source} size={52} className={`rounded-2xl! transition-transform duration-200 group-hover/src:scale-105 ${on ? 'ring-2! ring-foreground! ring-offset-2 ring-offset-card' : ''}`} />
       </span>
       <span className='leading-4'>{source}</span>
-      <span className='sr-only'>, </span><span key={n} className={`pd-tick absolute right-1 top-0 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ring-[3px] ring-card ${n ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground'}`}>{n > 99 ? '99+' : n}</span><span className='sr-only'>{n === 1 ? ' save' : ' saves'}</span>
+      <span className='sr-only'>, </span><span key={n} className={`pd-tick absolute right-1 top-0 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ring-[3px] ring-card ${n ? 'bg-secondary text-foreground border border-foreground/20' : 'bg-muted text-muted-foreground'}`}>{n > 99 ? '99+' : n}</span><span className='sr-only'>{n === 1 ? ' save' : ' saves'}</span>
     </button>
   );
 }
@@ -1628,8 +1629,8 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
             </div>
           </div>
           <div className='relative flex flex-1 items-center justify-center px-4 pb-4 pt-3'>
-            <Button variant='secondary' size='icon-lg' onClick={() => step(-1)} aria-label='Previous save' title='Previous save (←)' className='absolute left-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronLeftIcon className='size-5' /></Button>
-            <Button variant='secondary' size='icon-lg' onClick={() => step(1)} aria-label='Next save' title='Next save (→)' className='absolute right-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/70 backdrop-blur-sm'><ChevronRightIcon className='size-5' /></Button>
+            <Button variant='secondary' size='icon-lg' onClick={() => step(-1)} aria-label='Previous save' title='Previous save (←)' className='absolute left-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/92'><ChevronLeftIcon className='size-5' /></Button>
+            <Button variant='secondary' size='icon-lg' onClick={() => step(1)} aria-label='Next save' title='Next save (→)' className='absolute right-[30px] top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-background/92'><ChevronRightIcon className='size-5' /></Button>
             {it.kind === 'note' ? (
               /* A note is a sheet of paper that fits its words, not a picture frame. */
               <div key={it.id} className='pd-section-in relative flex max-h-full w-[min(680px,100%)] flex-col overflow-hidden rounded-2xl bg-[color-mix(in_oklch,var(--card),var(--foreground)_3%)]'>
@@ -1650,8 +1651,8 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                     : it.image ? <img src={imgSrc(it)!} alt={shown(it, it.title, reveal)} className='size-full object-contain' /> : <Thumb it={it} full reveal={reveal} />}
                   {it.isVideo && !it.video && link && !masked && (
                     <button type='button' onClick={() => api.openExternal(link)} className='absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/25 text-white outline-none transition-colors hover:bg-black/35 focus-visible:bg-black/35'>
-                      <span className='flex size-16 items-center justify-center rounded-full bg-background/80 text-foreground ring-1 ring-foreground/15 backdrop-blur-md'><PlayIcon className='ml-1 size-7' /></span>
-                      <span className='rounded-full bg-background/80 px-3 py-1.5 text-sm font-medium text-foreground backdrop-blur-md'>Play on {sourceOf(it) === 'Web' ? (it.site || 'the site') : sourceOf(it)}</span>
+                      <span className='flex size-16 items-center justify-center rounded-full bg-background/92 text-foreground ring-1 ring-foreground/15'><PlayIcon className='ml-1 size-7' /></span>
+                      <span className='rounded-full bg-background/92 px-3 py-1.5 text-sm font-medium text-foreground'>Play on {sourceOf(it) === 'Web' ? (it.site || 'the site') : sourceOf(it)}</span>
                     </button>
                   )}
                 </motion.div>
@@ -1943,7 +1944,7 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
           const n = countOf(c); const virtual = c === UNSORTED; const widget = !virtual && !lib.widgetHidden.includes(c);
           const covers = all.filter((i) => memberOf(i, c) && i.image).slice(0, 4);
           return (
-            <motion.div key={c} layout transition={spring}
+            <motion.div key={c}
               initial={{ opacity: 0, scale: 0.92, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.88, filter: 'blur(6px)', transition: { duration: 0.22 } }}
               className='group relative flex min-w-0 flex-col gap-3 pd-rise' style={{ animationDelay: `${Math.min(shown.indexOf(c), 12) * 30}ms` }}>
               <button type='button' data-grid-cell onClick={() => onOpen(c)} aria-label={[`Open ${c}`, [widget && 'In widget', n === 0 && 'Empty — drag saves here'].filter(Boolean).join(' ')].filter(Boolean).join(', ')} className='relative h-[240px] overflow-hidden rounded-2xl bg-card border border-foreground/10 outline-none transition-transform duration-300 [transition-timing-function:var(--pd-ease)] hover:-translate-y-1 focus-visible:ring-3 focus-visible:ring-ring/50'>
@@ -1953,8 +1954,8 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
                     {covers.map((v, k) => <span key={v.id} className='-ml-2 size-11 overflow-hidden rounded-xl ring-2 ring-card first:ml-0' style={{ zIndex: 4 - k, '--k': k } as React.CSSProperties}><Thumb it={v} /></span>)}
                   </span>
                 )}
-                {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/80 px-4 backdrop-blur-sm'><span className='text-highlight'><Mark size={12} /></span>In widget</Badge>}{' '}
-                {n === 0 && <Badge variant='secondary' className='absolute left-1/2 top-1/2 h-7 -translate-x-1/2 -translate-y-1/2 bg-background/80 px-[18px] backdrop-blur-sm'>Empty — drag saves here</Badge>}
+                {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/92 px-4'><span className='text-highlight'><Mark size={12} /></span>In widget</Badge>}{' '}
+                {n === 0 && <Badge variant='secondary' className='absolute left-1/2 top-1/2 h-7 -translate-x-1/2 -translate-y-1/2 bg-background/92 px-[18px]'>Empty — drag saves here</Badge>}
               </button>
               <div className='flex items-start gap-2 px-0.5'>
                 <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
@@ -2039,4 +2040,5 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
   );
 }
 
+warmUp();
 createRoot(document.getElementById('root')!).render(<MotionConfig reducedMotion='user'><Gallery /></MotionConfig>);

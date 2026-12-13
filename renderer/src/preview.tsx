@@ -48,7 +48,7 @@ function Tray() {
       <motion.div role='menu' aria-label='Pandora' key='tray'
         variants={trayMenu} initial='hidden' animate='show' exit='exit'
         style={{ transformOrigin: '85% 100%' }}
-        className='absolute bottom-[60px] right-4 flex w-[300px] flex-col rounded-2xl bg-popover/95 p-1 text-popover-foreground shadow-2xl border ring-1 ring-black/50 border-foreground/10 backdrop-blur-xl [&>*]:will-change-transform'>
+        className='absolute bottom-[60px] right-4 flex w-[300px] flex-col rounded-2xl bg-popover/95 p-1 text-popover-foreground shadow-2xl border ring-1 ring-black/50 border-foreground/10 [&>*]:will-change-transform'>
         <motion.div variants={trayItem} className='flex items-center gap-2.5 px-2.5 pb-2.5 pt-2'>
           <HeatLogo size={32} />
           <span className='flex min-w-0 flex-col'><span className='font-heading text-sm font-semibold'>Pandora</span><span className='truncate text-xs text-muted-foreground'>312 saves · Documents\Pandora</span></span>

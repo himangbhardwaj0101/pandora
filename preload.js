@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('pandora', {
   info: () => ipcRenderer.invoke('app:info'),
 
   getSettings: () => ipcRenderer.invoke('settings:get'),
+  getGraphics: () => ipcRenderer.invoke('app:graphics'),
   setSetting: (key, value) => ipcRenderer.invoke('settings:set', key, value),
   resetWidgetPosition: () => ipcRenderer.invoke('widget:resetPosition'),
   openLibraryFolder: () => ipcRenderer.invoke('library:open'),
