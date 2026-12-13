@@ -963,12 +963,12 @@ function NoteFace({ it, reveal = false, className = '' }: { it: Item; reveal?: b
 }
 
 // A masked picture: blurred, with a lock on top. Shown again only when asked.
-function MaskVeil({ onShow }: { onShow?: () => void }) {
+function MaskVeil({ onShow, video = false }: { onShow?: () => void; video?: boolean }) {
   return (
     <span className='absolute inset-0 flex items-center justify-center'>
       {onShow
         ? <Button variant='secondary' className='h-9 gap-1.5 rounded-full bg-background/85 px-3.5 backdrop-blur-md' onClick={(e) => { e.stopPropagation(); onShow(); }}><ShowIcon data-icon='inline-start' />Show</Button>
-        : <span className='flex h-8 items-center gap-1.5 rounded-full bg-background/85 pl-4 pr-5 text-sm font-medium backdrop-blur-md'><PadlockIcon className='size-3.5' />Masked</span>}
+        : <span className='flex h-8 items-center gap-1.5 rounded-full bg-background/85 pl-4 pr-5 text-sm font-medium backdrop-blur-md'><PadlockIcon className='size-3.5' />{video ? 'Masked video' : 'Masked'}</span>}
     </span>
   );
 }
@@ -981,7 +981,7 @@ function Thumb({ it, className = '', full = false, fit = 'cover', reveal = false
   if (src && veiled) return (
     <span className='relative block size-full overflow-hidden'>
       <img src={src} alt='' loading='lazy' decoding='async' draggable={false} className={`block size-full scale-110 object-cover blur-2xl ${className}`} />
-      <MaskVeil />
+      <MaskVeil video={it.isVideo} />
     </span>
   );
   if (src) return <img src={src} alt='' loading='lazy' decoding='async' draggable={false} onLoad={() => setLoaded(true)} className={`pd-img-load block size-full ${fit === 'contain' ? 'object-contain' : 'object-cover'} transition-opacity duration-300 ${loaded ? 'pd-loaded' : ''} ${className}`} />;
@@ -1020,7 +1020,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
         <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
       </button>
-      {it.isVideo && (
+      {it.isVideo && !(it.masked) && (
         <span aria-label='Video' className={`pointer-events-none absolute left-1/2 top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground ring-1 ring-foreground/15 backdrop-blur-md transition-opacity ${selecting ? 'opacity-0' : ''}`}>
           <PlayIcon className='ml-0.5 size-5' />
         </span>
@@ -1636,7 +1636,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
                     <div className='relative size-full overflow-hidden'><img src={imgSrc(it) || thumbSrc(it)!} alt='' className='size-full scale-110 object-cover blur-3xl' /><MaskVeil onShow={() => setReveal(true)} /></div>
                   ) : it.video ? <video src={videoSrc(it)!} poster={imgSrc(it) || undefined} controls autoPlay loop playsInline className='size-full bg-black object-contain' />
                     : it.image ? <img src={imgSrc(it)!} alt={shown(it, it.title, reveal)} className='size-full object-contain' /> : <Thumb it={it} full reveal={reveal} />}
-                  {it.isVideo && !it.video && link && (
+                  {it.isVideo && !it.video && link && !masked && (
                     <button type='button' onClick={() => api.openExternal(link)} className='absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/25 text-white outline-none transition-colors hover:bg-black/35 focus-visible:bg-black/35'>
                       <span className='flex size-16 items-center justify-center rounded-full bg-background/80 text-foreground ring-1 ring-foreground/15 backdrop-blur-md'><PlayIcon className='ml-1 size-7' /></span>
                       <span className='rounded-full bg-background/80 px-3 py-1.5 text-sm font-medium text-foreground backdrop-blur-md'>Play on {sourceOf(it) === 'Web' ? (it.site || 'the site') : sourceOf(it)}</span>
