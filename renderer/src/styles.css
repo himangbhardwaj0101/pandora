@@ -345,3 +345,22 @@ body.pd-gallery { --pd-bar: 44px; overflow-x: hidden; } /* the page scrolls down
 @keyframes pd-key-draw { 0% { stroke-dasharray: 0 1; stroke-dashoffset: 0; } 50% { stroke-dasharray: 1 1; stroke-dashoffset: 0; } 100% { stroke-dasharray: 1 1; stroke-dashoffset: -1; } }
 .pd-key-spin path { stroke-dasharray: 0 1; animation: pd-key-draw 1.4s cubic-bezier(.6, 0, .4, 1) infinite; }
 @media (prefers-reduced-motion: reduce) { .pd-key-spin path { animation: none; stroke-dasharray: 1 1; opacity: .6; } }
+
+/* ---- Windows high contrast (Contrast themes) ----
+   Windows swaps every colour for the theme's own and drops box-shadows, so the
+   focus ring (a box-shadow), the heat ring on selected cards and the "on" fill of
+   rows would vanish. Put them back as outlines in the theme's Highlight colour,
+   and keep pictures and the P logo in their real colours. */
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
+  [data-grid-cell]:focus-visible, [role="menuitem"]:focus-visible, [role="menuitemcheckbox"]:focus-visible, [role="menuitemradio"]:focus-visible, [role="option"]:focus-visible { outline-offset: -2px; }
+  .pd-heat-ring { outline: 3px solid Highlight; outline-offset: -3px; }
+  [aria-current="page"], [aria-pressed="true"], [aria-selected="true"], [data-checked]:not([data-slot="switch-thumb"]) { outline: 1px solid Highlight; outline-offset: -1px; }
+  [data-slot="switch"] { border-color: ButtonText; }
+  [data-slot="switch"][data-checked] { background: Highlight; }
+  [data-slot="switch-thumb"] { background: ButtonText; }
+  [data-slot="switch"][data-checked] [data-slot="switch-thumb"] { background: HighlightText; }
+  [role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="select-content"], .pd-card { border: 1px solid CanvasText; }
+  img, video, canvas, .pd-heat { forced-color-adjust: none; }
+  .pd-heat { background: Highlight; color: HighlightText; }
+}

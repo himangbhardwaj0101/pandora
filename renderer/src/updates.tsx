@@ -62,7 +62,7 @@ export function PatchNotes({ md }: { md: string }) {
   return (
     <div className='flex flex-col gap-2 text-sm leading-[22px] text-muted-foreground'>
       {bs.map((b, i) => b.kind === 'h'
-        ? <h5 key={i} className='m-0 mt-1.5 font-heading text-[13px] font-semibold uppercase tracking-wider text-foreground first:mt-0'>{inline(b.text)}</h5>
+        ? <h4 key={i} className='m-0 mt-1.5 font-heading text-[13px] font-semibold uppercase tracking-wider text-foreground first:mt-0'>{inline(b.text)}</h4>
         : b.kind === 'li'
           ? <div key={i} className={`flex gap-2.5 ${b.depth ? 'pl-5' : ''}`}><span aria-hidden className='mt-[9px] size-1.5 flex-none rounded-full bg-[var(--heat-2)]' /><span className='min-w-0'>{inline(b.text, i)}</span></div>
           : <p key={i} className='m-0'>{inline(b.text, i)}</p>)}
@@ -77,7 +77,7 @@ const subtitle = (r: Release) => r.name.replace(/^(pandora\s*)?v?\d+\.\d+\.\d+\s
 
 function ReleaseNotes({ releases }: { releases: Release[] }) {
   return (
-    <div className='pd-thin flex max-h-[220px] flex-col gap-5 overflow-y-auto pr-2'>
+    <div tabIndex={0} role='region' aria-label='Patch notes' className='pd-thin flex max-h-[220px] flex-col gap-5 overflow-y-auto rounded-md pr-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
       {releases.map((r) => (
         <section key={r.version} className='flex flex-col gap-2'>
           {releases.length > 1 && (

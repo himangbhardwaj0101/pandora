@@ -58,7 +58,7 @@ function TrashCard({ t, days, selected, selecting, onSelect, onRestore, onForeve
   return (
     <motion.article layout exit={{ opacity: 0, scale: 0.94, transition: quick }} transition={spring}
       className={`group relative aspect-[4/3] overflow-hidden rounded-2xl bg-card border ${selected ? 'pd-heat-ring border-transparent' : 'border-foreground/10'}`}>
-      <button type='button' onClick={onSelect} aria-label={`Select ${t.title || 'save'}`} className='absolute inset-0 outline-none'>
+      <button type='button' data-grid-cell onClick={onSelect} aria-pressed={selected} aria-label={`Select ${t.title || 'save'}${src ? '' : `, ${t.site || 'Link'}`}`} className='absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50'>
         {src ? <img src={src} alt='' className='size-full object-cover opacity-55 grayscale-[35%] transition-[opacity,filter] duration-300 group-hover:opacity-80 group-hover:grayscale-0' />
           : <div className='flex size-full items-center justify-center bg-primary/10 text-sm text-muted-foreground'>{t.site || 'Link'}</div>}
       </button>

@@ -264,7 +264,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
 function shortcutGroups(widgetKey: string): [string, [string, string[]][]][] {
   return [
     ['Anywhere', [['Show or hide the widget', [keys(widgetKey)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
-    ['Gallery', [['Search', ['/']], ['Save what you copied', ['Ctrl V']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']]]],
+    ['Gallery', [['Search', ['/']], ['Save what you copied', ['Ctrl V']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
     ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
     ['A save', [['Previous / next', ['←', '→']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
     ['Widget', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
@@ -363,7 +363,7 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
 const TOUR: { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] }[] = [
   { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. Copy something, then click the P, or press <Kbd>Ctrl Shift P</Kbd> to open it.</>, action: ['Show me the P', () => api.showWidget()] },
   { sel: '[aria-label="Add to Pandora"]', title: 'Or paste right here', body: <>Press <Kbd>Ctrl V</Kbd> anywhere in the gallery, paste a link below, or drop images in. With a collection open, saves go straight into it.</> },
-  { sel: '[aria-label="Search saves"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
+  { sel: '[data-pd="search"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
 ];
 
 const EDGE = 12; // nothing in the tour gets closer than this to the window edge
@@ -439,7 +439,7 @@ export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: numbe
           <motion.div key={step} className='flex flex-col gap-3'
             initial={{ opacity: 0, filter: 'blur(4px)' }} animate={{ opacity: 1, filter: 'blur(0px)', transition: base }} exit={{ opacity: 0, filter: 'blur(4px)', transition: quick }}>
             <span className='flex items-center gap-2 text-xs font-medium text-muted-foreground'><span className='text-highlight'><Mark size={12} /></span>Step {step + 1} of {TOUR.length}</span>
-            <h3 className='m-0 font-heading text-lg font-semibold'>{t.title}</h3>
+            <h2 className='m-0 font-heading text-lg font-semibold'>{t.title}</h2>
             <p className='m-0 text-sm leading-5.5 text-muted-foreground'>{t.body}</p>
             {t.action && <Button variant='secondary' className='self-start rounded-full' onClick={t.action[1]}>{t.action[0]}</Button>}
           </motion.div>
@@ -460,6 +460,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
   onToggleColl: (name: string, on: boolean) => void; onDownload: () => void; onSelect: () => void; onDelete: () => void;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
+  const [back] = React.useState(() => document.activeElement as HTMLElement | null); // where focus was when it opened
   const [sub, setSub] = React.useState(false);
   const [pos, setPos] = React.useState({ left: x, top: y, origin: '0% 0%' });
   // The collections submenu opens on whichever side has room, and never runs
@@ -488,16 +489,19 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
     const clampX = (v: number) => Math.max(8, Math.min(v, document.documentElement.clientWidth - 8 - r.width)), clampY = (v: number) => Math.max(8, Math.min(v, window.innerHeight - 8 - r.height));
     setPos({ left: clampX(flipX ? x - r.width : x), top: clampY(flipY ? y - r.height : y), origin: `${flipX ? '100%' : '0%'} ${flipY ? '100%' : '0%'}` });
     (ref.current?.querySelector('[role="menuitem"]') as HTMLElement | null)?.focus();
+    // Keyboard users land back on the card they opened it from.
+    return () => { if (back && back.isConnected && (!document.activeElement || document.activeElement === document.body || ref.current?.contains(document.activeElement))) back.focus({ preventScroll: true }); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
     const away = (e: Event) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); onClose(); return; }
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
       e.preventDefault();
       const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"],[role="menuitemcheckbox"]') || [])];
       const k = items.indexOf(document.activeElement as HTMLElement);
-      items[(k + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+      const to = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (k + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items[to]?.focus();
     };
     document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', onKey); window.addEventListener('blur', onClose); window.addEventListener('scroll', onClose, true);
     return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', onKey); window.removeEventListener('blur', onClose); window.removeEventListener('scroll', onClose, true); };

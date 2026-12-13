@@ -12,7 +12,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { Switch } from '@/components/ui/switch';
+import { Switch, SwitchLook } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { api, collArt, errText, fileExt, shortDate, UNSORTED, type Library, type Pending } from './api';
 import { Mark } from './Mark';
@@ -22,6 +22,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { spring, soft, quick, swap, inner } from './motion';
 import './styles.css';
 import './autotitle';
+import { announce } from './announce';
 import { DropSave, tagOf, type DropRun } from './DropSave';
 
 // idle: just the icon · open: waiting for a paste · drag: image held over it
@@ -84,6 +85,16 @@ function Widget() {
   const finish = (next: 'saved' | 'savefail', then?: () => void) => { setStep(next); then?.(); };
   const [shortcut, setShortcut] = React.useState('Ctrl Shift P');
   const stepRef = React.useRef(step); stepRef.current = step;
+  // Screen readers: say what a pill says when it appears (its words, not its buttons).
+  React.useEffect(() => {
+    const id = window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>('[data-pill]');
+      if (!el) return;
+      const words = [...el.querySelectorAll<HTMLElement>('.flex-col > span, :scope > span.truncate, :scope > .truncate')].map((x) => x.textContent || '').filter(Boolean);
+      announce((words.length ? words : [el.textContent || '']).join('. '), el.dataset.pill === 'alert');
+    }, 120);
+    return () => window.clearTimeout(id);
+  }, [step]);
   const resetRef = React.useRef<() => void>(() => {});
   const pendingRef = React.useRef(pending); pendingRef.current = pending;
   const timer = React.useRef<number | undefined>(undefined);
@@ -442,7 +453,7 @@ function Widget() {
   }
 
   const pill = (tone: string, role: 'status' | 'alert', children: React.ReactNode) => (
-    <div role={role} data-tone={tone} className='relative flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>{children}</div>
+    <div data-pill={role} data-tone={tone} className='relative flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>{children}</div>
   );
 
   if (step === 'menu') {
@@ -460,11 +471,11 @@ function Widget() {
         {/* A whole row toggles. The switch only shows the state, so one click can't flip it twice. */}
         <button type='button' role='menuitemcheckbox' aria-checked={onTop} className={item} onClick={() => { setOnTop(!onTop); api.setOnTop(!onTop); }}>
           <PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Keep on top</span>
-          <Switch checked={onTop} tabIndex={-1} className='pointer-events-none' aria-hidden />
+          <SwitchLook checked={onTop} />
         </button>
         <button type='button' role='menuitemcheckbox' aria-checked={locked} className={item} onClick={() => { const v = !locked; setLocked(v); api.setSetting('widgetLocked', v).catch(() => {}); }}>
           <PadlockIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Lock the P in place</span>
-          <Switch checked={locked} tabIndex={-1} className='pointer-events-none' aria-hidden />
+          <SwitchLook checked={locked} />
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.resetWidgetPosition(); }}>
           <ResetPositionIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Reset position</span>
@@ -545,7 +556,8 @@ function Widget() {
       <Button variant='secondary' size='icon-lg' className='rounded-full' aria-label='View in Pandora' onClick={() => { api.openGallery(saved.id); reset(); }}><ArrowUpRightIcon /></Button>
       {bar.ms > 0 && (
         <motion.span key={bar.at} aria-hidden className='pd-heat absolute bottom-0 left-7 right-7 h-0.5 origin-left rounded-full'
-          initial={{ scaleX: 1, opacity: 0.9 }} animate={{ scaleX: 0, opacity: 0.5 }} transition={{ duration: bar.ms / 1000, ease: 'linear' }} />
+          // Reduced motion: a still line, like the gallery's toast timer.
+          initial={calm() ? false : { scaleX: 1, opacity: 0.9 }} animate={calm() ? { scaleX: 1, opacity: 0.5 } : { scaleX: 0, opacity: 0.5 }} transition={calm() ? { duration: 0 } : { duration: bar.ms / 1000, ease: 'linear' }} />
       )}
     </>);
   }
@@ -568,13 +580,13 @@ function Widget() {
   if (step === 'move' && saved) {
     const cur = saved.to === UNSORTED ? '' : saved.to;
     return (
-      <div role='listbox' aria-label='Move to collection' className='flex h-[300px] w-[min(360px,100vw)] flex-col'>
+      <div className='flex h-[300px] w-[min(360px,100vw)] flex-col'>
         <div className='flex flex-none items-center gap-2.5 border-b border-border p-2'>
           {thumb(saved.thumb, saved.kind, null)}
           <span className='min-w-0 flex-1 font-heading text-sm font-semibold'>Move to…</span>
           <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Done' onClick={() => setStep('saved')}><CloseIcon /></Button>
         </div>
-        <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1.5'>
+        <div role='listbox' aria-label='Move to collection' onKeyDown={arrowList} className='pd-thin min-h-0 flex-1 overflow-y-auto p-1.5'>
           {widgetColls.map((c) => <Row key={c} name={c} on={cur === c} onPick={() => moveTo(c)} round='rounded-2xl' />)}
           <Row name={UNSORTED} on={cur === ''} hint='no collection' onPick={() => moveTo('')} round='rounded-2xl' />
         </div>
@@ -584,7 +596,7 @@ function Widget() {
 
   if (step === 'savefail') {
     return (
-      <div role='alert' className='flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>
+      <div data-pill='alert' className='flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>
         <span className='flex size-10 flex-none items-center justify-center rounded-full bg-destructive/15'><HeatCross size={18} /></span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>Couldn't save</span>
@@ -648,7 +660,7 @@ function Widget() {
               <div className='flex flex-1 gap-1.5'><Skeleton className='flex-1 rounded-md' /><Skeleton className='flex-1 rounded-md' /><Skeleton className='flex-1 rounded-md' /></div>
               <Skeleton className='h-11 rounded-md' />
             </div>
-            <Badge role='status' variant='secondary' className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-2 bg-background/85 pl-2 pr-2.5 backdrop-blur-sm'>
+            <Badge data-pill='status' variant='secondary' className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-2 bg-background/85 pl-2 pr-2.5 backdrop-blur-sm'>
               <Spinner className='size-3 text-highlight' />
               <span className='truncate'>Getting the full-size image from {fetchHost}…</span>
             </Badge>
@@ -697,17 +709,17 @@ function Widget() {
 
         <AnimatePresence>
         {menu && (
-          <motion.div key='picker' role='listbox' aria-label='Save to collection' style={{ transformOrigin: '30% 100%' }}
+          <motion.div key='picker' style={{ transformOrigin: '30% 100%' }}
             initial={{ opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1, transition: soft }} exit={{ opacity: 0, y: 20, scale: 0.98, transition: quick }}
             className='absolute inset-0 z-[3] flex flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-lg border border-foreground/10'>
-            <div className='pd-thin min-h-0 flex-1 overflow-y-auto p-1'>
+            <div role='listbox' aria-label='Save to collection' onKeyDown={arrowList} className='pd-thin min-h-0 flex-1 overflow-y-auto p-1'>
               {suggestion && (
                 <>
-                  <div className='flex items-center gap-1.5 px-2.5 py-1 text-xs text-muted-foreground'><Mark size={12} color='var(--highlight)' />Suggested</div>
+                  <div aria-hidden className='flex items-center gap-1.5 px-2.5 py-1 text-xs text-muted-foreground'><Mark size={12} color='var(--highlight)' />Suggested</div>
                   <Row name={suggestion} on={coll === suggestion} onPick={() => { setColl(suggestion); setMenu(false); }} round='rounded-lg' />
                 </>
               )}
-              <div className='px-2.5 py-1 text-xs text-muted-foreground'>Your collections</div>
+              <div aria-hidden className='px-2.5 py-1 text-xs text-muted-foreground'>Your collections</div>
               {others.map((c) => <Row key={c} name={c} on={coll === c} onPick={() => { setColl(c); setMenu(false); }} round='rounded-lg' />)}
               <Row name={UNSORTED} on={coll === ''} hint='no collection' onPick={() => { setColl(''); setMenu(false); }} round='rounded-lg' />
             </div>
@@ -798,6 +810,15 @@ function Widget() {
 }
 
 // round: the row's corners, set by its container (concentric with the shape around it)
+// Up/Down/Home/End move between the options of a list (the collection pickers).
+function arrowList(e: React.KeyboardEvent<HTMLElement>) {
+  const opts = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="option"]')];
+  const i = opts.indexOf(document.activeElement as HTMLElement);
+  const to = e.key === 'ArrowDown' ? Math.min(opts.length - 1, i + 1) : e.key === 'ArrowUp' ? Math.max(0, i < 0 ? 0 : i - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? opts.length - 1 : -2;
+  if (to === -2 || !opts.length) return;
+  e.preventDefault(); opts[to]?.focus(); opts[to]?.scrollIntoView({ block: 'nearest' });
+}
+
 function Row({ name, on, hint, onPick, round = 'rounded-xl' }: { name: string; on: boolean; hint?: string; onPick: () => void; round?: string }) {
   return (
     <button type='button' role='option' aria-selected={on} onClick={onPick}

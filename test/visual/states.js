@@ -7,10 +7,12 @@
 const settle = (p, ms = 700) => p.waitForTimeout(ms);
 const btn = (p, name, exact = false) => p.getByRole('button', { name, exact }).first();
 const clickBtn = async (p, name, exact) => { await btn(p, name, exact).click(); await settle(p); };
-const article = (p, title) => p.locator('article').filter({ has: p.getByRole('button', { name: `Open ${title}` }) }).first();
+// A card's button is "Open <title>", plus ", <site>" when the card shows a site name instead of a picture.
+const openName = (title) => new RegExp(`^Open ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(, .*)?$`);
+const article = (p, title) => p.locator('article').filter({ has: p.getByRole('button', { name: openName(title) }) }).first();
 // The card menu closes on any scroll, so bring the card into view first, then right-click it.
 const rightClick = async (p, title) => { const a = article(p, title); await a.scrollIntoViewIfNeeded(); await settle(p, 500); await a.click({ button: 'right' }); await settle(p); };
-const openSave = async (p, title) => { await p.getByRole('button', { name: `Open ${title}`, exact: true }).first().click(); await settle(p, 1200); };
+const openSave = async (p, title) => { await p.getByRole('button', { name: openName(title) }).first().click(); await settle(p, 1200); };
 const sidebar = async (p, label) => { await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: label }).first().click(); await settle(p, 900); };
 const settingsPage = async (p, page) => { await btn(p, 'Settings', true).click(); await settle(p, 900); if (page) { await p.locator(`[data-page="${page}"]`).click(); await settle(p, 700); } };
 const T0 = '2026-12-01T10:00:00.000Z';

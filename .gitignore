@@ -8,3 +8,7 @@ test-results/
 playwright-report/
 test/visual/__screenshots__/linux/
 test/visual/__screenshots__/darwin/
+
+# accessibility tests
+test-results-a11y/
+a11y-report.json
