@@ -22,7 +22,7 @@ let detect = null;
 try { detect = require('../layout/detect').source; } catch { /* the detector lands with the window-size work */ }
 
 // Device pixels, so 125%/150% rendering (half-pixel borders, blurry text) is what gets compared.
-// The P logo and the Chromatic button honour reduced motion (one still frame), so nothing needs masking.
+// The P logo and the Metal button honour reduced motion (one still frame), so nothing needs masking.
 const shotOpts = () => ({ animations: 'disabled', caret: 'hide', scale: 'device', timeout: 15000 });
 const calm = (page) => page.emulateMedia({ reducedMotion: 'reduce' });
 

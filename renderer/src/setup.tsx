@@ -9,8 +9,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
-import { getTheme, applyTheme, THEMES, useAccent, type ThemeName } from './theme';
-import { ChromaticButton } from './components/chromatic-button';
+import { getTheme, applyTheme, THEMES, type ThemeName } from './theme';
+import { MetalButton } from './components/metal-button';
 import { HeatLogo } from './HeatLogo';
 import { HeatTick } from './HeatIcons';
 import { FolderIcon } from './icons';
@@ -109,17 +109,9 @@ function Hero({ step, solid, still }: { step: Step; solid: boolean; still?: bool
 
 const rise = (d: number) => ({ initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0, transition: { ...soft, delay: d } } });
 
-// The animated button, in the theme's own colour (same settings as the empty gallery's "Get started").
-function Chromatic({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  const accent = useAccent();
-  return (
-    <ChromaticButton onClick={onClick}
-      color={accent} colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
-      intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
-      entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
-      {children}
-    </ChromaticButton>
-  );
+// The key-moment button: liquid metal in the theme's own shade (same as the empty gallery's "Get started").
+function Metal({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return <MetalButton onClick={onClick}>{children}</MetalButton>;
 }
 
 // "Welcome to Pandora" forms out of heat, in the theme's logo colours, the first
@@ -146,7 +138,7 @@ function Welcome({ onStart, onSkip }: { onStart: () => void; onSkip: () => void 
       <WelcomeTitle />
       <motion.p {...rise(0.24)} className='m-0 text-balance text-[15px] leading-6 text-muted-foreground'>A private box for everything that catches your eye.</motion.p>
       <div className='mt-6 flex flex-col items-center gap-3'>
-        <Chromatic onClick={onStart}>Get started</Chromatic>
+        <Metal onClick={onStart}>Get started</Metal>
         <motion.div {...rise(0.5)}><Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onSkip}>Skip, use the defaults</Button></motion.div>
       </div>
     </div>
@@ -297,7 +289,7 @@ function Ready({ onOpen, returning }: { onOpen: () => void; returning: boolean }
     <div className='flex max-w-[calc(100%-48px)] flex-col items-center gap-3 text-center' style={{ paddingTop: BIG_P(h) + WORDS_BELOW_P }}>
       <motion.h1 {...rise(0.15)} className='m-0 max-w-full text-balance font-heading text-4xl font-semibold tracking-tight'>Your box is ready</motion.h1>
       <motion.p {...rise(0.24)} className='m-0 text-balance text-[15px] leading-6 text-muted-foreground'>{returning ? 'Everything you saved is right where you left it.' : 'Save the first thing that catches your eye. We’ll show you around.'}</motion.p>
-      <div className='mt-6'><Chromatic onClick={onOpen}>Open the box</Chromatic></div>
+      <div className='mt-6'><Metal onClick={onOpen}>Open the box</Metal></div>
     </div>
   );
 }

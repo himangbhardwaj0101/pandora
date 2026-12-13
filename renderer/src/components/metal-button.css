@@ -1,0 +1,12 @@
+/* The pill under the metal ring: same size and type as the old Chromatic Button. */
+.pd-metal-btn {
+  height: 48px; min-width: 165px; padding: 0 16px; border-radius: 999px; border: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: 400 14px/20px 'Inter Variable', Inter, sans-serif; white-space: nowrap; outline: none;
+}
+.pd-metal-btn:disabled { cursor: default; opacity: 0.6; }
+/* metal-fx clears the child's outline, so the focus ring sits on the wrapper. */
+.pd-metal:has(.pd-metal-btn:focus-visible) { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.pd-metal { animation: pd-metal-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes pd-metal-in { from { opacity: 0; filter: blur(10px); transform: translateY(20px); } }
+@media (prefers-reduced-motion: reduce) { .pd-metal { animation: none; } }

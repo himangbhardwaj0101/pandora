@@ -1,4 +1,3 @@
-import { useAccent } from './theme';
 import './tips';
 import { Setup, type SetupBackend } from './setup';
 import * as React from 'react';
@@ -19,7 +18,7 @@ import { HeatLogo } from './HeatLogo';
 import { WindowBar } from './titlebar';
 import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
-import { ChromaticButton } from './components/chromatic-button';
+import { MetalButton } from './components/metal-button';
 import { SettingsDialog, type SettingsPage, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk, UnmaskAsk, askUnmask } from './screens';
 import { DropSave, tagOf, type DropRun } from './DropSave';
 import { CollectionPicker, CollDot } from './CollectionPicker';
@@ -1136,7 +1135,6 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   lib: Library; all: Item[]; initial: string; browse: Browse; leaving: boolean;
   onClose: () => void; onApply: (q: string, browse: Browse) => void; onOpenItem: (id: string) => void; onFilter: (f: Partial<Filters>) => void;
 }) {
-  const accent = useAccent();
   const [q, setQ] = React.useState(initial);
   const [type, setType] = React.useState<Browse>(browse);
   // The dialog grows out of the search bar it was opened from.
@@ -1370,12 +1368,9 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
         {query && hits.length > 0 && (
           <div className='flex flex-none items-center gap-3 border-t border-divider px-6 py-3'>
             <span className='flex-1 text-sm text-muted-foreground'>Press <Kbd>Enter</Kbd> to filter the gallery by “{q.trim()}”</span>
-            <ChromaticButton onClick={go}
-              color={accent} colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
-              intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
-              entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
+            <MetalButton onClick={go}>
               Show {hits.length} in gallery
-            </ChromaticButton>
+            </MetalButton>
           </div>
         )}
       </motion.div>
@@ -1420,7 +1415,6 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
 }
 
 function FirstRun() {
-  const accent = useAccent();
   const steps: [string, React.ReactNode][] = [
     ['Open the widget', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click the P in the corner of your screen.</>],
     ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
@@ -1443,12 +1437,9 @@ function FirstRun() {
           </li>
         ))}
       </ol>
-      <ChromaticButton onClick={() => api.showWidget()} title='Shows the widget in the corner of your screen'
-        color={accent} colorMode='fixed' speed={3} paused={false} phase={0} feather={100} projectionScale={131.3}
-        intensity={2} grain={0.185} seed={7} borderRadius={50} hoverEffect='none'
-        entrance='blur-up' entranceSpeed={0.45} entranceBlur={10} entranceDistance={20} entranceScale={0.65}>
+      <MetalButton onClick={() => api.showWidget()} title='Shows the widget in the corner of your screen'>
         Get started
-      </ChromaticButton>
+      </MetalButton>
       <p className='m-0 text-sm text-muted-foreground'>Everything is stored as plain files in <span className='text-foreground'>Documents\Pandora</span>, so it's easy to back up.</p>
     </section>
   );
