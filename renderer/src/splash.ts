@@ -7,7 +7,7 @@
 import construct from './assets/p-construct.svg?raw';
 import '@fontsource-variable/manrope/wght.css';
 import { LOGO_PALETTES } from './logoPalettes';
-import { playHeatText, heatTextCan } from './heatText';
+import { playHeatTextCss } from './heatText';
 
 const theme = new URLSearchParams(location.search).get('theme') || 'default';
 // Background = the theme's own background (--background in styles.css at standard contrast).
@@ -44,18 +44,18 @@ else {
   setTimeout(hold, CUT);
 }
 
-// "Pandora" forms out of heat in the theme's logo colours, starting once the
-// square is actually on screen (main shows it only after ~400 ms of loading).
-// No WebGL2 or reduced motion: the word is simply there.
+// "Pandora" forms out of heat in the theme's logo colours once the square is on
+// screen. The splash is a tiny transparent window, where WebGL broke up on some PCs,
+// so it uses the plain CSS version of the effect. Reduced motion: the word is just there.
 const word = document.getElementById('word')!;
 let wordStarted = false;
 const startWord = () => {
   if (wordStarted || document.visibilityState !== 'visible') return;
   wordStarted = true;
   word.classList.add('on');
-  if (heatTextCan()) playHeatText(word, { ramp: palette.colors, delay: 350, duration: 1300 });
+  playHeatTextCss(word, { ramp: palette.colors, delay: 350, duration: 1300 });
 };
-if (calm || !heatTextCan()) word.classList.add('on');
+if (calm) word.classList.add('on');
 else { startWord(); document.addEventListener('visibilitychange', startWord); }
 
 // Called by main when the app is ready: fade out (instant with reduced motion).
