@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { HeatTick } from './HeatIcons';
 import { LinkIcon, UndoIcon, ArrowUpRightIcon } from './icons';
 import { spring, soft, quick, ease } from './motion';
+import { Kyma } from './kyma';
 
 export type DropPhase = 'catch' | 'carry' | 'done';
 export type DropRun = {
@@ -63,8 +64,9 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
       exit={{ opacity: 0, y: bare || reduce ? 0 : 10, scale: bare || reduce ? 1 : 0.97, transition: quick }}
       className={bare
         ? 'relative flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'
-        : `pointer-events-auto relative flex h-14 w-[min(360px,calc(100vw-288px))] min-w-[248px] items-center gap-2.5 rounded-full border bg-popover pl-2 pr-2 text-popover-foreground shadow-xl ring-1 ring-black/40 transition-[border-color] duration-300 ${done ? 'border-[color-mix(in_oklch,var(--heat-2)_60%,transparent)]' : 'border-foreground/10'}`}
+        : `pointer-events-auto relative h-14 w-[min(360px,calc(100vw-288px))] min-w-[248px] rounded-full border bg-popover text-popover-foreground shadow-xl ring-1 ring-black/40 transition-[border-color] duration-300 ${done ? 'border-[color-mix(in_oklch,var(--heat-2)_60%,transparent)]' : 'border-foreground/10'}`}
     >
+      {(() => { const body = (<>
       {/* the fill: slides in from the left (a transform, so it stays cheap) */}
       <span aria-hidden className='pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]'>
         <motion.span
@@ -135,6 +137,12 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
       {done && onView && (
         <Button variant='secondary' size='icon-lg' className='relative z-[1] rounded-full' aria-label='View in Pandora' onClick={onView}><ArrowUpRightIcon /></Button>
       )}
+      </>);
+      // the gallery's pill: Kyma crosses it once the drop is in (the widget's
+      // bare pill hands over to its own "In the box" pill, which has Kyma too)
+      return bare ? body : (
+        <Kyma play={done} className='size-full rounded-[inherit] bg-popover' row='relative flex h-full items-center gap-2.5 pl-2 pr-2'>{body}</Kyma>
+      ); })()}
     </Root>
   );
 }

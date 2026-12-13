@@ -28,6 +28,7 @@ const savedNote = (p: Pending) => p.kind === 'note' ? (p.sensitive?.length ? 'No
   : p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || (p.url ? new URL(p.url).hostname.replace(/^www\./, '') : 'Link')) : 'Link only · no picture found';
 import './autotitle';
 import { DropSave, tagOf, type DropRun } from './DropSave';
+import { Kyma } from './kyma';
 
 // idle: just the icon · open: waiting for a paste · drag: image held over it
 // fetching: link resolving · preview: ready to save · failed: link had no image
@@ -478,9 +479,16 @@ function Widget() {
     );
   }
 
-  const pill = (tone: string, role: 'status' | 'alert', children: React.ReactNode) => (
-    <div role={role} data-tone={tone} className='relative flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>{children}</div>
-  );
+  const pill = (tone: string, role: 'status' | 'alert', children: React.ReactNode) => {
+    // Kyma, the wave, crosses the pill when something was added (or wasn't): see kyma.tsx
+    const outcome = step === 'saved' ? 'saved' : step === 'dupe' ? 'dupe' : null;
+    if (!outcome) return <div role={role} data-tone={tone} className='relative flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>{children}</div>;
+    return (
+      <div role={role} data-tone={tone} className='relative h-14 w-[min(392px,100vw)]'>
+        <Kyma key={step} play outcome={outcome} className='size-full rounded-full bg-card' row='relative flex h-14 items-center gap-2.5 pl-2 pr-2'>{children}</Kyma>
+      </div>
+    );
+  };
 
   if (step === 'menu') {
     // 24px shape, 6px inside: rows are 18px (concentric)
@@ -621,7 +629,8 @@ function Widget() {
 
   if (step === 'savefail') {
     return (
-      <div role='alert' className='flex h-14 w-[min(392px,100vw)] items-center gap-2.5 pl-2 pr-2'>
+      <div role='alert' className='h-14 w-[min(392px,100vw)]'>
+        <Kyma play outcome='fail' className='size-full rounded-full bg-card' row='flex h-14 items-center gap-2.5 pl-2 pr-2'>
         <span className='flex size-10 flex-none items-center justify-center rounded-full bg-destructive/15'><HeatCross size={18} /></span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>Couldn't save</span>
@@ -629,6 +638,7 @@ function Widget() {
         </span>
         <Button variant='secondary' size='lg' className='rounded-full' onClick={() => { const p = pendingRef.current; if (p) commit(p, coll); else { setStep('idle'); pasteFromStar(); } }}>Retry</Button>
         <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Dismiss' onClick={reset}><CloseIcon /></Button>
+        </Kyma>
       </div>
     );
   }

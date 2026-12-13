@@ -28,7 +28,7 @@ const { createUpdater } = require('./lib/updater');
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 app.setAppUserModelId('com.himang.pandora');
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 
 let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
@@ -714,7 +714,8 @@ app.whenReady().then(() => {
     const u = new URL(req.url);
     const name = decodeURIComponent(u.pathname.replace(/^\//, ''));
     const file = u.host === 'thumb' ? lib.thumbPath(name) : lib.imagePath(name);
-    return net.fetch(pathToFileURL(file).toString());
+    // CORS so Kyma (distortion-waves) can picture saves: it fetches images to draw the pill.
+    return net.fetch(pathToFileURL(file).toString()).then((r) => { const h = new Headers(r.headers); h.set('Access-Control-Allow-Origin', '*'); return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h }); });
   });
 
   // Packaging self-check (dev only): reads text from one image and exits.
