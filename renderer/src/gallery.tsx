@@ -1589,7 +1589,8 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
   const copyLink = () => { if (!link) return; copyText(link); showToast({ kind: 'ok', text: 'Link copied', ms: 2200 }); };
   const post = async () => { const t = note.trim(); if (!t) return; await api.addComment(it.id, t); setNote(''); setTimeout(() => listEnd.current?.scrollIntoView({ block: 'nearest' }), 50); };
 
-  const similar = all.filter((v) => v.id !== it.id).map((v) => ({
+  // Similar saves compare pictures (colour, collection, tone): notes and links with no picture have nothing to compare, so they are never listed.
+  const similar = all.filter((v) => v.id !== it.id && v.kind !== 'note' && !!(v.image || v.thumb)).map((v) => ({
     v, s: (v.color && v.color === it.color ? 3 : 0) + (v.collections.some((c) => it.collections.includes(c)) ? 3 : 0) + (v.tone === it.tone ? 1 : 0) + (sourceOf(v) === sourceOf(it) ? 1 : 0),
   })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 6).map((x) => x.v);
 
