@@ -12,6 +12,11 @@ The biggest box yet. Pandora now looks for its own updates, starts with a proper
 - **Video saves** keep the video and play in details.
 - **Drop to save**: files you drop fall into a pill that fills as they save.
 - **Back up and restore** the whole box as one .zip, by hand or every week.
+- **Kyma**, a colour wave that crosses the pill when something lands in the box. Red when it was already saved. Dropping into the gallery opens a ring from where you dropped.
+- **Text notes** come in kinds: plain, link (with Open), colour codes and lists with ticks you can reorder.
+- **Partial masking**: passwords and keys in a note stay hidden until you press Show, for 30 seconds.
+- **Light mode** in Settings › Look: plain fades instead of the effects, for slower PCs.
+- **What's new** in Settings › About, and **Replay setup** if you want the welcome again.
 - **A cleaner look**: Manrope headings, even padding, one style of menu row, matching corners and one focus ring everywhere.
 
 ## Fixed
@@ -22,6 +27,10 @@ The biggest box yet. Pandora now looks for its own updates, starts with a proper
 - Text read from screenshots skips the nonsense lines and merges near-duplicates. Older saves are read again once.
 - A note shows when another app already owns the widget shortcut.
 - **Start with Windows** shows the right state and starts the right Pandora (it always looked off before).
+- **Ctrl V** saves a copied photo even while you're typing in a box.
+- Pandora shows its splash every time it starts, and at sign-in it comes back as just the P in its corner.
+- Heat text no longer glitches or drifts during animations, and text chips no longer jump on hover.
+- A picture dropped on the P that's already saved says Already saved instead of Couldn't save.
 - Popup borders no longer break at the corners.
 - The gallery no longer leaves an empty window at half size, and cards no longer pile on top of each other.
 
