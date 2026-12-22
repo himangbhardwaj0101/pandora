@@ -6,11 +6,11 @@ export type Item = {
   palette: string[]; tone: 'light' | 'dark' | null; color: string | null; createdAt: string;
   video?: string | null; isVideo?: boolean; deletedAt?: string;
   /** what looks private in it (set by main); masked: true = hidden behind dots, false = kept visible, absent = not asked */
-  sensitive?: SecretKind[]; masked?: boolean; noteKind?: 'plain' | 'link' | 'colour' | 'list';
+  sensitive?: SecretKind[]; masked?: boolean; /** when it was pinned to the top of its list */ pinned?: string; noteKind?: 'plain' | 'link' | 'colour' | 'list';
 };
 export type SecretKind = 'password' | 'key' | 'card';
 export type Trashed = Item & { deletedAt: string };
-export type CollInfo = { parent?: string; tags?: string[]; cover?: string; color?: string };
+export type CollInfo = { parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
 export type CollUndo = { index: number; info: CollInfo; kids: string[] };
 export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string };
 export type Duplicate = { id: string; title: string; collections: string[]; createdAt: string };
@@ -44,7 +44,7 @@ type Api = {
   quickSaveImage(bytes: Uint8Array, ext: string, collection: string | null): Promise<Item>;
   quickSaveLink(text: string, collection: string | null): Promise<{ item: Item; warning: string | null }>;
   quickSaveText(text: string, collection: string | null, title?: string, masked?: boolean): Promise<Item>;
-  updateItem(id: string, patch: { title?: string; url?: string; collections?: string[]; text?: string; masked?: boolean; noteKind?: 'plain' | 'link' | 'colour' | 'list' | null }): Promise<Item>;
+  updateItem(id: string, patch: { title?: string; url?: string; collections?: string[]; text?: string; masked?: boolean; pinned?: boolean | string; noteKind?: 'plain' | 'link' | 'colour' | 'list' | null }): Promise<Item>;
   setInCollection(id: string, name: string, on: boolean): Promise<Item>;
   addComment(id: string, text: string, box?: Comment['box'], at?: string): Promise<Item>;
   updateComment(id: string, at: string, patch: { text?: string; box?: Comment['box'] }): Promise<Item | null>;
@@ -57,7 +57,7 @@ type Api = {
   addCollection(name: string, inWidget?: boolean): Promise<string>;
   renameCollection(from: string, to: string): Promise<void>;
   deleteCollection(name: string): Promise<{ moved: number; undo?: CollUndo }>;
-  setCollectionInfo(name: string, patch: { [K in keyof CollInfo]: CollInfo[K] | null }): Promise<CollInfo | null>;
+  setCollectionInfo(name: string, patch: { [K in keyof CollInfo]: CollInfo[K] | null } | { pinned: string | boolean }): Promise<CollInfo | null>;
   addCover(bytes: Uint8Array, ext: string): Promise<string>;
   restoreCollection(name: string, ids: string[], index: number, inWidget: boolean, undo?: CollUndo): Promise<void>;
   setCollectionInWidget(name: string, show: boolean): Promise<void>;

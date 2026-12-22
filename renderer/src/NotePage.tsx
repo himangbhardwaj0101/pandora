@@ -9,8 +9,9 @@ import { Reorder, useDragControls } from 'motion/react';
 import { api, errText, type Item, type Library } from './api';
 import {
   AddIcon, BackIcon, CheckIcon, ChevronDownIcon, CloseIcon, CodeIcon, CopyIcon, DeleteIcon, DetailsIcon, DownIcon, DuplicateIcon,
-  ExternalIcon, GripIcon, HideIcon, LinkIcon, PadlockIcon, PaletteIcon, SelectIcon, TextInIcon, UpIcon,
+  ExternalIcon, GripIcon, HideIcon, LinkIcon, PadlockIcon, PinIcon, PaletteIcon, SelectIcon, TextInIcon, UpIcon,
 } from './icons';
+import { pinSaves } from './pins';
 import { ItemAside, setMasked, useDetails } from './ItemAside';
 import { Painted, SecretRow, TickBox, Words } from './NoteCard';
 import {
@@ -261,6 +262,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
         <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown({ masked: hide }, title.trim()) || (it ? shown(it, it.title) : 'New note')}</span>} />
         <span role='status' className='flex-none text-xs text-muted-foreground max-[760px]:sr-only'>{blank ? 'Saves as you write' : state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'bad' ? 'Not saved' : ''}</span>
         <div className='no-drag flex flex-none items-center gap-1'>
+          <Button variant='ghost' size='icon-lg' className={`rounded-full ${it?.pinned ? 'text-highlight' : ''}`} disabled={!it} aria-pressed={!!it?.pinned} aria-label={it?.pinned ? 'Unpin' : 'Pin to the top'} title={it?.pinned ? 'Unpin' : 'Pin to the top'} onClick={() => { if (it) pinSaves([it], !it.pinned, showToast); }}><PinIcon /></Button>
           <Button variant='ghost' size='icon-lg' className={`rounded-full ${hide ? 'text-highlight' : ''}`} aria-pressed={hide} aria-label={hide ? 'Stop masking' : 'Mask this note'} title={hide ? 'Stop masking' : 'Mask this note (hides what looks private)'} onClick={() => maskIt(!hide)}>{hide ? <PadlockIcon /> : <HideIcon />}</Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' disabled={!pieces.some(full)} aria-label='Copy text' title='Copy text' onClick={() => { const f = pieces.filter(full); copy(f.length === 1 && f[0].kind === 'code' ? f[0].text : textOf(pieces), 'Text copied'); }}><CopyIcon /></Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' disabled={!it} aria-label='Delete note' title='Move to Trash' onClick={() => { if (it) { rec.current.dirty = false; window.clearTimeout(rec.current.timer); rec.current.made = false; onDelete(it); } }}><DeleteIcon /></Button>

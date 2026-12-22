@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
   LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, ChevronDownIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
-  PinTopIcon, PaletteIcon, PowerOnIcon, ResetPositionIcon,
+  PinTopIcon, PinIcon, UnpinIcon, PaletteIcon, PowerOnIcon, ResetPositionIcon,
   PadlockIcon as MaskIcon, ShowIcon,
 } from './icons';
 import { shown } from './secrets';
@@ -516,9 +516,9 @@ export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: numbe
 }
 
 // ---------------- right-click menu on a card ----------------
-export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onToggleColl, onDownload, onSelect, onDelete }: {
+export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onToggleColl, onDownload, onSelect, onPin, onDelete }: {
   it: Item; x: number; y: number; collections: string[]; onClose: () => void; onOpen: () => void; onCopy: () => void;
-  onToggleColl: (name: string, on: boolean) => void; onDownload: () => void; onSelect: () => void; onDelete: () => void;
+  onToggleColl: (name: string, on: boolean) => void; onDownload: () => void; onSelect: () => void; onPin: () => void; onDelete: () => void;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [back] = React.useState(() => document.activeElement as HTMLElement | null); // where focus was when it opened
@@ -579,6 +579,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span><Kbd>Enter</Kbd></button>
       <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{it.image ? 'Copy image' : it.kind === 'note' ? 'Copy text' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
       {it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
+      <button type='button' role='menuitem' className={item} onClick={act(onPin)}>{it.pinned ? <UnpinIcon className='size-4 text-muted-foreground' /> : <PinIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{it.pinned ? 'Unpin' : 'Pin to the top'}</span></button>
       <div className='relative' onMouseEnter={() => { window.clearTimeout(grace.current); setSub(true); }} onMouseLeave={() => { grace.current = window.setTimeout(() => setSub(false), SUBMENU_GRACE); }}>
         <button type='button' role='menuitem' aria-haspopup='menu' aria-expanded={sub} className={item} onClick={() => setSub(!sub)} onKeyDown={(e) => { if (e.key === 'ArrowRight') { setSub(true); window.setTimeout(() => (ref.current?.querySelector('[role="menuitemcheckbox"]') as HTMLElement | null)?.focus(), 0); } }}>
           <FolderIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Move to</span><ChevronRightIcon className='size-4 text-muted-foreground' />
@@ -613,8 +614,8 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
 
 // ---------------- several selected ----------------
 // In the middle of the whole window, like dialogs and toasts; the width keeps it off the icon strip.
-export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onDownload, onDelete, onAll, onClear }: {
-  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void;
+export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onDownload, onDelete, onAll, onClear, allPinned, onPin }: {
+  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void; allPinned: boolean; onPin: () => void;
 }) {
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
@@ -625,7 +626,7 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
       {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}>Select all {total}</Button>}
       <Separator orientation='vertical' className='mx-1 h-6' />
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full' />}><FolderIcon data-icon='inline-start' />Move to</DropdownMenuTrigger>
+        <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title='Move to' />}><FolderIcon data-icon='inline-start' /><span className='max-[860px]:sr-only'>Move to</span></DropdownMenuTrigger>
         <DropdownMenuContent align='center' side='top' className='w-52'>
           <DropdownMenuGroup>
             <DropdownMenuLabel>Add {count} to</DropdownMenuLabel>
@@ -637,6 +638,7 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title={allPinned ? 'Unpin' : 'Pin to the top'} onClick={onPin}>{allPinned ? <UnpinIcon data-icon='inline-start' /> : <PinIcon data-icon='inline-start' />}<span className='max-[860px]:sr-only'>{allPinned ? 'Unpin' : 'Pin'}</span></Button>
       <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title={allMasked ? 'Stop masking' : 'Mask'} onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}<span className='max-[860px]:sr-only'>{allMasked ? 'Stop masking' : 'Mask'}</span></Button>
       <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title='Download' onClick={onDownload}><DownloadIcon data-icon='inline-start' /><span className='max-[860px]:sr-only'>Download</span></Button>
       <Button className='rounded-full bg-destructive text-background hover:bg-destructive/85' onClick={onDelete}><DeleteIcon data-icon='inline-start' />Delete</Button>

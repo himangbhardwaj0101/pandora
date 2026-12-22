@@ -6,6 +6,7 @@
 import * as React from 'react';
 import { api, type Item } from './api';
 import { CheckIcon, CodeIcon, ExternalIcon, LinkIcon, NoteIcon, PadlockIcon, PaletteIcon, SelectIcon } from './icons';
+import { PinMark } from './pins';
 import { bitsOf, blockText, cssOf, inkOn, isAutoTitle, isFull, KIND_NAME, langOf, linkOf, noteOf, paint, parseColour, secretRows, toText, type Block, type NoteHas, type NoteSum } from './notes';
 import { askReveal } from './screens';
 import { shown } from './secrets';
@@ -105,6 +106,7 @@ export function NoteFace({ it, width, live = false, className = '' }: { it: Item
     <div className={`flex size-full flex-col overflow-hidden bg-[color-mix(in_oklch,var(--card),var(--foreground)_3%)] p-4 text-left text-sm leading-5 ${className}`}>
       <span className='flex h-4 min-w-0 flex-none items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground'>
         <Icon className='size-3.5 flex-none' />{KIND_NAME[sum.label]}
+        {it.pinned && <PinMark />}
         <span className='ml-auto flex items-center gap-1.5'>
           {sum.label === 'mixed' && HAS_ORDER.filter((k) => sum.has.includes(k)).map((k) => { const I = KIND_ICON[k]; return <I key={k} className='size-3.5' />; })}
           {it.masked && sum.label !== 'masked' && !sum.has.includes('masked') && <PadlockIcon className='size-3.5 text-highlight' />}

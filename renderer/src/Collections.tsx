@@ -3,7 +3,8 @@
 import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { api, collArt, errText, fileExt, HUES, imgSrc, infoOf, thumbSrc, UNSORTED, type Item, type Library } from './api';
-import { AddIcon, CheckIcon, CloseIcon, DeleteIcon, EditIcon, FolderIcon, FolderOpenIcon2, MoreIcon, SearchIcon, UploadIcon, ZipIcon } from './icons';
+import { AddIcon, CheckIcon, PinIcon, UnpinIcon, CloseIcon, DeleteIcon, EditIcon, FolderIcon, FolderOpenIcon2, MoreIcon, SearchIcon, UploadIcon, ZipIcon } from './icons';
+import { PinMark, pinCollection } from './pins';
 import { CollDot } from './CollectionPicker';
 import { COVERS } from './covers';
 import { Mark } from './Mark';
@@ -91,6 +92,7 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted }: {
     const mains = lib.collections.filter((c) => c !== name && c !== parent && !infoOf(c).parent);
     return (
       <>
+        <DropdownMenuItem onClick={() => pinCollection(name, !infoOf(name).pinned, showToast)}>{infoOf(name).pinned ? <UnpinIcon /> : <PinIcon />}{infoOf(name).pinned ? 'Unpin' : 'Pin to the top'}</DropdownMenuItem>
         <DropdownMenuItem onClick={() => open({ mode: 'edit', name })}><EditIcon />Edit collection</DropdownMenuItem>
         {!parent && <DropdownMenuItem onClick={() => open({ mode: 'new', parent: name })}><AddIcon />New sub-collection</DropdownMenuItem>}
         {!kids && (mains.length > 0 || parent) && (
@@ -320,7 +322,7 @@ function Caption({ name, color, line, tags = [] }: { name: string; color: string
     <span className='flex min-w-0 flex-1 gap-2 px-0.5'>
       <span aria-hidden className='mt-[7px] size-2.5 flex-none rounded-[3px]' style={{ background: color }} />
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span title={name} className='truncate text-base font-medium leading-6'>{name}</span>
+        <span className='flex min-w-0 items-center gap-1.5 text-base font-medium leading-6'><span title={name} className='truncate'>{name}</span>{infoOf(name).pinned && <PinMark />}</span>
         <span className='truncate text-sm leading-5 text-muted-foreground'>{line}</span>
         {tags.length > 0 && <span className='mt-1.5 flex h-6 flex-wrap gap-1 overflow-hidden'>{tags.map((g) => <Tag key={g}>{g}</Tag>)}</span>}
       </span>
@@ -424,7 +426,7 @@ export function SubCollections({ name, lib, all, colls, onOpen }: { name: string
           <div key={c} data-fold='slot' className='group relative h-16 min-w-0'>
             <button type='button' onClick={() => onOpen(c)} aria-label={`Open ${c}, ${saves(inside.length)}`} className='flex size-full items-center gap-3 rounded-[18px] border border-foreground/10 bg-card pl-2 pr-12 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50'>
               <span aria-hidden className='relative h-12 w-[60px] flex-none overflow-hidden rounded-xl bg-muted'><Face small src={coverSrc(infoOf(c).cover, all)} pics={inside.filter(picture)} /></span>
-              <span className='flex min-w-0 flex-col'><span title={c} className='truncate text-sm font-medium'>{c}</span><span className='truncate text-xs text-muted-foreground'>{saves(inside.length)}</span></span>
+              <span className='flex min-w-0 flex-col'><span className='flex min-w-0 items-center gap-1.5 text-sm font-medium'><span title={c} className='truncate'>{c}</span>{infoOf(c).pinned && <PinMark className='size-3!' />}</span><span className='truncate text-xs text-muted-foreground'>{saves(inside.length)}</span></span>
             </button>
             <More name={c} colls={colls} className='absolute right-2 top-1/2 -translate-y-1/2' />
           </div>

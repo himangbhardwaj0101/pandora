@@ -96,6 +96,24 @@ function mockFetch(routes) {
     assert.deepStrictEqual(new Library(d).snapshot().info, {});
     assert.ok(fs.existsSync(path.join(d, 'images', 'collections.json.damaged')));
   });
+  await t('pins stay with saves and collections; pinned collections come first', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-pin-'));
+    const lib = new Library(d);
+    const it = lib.addItem({ kind: 'note', title: 'a', text: 'x' });
+    lib.updateItem(it.id, { pinned: true }); lib.updateItem(it.id, { title: 'b' });
+    const at = new Library(d).snapshot().items[0].pinned;
+    assert.ok(Date.parse(at));
+    lib.updateItem(it.id, { pinned: false });
+    assert.ok(!('pinned' in new Library(d).snapshot().items[0]));
+    lib.updateItem(it.id, { pinned: at }); // Undo puts the same pin back
+    assert.strictEqual(lib.snapshot().items[0].pinned, at);
+    const stored = [...lib.data.collections], last = stored[stored.length - 1];
+    lib.setCollectionInfo(last, { pinned: true });
+    assert.strictEqual(lib.snapshot().collections[0], last);
+    assert.deepStrictEqual(lib.data.collections, stored, 'the stored order is not touched');
+    lib.setCollectionInfo(last, { pinned: false });
+    assert.deepStrictEqual(lib.snapshot().collections, stored);
+  });
   await t('rename moves items; delete leaves saves in Unsorted, and can be undone', () => {
     const lib = new Library(dir);
     lib.renameCollection('UI', 'Interfaces');

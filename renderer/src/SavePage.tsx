@@ -3,8 +3,9 @@
 import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { api, imgSrc, sourceOf, thumbSrc, videoSrc, type Item, type Library } from './api';
+import { pinSaves } from './pins';
 import { CommentLayer, useComments } from './Comments';
-import { BackIcon, ChevronLeftIcon, ChevronRightIcon, CommentIcon, CopyIcon, DeleteIcon, DetailsIcon, DownloadIcon, ExternalIcon, HideIcon, PadlockIcon, PlayIcon } from './icons';
+import { BackIcon, ChevronLeftIcon, ChevronRightIcon, CommentIcon, CopyIcon, DeleteIcon, DetailsIcon, DownloadIcon, ExternalIcon, HideIcon, PadlockIcon, PinIcon, PlayIcon } from './icons';
 import { ItemAside, setMasked, useDetails } from './ItemAside';
 import { slide } from './motion';
 import { MaskVeil, Thumb, type Toast } from './pieces';
@@ -58,6 +59,7 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
         <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown(it, it.title, reveal) || 'Untitled'}</span>} />
         <div className='no-drag flex flex-none items-center gap-1'>
           {cm.can && <Button variant='ghost' size='icon-lg' className={`rounded-full ${cm.mode ? 'bg-foreground/10 text-highlight' : ''}`} aria-pressed={cm.mode} aria-label='Comment on a part' title='Comment on a part (C)' onClick={cm.toggle}><CommentIcon /></Button>}
+          <Button variant='ghost' size='icon-lg' className={`rounded-full ${it.pinned ? 'text-highlight' : ''}`} aria-pressed={!!it.pinned} aria-label={it.pinned ? 'Unpin' : 'Pin to the top'} title={it.pinned ? 'Unpin' : 'Pin to the top'} onClick={() => pinSaves([it], !it.pinned, showToast)}><PinIcon /></Button>
           <Button variant='ghost' size='icon-lg' className={`rounded-full ${it.masked ? 'text-highlight' : ''}`} aria-pressed={!!it.masked} aria-label={it.masked ? 'Stop masking' : 'Mask this save'} title={it.masked ? 'Stop masking' : 'Mask this save (hide it until you choose Show)'} onClick={() => { setSeen(null); setMasked(it, !it.masked, showToast); }}>{it.masked ? <PadlockIcon /> : <HideIcon />}</Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label={it.image ? 'Copy image' : 'Copy link'} title={it.image ? 'Copy image (Ctrl C)' : 'Copy link (Ctrl C)'} onClick={onCopy}><CopyIcon /></Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label='Delete save' title='Move to Trash' onClick={onDelete}><DeleteIcon /></Button>

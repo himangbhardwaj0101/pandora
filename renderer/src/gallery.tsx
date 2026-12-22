@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { warmUp } from './warm';
 import { kymaRing } from './kyma';
 import {
-  KeyboardIcon, ClipboardIcon, TimerIcon, AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, SettingsIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
+  KeyboardIcon, PinIcon, ClipboardIcon, TimerIcon, AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, SettingsIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
 } from './icons';
 import { api, collArt, COLOR_SWATCHES, errText, fileExt, infoOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type Item, type Library, type UpdateState } from './api';
 import { HeatLogo } from './HeatLogo';
@@ -25,6 +25,7 @@ import { memberOf, searchable, Thumb, type Toast } from './pieces';
 import { NoteFace, noteHeight, noteWords, KIND_ICON } from './NoteCard';
 import { noteOf } from './notes';
 import { NotePage } from './NotePage';
+import { PinMark, pinnedFirst, pinSaves } from './pins';
 import { SavePage } from './SavePage';
 import { Badges, CustomizeSidebar, Tally, useSidePrefs, type SideItem } from './CustomizeSidebar';
 import { CollectionPicker, CollDot, CollTile } from './CollectionPicker';
@@ -134,6 +135,7 @@ function Gallery() {
   const selAnchor = React.useRef<string | null>(null);
   const [ctx, setCtx] = React.useState<{ id: string; x: number; y: number } | null>(null);
   const [noteNew, setNoteNew] = React.useState(false); // the page for a note that isn't saved yet
+  const [rowMenu, setRowMenu] = React.useState<{ name: string; x: number; y: number; open: boolean } | null>(null);
   const [customOpen, setCustomOpen] = React.useState(false);
   const [, setClips] = React.useState<Clip[]>([]);
   const [keysOpen, setKeysOpen] = React.useState(false);
@@ -282,10 +284,10 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     (skip.includes('q') || !nameQ || searchable(i).includes(nameQ));
 
   const filtered = all.filter((i) => matches(i));
-  const visible = sort === 'oldest' ? [...filtered].reverse()
+  const visible = pinnedFirst(sort === 'oldest' ? [...filtered].reverse()
     : sort === 'az' ? [...filtered].sort((a, b) => (a.title || '').localeCompare(b.title || ''))
     : sort === 'colour' && f.browse !== 'notes' ? [...filtered].sort((a, b) => CORDER.indexOf(a.color || '') - CORDER.indexOf(b.color || ''))
-    : filtered;
+    : filtered);
 
   const openIdx = openId ? visible.findIndex((i) => i.id === openId) : -1;
   const openItem = openId ? (visible[openIdx] || all.find((i) => i.id === openId) || null) : null;
@@ -699,7 +701,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
             const shut = !!twigs[name];
             if (parent && twigs[parent] && !collFind?.trim() && f.coll !== name) return null;
             return (
-              <div key={name} className='pd-crow group/row relative flex-none'>
+              <div key={name} className='pd-crow group/row relative flex-none' onContextMenu={(e) => { if (name === UNSORTED) return; e.preventDefault(); setRowMenu({ name, x: e.clientX, y: e.clientY, open: true }); }}>
               <button
                 type='button' title={name} aria-current={on ? 'page' : undefined}
                 onClick={() => { setF({ ...f, note: null, coll: f.coll === name ? null : name }); setView('gallery'); side.narrow && side.setOpen(false); }}
@@ -717,7 +719,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
                 className={`flex h-8 w-full items-center gap-2.5 rounded-xl px-2 text-sm outline-none transition-[background-color,color,transform,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${landed === name ? 'pd-land' : ''} ${tgt ? 'pd-row-lit scale-[1.03] bg-primary/20 font-medium ring-2 ring-sidebar-primary' : on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}
               >
                 {parent ? <span aria-hidden className='ml-2 h-8 w-3.5 flex-none'><span className='block h-4 w-2.5 rounded-bl-[7px] border-b border-l border-foreground/20' /></span> : <CollTile name={name} />}
-                <span className={`min-w-0 flex-1 truncate text-left ${kids ? 'pr-5' : ''}`}>{name}</span>
+                <span className={`flex min-w-0 flex-1 items-center gap-1.5 text-left ${kids ? 'pr-5' : ''}`}><span className='truncate'>{name}</span>{infoOf(name).pinned && <PinMark className='size-3!' />}</span>
                 {tgt ? <Badge className='pd-pop-in'>+ Add</Badge>
                   : <Tally n={collN(name)} className={parent || name === UNSORTED ? '' : 'transition-opacity group-has-focus-visible/row:opacity-0 group-hover/row:opacity-0'} />}
               </button>
@@ -1004,7 +1006,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
           <CardMenu key={ctx.id + ctx.x} it={it} x={ctx.x} y={ctx.y} collections={lib.collections} onClose={() => setCtx(null)}
             onOpen={() => setOpenId(it.id)} onCopy={() => copyOne(it.id)} onToggleColl={(n, on) => api.setInCollection(it.id, n, on)}
             onDownload={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}
-            onSelect={() => toggleSel(it.id, false)} onDelete={() => deleteItem(it)} />
+            onSelect={() => toggleSel(it.id, false)} onPin={() => pinSaves([it], !it.pinned, showToast)} onDelete={() => deleteItem(it)} />
         ) : null; })()}
       </AnimatePresence>
 
@@ -1017,6 +1019,8 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
               for (const id of selected) await api.updateItem(id, { masked: true });
               showToast({ kind: 'ok', icon: 'lock', text: `Masked ${selected.length} ${selected.length === 1 ? 'save' : 'saves'}`, sub: 'They stay hidden until you choose Show', ms: 2600 });
             }}
+            allPinned={selected.every((id) => all.find((i) => i.id === id)?.pinned)}
+            onPin={() => { const its = selected.map((id) => all.find((i) => i.id === id)).filter((i): i is Item => !!i); pinSaves(its, its.some((i) => !i.pinned), showToast); setSelected([]); }}
             onAll={() => setSelected(visible.map((i) => i.id))} onClear={() => setSelected([])}
             onMove={async (c) => { for (const id of selected) { if (c === UNSORTED) await api.updateItem(id, { collections: [] }); else await api.setInCollection(id, c, true); } showToast({ kind: 'ok', text: `Added ${selected.length} to ${c}`, ms: 3000 }); setSelected([]); }}
             onDownload={async () => { const n = await api.downloadItems(selected); if (n) showToast({ kind: 'ok', text: `Downloaded ${n} ${n === 1 ? 'image' : 'images'}`, ms: 3000, icon: 'download' }); }}
@@ -1026,6 +1030,10 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
 
       {folderAsk && <FolderAsk name={folderAsk.name} count={folderAsk.files.length} into={folderAsk.into && folderAsk.into !== UNSORTED ? folderAsk.into : intoColl}
         onNo={() => setFolderAsk(null)} onYes={() => { const a = folderAsk; setFolderAsk(null); saveFiles(a.files, a.into); }} />}
+      {/* right-click on a collection in the sidebar */}
+      <DropdownMenu open={!!rowMenu?.open} onOpenChange={(o) => { if (!o) setRowMenu((m) => m && { ...m, open: false }); }}>
+        <DropdownMenuContent className='w-56' anchor={rowMenu ? { getBoundingClientRect: () => new DOMRect(rowMenu.x, rowMenu.y, 0, 0) } : undefined}>{rowMenu && lib.collections.includes(rowMenu.name) && colls.menu(rowMenu.name)}</DropdownMenuContent>
+      </DropdownMenu>
       {colls.dialogs}
       <CustomizeSidebar open={customOpen} onOpenChange={setCustomOpen} scope={onNotes ? 'notes' : 'gallery'} groups={[{ title: onNotes ? 'Notes' : 'Library', items: libRows }, { title: 'Sections', items: secRows }]} prefs={sidePrefs.prefs} onSave={sidePrefs.save} />
       <UnmaskAsk showToast={showToast} />
@@ -1155,6 +1163,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
       )}
       </AnimatePresence>
       {fresh && <Badge className={`pd-badge pointer-events-none absolute right-2.5 top-2.5 transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>New</Badge>}
+      {it.pinned && !selecting && <span className={`pointer-events-none absolute bottom-2.5 right-2.5 flex size-7 items-center justify-center rounded-full bg-background/92 transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0 group-focus-within:opacity-0'}`}><PinMark /></span>}
       {/* scrim so white controls read on any image */}
       <div aria-hidden className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/10 to-black/60 transition-opacity duration-200 ${show}`} />
 
@@ -1575,7 +1584,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
       className={`pointer-events-auto relative flex max-w-full items-center gap-3 overflow-hidden rounded-2xl bg-popover py-2.5 pl-3 pr-2.5 text-popover-foreground shadow-lg border ring-1 ring-black/50 ${t.kind === 'bad' ? 'border-destructive/45' : 'border-foreground/10'}`}>
       {t.action && <span aria-hidden className='pd-timer absolute inset-x-4 bottom-0 h-0.5 origin-left rounded-full bg-foreground/25' style={{ animationDuration: `${t.ms}ms` }} />}
       <span className={`flex size-7 flex-none items-center justify-center rounded-full ${t.kind === 'bad' ? 'bg-destructive/15' : 'bg-muted'}`}>
-        {t.icon === 'download' ? <HeatDownload size={16} /> : t.icon === 'keys' ? <KeyboardIcon className='size-3.5' /> : t.icon === 'lock' ? <PadlockIcon className='size-3.5' /> : t.kind === 'ok' ? <HeatTick size={14} on /> : t.kind === 'bad' ? <HeatCross size={14} /> : <DeleteIcon className='size-3.5' />}
+        {t.icon === 'pin' ? <PinIcon className='size-3.5' /> : t.icon === 'download' ? <HeatDownload size={16} /> : t.icon === 'keys' ? <KeyboardIcon className='size-3.5' /> : t.icon === 'lock' ? <PadlockIcon className='size-3.5' /> : t.kind === 'ok' ? <HeatTick size={14} on /> : t.kind === 'bad' ? <HeatCross size={14} /> : <DeleteIcon className='size-3.5' />}
       </span>
       <span className='flex min-w-0 flex-col'>
         <span className='line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere]'>{t.text}</span>
