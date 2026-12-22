@@ -445,7 +445,7 @@ function Widget() {
   // ---------- minimized: a slim tab in the corner; click brings the star back ----------
   if (step === 'mini') {
     return (
-      <button type='button' aria-label='Bring Pyxis back' title='Bring Pyxis back · right-click for options · drop images here to save'
+      <button type='button' aria-label='Bring Bubble back' title='Bring Bubble back · right-click for options · drop images here to save'
         className={`group flex h-14 w-[22px] items-center justify-center outline-none focus-visible:bg-foreground/10 ${hot ? 'bg-foreground/10' : ''}`}
         onClick={() => minimize(false)}
         onContextMenu={(e) => { e.preventDefault(); setStep('menu'); }}
@@ -543,10 +543,10 @@ function Widget() {
           <ResetPositionIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Reset position</span>
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => minimize(restRef.current !== 'mini')}>
-          <MinimizeIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{restRef.current === 'mini' ? 'Bring Pyxis back' : 'Shrink Pyxis'}</span>
+          <MinimizeIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{restRef.current === 'mini' ? 'Bring Bubble back' : 'Shrink Bubble'}</span>
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.hideWidget(); }}>
-          <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide Pyxis</span>
+          <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide Bubble</span>
         </button>
         <Separator className='-mx-1.5 my-1 data-horizontal:w-auto' />
         <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={() => api.quit()}>
@@ -710,7 +710,7 @@ function Widget() {
           <div className='pd-fade-in pd-heat-field pd-heat-dash absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-xl'>
             <span className='pd-heat pd-ring flex size-11 items-center justify-center rounded-full'><DropIcon className='size-5' /></span>
             <span className='font-heading text-sm font-semibold'>Drop it in the box</span>
-            <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · drop several on Pyxis to save them all</span>
+            <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · drop several on Bubble to save them all</span>
           </div>
         )}
 

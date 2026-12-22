@@ -56,7 +56,7 @@ let clipIds = new Set<string>(); // what Mneme keeps close right now
 const WEEK = 7 * 86400e3;
 const isBrowse = (i: Item, b: Browse) => b === 'all' || (b === 'recent' ? Date.now() - Date.parse(i.createdAt) < WEEK : b === 'mneme' ? clipIds.has(i.id) : b === 'images' ? i.kind === 'image' : b === 'notes' ? i.kind === 'note' : i.kind === 'link');
 type Sort = 'recent' | 'oldest' | 'az' | 'colour';
-const BROWSE_NAME: Record<Browse, string> = { all: 'All saves', images: 'Screenshots', links: 'Links', notes: 'Notes', recent: 'Recently saved', mneme: 'Mneme' };
+const BROWSE_NAME: Record<Browse, string> = { all: 'All saves', images: 'Screenshots', links: 'Links', notes: 'Notes', recent: 'Recently saved', mneme: 'Shelf' };
 // On the Notes page only: what a note is, or (Open ticks) lists with something left to do.
 type NoteKind = 'plain' | 'list' | 'open' | 'colour' | 'link' | 'code' | 'masked';
 const NOTE_KINDS: [NoteKind, string, React.ElementType, string][] = [
@@ -175,7 +175,7 @@ function Gallery() {
     api.getSettings?.().then((st) => {
       setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
 const plain = (k: string) => k.replace(/\+/g, ' ');
-      if (st.taken.length) showToast({ kind: 'bad', text: `${plain(st[st.taken[0]])} is taken by another app`, sub: st.taken[0] === 'saveShortcut' ? 'Pick other keys to save from any app.' : `Pick a new shortcut so ${st.helper === 'mneme' ? 'Mneme' : 'Pyxis'} opens from anywhere.`, action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
+      if (st.taken.length) showToast({ kind: 'bad', text: `${plain(st[st.taken[0]])} is taken by another app`, sub: st.taken[0] === 'saveShortcut' ? 'Pick other keys to save from any app.' : `Pick a new shortcut so ${st.helper === 'mneme' ? 'Shelf' : 'Bubble'} opens from anywhere.`, action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
       else if (st.saveKeyNew && st.setupDone && !st.libraryMissing) {
         api.setSetting('saveKeyTold', true).catch(() => {});
         showToast({ kind: 'info', icon: 'keys', text: `New: ${plain(st.saveShortcut)} saves what you copied`, sub: 'From any app, straight into Pandora.', action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
@@ -593,7 +593,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const libRows: SideItem[] = onNotes
     ? [{ id: 'notes', label: 'All notes', icon: <GridIcon />, n: all.filter((i) => isBrowse(i, 'notes')).length }, ...NOTE_KINDS.map(([k, label, Icon]) => ({ id: k, label, icon: <Icon />, n: count((i) => isNoteKind(i, k), 'note') }))]
     : [{ id: 'all', label: 'Everything', icon: <GridIcon />, n: libN('all') }, { id: 'images', label: 'Screenshots', icon: <ImageIcon />, n: libN('images') }, { id: 'links', label: 'Links', icon: <LinkIcon />, n: libN('links') },
-      { id: 'trash', label: 'Trash', icon: <DeleteIcon />, n: trash.length }, { id: 'mneme', label: 'Mneme', icon: <ClipboardIcon />, n: libN('mneme'), off: keyInfo.helper !== 'mneme' }, { id: 'recent', label: 'Recently saved', icon: <TimerIcon />, n: libN('recent'), off: true }];
+      { id: 'trash', label: 'Trash', icon: <DeleteIcon />, n: trash.length }, { id: 'mneme', label: 'Shelf', icon: <ClipboardIcon />, n: libN('mneme'), off: keyInfo.helper !== 'mneme' }, { id: 'recent', label: 'Recently saved', icon: <TimerIcon />, n: libN('recent'), off: true }];
   const secRows: SideItem[] = [{ id: 'colls', label: 'Collections', icon: <FolderIcon />, n: lib.collections.length }, ...(onNotes ? [] : [
     { id: 'bg', label: 'Background', icon: <ThemeIcon />, badge: false }, { id: 'colour', label: 'Colour', icon: <PaletteIcon />, badge: false },
     { id: 'sources', label: 'Sources', icon: <GlobeIcon />, n: SOURCES.filter((s) => all.some((i) => sourceOf(i) === s)).length }])];
@@ -793,7 +793,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
           </section>
 
           <div data-tour='widget' className='flex items-center gap-1.5 pl-2 pr-1 text-xs text-muted-foreground'>
-            <span className='flex-1'>{keyInfo.helper === 'mneme' ? 'Mneme' : 'Pyxis'}</span><Kbd>{(keyInfo.helper === 'mneme' ? keyInfo.mnemeShortcut : keyInfo.shortcut).replace(/\+/g, ' ')}</Kbd>
+            <span className='flex-1'>{keyInfo.helper === 'mneme' ? 'Shelf' : 'Bubble'}</span><Kbd>{(keyInfo.helper === 'mneme' ? keyInfo.mnemeShortcut : keyInfo.shortcut).replace(/\+/g, ' ')}</Kbd>
             <Button variant='secondary' size='icon-xs' className='size-5 text-muted-foreground' aria-label='Keyboard shortcuts' title='Keyboard shortcuts (?)' onClick={() => setKeysOpen(true)}>?</Button>
           </div>
         </div>
@@ -1598,7 +1598,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
 
 function FirstRun() {
   const steps: [string, React.ReactNode][] = [
-    ['Open Pyxis', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click the P in the corner of your screen.</>],
+    ['Open Bubble', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click the P in the corner of your screen.</>],
     ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
     ['Paste and save', <><Kbd>Ctrl V</Kbd>, pick a collection, then <Kbd>Enter</Kbd>. That's it.</>],
   ];
@@ -1619,7 +1619,7 @@ function FirstRun() {
           </li>
         ))}
       </ol>
-      <MetalButton onClick={() => api.showWidget()} title='Shows Pyxis in the corner of your screen'>
+      <MetalButton onClick={() => api.showWidget()} title='Shows Bubble in the corner of your screen'>
         Get started
       </MetalButton>
       <p className='m-0 text-sm text-muted-foreground'>Everything is stored as plain files in <span className='text-foreground'>Documents\Pandora</span>, so it's easy to back up.</p>
