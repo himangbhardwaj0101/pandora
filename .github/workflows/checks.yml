@@ -59,6 +59,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: npx install-electron --no # npm ci no longer downloads it (Electron 42)
       - run: npm run build:ui
       - name: Screen at 1920×1080, like Himang's
         shell: pwsh
@@ -100,6 +101,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: npx install-electron --no # npm ci no longer downloads it (Electron 42)
       - run: npm run build:ui
       - name: Accessibility checks
         shell: pwsh

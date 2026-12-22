@@ -1,5 +1,5 @@
 // Pandora — main process
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, clipboard, shell, screen, globalShortcut, protocol, net, dialog, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, screen, globalShortcut, protocol, net, dialog, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -18,6 +18,7 @@ const { noteTitle, copyText } = require('./lib/notes');
 const { Mneme, KEEPS } = require('./lib/mneme');
 const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
+const clip = require('./lib/clip');
 const { resolveLink, normalizeUrl } = require('./lib/fetcher');
 const { writeZip, readZip } = require('./lib/zip');
 const { makeStartup } = require('./lib/startup');
@@ -470,12 +471,12 @@ function registerIpc() {
 
   // The clipboard's picture as PNG bytes, or null. Ctrl V falls back to this when the paste
   // event carries no image file (some apps put only a bitmap on the clipboard).
-  ipcMain.handle('clipboard:image', () => { const img = clipboard.readImage(); return img.isEmpty() ? null : img.toPNG(); });
+  ipcMain.handle('clipboard:image', async () => { const img = await clip.readImage(); return img.isEmpty() ? null : img.toPNG(); });
   // "Paste from clipboard" button — read clipboard in main (works even without keyboard focus)
   ipcMain.handle('paste:clipboard', async () => {
-    const img = clipboard.readImage();
+    const img = await clip.readImage();
     if (!img.isEmpty()) return previewFromImage(img.toPNG(), 'png', null);
-    const text = clipboard.readText().trim();
+    const text = (await clip.readText()).trim();
     if (text) {
       const url = normalizeUrl(text);
       if (url) return { needsLink: url };
@@ -537,11 +538,11 @@ function registerIpc() {
     else if (action === 'close') w.close();
   });
   ipcMain.handle('win:isMax', (e) => { const w = BrowserWindow.fromWebContents(e.sender); return !!(w && w.isMaximized()); });
-  ipcMain.handle('item:copy', (_e, id) => {
+  ipcMain.handle('item:copy', async (_e, id) => {
     const it = lib.data.items.find((i) => i.id === id);
-    if (it && it.image) { const img = nativeImage.createFromPath(lib.imagePath(it.image)); if (!img.isEmpty()) { clipboard.writeImage(img); return 'image'; } }
-    if (it && it.kind === 'note' && it.text) { clipboard.writeText(copyText(it.text, it.noteKind)); return 'text'; }
-    if (it && it.url) { clipboard.writeText(it.url); return 'link'; }
+    if (it && it.image) { const img = nativeImage.createFromPath(lib.imagePath(it.image)); if (!img.isEmpty()) { await clip.writeImage(img); return 'image'; } }
+    if (it && it.kind === 'note' && it.text) { await clip.writeText(copyText(it.text, it.noteKind)); return 'text'; }
+    if (it && it.url) { await clip.writeText(it.url); return 'link'; }
     return null;
   });
   ipcMain.handle('item:collection', (_e, id, name, on) => { const r = lib.setInCollection(id, name, on); broadcast(); return r; });
