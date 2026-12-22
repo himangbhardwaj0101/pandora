@@ -223,9 +223,9 @@ body.pd-widget ::-webkit-scrollbar { width: 6px; }
 
 .pd-press:active:not(:disabled) { transform: scale(.96); }
 
-.pd-card { animation: pd-rise var(--pd-slow) var(--pd-ease) backwards; animation-delay: var(--d, 0ms); transition: transform var(--pd-med) var(--pd-ease), box-shadow var(--pd-med) var(--pd-ease), border-color var(--pd-quick) ease, opacity var(--pd-quick) ease; }
+.pd-card { animation: pd-rise 300ms var(--pd-ease) backwards; animation-delay: var(--d, 0ms); transition: transform var(--pd-med) var(--pd-ease), box-shadow var(--pd-med) var(--pd-ease), border-color var(--pd-quick) ease, opacity var(--pd-quick) ease; }
 .pd-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(0, 0, 0, .45); }
-.pd-card .pd-card-img img { transition: transform 600ms var(--pd-ease), opacity 300ms ease; }
+.pd-card .pd-card-img img { transition: transform 600ms var(--pd-ease), opacity 180ms ease; }
 .pd-card:hover .pd-card-img img { transform: scale(1.035); }
 .pd-img-load { opacity: 0; }
 .pd-img-load.pd-loaded { opacity: 1; }
