@@ -9,6 +9,7 @@ import { CollDot } from './CollectionPicker';
 import { COVERS } from './covers';
 import { Mark } from './Mark';
 import { memberOf, type Toast } from './pieces';
+import { RemovableTag, Tag, Tags } from './tag';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -48,7 +49,6 @@ function Face({ src, pics, small = false }: { src: string | null; pics: Item[]; 
     : <span className='absolute inset-0 flex items-center justify-center'><span className='text-sm text-muted-foreground'>No pictures yet</span></span>;
 }
 
-const Tag = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => <span className={`inline-flex h-6 items-center gap-1 rounded-full bg-foreground/8 px-2.5 text-xs text-foreground/80 ${className}`}>{children}</span>;
 
 type Ask = { mode: 'new'; parent?: string } | { mode: 'edit'; name: string } | { mode: 'delete'; name: string };
 export type Colls = { make: (parent?: string) => void; edit: (name: string) => void; remove: (name: string) => void; menu: (name: string) => React.ReactNode; dialogs: React.ReactNode };
@@ -274,9 +274,9 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
           <div className='flex flex-col gap-2'>
             <label htmlFor='c-tag' className={label}>Tags</label>
             <div className='flex min-h-10 flex-wrap items-center gap-1.5 rounded-[20px] border border-input bg-input/30 px-1.5 py-1.5 transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50'>
-              {tags.map((g) => (
-                <Tag key={g} className='h-6.5 pr-1'>{g}<button type='button' aria-label={`Remove tag ${g}`} title={`Remove ${g}`} onClick={() => setTags(tags.filter((x) => x !== g))} className='flex size-4.5 items-center justify-center rounded-full outline-none hover:bg-foreground/15 focus-visible:ring-2 focus-visible:ring-ring'><CloseIcon className='size-3' /></button></Tag>
-              ))}
+              <Tags>
+                {tags.map((g) => <RemovableTag key={g} gap={6} label={`Remove tag ${g}`} onRemove={() => setTags(tags.filter((x) => x !== g))}><span className='pd-tag-text'>{g}</span></RemovableTag>)}
+              </Tags>
               <input id='c-tag' value={tag} maxLength={24} disabled={tags.length >= 8} onChange={(e) => (e.target.value.includes(',') ? addTag(e.target.value) : setTag(e.target.value))} placeholder={tags.length >= 8 ? 'That’s all eight' : tags.length ? 'Add another' : 'Type one and press Enter'}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (tag.trim()) addTag(tag); else submit(); } else if (e.key === 'Backspace' && !tag && tags.length) setTags(tags.slice(0, -1)); }}
                 className='h-6.5 min-w-32 flex-1 bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground' />

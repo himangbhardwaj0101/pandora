@@ -294,6 +294,17 @@ path.pd-draw { stroke-dasharray: 26; animation: pd-draw 420ms 120ms var(--pd-eas
 .pd-tick { display: inline-block; animation: pd-tick .28s cubic-bezier(.22,1,.36,1) backwards; }
 @media (prefers-reduced-motion: reduce) { .pd-card.pd-card-new, .pd-window-in, .pd-tick { animation: none; } }
 
+/* a tag's words, centred by their capitals so they don't sit high at 125 or 150% */
+.pd-tag-text { min-width: 0; text-box: trim-both cap alphabetic; white-space: nowrap; text-overflow: ellipsis; overflow: clip; overflow-clip-margin: 4px; }
+
+/* a count that rolls (tag.tsx): the old number rises out while the new one rises in */
+@keyframes pd-roll-in { from { transform: translateY(110%); opacity: 0; } }
+@keyframes pd-roll-out { to { transform: translateY(-110%); opacity: 0; } }
+.pd-roll { position: relative; display: inline-grid; overflow: clip; overflow-clip-margin: 2px; }
+.pd-roll-in { animation: pd-roll-in .26s cubic-bezier(.22,1,.36,1) backwards; }
+.pd-roll-out { position: absolute; inset: 0; white-space: nowrap; animation: pd-roll-out .26s cubic-bezier(.22,1,.36,1) forwards; }
+@media (prefers-reduced-motion: reduce) { .pd-roll-in { animation: none; } .pd-roll-out { animation-duration: 1ms; } }
+
 /* toast timer: the line under an Undo / View toast shrinks as time runs out */
 @keyframes pd-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .pd-timer { animation: pd-timer linear forwards; }

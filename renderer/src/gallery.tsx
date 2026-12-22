@@ -32,6 +32,7 @@ import { CollectionPicker, CollDot, CollTile } from './CollectionPicker';
 import { CollectionCover, CollectionsPage, CollectionTools, SubCollections, useCollections } from './Collections';
 import { describe, shown } from './secrets';
 import { PlayIcon } from './icons';
+import { ButtonCount, RemovableTag, Roll, Tags } from './tag';
 import { KeyBand } from './GreekKey';
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -839,16 +840,16 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
                 <h1 className='m-0 truncate text-xl font-semibold tracking-tight'>{heading}</h1>
                 {!firstRun && (
                   <span className='flex-none text-sm text-muted-foreground'>
-                    <span key={visible.length} className='pd-tick tabular-nums'>{visible.length}</span> {chips.length ? `of ${here} ${onNotes ? 'notes' : 'saves'} match` : `${onNotes ? 'note' : 'save'}${visible.length === 1 ? '' : 's'}`}
+                    <Roll n={visible.length} /> {chips.length ? `of ${here} ${onNotes ? 'notes' : 'saves'} match` : `${onNotes ? 'note' : 'save'}${visible.length === 1 ? '' : 's'}`}
                   </span>
                 )}
               </div>
               {inColl && <CollectionTools name={inColl} lib={lib} colls={colls} />}
               {!firstRun && (
                 <>
-                  <Button variant={filtersOpen ? 'default' : 'outline'} size={extraCount ? 'lg' : 'icon-lg'} onClick={() => { setFiltersOpen(!filtersOpen); setSortOpen(false); }} aria-label={extraCount ? `Filters, ${extraCount} on` : 'Filters'} title='Filters' aria-expanded={filtersOpen} className='rounded-full'>
+                  <Button variant={filtersOpen ? 'default' : 'outline'} size={extraCount ? 'lg' : 'icon-lg'} onClick={() => { setFiltersOpen(!filtersOpen); setSortOpen(false); }} aria-label={extraCount ? `Filters, ${extraCount} on` : 'Filters'} title='Filters' aria-expanded={filtersOpen} className={`rounded-full ${extraCount ? 'pr-2.5' : ''}`}>
                     <FiltersIcon data-icon={extraCount ? 'inline-start' : undefined} />
-                    {extraCount > 0 && <span key={extraCount} aria-hidden className='pd-tick tabular-nums'>{extraCount}</span>}
+                    {extraCount > 0 && <ButtonCount n={extraCount} on={filtersOpen} />}
                   </Button>
                   <DropdownMenu open={sortOpen} onOpenChange={(o) => { setSortOpen(o); if (o) setFiltersOpen(false); }}>
                     <DropdownMenuTrigger render={<Button variant='outline' size='lg' className='rounded-full' />}>
@@ -874,18 +875,23 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
 
             {!firstRun && (
               <>
+                <AnimatePresence initial={false}>
                 {chips.length > 0 && (
-                <div data-fold='move' className='flex flex-wrap items-center gap-2'>
-                  {chips.map((c) => (
-                    <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.kind ? `${c.kind} ` : ''}${c.label}`} className='pd-pop-in gap-1.5 rounded-full'>
-                      {c.hex && <span className='size-3 rounded-full ring-1 ring-foreground/20' style={{ background: c.hex }} />}
-                      {c.kind && <span className='text-muted-foreground'>{c.kind} </span>}{c.label}
-                      <CloseIcon data-icon='inline-end' className='text-muted-foreground' />
-                    </Button>
-                  ))}
-                  {chips.length > 0 && <Button variant='ghost' size='sm' className='rounded-full' onClick={clearFilters}>Clear all</Button>}
-                </div>
+                  <motion.div key='chips' exit={{ height: 0, marginTop: -16, opacity: 0, transition: { duration: 0.24, ease: [0.4, 0, 0.2, 1] } }}>
+                    <div data-fold='move' className='flex flex-wrap items-center gap-1.5'>
+                      <Tags>
+                        {chips.map((c) => (
+                          <RemovableTag key={c.label + (c.kind || '')} gap={6} label={`Remove filter ${c.kind ? `${c.kind} ` : ''}${c.label}`} onRemove={c.clear}>
+                            {c.hex && <span className='mr-0.5 size-3 flex-none rounded-full ring-1 ring-foreground/20' style={{ background: c.hex }} />}
+                            {c.kind && <span className='pd-tag-text flex-none text-muted-foreground'>{c.kind}</span>}<span className='pd-tag-text'>{c.label}</span>
+                          </RemovableTag>
+                        ))}
+                      </Tags>
+                      <Button variant='ghost' size='xs' className='rounded-full' onClick={clearFilters}><span className='pd-tag-text'>Clear all</span></Button>
+                    </div>
+                  </motion.div>
                 )}
+                </AnimatePresence>
 
                 <AnimatePresence initial={false}>
                 {filtersOpen && (
@@ -1635,7 +1641,7 @@ function SourceChip({ source, n, on, onClick }: { source: string; n: number; on:
       <span className='relative'>
         <SourceMark source={source} size={52} className={`rounded-2xl! transition-transform duration-200 group-hover/src:scale-105 ${on ? 'ring-2! ring-foreground! ring-offset-2 ring-offset-card' : ''}`} />
       </span>
-      <span className='flex items-baseline gap-1.5 whitespace-nowrap leading-4'>{source}<span className='sr-only'>, </span><span key={n} className='pd-tick text-xs tabular-nums text-muted-foreground'>{n}</span><span className='sr-only'>{n === 1 ? ' save' : ' saves'}</span></span>
+      <span className='flex items-baseline gap-1.5 whitespace-nowrap leading-4'>{source}<span className='sr-only'>, </span><Roll n={n} className='text-xs text-muted-foreground' /><span className='sr-only'>{n === 1 ? ' save' : ' saves'}</span></span>
     </button>
   );
 }
@@ -1652,6 +1658,7 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
     ['source', 'By app', AppsIcon, !!f.source], ['coll', 'By collection', FolderIcon, !!f.coll], ['color', 'By colour', PaletteIcon, !!f.color], ['bg', 'By theme', ThemeIcon, f.bg !== 'any'],
   ];
   const group = groups.some(([k]) => k === picked) ? picked : groups[0][0];
+  const showing = all.filter((i) => matches(i)).length;
   const cnt = (on: boolean) => `text-xs ${on ? 'text-primary-foreground/70' : 'text-muted-foreground'}`;
   return (
     <motion.section aria-label='Filters' style={{ transformOrigin: '100% 0%' }}
@@ -1677,25 +1684,25 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
             {group === 'note' && NOTE_KINDS.map(([k, label, Icon]) => {
               const on = f.note === k, n = all.filter((i) => matches(i, 'note') && isNoteKind(i, k)).length;
               return <Button key={k} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} disabled={!on && !n} className='rounded-full' onClick={() => setF({ ...f, note: on ? null : k })}>
-                <Icon data-icon='inline-start' />{label}<span className={cnt(on)}>{n}</span></Button>;
+                <Icon data-icon='inline-start' />{label}<Roll n={n} className={cnt(on)} /></Button>;
             })}
             {group === 'coll' && [...lib.collections, UNSORTED].map((c) => {
               const on = f.coll === c;
               const n = all.filter((i) => matches(i, 'coll') && memberOf(i, c)).length;
               return <Button key={c} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} disabled={!on && !n} className='max-w-full rounded-full' onClick={() => setF({ ...f, coll: on ? null : c })}>
-                <CollTile name={c} /><span className='truncate'>{c}</span><span className={cnt(on)}>{n}</span></Button>;
+                <CollTile name={c} /><span className='truncate'>{c}</span><Roll n={n} className={cnt(on)} /></Button>;
             })}
             {group === 'color' && COLOR_SWATCHES.map(([n, hex]) => {
               const on = f.color === n;
               const c = all.filter((i) => matches(i, 'color') && i.color === n).length;
               return <Button key={n} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} disabled={!on && !c} className='rounded-full' onClick={() => setF({ ...f, color: on ? null : n })}>
-                <span className='size-4 rounded-full ring-1 ring-foreground/20' style={{ background: hex }} />{n}<span className={cnt(on)}>{c}</span></Button>;
+                <span className='size-4 rounded-full ring-1 ring-foreground/20' style={{ background: hex }} />{n}<Roll n={c} className={cnt(on)} /></Button>;
             })}
             {group === 'bg' && ([['light', 'Light backgrounds'], ['dark', 'Dark backgrounds']] as const).map(([k, label]) => {
               const on = f.bg === k;
               const n = all.filter((i) => matches(i, 'bg') && i.tone === k).length;
               return <Button key={k} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} disabled={!on && !n} className='rounded-full' onClick={() => setF({ ...f, bg: on ? 'any' : k })}>
-                {label}<span className={cnt(on)}>{n}</span></Button>;
+                {label}<Roll n={n} className={cnt(on)} /></Button>;
             })}
           </div>
         </div>
@@ -1703,7 +1710,7 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
       <div className='flex flex-wrap items-center justify-end gap-2 border-t border-divider py-3 pl-5 pr-3'>
         <span className='min-w-[120px] flex-1 text-sm text-muted-foreground'>{summary}</span>
         <Button variant='ghost' size='lg' className='rounded-full' onClick={onClear}>Clear all</Button>
-        <Button size='lg' className='rounded-full' onClick={onDone}>Show <span key={all.filter((i) => matches(i)).length} className='pd-tick inline-block tabular-nums'>{all.filter((i) => matches(i)).length}</span> {notes ? 'notes' : 'saves'}</Button>
+        <Button size='lg' className='rounded-full' onClick={onDone}>Show <Roll n={showing} /> {notes ? 'note' : 'save'}{showing === 1 ? '' : 's'}</Button>
       </div>
     </motion.section>
   );

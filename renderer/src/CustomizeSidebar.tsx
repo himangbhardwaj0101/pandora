@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { announce } from './announce';
 import { spring } from './motion';
+import { Roll } from './tag';
 
 export type Show = 'always' | 'badged' | 'hide';
 export type BadgeStyle = 'count' | 'dot' | 'none';
@@ -45,7 +46,7 @@ export function Tally({ n, className = '' }: { n?: number; className?: string })
   const style = React.useContext(Badges);
   if (n === undefined || style === 'none') return null;
   if (style === 'dot') return n ? <span className={`flex w-3 flex-none justify-center ${className}`}><span className='size-1.5 rounded-full bg-muted-foreground/70' /><span className='sr-only'>{n}</span></span> : null;
-  return <span key={n} className={`pd-tick text-xs tabular-nums text-muted-foreground ${className}`}>{n}</span>;
+  return <Roll n={n} className={`text-xs text-muted-foreground ${className}`} />;
 }
 
 const NAME: Record<Show, string> = { always: 'Always show', badged: 'Show when badged', hide: 'Don’t show' };
