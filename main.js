@@ -146,9 +146,9 @@ function watchPointer(on) {
 // otherwise, which looks like a second Shelf beside the first. The page says when it has drawn itself again.
 let resizing = 0;
 function shapeShelf(shape) {
-  mnemeShape = shape; solid = undefined; watchPointer(shape === 'full'); keepOnTop();
+  mnemeShape = shape; solid = undefined; watchPointer(shape === 'full');
   const n = ++resizing, w = widget, seen = () => { if (n !== resizing) return; resizing = 0; if (w === widget) seeWidget(); };
-  shelfDrawn = seen; seeWidget(); w.setBounds(mnemeBounds());
+  shelfDrawn = seen; seeWidget(); w.setBounds(mnemeBounds()); keepOnTop();
   fitToBar();
   setTimeout(seen, 200);
 }
@@ -168,7 +168,10 @@ let topTimer = null;
 function keepOnTop() {
   if (settings.helper !== 'mneme' || grab || !widget || widget.isDestroyed() || !widget.isVisible()) return;
   if (!widget.isAlwaysOnTop()) widget.setAlwaysOnTop(true, ON_TOP);
-  widget.moveTop();
+  if (!winkeys.available) { widget.moveTop(); return; }
+  // At rest it looks first whether its bar is covered. As it opens it is out of sight anyway, so it just steps forward.
+  const b = mnemeBounds(), at = mnemeShape === 'rest' && !resizing ? screen.dipToScreenPoint({ x: b.x + Math.round(b.width / 2), y: b.y + 2 }) : undefined;
+  if (at || resizing) winkeys.raise(widget.getNativeWindowHandle().readBigInt64LE(), at);
 }
 let shelfDrawn = () => {};
 function seeWidget() { if (widget && !widget.isDestroyed()) widget.setOpacity(resizing || (grab && !grab.shot) ? 0 : 1); }

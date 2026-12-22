@@ -138,8 +138,10 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     const hwnd = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme/.test(w.webContents.getURL())).getNativeWindowHandle().readBigUInt64LE().toString());
     const b = await box(), at = () => String(koffi.address(top(under((BigInt(b.y + 3) << 32n) | BigInt(b.x + 80)), 2)));
     await app.evaluate(({ BrowserWindow }, b) => { const w = global.cover = new BrowserWindow({ x: b.x - 100, y: 0, width: 500, height: 200, frame: false, alwaysOnTop: true, title: 'cover' }); w.setAlwaysOnTop(true, 'screen-saver'); w.moveTop(); }, b);
-    await wait(500); console.log('     ', at() === hwnd ? 'never covered' : 'covered, waiting'); await until('the Shelf in front again', () => at() === hwnd, 4000);
-    await app.evaluate(() => { global.cover.destroy(); });
+    await wait(500); console.log('     ', at() === hwnd ? 'never covered' : 'covered, waiting'); try { await until('the Shelf in front again', () => at() === hwnd, 4000);
+      await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
+      assert.strictEqual(String(koffi.address(top(under((BigInt(b.y + 60) << 32n) | BigInt(b.x + 80)), 2))), hwnd, 'open, it is behind');
+    } finally { await app.evaluate(() => { global.cover.destroy(); }); await click([320, 432]); }
   });
   await t('several at once: pictures as files and words as text, and several files save in one press', async () => {
     const winkeys = require('../lib/winkeys');
