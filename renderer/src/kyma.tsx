@@ -11,8 +11,13 @@
 // gives the wave an opaque, rounded face) and, when it mounts with `play`, sends one wave across them from the
 // thumbnail at the left, once it has finished opening. Reduced motion: the library crossfades (nothing to
 // see for a wave into itself) and the glyphs stay off.
+//
+// Kyma goes BEHIND the controls (Himang, 2026-12-22): buttons, fields and anything marked
+// `data-kyma-still` (thumbnails, the round status sign) stay sharp, still and clickable; only the face
+// and the words ripple. Two halves: they are left out of the wave's picture (`picture` below) and they
+// sit above its canvas on a solid face (styles.css, "Kyma goes behind the controls").
 import * as React from 'react';
-import { DistortionWave, hexToRgb, type DistortionWaveHandle, type Palette } from 'distortion-waves';
+import { DistortionWave, hexToRgb, snapshot, type CaptureRequest, type DistortionWaveHandle, type Palette } from 'distortion-waves';
 import { LOGO_PALETTES } from './logoPalettes';
 import { useLite } from './theme';
 import { GLYPH, GlyphLayer, type Glyph } from './grammata';
@@ -76,6 +81,23 @@ function settled(el: HTMLElement, gone: () => boolean, max = 900): Promise<void>
   });
 }
 
+// What stays still while a wave passes. The same list is in styles.css.
+const STILL = 'button, input, textarea, [data-kyma-still]';
+
+// The package's own picture of the element, minus the controls. They keep their room (opacity, not
+// removed), so the words beside them are pictured exactly where they are.
+async function picture({ element, width, height, scale, background, ignore }: CaptureRequest & { ignore: (el: Element) => boolean }) {
+  const cs = getComputedStyle(element);
+  // The element fills the picture from its padding box's corner, square and in full, as the package draws it.
+  const root = {
+    'border-radius': '0', position: 'absolute', left: `-${cs.borderLeftWidth}`, top: `-${cs.borderTopWidth}`, right: 'auto', bottom: 'auto', margin: '0',
+    transform: 'none', translate: 'none', rotate: 'none', scale: 'none', opacity: '1', visibility: 'visible', 'box-sizing': 'border-box',
+    width: `${element.offsetWidth}px`, height: `${element.offsetHeight}px`, 'min-width': '0', 'min-height': '0', 'max-width': 'none', 'max-height': 'none',
+  };
+  const shot = await snapshot(element, { width, height, scale, background, skip: ignore, force: (el) => (el === element ? root : el.matches(STILL) ? { opacity: '0' } : undefined) });
+  return shot.canvas;
+}
+
 type KymaProps = { play: boolean; outcome?: KymaOutcome; from?: KymaFrom; sourceEl?: () => Element | null; className: string; row: string; children: React.ReactNode };
 
 export function Kyma(props: KymaProps) {
@@ -115,6 +137,7 @@ function KymaWave({ play, outcome = 'saved', from = 'thumb', sourceEl, className
       palette={c.palette}
       waveStyle={KYMA_STYLE}
       scale={scale}
+      capture={picture}
       live
       reducedMotion='system'
       prewarm={false}
@@ -127,6 +150,39 @@ function KymaWave({ play, outcome = 'saved', from = 'thumb', sourceEl, className
   );
 }
 
+// The ring lies over the whole window, so to pass behind the controls it is cut out around each one
+// (a see-through one then shows the page behind it, as in the pills) and around whatever floats above the
+// page. Follows them while it runs.
+function cutOut(host: HTMLElement) {
+  const FLOATS = '[data-drop-phase], [aria-label=Notifications] > li, [data-slot=dialog-content]';
+  const CONTROLS = `button, input, textarea, [data-slot=input-group], ${FLOATS}`;
+  let list: Element[] = [], at = -Infinity, frame = 0;
+  const find = () => {
+    const all = [...document.querySelectorAll(CONTROLS)].filter((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return false;
+      if (r.height > 64 && !el.matches(FLOATS)) return false; // a whole card that can be clicked is not a button
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!top && (el.contains(top) || top.contains(el)) && el.checkVisibility({ opacityProperty: true });
+    });
+    return all.filter((el) => !all.some((o) => o !== el && o.contains(el)));
+  };
+  const step = (now: number) => {
+    if (now - at > 150) { list = find(); at = now; }
+    let d = `M0 0H${innerWidth}V${innerHeight}H0Z`;
+    for (const el of list) {
+      const b = el.getBoundingClientRect();
+      const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, b.width / 2, b.height / 2);
+      const a = `a${r} ${r} 0 0 1 `;
+      d += `M${b.left + r} ${b.top}h${b.width - 2 * r}${a}${r} ${r}v${b.height - 2 * r}${a}${-r} ${r}h${2 * r - b.width}${a}${-r} ${-r}v${2 * r - b.height}${a}${r} ${-r}Z`;
+    }
+    host.style.clipPath = `path(evenodd, "${d}")`;
+    frame = requestAnimationFrame(step);
+  };
+  step(performance.now());
+  return () => cancelAnimationFrame(frame);
+}
+
 // The drop ring: where a picture or link lands, one Kyma ring opens from that point across the
 // window. Colour only (capture off): a picture of this empty layer is just the page's black background, and
 // the ring painted that over the gallery.
@@ -136,6 +192,7 @@ export function kymaRing(x: number, y: number, outcome: KymaOutcome = 'saved') {
   host.setAttribute('aria-hidden', 'true');
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483000;';
   document.body.appendChild(host);
+  const stop = cutOut(host);
   const c = kymaColours(outcome);
   const Ring = () => {
     const wave = React.useRef<DistortionWaveHandle>(null);
@@ -151,5 +208,5 @@ export function kymaRing(x: number, y: number, outcome: KymaOutcome = 'saved') {
   };
   const root = createRoot(host);
   root.render(<Ring />);
-  window.setTimeout(() => { root.unmount(); host.remove(); }, 1900);
+  window.setTimeout(() => { stop(); root.unmount(); host.remove(); }, 1900);
 }

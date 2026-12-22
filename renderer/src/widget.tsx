@@ -579,7 +579,7 @@ function Widget() {
   }
 
   const thumb = (src: string | null, kind: 'image' | 'link' | 'note', badge: React.ReactNode) => (
-    <span className='relative size-10 flex-none'>
+    <span data-kyma-still='' className='relative size-10 flex-none rounded-full'>
       <span className='flex size-10 items-center justify-center overflow-hidden rounded-full bg-muted ring-1 ring-foreground/10'>
         {src ? <img src={src} alt='' className='pd-pop-in size-full object-cover' /> : kind === 'note' ? <NoteIcon className='size-4 text-muted-foreground' /> : kind === 'link' ? <LinkIcon className='size-4 text-muted-foreground' /> : <ImageIcon className='size-4 text-muted-foreground' />}
       </span>
@@ -659,7 +659,7 @@ function Widget() {
   if (step === 'savefail') {
     // Calm layout, red Kyma wave across it (the same wave as "Already saved").
     return pill('', 'alert', <>
-      <span className='relative flex size-10 flex-none items-center justify-center rounded-full bg-destructive/12 text-destructive'><HeatCross size={18} /></span>
+      <span data-kyma-still='' className='relative flex size-10 flex-none items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--card),var(--destructive)_12%)] text-destructive'><HeatCross size={18} /></span>
       <span className='relative flex min-w-0 flex-1 flex-col'>
         <span className='text-sm font-semibold'>Couldn't save</span>
         <span className='truncate text-xs text-muted-foreground' title={saveError}>{saveError || 'Something went wrong'}</span>

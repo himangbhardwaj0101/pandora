@@ -86,7 +86,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
       </span>
 
       {/* the dropped thing, as a little file card */}
-      <span className='relative z-[1] flex size-10 flex-none items-center justify-center'>
+      <span data-kyma-still='' className='relative z-[1] flex size-10 flex-none items-center justify-center rounded-full'>
         {Array.from({ length: back }).map((_, k) => (
           <motion.span key={k} aria-hidden
             className='absolute h-10 w-8 rounded-lg bg-muted ring-1 ring-foreground/15'

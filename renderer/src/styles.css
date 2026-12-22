@@ -489,6 +489,16 @@ html[data-idle] *, html[data-idle] *::before, html[data-idle] *::after { animati
   [data-distortion-wave], [data-distortion-wave] *, [data-distortion-wave] *::before, [data-distortion-wave] *::after { border-style: none; }
 }
 
+/* Kyma goes behind the controls (kyma.tsx, STILL): buttons, fields and anything marked data-kyma-still sit
+   above the wave's canvas (z 1) and its glyphs (z 2). A see-through button takes the pill's own face, so the
+   colour doesn't shine through it; at rest that face can't be told from the pill. */
+[data-kyma] { --kyma-face: var(--card); }
+[data-kyma].bg-popover { --kyma-face: var(--popover); }
+[data-kyma] > [data-dw-layer=content] { isolation: auto !important; }
+[data-kyma] :is(button, input, textarea, [data-kyma-still]) { position: relative; z-index: 3; }
+[data-kyma] button:not(.bg-primary, .bg-secondary) { background-color: var(--kyma-face); }
+[data-kyma] button:not(.bg-primary, .bg-secondary):hover { background-color: color-mix(in oklch, var(--kyma-face), var(--foreground) 8%); }
+
 /* ---- the gallery's frame (shell.tsx) ---- */
 /* The page is a panel with light falling on its top edge, a shade lighter than the sidebar around it. */
 .pd-plate { border: 1px solid var(--border); background: linear-gradient(180deg,
