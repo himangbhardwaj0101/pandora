@@ -522,6 +522,17 @@ function mockFetch(routes) {
     assert.deepStrictEqual(errors, ['ENOSPC', null]);
     fs.rmSync(d, { recursive: true, force: true });
   });
+  await t('a library file held by another program (OneDrive, a virus scanner): the save works, and is written when it is free', async () => {
+    const dir = fresh(), l = new Library(dir), real = fs.renameSync; let n = 3; const held = () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
+    const titles = () => JSON.parse(fs.readFileSync(path.join(dir, 'pandora.json'), 'utf8')).items.map((i) => i.title);
+    try {
+      fs.renameSync = (a, b) => (n-- > 0 ? held() : real(a, b));
+      l.addItem({ kind: 'note', title: 'blink', text: 'blink' }); assert.deepStrictEqual(titles(), ['blink']);
+      n = 1e9; l.addItem({ kind: 'note', title: 'longer', text: 'longer' }); assert.strictEqual(l.writeError || null, null); assert.deepStrictEqual(titles(), ['blink']);
+      n = 0; await new Promise((r) => setTimeout(r, 900)); assert.deepStrictEqual(titles(), ['longer', 'blink']);
+    } finally { fs.renameSync = real; }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
   await t('background results are grouped into one write, and flush writes them now', () => {
     const d = fresh();
     const lib = new Library(d);
