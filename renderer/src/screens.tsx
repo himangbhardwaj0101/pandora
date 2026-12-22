@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
   LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, ChevronDownIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
-  PinTopIcon, PinIcon, UnpinIcon, PaletteIcon, PowerOnIcon, ResetPositionIcon,
+  BubbleIcon, PinIcon, UnpinIcon, PaletteIcon, PowerOnIcon, ResetPositionIcon,
   PadlockIcon as MaskIcon, ShowIcon,
 } from './icons';
 import { shown } from './secrets';
@@ -43,7 +43,7 @@ export type SettingsPage = 'library' | 'backup' | 'widget' | 'shortcuts' | 'look
 export const SETTINGS_PAGES: { id: SettingsPage; name: string; sub: string; icon: React.ReactNode }[] = [
   { id: 'library', name: 'Library', sub: 'Where the box lives on this PC.', icon: <FolderIcon /> },
   { id: 'backup', name: 'Backup & Trash', sub: 'Keep a spare box, and decide how long Trash waits.', icon: <ZipIcon /> },
-  { id: 'widget', name: 'Quick save', sub: 'One helper on your desktop: Bubble or Shelf.', icon: <PinTopIcon /> },
+  { id: 'widget', name: 'Quick save', sub: 'One helper on your desktop: Bubble or Shelf.', icon: <BubbleIcon /> },
   { id: 'shortcuts', name: 'Shortcuts', sub: 'Keys that work in the box and from any app.', icon: <KeyboardIcon /> },
   { id: 'look', name: 'Look', sub: 'Changes the greys, the buttons and the P.', icon: <PaletteIcon /> },
   { id: 'windows', name: 'Windows', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },

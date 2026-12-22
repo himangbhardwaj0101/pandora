@@ -410,7 +410,7 @@ body.pd-gallery { --pd-bar: 48px; overflow-x: hidden; } /* the page scrolls down
 /* Learn more: the chevron moves 2 px and its arms open 8°. */
 .pd-learn-chevron { display: inline-flex; transition: transform var(--learn-out) var(--pd-out); }
 .pd-learn-chevron svg { overflow: visible; }
-.pd-learn-arm { transform-box: view-box; transform-origin: 10px 8px; transition: transform var(--learn-out) var(--pd-out); }
+.pd-learn-arm { transform-box: view-box; transform-origin: 15px 12px; transition: transform var(--learn-out) var(--pd-out); }
 :is(a, button):hover > .pd-learn-chevron, :is(a, button):focus-visible > .pd-learn-chevron { transform: translateX(var(--learn-shift)); transition-duration: var(--learn-in); }
 :is(a, button):hover > .pd-learn-chevron .pd-learn-arm { transition-duration: var(--learn-in); }
 :is(a, button):is(:hover, :focus-visible) > .pd-learn-chevron .pd-learn-top { transform: rotate(var(--learn-spread)); }

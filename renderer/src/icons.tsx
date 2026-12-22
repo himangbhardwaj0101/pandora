@@ -7,7 +7,7 @@ import {
   ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon, TextIcon, ChartIncreaseIcon, Globe02Icon, Layers01Icon, Settings02Icon, PowerIcon, LockIcon, ArrowShrink02Icon,
   KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon, DeletePutBackIcon, Clock01Icon, Delete04Icon, PlayIcon as PlayI, Undo02Icon, ArrowMoveDownRightIcon,
   Note01Icon, ViewIcon, PanelLeftCloseIcon, PanelLeftOpenIcon,
-  ArrowLeft02Icon, ArrowUp02Icon, ArrowDown02Icon, SourceCodeIcon, CircleIcon as RoundIcon, DragDropVerticalIcon, PanelRightIcon, CopyPlusIcon, PreferenceHorizontalIcon, PinOffIcon as HugePinOffIcon, CommentAdd01Icon, ClipboardIcon as ClipIcon,
+  ArrowLeft02Icon, ArrowUp02Icon, ArrowDown02Icon, SourceCodeIcon, CircleIcon as RoundIcon, DragDropVerticalIcon, PanelRightIcon, CopyPlusIcon, PreferenceHorizontalIcon, PinOffIcon as HugePinOffIcon, CommentAdd01Icon, ClipboardIcon as ClipIcon, BubblesIcon,
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -92,3 +92,12 @@ export const OpenTicksIcon = make(RoundIcon);
 export const GripIcon = make(DragDropVerticalIcon);
 export const DetailsIcon = make(PanelRightIcon);
 export const DuplicateIcon = make(CopyPlusIcon);
+
+// A shelf, which Hugeicons has no clear 16 px icon for, drawn from its own frame (24 grid, round ends).
+const line = { stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5' } as const;
+const part = (d: string, key: string): [string, Record<string, string>] => ['path', { d, ...line, key }];
+export const ShelfIcon = make([
+  part('M13 3H11C7.22876 3 5.34315 3 4.17157 4.17157C3 5.34315 3 7.22876 3 11V13C3 16.7712 3 18.6569 4.17157 19.8284C5.34315 21 7.22876 21 11 21H13C16.7712 21 18.6569 21 19.8284 19.8284C21 18.6569 21 16.7712 21 13V11C21 7.22876 21 5.34315 19.8284 4.17157C18.6569 3 16.7712 3 13 3Z', '0'),
+  part('M3 14H21', '1'), part('M8 14V8M16 14L13 8', '2'),
+] as unknown as typeof Add01Icon);
+export const BubbleIcon = make(BubblesIcon);

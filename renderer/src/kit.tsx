@@ -82,8 +82,8 @@ export function Shimmer({ children, className = '' }: { children: string; classN
 export function LearnChevron({ className = 'size-4' }: { className?: string }) {
   return (
     <span aria-hidden data-icon='inline-end' className='pd-learn-chevron'>
-      <svg viewBox='0 0 16 16' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' className={className}>
-        <path className='pd-learn-arm pd-learn-top' d='M6 4L10 8' /><path className='pd-learn-arm pd-learn-bot' d='M10 8L6 12' />
+      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' className={className}>
+        <path className='pd-learn-arm pd-learn-top' d='M9 6C9 6 15 10.4189 15 12' /><path className='pd-learn-arm pd-learn-bot' d='M15 12C15 13.5812 9 18 9 18' />
       </svg>
     </span>
   );
