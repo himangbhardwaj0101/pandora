@@ -318,30 +318,28 @@ async function saveCopied() {
   if (copying) await copying;
   if (Date.now() - tookAt < 1500) return; // Alt C has just saved it
   if (!settings.setupDone) { if (gallery && !gallery.isDestroyed()) gallery.webContents.send('shortcut:pressed', 'save'); return; }
-  if (gallery && !gallery.isDestroyed() && gallery.isFocused() && settings.helper !== 'mneme') { gallery.webContents.send('save:copied'); return; }
   quickSave();
 }
 function quickSave() {
+  if (gallery && !gallery.isDestroyed() && gallery.isFocused() && settings.helper !== 'mneme') { gallery.webContents.send('save:copied'); return; }
   withWidget((w) => {
     if (!w.isVisible()) { hideAfter = true; w.showInactive(); }
     w.webContents.send('widget:quick');
   });
 }
-// Alt+C: copies what is selected in whichever app is in front, so Alt C, Alt V saves it. It only copies: the Shelf comes
-// down to offer it, and both helpers say so when nothing came. With None there is nothing to offer it, so it is saved too.
+// Alt+C: takes what is selected in whichever app is in front and saves it, in one press: onto the Shelf, into Bubble, or
+// straight into Pandora with None (Himang, 2026-12-22). With nothing selected it saves nothing, never the last copy again.
 let copiedAt = 0, tookAt = 0;
 async function copySelected() {
   const held = Date.now() - copiedAt < 500; copiedAt = Date.now();
   if (held || copying) return;
   copying = winkeys.copy().catch((e) => { console.error('copy', e && e.message); return false; });
   const ok = await copying; copying = null;
-  if (ok) savedAt = 0; // something new to save, however soon Alt V follows
   if (!settings.setupDone) return;
-  if (ok && settings.helper === 'none') { tookAt = Date.now(); quickSave(); return; }
-  withWidget((w) => {
-    if (ok && settings.helper !== 'mneme') return; // Bubble has nothing to show until something is saved
+  if (ok) { tookAt = Date.now(); quickSave(); return; }
+  withWidget((w) => { // nothing was selected, and it says so
     if (!w.isVisible()) { hideAfter = true; w.showInactive(); }
-    w.webContents.send('widget:copied', ok);
+    w.webContents.send('widget:copied', false);
   });
 }
 // Ctrl+Shift+M: Mneme's drawer, open or shut.
@@ -397,7 +395,7 @@ async function grabText() {
 const KEYS = {
   shortcut: { get name() { return settings.helper === 'none' ? 'Open Pandora' : 'Show or hide Bubble'; }, run: () => toggleWidget(), on: () => settings.helper !== 'mneme' },
   mnemeShortcut: { name: 'Open Shelf', run: () => toggleMneme(), on: () => settings.helper === 'mneme' },
-  copyShortcut: { get name() { return settings.helper === 'none' ? 'Copy and save what’s selected' : 'Copy what’s selected'; }, run: () => copySelected(), on: () => winkeys.available },
+  copyShortcut: { name: 'Save what’s selected', run: () => copySelected(), on: () => winkeys.available },
   saveShortcut: { name: 'Save what I copied', run: () => saveCopied(), on: () => true },
 };
 const taken = {}; // held by another app

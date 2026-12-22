@@ -573,7 +573,7 @@ function Widget() {
     return pill('border-border', 'status', <>
       <span className='flex size-10 flex-none items-center justify-center rounded-full bg-secondary'><UploadIcon className='size-4.5' /></span>
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='text-sm font-semibold'>{noCopy ? 'Nothing copied' : 'The box is waiting'}</span>
+        <span className='text-sm font-semibold'>{noCopy ? 'Nothing selected' : 'The box is waiting'}</span>
         <span className='truncate text-xs text-muted-foreground'>{noCopy ? 'Select something first' : 'Copy a link or snip with Win Shift S'}</span>
       </span>
       <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Close' onClick={reset}><CloseIcon /></Button>

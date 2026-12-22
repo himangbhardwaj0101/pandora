@@ -143,8 +143,7 @@ function Shelf() {
     api.onWidgetQuick(() => act.current.quick());
     api.onWidgetCopied((ok) => {
       if (s.current.mode === 'collect') return;
-      if (!ok) tell({ kind: 'none', title: 'Nothing copied', sub: 'Select something first' }, 2600);
-      else if (!s.current.open && !s.current.news) void act.current.reveal().then(() => { if (!s.current.hov) tuck(4500); });
+      if (!ok) tell({ kind: 'none', title: 'Nothing selected', sub: 'Select something, then press it again' }, 2600);
     });
     api.onWidgetBlur(() => { if (!dragging.current && !away.current) act.current.shut(); });
     const key = (e: KeyboardEvent) => act.current.keys(e);

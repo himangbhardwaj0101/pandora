@@ -189,10 +189,10 @@ function Gallery() {
     api.getSettings?.().then((st) => {
       setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
 const plain = (k: string) => k.replace(/\+/g, ' ');
-      if (st.taken.length) showToast({ kind: 'bad', text: `${plain(st[st.taken[0]])} is taken by another app`, sub: st.taken[0] === 'saveShortcut' ? 'Pick other keys to save from any app.' : st.taken[0] === 'copyShortcut' ? 'Pick other keys to copy from any app.' : `Pick a new shortcut so ${st.helper === 'mneme' ? 'Shelf' : st.helper === 'none' ? 'Pandora' : 'Bubble'} opens from anywhere.`, action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
+      if (st.taken.length) showToast({ kind: 'bad', text: `${plain(st[st.taken[0]])} is taken by another app`, sub: st.taken[0] === 'saveShortcut' ? 'Pick other keys to save from any app.' : st.taken[0] === 'copyShortcut' ? 'Pick other keys to save what you selected.' : `Pick a new shortcut so ${st.helper === 'mneme' ? 'Shelf' : st.helper === 'none' ? 'Pandora' : 'Bubble'} opens from anywhere.`, action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
       else if (st.saveKeyNew && st.setupDone && !st.libraryMissing) {
         api.setSetting('saveKeyTold', true).catch(() => {});
-        showToast({ kind: 'info', icon: 'keys', text: st.copyShortcut ? `New: ${plain(st.copyShortcut)}, then ${plain(st.saveShortcut)}` : `New: ${plain(st.saveShortcut)} saves what you copied`, sub: st.copyShortcut ? 'Copies what you selected in any app, then saves it here.' : 'From any app, straight into Pandora.', action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
+        showToast({ kind: 'info', icon: 'keys', text: st.copyShortcut ? `New: ${plain(st.copyShortcut)} saves what you selected` : `New: ${plain(st.saveShortcut)} saves what you copied`, sub: st.copyShortcut ? `From any app. ${plain(st.saveShortcut)} saves what you already copied.` : 'From any app, straight into Pandora.', action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
       }
     }).catch(() => {});
     const takeClips = (l: Clip[]) => { clipIds = new Set(l.flatMap((c) => c.parts || [c.id])); setClips(l); };
@@ -1659,11 +1659,11 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
 
 function FirstRun({ keys }: { keys: ShortcutInfo }) {
   const shelf = keys.helper === 'mneme', say = (k: string) => <Kbd>{k.replace(/\+/g, ' ')}</Kbd>, name = shelf ? 'Shelf' : 'Bubble';
-  const none = keys.helper === 'none', take = none && keys.copyShortcut ? keys.copyShortcut : '';
+  const none = keys.helper === 'none', take = keys.copyShortcut;
   const opens = none ? <>{say(keys.shortcut)} opens Pandora from anywhere. Search reads the words in your screenshots too.</> : <>{say(shelf ? keys.mnemeShortcut : keys.shortcut)} opens {name} anywhere{shelf ? ', at the top of your screen' : ', or click the P in the corner of your screen'}.</>;
   const steps: [string, React.ReactNode][] = [
     ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
-    take ? [`Press ${take.replace(/\+/g, ' ')}`, <>From any app. What you selected is copied and saved here{keys.saveShortcut ? <>. {say(keys.saveShortcut)} saves what you already copied</> : null}.</>]
+    take ? [`Press ${take.replace(/\+/g, ' ')}`, <>From any app. What you selected goes straight {none ? 'into this box' : <>into {name} and stays in this box</>}{keys.saveShortcut ? <>. {say(keys.saveShortcut)} saves what you already copied</> : null}.</>]
       : keys.saveShortcut ? [`Press ${keys.saveShortcut.replace(/\+/g, ' ')}`, <>From any app. What you copied goes straight {none ? 'into this box' : <>into {name} and stays in this box</>}.</>] : ['Paste and save', <>{none ? 'Press' : <>Click {name}, or press</>} <Kbd>Ctrl V</Kbd> right here.</>],
     ['Find it again', opens],
   ];

@@ -317,14 +317,14 @@ function Paste({ helper, pick, setPick, acc, recording, err }: { helper: Helper;
   const none = helper === 'none', bad = err && <span role='alert' className='text-destructive'>{err}</span>;
   return (
     <div className='flex w-full flex-col gap-5'>
-      <StepHead n={5} title='Save without opening anything' body={none ? 'Select something in any app and press Alt C. It’s copied and saved in one go.' : 'Select something in any app. Alt C copies it, Alt V puts it in your box.'} />
+      <StepHead n={5} title='Save without opening anything' body={`Select something in any app and press Alt C. It goes ${none ? 'into your box' : helper === 'mneme' ? 'onto your Shelf' : 'into Bubble'} in one go.`} />
       <div role='radiogroup' aria-label='Shortcut for saving what you copied' className='flex flex-col gap-3'>
-        <Opt on={pick === 'keep'} onPick={() => setPick('keep')} title='Use Alt V'>{(pick === 'keep' && bad) || <span>{none ? 'It saves what you already copied.' : `It goes straight into ${helper === 'mneme' ? 'Shelf' : 'Bubble'}.`} Some apps open their View menu with it, and Pandora takes over while it runs.</span>}</Opt>
-        <Opt on={pick === 'other'} onPick={() => setPick('other')} title='Pick other keys'>
+        <Opt on={pick === 'keep'} onPick={() => setPick('keep')} title='Use Alt C and Alt V'>{(pick === 'keep' && bad) || <span>It saves what you already copied, to the same place. Some apps open their View menu with it, and Pandora takes over while it runs.</span>}</Opt>
+        <Opt on={pick === 'other'} onPick={() => setPick('other')} title='Pick other keys for Alt V'>
           {pick === 'other' && (recording || acc) && <span className='flex items-center gap-1.5 py-1' aria-live='polite'>{recording ? <PressKeys /> : <Keys acc={acc} className='bg-background/70' />}</span>}
           {(pick === 'other' && bad) || <span>{pick === 'other' && acc && !recording ? 'Click to change them.' : 'Ctrl or Alt, plus a letter or number.'}</span>}
         </Opt>
-        <Opt on={pick === 'off'} onPick={() => setPick('off')} title='Leave it off'><span>{none ? 'Alt C goes off too. ' : ''}You can turn it on later in Settings, under Shortcuts.</span></Opt>
+        <Opt on={pick === 'off'} onPick={() => setPick('off')} title='Leave both off'><span>You can turn them on later in Settings, under Shortcuts.</span></Opt>
       </div>
     </div>
   );

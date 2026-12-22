@@ -207,7 +207,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
       </>; }
       case 'shortcuts': return <>
         {group(<>
-          {s.canCopy && keyRow('copyShortcut', s.helper === 'none' ? 'Copies what you selected in any app and saves it, except in apps run as administrator.' : 'Copies what you selected in any app, except ones run as administrator. It only copies.')}
+          {s.canCopy && keyRow('copyShortcut', `Takes what you selected in any app and saves it ${s.helper === 'mneme' ? 'onto your Shelf and into Pandora' : s.helper === 'none' ? 'straight into Pandora' : 'into Bubble'}. Apps run as administrator don’t allow it.`)}
           {keyRow('saveShortcut', s.helper === 'mneme' ? 'Goes straight onto your Shelf and into Pandora, from any app.' : 'Goes straight into Pandora from any app. No card opens.')}
           {s.helper === 'mneme' ? keyRow('mnemeShortcut', 'Works from any app.') : keyRow('shortcut', 'Works from any app.')}
           <div className='flex h-12 items-center gap-3 px-4 text-sm font-medium'><span className='flex-1'>Snip a screenshot (Windows)</span><span className='flex gap-1'>{['Win', 'Shift', 'S'].map((k) => <Kbd key={k}>{k}</Kbd>)}</span></div>
@@ -301,8 +301,8 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
 }
 
 const KEEPS: [number, string][] = [[24, '24 hours'], [168, '7 days'], [720, '30 days'], [0, 'Forever']];
-const KEY_NAMES: Record<ShortcutKey, string> = { copyShortcut: 'Copy what’s selected', saveShortcut: 'Save what I copied', shortcut: 'Show or hide Bubble', mnemeShortcut: 'Open Shelf' };
-const keyName = (k: ShortcutKey, h?: Helper) => (h === 'none' && k === 'shortcut' ? 'Open Pandora' : h === 'none' && k === 'copyShortcut' ? 'Copy and save what’s selected' : KEY_NAMES[k]);
+const KEY_NAMES: Record<ShortcutKey, string> = { copyShortcut: 'Save what’s selected', saveShortcut: 'Save what I copied', shortcut: 'Show or hide Bubble', mnemeShortcut: 'Open Shelf' };
+const keyName = (k: ShortcutKey, h?: Helper) => (h === 'none' && k === 'shortcut' ? 'Open Pandora' : KEY_NAMES[k]);
 
 // A big pick with a picture: a theme, or Pyxis / Mneme.
 function Choice({ on, name, note, onPick, children }: { on: boolean; name: string; note: string; onPick: () => void; children: React.ReactNode }) {
@@ -423,9 +423,9 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
 // that people actually see, e.g. the whole search bar rather than its button.
 type TourStep = { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] };
 const tourFor = (k: ShortcutInfo): TourStep[] => [
-  k.helper === 'mneme' ? { sel: '[data-tour="widget"]', title: 'Shelf is your quick save', body: <>It waits at the top edge of your screen. {k.saveShortcut ? <>Copy something and press <Kbd>{keys(k.saveShortcut)}</Kbd> to save it straight away. </> : 'Copy something, then click it to save. '}Your latest clips stay on it, ready to use again.</>, action: ['Show me Shelf', () => api.showWidget()] }
+  k.helper === 'mneme' ? { sel: '[data-tour="widget"]', title: 'Shelf is your quick save', body: <>It waits at the top edge of your screen. {k.copyShortcut ? <>Select something and press <Kbd>{keys(k.copyShortcut)}</Kbd> to save it straight away. </> : k.saveShortcut ? <>Copy something and press <Kbd>{keys(k.saveShortcut)}</Kbd> to save it straight away. </> : 'Copy something, then click it to save. '}Your latest clips stay on it, ready to use again.</>, action: ['Show me Shelf', () => api.showWidget()] }
     : k.helper === 'none' ? { sel: '[data-tour="widget"]', title: 'Your keys are your quick save', body: <>{k.copyShortcut ? <>Select something in any app and press <Kbd>{keys(k.copyShortcut)}</Kbd>. It’s copied and saved in one go. </> : null}{k.saveShortcut ? <><Kbd>{keys(k.saveShortcut)}</Kbd> saves what you already copied.</> : null}{!k.copyShortcut && !k.saveShortcut ? 'Pick them in Settings, Shortcuts.' : null}</> }
-    : { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. {k.saveShortcut ? <>Copy something and press <Kbd>{keys(k.saveShortcut)}</Kbd> to save it straight away. </> : null}Click the P to pick where it goes.</>, action: ['Show me the P', () => api.showWidget()] },
+    : { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. {k.copyShortcut ? <>Select something and press <Kbd>{keys(k.copyShortcut)}</Kbd> to save it straight away. </> : k.saveShortcut ? <>Copy something and press <Kbd>{keys(k.saveShortcut)}</Kbd> to save it straight away. </> : null}Click the P to pick where it goes.</>, action: ['Show me the P', () => api.showWidget()] },
   { sel: '[aria-label="Add to Pandora"]', title: 'Or paste right here', body: <>Press <Kbd>Ctrl V</Kbd> anywhere in the gallery, paste a link below, or drop images in. With a collection open, saves go straight into it.</> },
   { sel: '[data-pd="search"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
 ];

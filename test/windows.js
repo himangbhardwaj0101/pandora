@@ -52,23 +52,23 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   await click([320, 432]);
   await t('at rest it covers only its own bar', async () => { await until('rest', async () => (await state()) === 'bar', 12000); await wait(500); const b = await box(); assert.deepStrictEqual([b.width, b.height], [160, 6]); });
 
-  await t('Alt C, then V with Alt still down: copied and saved, nothing typed, no menu', async () => {
+  await t('Alt C: copied and saved in one press, nothing typed, no menu, even with V right behind it', async () => {
     await clip('before');
     await key(VK.LALT, false); await key(VK.C, false); await key(VK.C, true); await key(0x56, false); await key(0x56, true); await wait(80); await key(VK.LALT, true);
     await until('the save', () => saves().length === 1);
     assert.strictEqual(await clip(), 'Words from another app');
     assert.match(JSON.stringify(saves()[0]), /Words from another app/);
-    await wait(300); assert.ok(!/menu|text:/.test(said()), `the other app noticed: ${said()}`);
+    await until('saved', async () => (await state()) === 'saved'); await wait(600); assert.strictEqual(await state(), 'saved', 'V behind it saved it twice');
+    assert.ok(!/menu|text:/.test(said()), `the other app noticed: ${said()}`);
     for (const k of [VK.ALT, VK.CTRL, VK.SHIFT]) assert.ok(!(down(k) & 0x8000), 'no key is left down');
   });
-  await t('Alt C and Alt V, one after the other', async () => {
-    await clip('before'); await tap([VK.LALT], VK.C); await until('the copy', async () => (await clip()) === 'Words from another app');
-    await tap([VK.LALT], 0x56); await until('already there', async () => (await state()) === 'dupe');
+  await t('Alt V saves what is already copied', async () => {
+    await wait(1500); await clip('Copied by hand'); await tap([VK.LALT], 0x56); await until('the save', () => saves().length === 2);
     await wait(300); assert.ok(!/menu|text:/.test(said()), `the other app noticed: ${said()}`);
   });
   await t('nothing selected: the clipboard stays as it was, and the Shelf says so', async () => {
     await click([300, 505]); await clip('kept'); await tap([VK.LALT], VK.C);
-    await until('the message', async () => (await state()) === 'none'); assert.strictEqual(await clip(), 'kept');
+    await until('the message', async () => (await state()) === 'none'); assert.strictEqual(await clip(), 'kept'); assert.strictEqual(saves().length, 2, 'it saved the old copy again');
   });
   await t('a command in a terminal keeps running', async () => {
     const c = spawn('conhost.exe', ['cmd.exe', '/c', 'ping -n 60 127.0.0.1'], { windowsHide: false, detached: true }); let over = false; c.on('exit', () => { over = true; });
