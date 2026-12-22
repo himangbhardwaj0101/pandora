@@ -1,7 +1,7 @@
 // First-run setup: shown once, the first time Pandora opens (existing users skip it).
 // Himang's Grid Shaper blueprint P draws itself once, and the solid P turns into the
-// live heat logo in the same spot. Then three quick choices (where the box lives,
-// the look, the shortcut + widget options) and "Your box is ready", which hands over
+// live heat logo in the same spot. Then four quick choices (where the box lives,
+// the look, the shortcut + Pyxis options, the keys that save what you copied) and "Your box is ready", which hands over
 // to the empty gallery and the first-save tour.
 // The design preview (startup.html) renders the same component with a pretend backend.
 import * as React from 'react';
@@ -30,13 +30,15 @@ export type SetupBackend = {
   freshBox(): Promise<string>;                      // a new, empty library next to the old one
   shortcut(): Promise<string>;                      // e.g. "Ctrl+Shift+P"
   setShortcut(acc: string): Promise<void>;          // throws with a message when taken
-  onShortcutPressed(fn: () => void): () => void;    // the real global shortcut fired
-  finish(o: { showP: boolean; onTop: boolean; login: boolean }): Promise<void>;
+  setSaveShortcut(acc: string): Promise<void>;      // the keys that save what you copied, '' for none; throws when taken
+  onShortcutPressed(fn: (which: 'show' | 'save') => void): () => void; // a real global shortcut fired
+  finish(o: { showP: boolean; onTop: boolean; login: boolean; skipped?: boolean }): Promise<void>;
   win(a: 'min' | 'toggle-max' | 'close'): void;
 };
 
-export type Step = 'intro' | 'welcome' | 'library' | 'theme' | 'shortcut' | 'ready';
-const ORDER: Step[] = ['library', 'theme', 'shortcut'];
+export type Step = 'intro' | 'welcome' | 'library' | 'theme' | 'shortcut' | 'paste' | 'ready';
+const ORDER: Step[] = ['library', 'theme', 'shortcut', 'paste'];
+const LAST = ORDER.length - 1;
 
 // The construction runs 3692 ms in the export; the P is solid ink at 81.04 %.
 const SOLID_AT = 2992;
@@ -90,6 +92,7 @@ function Hero({ step, solid, still }: { step: Step; solid: boolean; still?: bool
     library: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
     theme: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
     shortcut: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
+    paste: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
     ready: { scale: 128 / HERO, y: BIG_P(h) - h / 2 },
   }[step];
   const heat = step !== 'intro' || solid;
@@ -149,7 +152,7 @@ function Welcome({ onStart, onSkip }: { onStart: () => void; onSkip: () => void 
 function StepHead({ n, title, body }: { n: number; title: string; body?: React.ReactNode }) {
   return (
     <div className='flex flex-col items-center gap-2 text-center'>
-      <span className='text-[13px] font-medium text-muted-foreground'>Step {n} of 3</span>
+      <span className='text-[13px] font-medium text-muted-foreground'>Step {n} of {ORDER.length}</span>
       <h2 className='m-0 max-w-full text-balance font-heading text-3xl font-semibold tracking-tight'>{title}</h2>
       {body && <p className='m-0 text-balance text-sm leading-[22px] text-muted-foreground'>{body}</p>}
     </div>
@@ -162,27 +165,30 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 // "C:\Users\x\Documents\Pandora" → "Documents\Pandora"
 const shortPath = (p: string) => { const parts = p.split(/[\\/]/).filter(Boolean); return parts.slice(-2).join('\\'); };
 
+// One answer in a short list of them.
+function Opt({ on, onPick, title, children }: { on: boolean; onPick: () => void; title: string; children: React.ReactNode }) {
+  return (
+    <button type='button' role='radio' aria-checked={on} onClick={onPick}
+      className={`flex w-full min-w-0 flex-col gap-1 rounded-3xl p-4 text-left text-sm leading-5 text-muted-foreground outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${on ? 'bg-accent ring-2 ring-foreground/70' : 'bg-card ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
+      <span className='font-semibold text-foreground'>{title}</span>
+      {children}
+    </button>
+  );
+}
+
 function Library({ box, path, choice, setChoice, onChange, err }: {
   box: SetupBox | null; path: string; choice: 'use' | 'fresh'; setChoice: (c: 'use' | 'fresh') => void; onChange: () => void; err: string;
 }) {
   if (box) {
-    const opt = (id: 'use' | 'fresh', title: string, body: React.ReactNode, extra?: React.ReactNode) => (
-      <button type='button' role='radio' aria-checked={choice === id} onClick={() => setChoice(id)}
-        className={`flex w-full items-start gap-3 rounded-3xl p-4 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring ${choice === id ? 'bg-accent ring-2 ring-foreground/70' : 'bg-card ring-1 ring-foreground/10 hover:bg-accent/60'}`}>
-        <span className='flex min-w-0 flex-1 flex-col gap-1'>
-          <span className='text-sm font-semibold'>{title}</span>
-          <span className='text-sm leading-5 text-muted-foreground'>{body}</span>
-          {extra}
-        </span>
-      </button>
-    );
     return (
       <div className='flex w-full flex-col gap-5'>
         <StepHead n={1} title='Welcome back' body='There’s already a box here. Pick it up, or start fresh.' />
         <div role='radiogroup' aria-label='Library' className='flex flex-col gap-3'>
-          {opt('use', 'Use this box', <>{plural(box.count, 'save')} in {plural(box.collections, 'collection')}{box.last ? <>, last one on {shortDay(box.last)}</> : null}.</>,
-            box.covers.length ? <span className='mt-2 flex gap-1.5'>{box.covers.slice(0, 5).map((c, i) => <img key={i} src={c} alt='' className='size-9 rounded-lg object-cover ring-1 ring-foreground/10' />)}</span> : undefined)}
-          {opt('fresh', 'Start a fresh box', 'A new, empty library next to it. The old one isn’t touched.')}
+          <Opt on={choice === 'use'} onPick={() => setChoice('use')} title='Use this box'>
+            <span>{plural(box.count, 'save')} in {plural(box.collections, 'collection')}{box.last ? <>, last one on {shortDay(box.last)}</> : null}.</span>
+            {box.covers.length > 0 && <span className='mt-2 flex gap-1.5'>{box.covers.slice(0, 5).map((c, i) => <img key={i} src={c} alt='' className='size-9 rounded-lg object-cover ring-1 ring-foreground/10' />)}</span>}
+          </Opt>
+          <Opt on={choice === 'fresh'} onPick={() => setChoice('fresh')} title='Start a fresh box'><span>A new, empty library next to it. The old one isn’t touched.</span></Opt>
         </div>
       </div>
     );
@@ -228,6 +234,9 @@ function Theme({ theme, setTheme }: { theme: ThemeName; setTheme: (t: ThemeName)
   );
 }
 
+const PressKeys = () => <span className='pd-pulse flex h-8 items-center rounded-xl bg-primary px-3 text-sm text-primary-foreground'>Press the new keys…</span>;
+const Keys = ({ acc, className = '' }: { acc: string; className?: string }) => <>{acc.split('+').map((k) => <Kbd key={k} className={`h-8 min-w-8 rounded-xl px-2.5 text-sm text-foreground ${className}`}>{k}</Kbd>)}</>;
+
 type Toggles = { showP: boolean; onTop: boolean; login: boolean };
 function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
   tried: boolean; keyName: string; recording: boolean; setRecording: (v: boolean) => void; keyErr: string; o: Toggles; set: (o: Toggles) => void;
@@ -258,8 +267,7 @@ function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
         </span>
         <div className='flex min-w-0 flex-1 flex-col gap-2'>
           <span className='flex items-center gap-1.5' aria-live='polite'>
-            {recording ? <span className='pd-pulse flex h-8 items-center rounded-xl bg-primary px-3 text-sm text-primary-foreground'>Press the new keys…</span>
-              : keyName.split('+').map((k) => <Kbd key={k} className='h-8 min-w-8 rounded-xl px-2.5 text-sm text-foreground'>{k}</Kbd>)}
+            {recording ? <PressKeys /> : <Keys acc={keyName} />}
             <Button variant='ghost' size='sm' className='ml-1 rounded-full text-muted-foreground' onClick={() => setRecording(!recording)}>{recording ? 'Cancel' : 'Change'}</Button>
           </span>
           <AnimatePresence mode='wait' initial={false}>
@@ -267,7 +275,7 @@ function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
               <motion.span key='err' role='alert' className='text-sm text-destructive' initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0, transition: base }} exit={{ opacity: 0, transition: quick }}>{keyErr}</motion.span>
             ) : tried ? (
               <motion.span key='ok' className='flex items-center gap-2 text-sm' initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0, transition: base }} exit={{ opacity: 0, transition: quick }}>
-                <HeatTick size={20} />That's it. The widget opens in the corner.
+                <HeatTick size={20} />That’s it. Pyxis opens in the corner.
               </motion.span>
             ) : (
               <motion.span key='try' className='pd-pulse text-sm text-muted-foreground' exit={{ opacity: 0, transition: quick }}>Try it now: press the keys.</motion.span>
@@ -276,9 +284,28 @@ function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
         </div>
       </div>
       <div className='flex flex-col px-1'>
-        <div className={row}>{label('Show the P on screen', 'Off? Drop things straight into Pandora. The shortcut still works.', 'su-show')}<Switch id='su-show' checked={o.showP} onCheckedChange={(v) => set({ ...o, showP: v })} /></div>
-        <div className={`${row} transition-opacity ${o.showP ? '' : 'opacity-50'}`}>{label('Keep the P on top', 'The P stays above other windows, ready for a drop.', 'su-top')}<Switch id='su-top' disabled={!o.showP} checked={o.onTop && o.showP} onCheckedChange={(v) => set({ ...o, onTop: v })} /></div>
+        <div className={row}>{label('Show Pyxis on screen', 'Off? Drop things straight into Pandora. The shortcut still works.', 'su-show')}<Switch id='su-show' checked={o.showP} onCheckedChange={(v) => set({ ...o, showP: v })} /></div>
+        <div className={`${row} transition-opacity ${o.showP ? '' : 'opacity-50'}`}>{label('Keep Pyxis on top', 'It stays above other windows, ready for a drop.', 'su-top')}<Switch id='su-top' disabled={!o.showP} checked={o.onTop && o.showP} onCheckedChange={(v) => set({ ...o, onTop: v })} /></div>
         <div className={row}>{label('Start with Windows', 'Pandora waits quietly in the tray when you sign in.', 'su-login')}<Switch id='su-login' checked={o.login} onCheckedChange={(v) => set({ ...o, login: v })} /></div>
+      </div>
+    </div>
+  );
+}
+
+type SaveKeys = 'keep' | 'other' | 'off';
+const SAVE_KEYS = 'Ctrl+Shift+V';
+function Paste({ pick, setPick, acc, recording, err }: { pick: SaveKeys; setPick: (p: SaveKeys) => void; acc: string; recording: boolean; err: string }) {
+  const bad = err && <span role='alert' className='text-destructive'>{err}</span>;
+  return (
+    <div className='flex w-full flex-col gap-5'>
+      <StepHead n={4} title='Save without opening anything' body='Copy something in any app and press these keys. It’s in your box.' />
+      <div role='radiogroup' aria-label='Shortcut for saving what you copied' className='flex flex-col gap-3'>
+        <Opt on={pick === 'keep'} onPick={() => setPick('keep')} title='Use Ctrl Shift V'>{(pick === 'keep' && bad) || <span>Some apps use it to paste without formatting. Pandora takes over while it runs.</span>}</Opt>
+        <Opt on={pick === 'other'} onPick={() => setPick('other')} title='Pick other keys'>
+          {pick === 'other' && (recording || acc) && <span className='flex items-center gap-1.5 py-1' aria-live='polite'>{recording ? <PressKeys /> : <Keys acc={acc} className='bg-background/70' />}</span>}
+          {(pick === 'other' && bad) || <span>{pick === 'other' && acc && !recording ? 'Click to change them.' : 'Ctrl or Alt, plus a letter or number.'}</span>}
+        </Opt>
+        <Opt on={pick === 'off'} onPick={() => setPick('off')} title='Leave it off'><span>You can turn it on later in Settings, under Shortcuts.</span></Opt>
       </div>
     </div>
   );
@@ -296,21 +323,21 @@ function Ready({ onOpen, returning }: { onOpen: () => void; returning: boolean }
 }
 
 // Liquid step progress (transitions.dev "Liquid Segmented Progress"): each step
-// fills its segment (400 ms); on the last step the three melt into one bar
+// fills its segment (400 ms); on the last step they melt into one bar
 // (gap closes over 700 ms, then a 860 ms jelly settle). Goo = blur 3 + alpha 18/-7.
 function Dots({ at }: { at: number }) {
-  const merged = at >= 2;
+  const merged = at >= LAST;
   return (
-    <span role='progressbar' aria-label='Setup progress' aria-valuemin={0} aria-valuemax={3} aria-valuenow={at + 1} className='pd-liquid block w-[clamp(72px,22vw,132px)]' data-merged={merged ? '' : undefined}>
+    <span role='progressbar' aria-label='Setup progress' aria-valuemin={0} aria-valuemax={ORDER.length} aria-valuenow={at + 1} className='pd-liquid block w-[clamp(72px,22vw,132px)]' data-merged={merged ? '' : undefined}>
       <svg aria-hidden width='0' height='0' style={{ position: 'absolute' }}>
         <defs><filter id='pd-seg-goo' x='-10%' y='-200%' width='120%' height='500%' colorInterpolationFilters='sRGB'>
           <feGaussianBlur in='SourceGraphic' stdDeviation='3' result='b' />
           <feColorMatrix in='b' mode='matrix' values='1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7' />
         </filter></defs>
       </svg>
-      <span aria-hidden className='pd-liquid-layer pd-liquid-track'>{[0, 1, 2].map((i) => <span key={i} className='pd-liquid-seg' />)}</span>
+      <span aria-hidden className='pd-liquid-layer pd-liquid-track'>{ORDER.map((_, i) => <span key={i} className='pd-liquid-seg' />)}</span>
       <span aria-hidden className='pd-liquid-layer pd-liquid-fill'>
-        {[0, 1, 2].map((i) => <span key={i} className='pd-liquid-seg' data-on={i <= at ? '' : undefined} />)}
+        {ORDER.map((_, i) => <span key={i} className='pd-liquid-seg' data-on={i <= at ? '' : undefined} />)}
         <span className='pd-liquid-solid' />
       </span>
     </span>
@@ -333,6 +360,9 @@ function Bar({ win }: { win: SetupBackend['win'] }) {
   );
 }
 
+const OPENS_PYXIS = 'Those already open Pyxis.';
+const why = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : 'Another app already uses that shortcut');
+
 // Preview-only knobs (design canvas recordings): start step, a found library, autoplay.
 export type SetupPreview = { step?: Step; found?: boolean; tried?: boolean; hidden?: boolean; play?: boolean; stillHeat?: boolean };
 
@@ -350,6 +380,8 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
   const [keyName, setKeyName] = React.useState('Ctrl+Shift+P');
   const [recording, setRecording] = React.useState(false);
   const [keyErr, setKeyErr] = React.useState('');
+  const [pick, setPick0] = React.useState<SaveKeys>('keep');
+  const [saveAcc, setSaveAcc] = React.useState('');
   const [o, setO] = React.useState<Toggles>({ showP: !preview?.hidden, onTop: true, login: true });
   const [closing, setClosing] = React.useState(false);
 
@@ -357,11 +389,15 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
     backend.libraryPath().then(setPath).catch(() => {});
     backend.existing().then(setBox).catch(() => {});
     backend.shortcut().then(setKeyName).catch(() => {});
-    return backend.onShortcutPressed(() => setTried(true));
+    return backend.onShortcutPressed((which) => { if (which !== 'show') return; setTried(true); if (saving.current) setKeyErr(OPENS_PYXIS); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Step 4, waiting for keys: Windows gives Pyxis's own to the app, so they arrive as a press.
+  const saving = React.useRef(false); saving.current = step === 'paste' && recording;
+  const setPick = (p: SaveKeys) => { setPick0(p); setKeyErr(''); setRecording(p === 'other'); };
+
   const setTheme = (t: ThemeName) => { setTheme0(t); applyTheme(t); };
-  const go = (s: Step) => { setDir(ORDER.indexOf(s) >= ORDER.indexOf(step) ? 1 : -1); setStep(s); };
+  const go = (s: Step) => { setDir(ORDER.indexOf(s) >= ORDER.indexOf(step) ? 1 : -1); setRecording(false); setKeyErr(''); setStep(s); };
   const changeFolder = async () => {
     setLibErr('');
     try { const p = await backend.changeFolder(); if (p) { setPath(p); setBox(await backend.existing()); } }
@@ -373,10 +409,14 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
     if (step === 'library' && box && choice === 'fresh') {
       try { setPath(await backend.freshBox()); setBox(null); } catch (e) { setLibErr(String(e)); return; }
     }
-    if (idx === 2) { await backend.finish(o).catch(() => {}); setStep('ready'); return; }
+    if (step === 'paste') {
+      if (pick === 'other' && (recording || !saveAcc)) { setRecording(true); setKeyErr('Press the keys you want first, or pick another answer.'); return; }
+      try { await backend.setSaveShortcut(pick === 'keep' ? SAVE_KEYS : pick === 'other' ? saveAcc : ''); } catch (e) { setKeyErr(why(e)); return; }
+      await backend.finish(o).catch(() => {}); setStep('ready'); return;
+    }
     go(ORDER[idx + 1]);
   };
-  const skip = async () => { await backend.finish(o).catch(() => {}); setStep('ready'); };
+  const skip = async () => { await backend.setSaveShortcut(SAVE_KEYS).catch(() => {}); await backend.finish({ ...o, skipped: true }).catch(() => {}); setStep('ready'); };
   const open = () => { setClosing(true); window.setTimeout(() => onDone({ fresh: !box }), 380); };
 
   // The intro: blueprint (3 s), ink turns to heat, then the logo lifts and Welcome rises.
@@ -396,17 +436,18 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
     if (!recording) return;
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault(); e.stopPropagation();
-      if (e.key === 'Escape') { setRecording(false); return; }
+      if (e.key === 'Escape') { setRecording(false); setKeyErr(''); if (step === 'paste' && !saveAcc) setPick0('keep'); return; }
       if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
       const k = e.key.length === 1 ? e.key.toUpperCase() : '';
       if (!k || !/[A-Z0-9]/.test(k) || !(e.ctrlKey || e.altKey)) { setKeyErr('Use Ctrl or Alt, plus a letter or number'); return; }
       const acc = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+');
-      backend.setShortcut(acc).then(() => { setKeyName(acc); setKeyErr(''); setRecording(false); setTried(false); },
-        (err) => setKeyErr(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : 'Another app already uses that shortcut'));
+      if (step === 'paste' && acc === keyName) { setKeyErr(OPENS_PYXIS); return; }
+      (step === 'paste' ? backend.setSaveShortcut(acc).then(() => setSaveAcc(acc)) : backend.setShortcut(acc).then(() => { setKeyName(acc); setTried(false); }))
+        .then(() => { setKeyErr(''); setRecording(false); }, (err) => setKeyErr(why(err)));
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [recording]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [recording, step, keyName, saveAcc]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Autoplay for the design canvas recordings.
   React.useEffect(() => {
@@ -422,6 +463,7 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
     add(1300, () => setTheme('default'));
     add(1600, () => setStep('shortcut'));
     add(1800, () => setTried(true));
+    add(2400, () => setStep('paste'));
     add(2400, () => setStep('ready'));
     const ids = at.map(([ms, f]) => window.setTimeout(f, ms));
     return () => ids.forEach((i) => window.clearTimeout(i));
@@ -444,6 +486,7 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
             {step === 'library' && <Library box={box} path={path} choice={choice} setChoice={setChoice} onChange={changeFolder} err={libErr} />}
             {step === 'theme' && <Theme theme={theme} setTheme={setTheme} />}
             {step === 'shortcut' && <Shortcut tried={tried} keyName={keyName} recording={recording} setRecording={(v) => { setRecording(v); setKeyErr(''); }} keyErr={keyErr} o={o} set={setO} />}
+            {step === 'paste' && <Paste pick={pick} setPick={setPick} acc={saveAcc} recording={recording} err={keyErr} />}
             </div>
           </motion.div>
         )}
@@ -454,7 +497,7 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
             initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: soft }} exit={{ opacity: 0, transition: quick }}>
             <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={() => (idx === 0 ? setStep('welcome') : go(ORDER[idx - 1]))}>Back</Button>
             <Dots at={idx} />
-            <Button className='h-10 rounded-full px-5' onClick={next}>{idx === 2 ? 'Finish' : <>Continue<LearnChevron /></>}</Button>
+            <Button className='h-10 rounded-full px-5' onClick={next}>{idx === LAST ? 'Finish' : <>Continue<LearnChevron /></>}</Button>
           </motion.footer>
         )}
       </AnimatePresence>

@@ -8,9 +8,9 @@ import { createRoot } from 'react-dom/client';
 import { warmUp } from './warm';
 import { kymaRing } from './kyma';
 import {
-  KeyboardIcon,  AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, SettingsIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
+  KeyboardIcon, ClipboardIcon, TimerIcon, AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, SettingsIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
 } from './icons';
-import { api, collArt, COLOR_SWATCHES, errText, fileExt, infoOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Item, type Library, type UpdateState } from './api';
+import { api, collArt, COLOR_SWATCHES, errText, fileExt, infoOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type Item, type Library, type UpdateState } from './api';
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
 import { Crumbs, GRID_GAP, SIDE_W, STRIP_W, Strip, useSidebar, type Place as PageName } from './shell';
@@ -26,6 +26,7 @@ import { NoteFace, noteHeight, noteWords, KIND_ICON } from './NoteCard';
 import { noteOf } from './notes';
 import { NotePage } from './NotePage';
 import { SavePage } from './SavePage';
+import { Badges, CustomizeSidebar, Tally, useSidePrefs, type SideItem } from './CustomizeSidebar';
 import { CollectionPicker, CollDot, CollTile } from './CollectionPicker';
 import { CollectionCover, CollectionsPage, CollectionTools, SubCollections, useCollections } from './Collections';
 import { describe, shown } from './secrets';
@@ -49,9 +50,12 @@ import './styles.css';
 import './autotitle';
 import { Shimmer, Orb } from './kit';
 
-type Browse = 'all' | 'images' | 'links' | 'notes';
-const isBrowse = (i: Item, b: Browse) => b === 'all' || (b === 'images' ? i.kind === 'image' : b === 'notes' ? i.kind === 'note' : i.kind === 'link');
+type Browse = 'all' | 'images' | 'links' | 'notes' | 'recent' | 'mneme';
+let clipIds = new Set<string>(); // what Mneme keeps close right now
+const WEEK = 7 * 86400e3;
+const isBrowse = (i: Item, b: Browse) => b === 'all' || (b === 'recent' ? Date.now() - Date.parse(i.createdAt) < WEEK : b === 'mneme' ? clipIds.has(i.id) : b === 'images' ? i.kind === 'image' : b === 'notes' ? i.kind === 'note' : i.kind === 'link');
 type Sort = 'recent' | 'oldest' | 'az' | 'colour';
+const BROWSE_NAME: Record<Browse, string> = { all: 'All saves', images: 'Screenshots', links: 'Links', notes: 'Notes', recent: 'Recently saved', mneme: 'Mneme' };
 // On the Notes page only: what a note is, or (Open ticks) lists with something left to do.
 type NoteKind = 'plain' | 'list' | 'open' | 'colour' | 'link' | 'code' | 'masked';
 const NOTE_KINDS: [NoteKind, string, React.ElementType, string][] = [
@@ -85,12 +89,14 @@ const setupBackend: SetupBackend = {
   freshBox: () => api.freshLibrary(),
   shortcut: () => api.getSettings().then((s) => s.shortcut),
   setShortcut: (acc) => api.setSetting('shortcut', acc).then(() => {}),
+  setSaveShortcut: (acc) => api.setSetting('saveShortcut', acc).then(() => {}),
   onShortcutPressed: (fn) => api.onShortcutPressed(fn),
   finish: async (o) => {
     const s = await api.getSettings();
     if (s.alwaysOnTop !== o.onTop) await api.setSetting('alwaysOnTop', o.onTop);
     if (s.openAtLogin !== o.login) await api.setSetting('openAtLogin', o.login);
     if (s.widgetCorner !== o.showP) await api.setSetting('widgetCorner', o.showP);
+    if (o.skipped) await api.setSetting('saveKeyTold', false); // never saw the step: the gallery says it once
     await api.setSetting('setupDone', true);
   },
   win: (a) => api.win(a),
@@ -128,6 +134,8 @@ function Gallery() {
   const selAnchor = React.useRef<string | null>(null);
   const [ctx, setCtx] = React.useState<{ id: string; x: number; y: number } | null>(null);
   const [noteNew, setNoteNew] = React.useState(false); // the page for a note that isn't saved yet
+  const [customOpen, setCustomOpen] = React.useState(false);
+  const [, setClips] = React.useState<Clip[]>([]);
   const [keysOpen, setKeysOpen] = React.useState(false);
   const [tourStep, setTourStep] = React.useState<number | null>(null);
   const [update, setUpdate] = React.useState<UpdateState | null>(null);
@@ -171,6 +179,8 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         showToast({ kind: 'info', icon: 'keys', text: `New: ${plain(st.saveShortcut)} saves what you copied`, sub: 'From any app, straight into Pandora.', action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
       }
     }).catch(() => {});
+    const takeClips = (l: Clip[]) => { clipIds = new Set(l.map((c) => c.id)); setClips(l); };
+    api.mneme?.onChange(takeClips); api.mneme?.get().then(takeClips).catch(() => {});
     api.onSaveCopied?.(() => pasteNow.current());
     api.onUpdate?.(setUpdate);
     api.getUpdate?.().then(setUpdate).catch(() => {});
@@ -390,7 +400,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     const onKey = (e: KeyboardEvent) => {
       if (setup) return; // first-run setup has the keyboard
       const paged = !!openId || noteNew;
-      const busy = paged || searchOpen || !!settingsAt || keysOpen || tourStep !== null || !!folderAsk;
+      const busy = paged || searchOpen || !!settingsAt || customOpen || keysOpen || tourStep !== null || !!folderAsk;
       if (e.key === '/' && !typing() && !(busy && !paged && !(settingsAt && !searchOpen))) { e.preventDefault(); setView('gallery'); setSearchOpen(true); return; }
       if (e.key === '?' && !typing() && !busy) { e.preventDefault(); setKeysOpen(true); return; }
       if ((e.key === 'n' || e.key === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey && !typing() && !busy && !setup) { e.preventDefault(); setNoteNew(true); return; }
@@ -575,6 +585,22 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const collN = (c: string) => all.filter((i) => memberOf(i, c) && (!onNotes || i.kind === 'note')).length;
   const collRows = [...lib.collections, UNSORTED].filter((c) => !collFind?.trim() || c.toLowerCase().includes(collFind.trim().toLowerCase()));
   const onNotes = view === 'gallery' && f.browse === 'notes';
+  // The sidebar's rows, as the person arranged them (Customize sidebar).
+  const sidePrefs = useSidePrefs(onNotes ? 'notes' : 'gallery');
+  const libN = (b: Browse) => (b === 'all' ? all.filter((i) => matches(i, 'browse', 'coll')).length : count((i) => isBrowse(i, b), 'browse'));
+  const libRows: SideItem[] = onNotes
+    ? [{ id: 'notes', label: 'All notes', icon: <GridIcon />, n: all.filter((i) => isBrowse(i, 'notes')).length }, ...NOTE_KINDS.map(([k, label, Icon]) => ({ id: k, label, icon: <Icon />, n: count((i) => isNoteKind(i, k), 'note') }))]
+    : [{ id: 'all', label: 'Everything', icon: <GridIcon />, n: libN('all') }, { id: 'images', label: 'Screenshots', icon: <ImageIcon />, n: libN('images') }, { id: 'links', label: 'Links', icon: <LinkIcon />, n: libN('links') },
+      { id: 'trash', label: 'Trash', icon: <DeleteIcon />, n: trash.length }, { id: 'mneme', label: 'Mneme', icon: <ClipboardIcon />, n: libN('mneme'), off: keyInfo.helper !== 'mneme' }, { id: 'recent', label: 'Recently saved', icon: <TimerIcon />, n: libN('recent'), off: true }];
+  const secRows: SideItem[] = [{ id: 'colls', label: 'Collections', icon: <FolderIcon />, n: lib.collections.length }, ...(onNotes ? [] : [
+    { id: 'bg', label: 'Background', icon: <ThemeIcon />, badge: false }, { id: 'colour', label: 'Colour', icon: <PaletteIcon />, badge: false },
+    { id: 'sources', label: 'Sources', icon: <GlobeIcon />, n: SOURCES.filter((s) => all.some((i) => sourceOf(i) === s)).length }])];
+  const openRow = (id: string) => {
+    if (id === 'trash') setView('trash');
+    else if (onNotes) setF(id === 'notes' ? { ...NO_FILTERS, browse: 'notes' } : { ...f, note: f.note === id ? null : (id as NoteKind) });
+    else { setF({ ...f, browse: id as Browse, coll: id === 'all' ? null : f.coll }); setView('gallery'); }
+    if (side.narrow) side.setOpen(false);
+  };
   const openColl = (name: string) => { setF({ ...NO_FILTERS, coll: name }); setView('gallery'); };
   const colls = useCollections({ lib, all, showToast,
     onRenamed: (from, to) => setF((p) => (p.coll === from ? { ...p, coll: to } : p)),
@@ -584,7 +610,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   if (nameQ) chips.push({ label: `“${q.trim()}”`, kind: 'search', clear: () => setQ('') });
   // Where you are (a collection, or Screenshots / Links / Notes on its own) is in the title and the breadcrumbs, so it isn't a chip.
   if (f.color) chips.push({ label: f.color, hex: (COLOR_SWATCHES.find(([n]) => n === f.color) || [])[1], clear: () => setF({ ...f, color: null }) });
-  if (f.browse !== 'all' && f.coll && !onNotes) chips.push({ label: f.browse === 'images' ? 'screenshots only' : f.browse === 'notes' ? 'notes only' : 'links only', clear: () => setF({ ...f, browse: 'all' }) });
+  if (f.browse !== 'all' && f.coll && !onNotes) chips.push({ label: `${BROWSE_NAME[f.browse].toLowerCase()} only`, clear: () => setF({ ...f, browse: 'all' }) });
   if (f.bg !== 'any') chips.push({ label: f.bg, kind: 'background', clear: () => setF({ ...f, bg: 'any' }) });
   if (f.source) chips.push({ label: f.source, kind: 'from', clear: () => setF({ ...f, source: null }) });
   const clearAll = () => { setF({ ...NO_FILTERS, browse: onNotes ? 'notes' : 'all' }); setQ(''); };
@@ -600,7 +626,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const kindName = NOTE_KINDS.find(([k]) => k === f.note);
   const noMatch = !firstRun && !emptyColl && !(onNotes && !chips.length) && visible.length === 0 && saving === 0;
 
-  const heading = onNotes ? [kindName?.[1], f.coll].filter(Boolean).join(' in ') || 'Notes' : f.coll ? f.coll : f.browse === 'images' ? 'Screenshots' : f.browse === 'links' ? 'Links' : f.browse === 'notes' ? 'Notes' : 'All saves';
+  const heading = onNotes ? [kindName?.[1], f.coll].filter(Boolean).join(' in ') || 'Notes' : f.coll || BROWSE_NAME[f.browse];
 
   const searchHint = onNotes ? 'Search notes…' : 'Search titles, notes, text in screenshots…';
   const page: PageName = settingsAt ? 'settings' : view === 'trash' ? 'trash' : onNotes ? 'notes' : view === 'collections' || f.coll ? 'collections' : 'gallery';
@@ -613,7 +639,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     : page === 'notes' ? { icon: <NoteIcon />, page: 'Notes', onPage: () => goPage('notes'), here: heading === 'Notes' ? undefined : heading }
     : page === 'collections' ? { icon: <FolderIcon />, page: 'Collections', onPage: () => goPage('collections'),
       here: view === 'gallery' && f.coll ? <>{infoOf(f.coll).parent && <><button type='button' onClick={() => openColl(infoOf(f.coll!).parent!)} className='no-drag max-w-40 truncate rounded-full font-normal text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>{infoOf(f.coll).parent}</button><span aria-hidden className='text-muted-foreground/50'>/</span></>}<CollTile name={f.coll} /><span className='truncate'>{f.coll}</span></> : undefined }
-    : { icon: <ImageIcon />, page: 'Gallery', onPage: () => goPage('gallery'), here: f.browse === 'images' ? 'Screenshots' : f.browse === 'links' ? 'Links' : undefined };
+    : { icon: <ImageIcon />, page: 'Gallery', onPage: () => goPage('gallery'), here: f.browse === 'all' ? undefined : BROWSE_NAME[f.browse] };
 
   return (
     <>
@@ -629,12 +655,13 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       onDragLeave={(e) => { if (!e.relatedTarget || !(e.currentTarget as Node).contains(e.relatedTarget as Node)) setFileOver(null); }}
       onDrop={(e) => { if (setup) { e.preventDefault(); return; } onWindowDrop(e); }}
     >
-      <Strip place={page} sideOpen={side.open} onSearch={() => setSearchOpen(true)} onSettings={() => (settingsAt ? setSettingsAt(null) : showSettings())} onSide={() => side.setOpen(!side.open)} onGo={goPage} />
+      <Strip place={page} sideOpen={side.open} onSearch={() => setSearchOpen(true)} onCustomize={() => setCustomOpen(true)} onSettings={() => (settingsAt ? setSettingsAt(null) : showSettings())} onSide={() => side.setOpen(!side.open)} onGo={goPage} />
 
       {/* ---------------- sidebar ---------------- */}
       <nav id='pd-sidebar' aria-label='Library' inert={!side.open} style={{ left: STRIP_W, width: SIDE_W }}
         className={`absolute inset-y-0 flex flex-col bg-sidebar text-sidebar-foreground transition-[opacity,translate,visibility] duration-[340ms] [transition-timing-function:var(--pd-fold)] ${side.narrow ? 'z-[9] border-r border-sidebar-border shadow-2xl' : ''} ${side.open ? '' : side.narrow ? 'invisible -translate-x-full' : 'invisible -translate-x-6 opacity-0'}`}>
         <div className='drag flex h-16 flex-none items-center px-5 pt-2 font-heading text-[15px] font-semibold tracking-tight'>Pandora</div>
+        <Badges.Provider value={sidePrefs.badge}>
         <div className='pd-side-list flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-6'>
         {settingsAt && (
         <Section id='settings' title='Settings' collapsed={collapsed} setCollapsed={setCollapsed}>
@@ -643,27 +670,17 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
           ))}
         </Section>
         )}
-        {settingsAt ? null : onNotes ? (
-        <Section id='kinds' title='Notes' collapsed={collapsed} setCollapsed={setCollapsed}>
-          <SideRow on={!f.note && !f.coll} label='All notes' count={all.filter((i) => isBrowse(i, 'notes')).length} icon={<GridIcon className='size-4 text-muted-foreground' />} onClick={() => { setF({ ...NO_FILTERS, browse: 'notes' }); side.narrow && side.setOpen(false); }} />
-          {NOTE_KINDS.map(([k, label, Icon]) => (
-            <SideRow key={k} on={f.note === k} label={label} count={count((i) => isNoteKind(i, k), 'note')} icon={<Icon className='size-4 text-muted-foreground' />}
-              onClick={() => { setF({ ...f, note: f.note === k ? null : k }); side.narrow && side.setOpen(false); }} />
+        {!settingsAt && sidePrefs.rows(libRows).length > 0 && (
+        <Section id={onNotes ? 'kinds' : 'browse'} title={onNotes ? 'Notes' : 'Library'} collapsed={collapsed} setCollapsed={setCollapsed}>
+          {sidePrefs.rows(libRows).map((r) => (
+            <SideRow key={r.id} label={r.label} count={r.n} icon={<span className='text-muted-foreground [&_svg]:size-4'>{r.icon}</span>} onClick={() => openRow(r.id)}
+              on={r.id === 'trash' ? view === 'trash' : onNotes ? (r.id === 'notes' ? !f.note && !f.coll : f.note === r.id) : view === 'gallery' && f.browse === r.id && !(r.id === 'all' && f.coll)} />
           ))}
-        </Section>
-        ) : (
-        <Section id='browse' title='Library' collapsed={collapsed} setCollapsed={setCollapsed}>
-          {([['all', 'Everything', GridIcon], ['images', 'Screenshots', ImageIcon], ['links', 'Links', LinkIcon]] as [Browse, string, React.ElementType][]).map(([k, label, Icon]) => (
-            <SideRow key={k} on={view === 'gallery' && f.browse === k && !(k === 'all' && f.coll)} label={label} icon={<Icon className='size-4 text-muted-foreground' />}
-              count={k === 'all' ? all.filter((i) => matches(i, 'browse', 'coll')).length : count((i) => isBrowse(i, k), 'browse')}
-              onClick={() => { setF({ ...f, browse: k, coll: k === 'all' ? null : f.coll }); setView('gallery'); side.narrow && side.setOpen(false); }} />
-          ))}
-          <SideRow on={view === 'trash'} label='Trash' count={trash.length} icon={<DeleteIcon className='size-4 text-muted-foreground' />} onClick={() => { setView('trash'); side.narrow && side.setOpen(false); }} />
         </Section>
         )}
 
-        {!settingsAt && (
-        <Section id='colls' title='Collections' collapsed={collapsed} setCollapsed={setCollapsed}
+        {!settingsAt && sidePrefs.rows(secRows).map((r) => (r.id === 'colls' ? (
+        <Section key='colls' id='colls' title='Collections' collapsed={collapsed} setCollapsed={setCollapsed}
           extra={<span className='flex items-center gap-0.5 text-muted-foreground'>
             <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='Filter collections' title='Filter collections' aria-expanded={collFind !== null} onClick={() => { setCollapsed((c) => ({ ...c, colls: false })); setCollFind(collFind === null ? '' : null); }}><SearchIcon /></Button>
             <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='New collection' title='New collection' onClick={() => colls.make()}><AddIcon /></Button>
@@ -703,7 +720,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
                 {parent ? <span aria-hidden className='ml-2 h-8 w-3.5 flex-none'><span className='block h-4 w-2.5 rounded-bl-[7px] border-b border-l border-foreground/20' /></span> : <CollTile name={name} />}
                 <span className={`min-w-0 flex-1 truncate text-left ${kids ? 'pr-5' : ''}`}>{name}</span>
                 {tgt ? <Badge className='pd-pop-in'>+ Add</Badge>
-                  : <span key={collN(name)} className={`pd-tick text-xs tabular-nums text-muted-foreground ${parent || name === UNSORTED ? '' : 'transition-opacity group-has-focus-visible/row:opacity-0 group-hover/row:opacity-0'}`}>{collN(name)}</span>}
+                  : <Tally n={collN(name)} className={parent || name === UNSORTED ? '' : 'transition-opacity group-has-focus-visible/row:opacity-0 group-hover/row:opacity-0'} />}
               </button>
               {kids && !tgt && <Button variant='ghost' size='icon-xs' className='absolute right-7 top-1 text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-muted' aria-label={shut ? `Show what’s in ${name}` : `Hide what’s in ${name}`} title={shut ? 'Show sub-collections' : 'Hide sub-collections'} aria-expanded={!shut}
                 onClick={() => setTwigs({ ...twigs, [name]: !shut })}><ChevronDownIcon className={`transition-transform ${shut ? '-rotate-90' : ''}`} /></Button>}
@@ -713,10 +730,8 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
             );
           })}
         </Section>
-        )}
-
-        {!onNotes && !settingsAt && (
-        <Section id='bg' title='Background' collapsed={collapsed} setCollapsed={setCollapsed}>
+        ) : r.id === 'bg' ? (
+        <Section key='bg' id='bg' title='Background' collapsed={collapsed} setCollapsed={setCollapsed}>
           <ToggleGroup aria-label='Background' value={[f.bg]} onValueChange={(v: string[]) => { if (v[0]) { setF({ ...f, bg: v[0] as Filters['bg'] }); setView('gallery'); } }}
             spacing={0} pill='rounded-full bg-background shadow-sm' className='mx-2 mt-1 w-auto rounded-full bg-muted p-0.5'>
             {([['any', 'All'], ['light', 'Light'], ['dark', 'Dark']] as const).map(([k, label]) => (
@@ -724,10 +739,8 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
             ))}
           </ToggleGroup>
         </Section>
-        )}
-
-        {!onNotes && !settingsAt && (
-        <Section id='colour' title='Colour' collapsed={collapsed} setCollapsed={setCollapsed}>
+        ) : r.id === 'colour' ? (
+        <Section key='colour' id='colour' title='Colour' collapsed={collapsed} setCollapsed={setCollapsed}>
           <div className='grid grid-cols-7 gap-1.5 px-2 pt-1.5'>
             {COLOR_SWATCHES.map(([name, hex]) => (
               // A colour no save has is shown faded and can't be picked (it would only ever show an empty gallery).
@@ -747,19 +760,18 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
             </Badge>
           )}
         </Section>
-        )}
-
-        {!onNotes && !settingsAt && (
-        <Section id='sources' title='Sources' collapsed={collapsed} setCollapsed={setCollapsed}>
+        ) : (
+        <Section key='sources' id='sources' title='Sources' collapsed={collapsed} setCollapsed={setCollapsed}>
           {SOURCES.map((s) => {
             const n = count((i) => sourceOf(i) === s, 'source');
             if (!n && f.source !== s) return null;
             return <SideRow key={s} toggle on={f.source === s} label={s} count={n} icon={<SourceMark source={s} size={16} />} onClick={() => { setF({ ...f, source: f.source === s ? null : s }); setView('gallery'); }} />;
           })}
         </Section>
-        )}
-
+        )))}
         </div>
+
+        </Badges.Provider>
 
         <div className='flex flex-none flex-col gap-2 px-3 pb-3'>
           <section aria-label='Add to Pandora' className='pd-add flex flex-col gap-2 rounded-3xl border border-foreground/10 p-2'>
@@ -1016,6 +1028,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       {folderAsk && <FolderAsk name={folderAsk.name} count={folderAsk.files.length} into={folderAsk.into && folderAsk.into !== UNSORTED ? folderAsk.into : intoColl}
         onNo={() => setFolderAsk(null)} onYes={() => { const a = folderAsk; setFolderAsk(null); saveFiles(a.files, a.into); }} />}
       {colls.dialogs}
+      <CustomizeSidebar open={customOpen} onOpenChange={setCustomOpen} scope={onNotes ? 'notes' : 'gallery'} groups={[{ title: onNotes ? 'Notes' : 'Library', items: libRows }, { title: 'Sections', items: secRows }]} prefs={sidePrefs.prefs} onSave={sidePrefs.save} />
       <UnmaskAsk showToast={showToast} />
       <RevealAsk />
       <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} keys={keyInfo} />
@@ -1046,7 +1059,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       </ol>
     </div>
     {/* First-run setup sits above everything; the app behind it is inert until it closes. */}
-    {setup && <Setup backend={setupBackend} onDone={() => { setSetup(false); setView('gallery'); }} />}
+    {setup && <Setup backend={setupBackend} onDone={() => { setSetup(false); setView('gallery'); api.getSettings().then(setKeyInfo).catch(() => {}); }} />}
     </>
   );
 }
@@ -1078,7 +1091,7 @@ function SideRow({ on, label, count, icon, onClick, toggle = false }: { on: bool
   return (
     <button type='button' aria-current={!toggle && on ? 'page' : undefined} aria-pressed={toggle ? on : undefined} onClick={onClick}
       className={`flex h-8 items-center gap-2.5 rounded-xl px-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}>
-      {icon}<span className='flex-1 truncate text-left'>{label}</span>{count !== undefined && <span key={count} className='pd-tick text-xs tabular-nums text-muted-foreground'>{count}</span>}
+      {icon}<span className='flex-1 truncate text-left'>{label}</span><Tally n={count} />
     </button>
   );
 }
@@ -1285,7 +1298,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   onClose: () => void; onApply: (q: string, browse: Browse) => void; onOpenItem: (id: string) => void; onFilter: (f: Partial<Filters>) => void;
 }) {
   const [q, setQ] = React.useState(initial);
-  const [type, setType] = React.useState<Browse>(browse);
+  const [type, setType] = React.useState<Browse>(browse === 'recent' || browse === 'mneme' ? 'all' : browse);
   // The dialog grows out of the search bar it was opened from.
   const dlg = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
@@ -1340,19 +1353,25 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
 
   // ---- layout from the original design: search bar, recent chips, a section
   // list on the left and that section's content on the right ----
-  type Sec = 'all' | 'colls' | 'sources' | 'text' | 'theme' | 'colours';
-  const [sec, setSec] = React.useState<Sec>('all');
+  const notes = type === 'notes';
+  const base = notes ? pool : all; // on Notes, the sections count notes only
+  const pick = (patch: Partial<Filters>) => onFilter(notes ? { ...patch, browse: 'notes' } : patch);
+  type Sec = 'all' | 'kinds' | 'colls' | 'sources' | 'text' | 'theme' | 'colours';
+  const [secNow, setSec] = React.useState<Sec>('all');
+  const sec: Sec = notes && !['all', 'colls'].includes(secNow) ? (secNow === 'kinds' ? 'kinds' : 'all') : !notes && secNow === 'kinds' ? 'all' : secNow;
   const [hover, setHover] = React.useState(0);
   const sources = SOURCES.map((s) => ({ s, n: all.filter((i) => sourceOf(i) === s).length })).filter((x) => x.n);
   const colours = COLOR_SWATCHES.map(([n, hex]) => ({ n, hex, c: all.filter((i) => i.color === n).length })).filter((x) => x.c);
   const head = (t: string, extra?: React.ReactNode) => <div className='flex items-center gap-2 pb-3'><span className='flex-1 text-sm text-muted-foreground'>{t}</span>{extra}</div>;
-  const navs: [Sec, string, React.ElementType][] = [
+  const kinds = notes ? NOTE_KINDS.map(([k, label, Icon]) => ({ k, label, Icon, n: pool.filter((i) => isNoteKind(i, k)).length })).filter((x) => x.n) : [];
+  const navs: [Sec, string, React.ElementType][] = notes ? [['all', 'Suggested', TrendIcon], ['colls', 'Collections', StackIcon], ['kinds', 'Kinds', NoteIcon]] : [
     ['all', 'Suggested', TrendIcon], ['colls', 'Collections', StackIcon], ['sources', 'Sources', GlobeIcon],
     ['text', 'Text in screenshot', TextInIcon], ['theme', 'Theme', ThemeIcon], ['colours', 'Colours', PaletteIcon],
   ];
   // List sections: rows with counts, and a preview of two saves on hover.
   type Row = { label: string; count: number; hex?: string; desc: string; pick: () => void; match: (i: Item) => boolean };
-  const rows: Row[] = sec === 'colls' ? [...lib.collections, UNSORTED].map((c) => ({ label: c, count: all.filter((i) => memberOf(i, c)).length, desc: `Everything in ${c}.`, pick: () => onFilter({ coll: c }), match: (i: Item) => memberOf(i, c) }))
+  const rows: Row[] = sec === 'colls' ? [...lib.collections, UNSORTED].map((c) => ({ label: c, count: base.filter((i) => memberOf(i, c)).length, desc: `Everything in ${c}.`, pick: () => pick({ coll: c }), match: (i: Item) => memberOf(i, c) }))
+    : sec === 'kinds' ? kinds.map(({ k, label, n }) => ({ label, count: n, desc: '', pick: () => pick({ note: k }), match: (i: Item) => isNoteKind(i, k) }))
     : sec === 'sources' ? sources.map(({ s, n }) => ({ label: s, count: n, desc: `Saves that came from ${s}.`, pick: () => onFilter({ source: s }), match: (i: Item) => sourceOf(i) === s }))
     : sec === 'text' ? phrases.map((p) => ({ label: `“${p.label}”`, count: p.n, desc: 'Screenshots where these exact words appear.', pick: () => setQ(p.label), match: (i: Item) => shown(i, i.text).toLowerCase().includes(p.label.toLowerCase()) }))
     : sec === 'theme' ? ([['dark', 'Dark mode', 'Dark backgrounds with light text and UI.'], ['light', 'Light mode', 'Light backgrounds with dark text.']] as const).map(([k, label, desc]) => ({ label, count: all.filter((i) => i.tone === k).length, desc, pick: () => onFilter({ bg: k }), match: (i: Item) => i.tone === k }))
@@ -1373,6 +1392,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
         initial={{ opacity: 0, scale: 0.9, y: -12 }} animate={leaving ? { opacity: 0, scale: 0.96, y: -8, transition: quick } : { opacity: 1, scale: 1, y: 0, transition: soft }}
         className={`relative flex h-[min(700px,calc(100vh-124px))] w-[800px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10`}>
         <div className='flex flex-none items-center gap-2 pb-1.5 pl-6 pr-5 pt-4'>
+          <SearchIcon className='size-4.5 flex-none text-muted-foreground' />
           <label htmlFor='sq' className='sr-only'>Search your saves</label>
           <input id='sq' autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }}
             placeholder={type === 'notes' ? 'Search notes…' : 'Search titles, notes, text in screenshots…'} className='h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground' />
@@ -1405,12 +1425,12 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
               <>
                 {(collHits.length > 0 || colourHits.length > 0) && (
                   <div className='flex flex-wrap gap-2 pt-1.5 [&>*]:max-w-full'>
-                    {collHits.map((c) => <Button key={c} variant='secondary' className={`${chip} pl-2.5`} onClick={() => onFilter({ coll: c })}><span className='size-5 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='text-muted-foreground'>Collection</span><span className='truncate'>{c}</span></Button>)}
+                    {collHits.map((c) => <Button key={c} variant='secondary' className={`${chip} pl-2.5`} onClick={() => pick({ coll: c })}><span className='size-5 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='text-muted-foreground'>Collection</span><span className='truncate'>{c}</span></Button>)}
                     {colourHits.map(([n, hex]) => <Button key={n} variant='secondary' className={`${chip} pl-2.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full' style={{ background: hex }} /><span className='text-muted-foreground'>Colour</span>{n}</Button>)}
                   </div>
                 )}
                 <section className='pt-1.5'>
-                  {head(hits.length ? `${hits.length} ${hits.length === 1 ? 'save' : 'saves'}` : 'No saves match', hits.length > 6 ? <Button variant='link' size='xs' className='text-highlight' onClick={go}>Show all in gallery</Button> : undefined)}
+                  {head(hits.length ? `${hits.length} ${notes ? (hits.length === 1 ? 'note' : 'notes') : hits.length === 1 ? 'save' : 'saves'}` : notes ? 'No notes match' : 'No saves match', hits.length > 6 ? <Button variant='link' size='xs' className='text-highlight' onClick={go}>Show all in {notes ? 'Notes' : 'gallery'}</Button> : undefined)}
                   {hits.length === 0 ? (
                     <div className='pd-rise flex flex-col items-center gap-3 py-10 text-center'>
                       <HeatEmpty size={52} />
@@ -1454,7 +1474,12 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
               </section>
             ) : (
               <>
-                {sources.length > 0 && (
+                {notes && kinds.length > 0 && (
+                  <section className='flex flex-wrap gap-2 pt-1.5'>
+                    {kinds.map(({ k, label, Icon, n }) => <Button key={k} variant='secondary' size='lg' className={chipLg} onClick={() => pick({ note: k })}><Icon data-icon='inline-start' />{label}<span className='text-xs text-muted-foreground'>{n}</span></Button>)}
+                  </section>
+                )}
+                {!notes && sources.length > 0 && (
                   <section className='flex flex-wrap gap-2.5 pt-1.5'>
                     {sources.map(({ s, n }) => <SourceChip key={s} source={s} n={n} on={false} onClick={() => onFilter({ source: s })} />)}
                   </section>
@@ -1462,11 +1487,11 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                 {lib.collections.length > 0 && (
                   <section>
                     {head('Your collections')}
-                    <div className='pd-fit-grid [--pd-col:120px] [--pd-cols:4] [--pd-gap:0.625rem]'>
+                    <div className='pd-fit-grid [--pd-col:108px] [--pd-cols:4] [--pd-gap:0.625rem]'>
                       {lib.collections.slice(0, 4).map((c) => {
                         const f3 = fan(c);
                         return (
-                          <button key={c} type='button' onClick={() => onFilter({ coll: c })} className='group flex min-w-0 flex-col gap-2 rounded-2xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
+                          <button key={c} type='button' onClick={() => pick({ coll: c })} className='group flex min-w-0 flex-col gap-2 rounded-2xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
                             <span className='relative block aspect-square w-full overflow-hidden rounded-2xl bg-muted'>
                               {f3.length === 0 && <span className='absolute inset-[18%] rounded-lg' style={{ background: collArt(c) }} />}
                               {f3[1] && <span className='absolute left-[12%] top-[26%] h-[66%] w-[42%] -rotate-6 overflow-hidden rounded-lg shadow-lg transition-transform group-hover:-rotate-[9deg]'><Thumb it={f3[1]} /></span>}
@@ -1475,7 +1500,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                             </span>
                             <span className='flex min-w-0 flex-col px-0.5'>
                               <span className='truncate font-heading text-sm font-semibold'>{c}</span>
-                              <span className='text-xs text-muted-foreground'>{(() => { const n = all.filter((i) => i.collections.includes(c)).length; return `${n} ${n === 1 ? 'save' : 'saves'}`; })()}</span>
+                              <span className='text-xs text-muted-foreground'>{(() => { const n = base.filter((i) => memberOf(i, c)).length; return `${n} ${notes ? (n === 1 ? 'note' : 'notes') : n === 1 ? 'save' : 'saves'}`; })()}</span>
                             </span>
                           </button>
                         );
@@ -1483,17 +1508,17 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                     </div>
                   </section>
                 )}
-                <section>
+                {!notes && <section>
                   {head('Browse by')}
-                  <div className='pd-fit-grid [--pd-col:130px] [--pd-cols:4] [--pd-gap:0.625rem]'>
+                  <div className='pd-fit-grid [--pd-col:124px] [--pd-cols:4] [--pd-gap:0.625rem]'>
                     {([['Screenshots', ImageIcon, () => onApply('', 'images')], ['Links', LinkIcon, () => onApply('', 'links')], ['Light backgrounds', ThemeIcon, () => onFilter({ bg: 'light' })], ['Dark backgrounds', ThemeIcon, () => onFilter({ bg: 'dark' })]] as [string, React.ElementType, () => void][]).map(([label, Icon, act]) => (
-                      <button key={label} type='button' onClick={act} className='flex h-[120px] flex-col justify-between rounded-2xl bg-muted p-4 text-left font-heading text-base font-semibold leading-5 outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50'>
+                      <button key={label} type='button' onClick={act} className='flex h-[120px] flex-col justify-between rounded-2xl bg-muted p-3.5 text-left font-heading text-[15px] font-semibold leading-5 outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50'>
                         {label}<Icon className='size-5 text-muted-foreground' />
                       </button>
                     ))}
                   </div>
-                </section>
-                {phrases.length > 0 && (
+                </section>}
+                {!notes && phrases.length > 0 && (
                   <section>
                     {head('Text in screenshot')}
                     <div className='flex flex-wrap gap-2'>
@@ -1501,7 +1526,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                     </div>
                   </section>
                 )}
-                {colours.length > 0 && (
+                {!notes && colours.length > 0 && (
                   <section>
                     {head('Colours')}
                     <div className='flex flex-wrap gap-2'>
@@ -1516,9 +1541,9 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
 
         {query && hits.length > 0 && (
           <div className='flex flex-none items-center gap-3 border-t border-divider px-6 py-3'>
-            <span className='flex-1 text-sm text-muted-foreground'>Press <Kbd>Enter</Kbd> to filter the gallery by “{q.trim()}”</span>
+            <span className='flex-1 text-sm text-muted-foreground'>Press <Kbd>Enter</Kbd> to filter {notes ? 'your notes' : 'the gallery'} by “{q.trim()}”</span>
             <MetalButton onClick={go}>
-              Show {hits.length} in gallery
+              Show {hits.length} in {notes ? 'Notes' : 'gallery'}
             </MetalButton>
           </div>
         )}
@@ -1586,7 +1611,7 @@ function FirstRun() {
           </li>
         ))}
       </ol>
-      <MetalButton onClick={() => api.showWidget()} title='Shows the widget in the corner of your screen'>
+      <MetalButton onClick={() => api.showWidget()} title='Shows Pyxis in the corner of your screen'>
         Get started
       </MetalButton>
       <p className='m-0 text-sm text-muted-foreground'>Everything is stored as plain files in <span className='text-foreground'>Documents\Pandora</span>, so it's easy to back up.</p>

@@ -1,6 +1,6 @@
 // Design preview of the first-run setup (startup.html), for the design canvas.
 // Same component as the app, with a pretend backend so it runs in a browser.
-// Open with ?step=intro|welcome|library|found|theme|shortcut|ready  (&play=1 autoplays, &tried=1, &hidden=1)
+// Open with ?step=intro|welcome|library|found|theme|shortcut|paste|ready  (&play=1 autoplays, &tried=1, &hidden=1)
 import './theme';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -18,8 +18,9 @@ const pretend: SetupBackend = {
   freshBox: async () => 'C:\\Users\\you\\Documents\\Pandora 2',
   shortcut: async () => 'Ctrl+Shift+P',
   setShortcut: async () => {},
+  setSaveShortcut: async () => {},
   onShortcutPressed: (fn) => {
-    const on = (e: KeyboardEvent) => { if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); fn(); } };
+    const on = (e: KeyboardEvent) => { if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); fn('show'); } };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   },

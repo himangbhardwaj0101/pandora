@@ -654,7 +654,7 @@ function registerIpc() {
       if (widget && !widget.isDestroyed()) { widget.webContents.send('widget:corner', settings.widgetCorner); if (settings.widgetCorner) showWidget(false); else widget.hide(); }
       refreshTray();
     }
-    else if (key === 'saveKeyTold') { settings.saveKeyTold = true; saveSettings(); }
+    else if (key === 'saveKeyTold') { settings.saveKeyTold = !!value; saveSettings(); }
     else if (key === 'mnemeKeep') { if (!KEEPS.includes(value)) throw new Error('Pick 24 hours, 7 days, 30 days or forever'); settings.mnemeKeep = value; saveSettings(); mnemeSend(); }
     else if (key === 'helper') {
       // Pyxis or Mneme, never both: they share the one small window.

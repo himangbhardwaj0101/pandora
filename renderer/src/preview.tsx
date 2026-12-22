@@ -55,9 +55,9 @@ function Tray() {
         </motion.div>
         <Separator className='-mx-1 mb-1 data-horizontal:w-auto' />
         <motion.button variants={trayItem} type='button' role='menuitem' className={item}><GridIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open gallery</span><span className='text-xs text-muted-foreground'>Double-click</span></motion.button>
-        <motion.button variants={trayItem} type='button' role='menuitem' className={item}><HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span><Kbd>Ctrl Shift P</Kbd></motion.button>
+        <motion.button variants={trayItem} type='button' role='menuitem' className={item}><HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide Pyxis</span><Kbd>Ctrl Shift P</Kbd></motion.button>
         <Separator className='-mx-1 my-1 data-horizontal:w-auto' />
-        <motion.label variants={trayItem} className={`${item} cursor-pointer`}><PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Keep widget on top</span><Switch checked={top} onCheckedChange={setTop} /></motion.label>
+        <motion.label variants={trayItem} className={`${item} cursor-pointer`}><PinTopIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Keep Pyxis on top</span><Switch checked={top} onCheckedChange={setTop} /></motion.label>
         <motion.label variants={trayItem} className={`${item} cursor-pointer`}><PowerOnIcon className='size-4 text-muted-foreground' /><span className='flex-1'>Start with Windows</span><Switch checked={start} onCheckedChange={setStart} /></motion.label>
         <Separator className='-mx-1 my-1 data-horizontal:w-auto' />
         <motion.button variants={trayItem} type='button' role='menuitem' className={item}><FolderIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open library folder</span></motion.button>

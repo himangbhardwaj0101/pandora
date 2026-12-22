@@ -172,7 +172,7 @@ app.whenReady().then(async () => {
       await galleryStates(gallery, `${w}x${h}`);
     }
     // first-run setup (same component as the app, pretend backend) at every size
-    const setupSteps = ['intro', 'welcome', 'library', 'found', 'theme', 'shortcut', 'ready'];
+    const setupSteps = ['intro', 'welcome', 'library', 'found', 'theme', 'shortcut', 'paste', 'ready'];
     if (setupSteps.some((st) => want('f-' + st))) {
       const sw = new BrowserWindow({ width: 1280, height: 800, show: true, frame: false, webPreferences: { preload: path.join(repo, 'preload.js') } });
       sw.setMinimumSize(320, 320);
