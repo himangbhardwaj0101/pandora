@@ -128,7 +128,8 @@ function KymaWave({ play, outcome = 'saved', from = 'thumb', sourceEl, className
 }
 
 // The drop ring: where a picture or link lands, one Kyma ring opens from that point across the
-// window. It bends an empty, see-through layer (no picture of the page is taken), so it stays light.
+// window. Colour only (capture off): a picture of this empty layer is just the page's black background, and
+// the ring painted that over the gallery.
 export function kymaRing(x: number, y: number, outcome: KymaOutcome = 'saved') {
   if (document.documentElement.dataset.lite !== undefined || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const host = document.createElement('div');
@@ -143,7 +144,7 @@ export function kymaRing(x: number, y: number, outcome: KymaOutcome = 'saved') {
       return () => window.clearTimeout(t);
     }, []);
     return (
-      <DistortionWave ref={wave} type='center' palette={c.palette} waveStyle={KYMA_STYLE} reducedMotion='system' prewarm={false} className='size-full' style={{ width: '100%', height: '100%' }}>
+      <DistortionWave ref={wave} type='center' palette={c.palette} waveStyle={KYMA_STYLE} capture={false} reducedMotion='system' prewarm={false} className='size-full' style={{ width: '100%', height: '100%' }}>
         <div style={{ width: '100%', height: '100%' }} />
       </DistortionWave>
     );

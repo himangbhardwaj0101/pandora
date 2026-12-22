@@ -227,6 +227,9 @@ body.pd-widget ::-webkit-scrollbar { width: 6px; }
 .pd-card:hover .pd-card-img img { transform: scale(1.035); }
 .pd-img-load { opacity: 0; }
 .pd-img-load.pd-loaded { opacity: 1; }
+/* a card that only moved to another column: already there, no entrance (see Place in gallery.tsx) */
+.pd-still .pd-card { animation: none; }
+.pd-still .pd-img-load { opacity: 1; transition: none; }
 
 .pd-collapse { height: auto; overflow: clip; interpolate-size: allow-keywords; transition: height 150ms var(--pd-ease), opacity 120ms ease; }
 .pd-collapse > div { contain: layout paint style; }

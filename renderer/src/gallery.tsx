@@ -1122,6 +1122,13 @@ function cardHeight(it: Item, w: number) {
   return Math.max(CARD_MIN, Math.min(CARD_MAX, w * r));
 }
 
+// One card's place. A card that changes column is built again there; `still` (read once, as it's built)
+// skips its entrance, so after a save or a delete the gallery stays put instead of fading in from black.
+function Place({ still, ...rest }: { still: boolean } & React.ComponentProps<typeof motion.div>) {
+  const [stay] = React.useState(still);
+  return <motion.div {...rest} className={`min-w-0 ${stay ? 'pd-still' : ''}`} />;
+}
+
 function Masonry<T extends Item>({ items, render, lead }: { items: T[]; render: (it: T, index: number, height: number) => React.ReactNode; lead?: React.ReactNode[] }) {
   // Columns are equal and fixed: their width comes from the container, never
   // from what is inside them. Every card gets an exact height from its saved
@@ -1135,6 +1142,8 @@ function Masonry<T extends Item>({ items, render, lead }: { items: T[]; render: 
     ro.observe(el); setWidth(Math.floor(el.clientWidth));
     return () => ro.disconnect();
   }, []);
+  const shownIds = React.useRef<Set<string>>(new Set()); // what was on screen before this change
+  React.useEffect(() => { shownIds.current = new Set(items.map((i) => i.id)); }, [items]);
   const gap = 16;
   const w = width || 1100;
   const n = Math.max(1, Math.min(7, Math.floor((w + gap) / (220 + gap))));
@@ -1145,7 +1154,7 @@ function Masonry<T extends Item>({ items, render, lead }: { items: T[]; render: 
   (lead || []).forEach((node) => put(node, LEAD_H));
   items.forEach((it, k) => {
     const ch = Math.round(cardHeight(it, colW));
-    put(<motion.div key={it.id} variants={cardOut(it.id)} exit='gone' className='min-w-0'>{render(it, k, ch)}</motion.div>, ch);
+    put(<Place key={it.id} still={shownIds.current.has(it.id)} variants={cardOut(it.id)} exit='gone'>{render(it, k, ch)}</Place>, ch);
   });
   // A card that only moved to another column just hands over to its twin;
   // a card that left the list (deleted, filtered out) shrinks away.
