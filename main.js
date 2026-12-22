@@ -1,5 +1,5 @@
 // Pandora — main process
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, screen, globalShortcut, protocol, net, dialog, Notification, desktopCapturer } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, screen, globalShortcut, protocol, net, dialog, Notification, desktopCapturer, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -38,7 +38,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standar
 let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', highContrast: false, tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true, autoUpdate: true, setupDone: undefined,
+let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', mode: 'dark', highContrast: false, tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true, autoUpdate: true, setupDone: undefined,
   helper: 'pyxis', saveShortcut: undefined, saveKeyTold: undefined, mnemeShortcut: 'CommandOrControl+Shift+M', mnemeKeep: 24 };
 let mneme;
 let libraryMissing = null; // the folder Pandora expected but couldn't find
@@ -55,6 +55,9 @@ function loadSettings() {
 function saveSettings() {
   try { fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)); } catch {}
 }
+
+// Light or dark: `mode` is 'light', 'dark' or 'system' (follow Windows).
+const lightNow = () => settings.mode === 'light' || (settings.mode === 'system' && !nativeTheme.shouldUseDarkColors);
 
 // Window, taskbar and notification icons follow the theme: assets/icon-<theme>.ico/.png
 // when there is one, else the default purple. (Pandora.exe and the installer keep the default.)
@@ -156,7 +159,7 @@ function createSplash(then) {
     backgroundColor: '#00000000', icon: appIcon(), title: 'Pandora',
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
-  s.loadFile(path.join(__dirname, 'dist-renderer', 'splash.html'), { query: { theme: settings.theme || 'default' } });
+  s.loadFile(path.join(__dirname, 'dist-renderer', 'splash.html'), { query: { theme: settings.theme || 'default', mode: lightNow() ? 'light' : 'dark' } });
   let painted = false, due = false;
   const maybeShow = () => { if (painted && due && splash === s && !s.isDestroyed()) { s.showInactive(); s.shownAt = Date.now(); if (then) { finishSplash(); setTimeout(then, 2200); } } };
   s.once('ready-to-show', () => { painted = true; maybeShow(); });
@@ -214,7 +217,7 @@ function openGallery(focusId) {
     // 640 x 480: half of a 1080p screen at 150% scaling, so Snap halves fit. Every screen
     // is checked down to this size by test/layout (docs/any-window-size.md).
     minWidth: 640, minHeight: 480, frame: false, // Pandora draws its own title bar (renderer/src/titlebar.tsx)
-    backgroundColor: '#0F0F0F', icon: appIcon(), title: 'Pandora', autoHideMenuBar: true, show: false,
+    backgroundColor: lightNow() ? '#FAFAFC' : '#0F0F0F', icon: appIcon(), title: 'Pandora', autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   gallery.loadFile(path.join(__dirname, 'dist-renderer', 'gallery.html'));
@@ -608,7 +611,7 @@ function registerIpc() {
 
   ipcMain.handle('save', (_e, token, collections, title, masked) => {
     const p = pending.get(token);
-    if (!p) throw new Error('Nothing to save — paste again');
+    if (!p) throw new Error('Nothing to save. Paste it again');
     const item = lib.addItem({ ...p.meta, collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, ext: p.ext, ...(typeof masked === 'boolean' ? { masked } : {}) }, p.buffer, p.video);
     pending.delete(token);
     afterSave(item);
@@ -778,7 +781,7 @@ function registerIpc() {
     taken: Object.keys(KEYS).filter((k) => taken[k]), saveKeyNew: settings.saveKeyTold === false, helper: settings.helper, mnemeKeep: settings.mnemeKeep, alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: startup.get(), version: app.getVersion(), libraryMissing,
     autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
-    trashDays: settings.trashDays, theme: settings.theme, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false,
+    trashDays: settings.trashDays, theme: settings.theme, mode: settings.mode, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false,
   });
   ipcMain.handle('settings:get', () => settingsSnap());
   ipcMain.handle('app:graphics', () => { try { const f = app.getGPUFeatureStatus(); return { hardware: f.gpu_compositing === 'enabled' || f.gpu_compositing === 'enabled_on', webgl: f.webgl2 || f.webgl || 'unknown', compositing: f.gpu_compositing }; } catch { return null; } });
@@ -791,6 +794,7 @@ function registerIpc() {
     else if (key === 'autoBackup') { settings.autoBackup = !!value; saveSettings(); if (value) autoBackupSoon(5000); }
     else if (key === 'trashDays') { const d = Number(value); if (![30, 45, 60, 90].includes(d)) throw new Error('Pick 30, 45, 60 or 90 days'); settings.trashDays = d; saveSettings(); purgeTrash(); }
     else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.setIcon(appIcon()); }
+    else if (key === 'mode') { settings.mode = ['light', 'system'].includes(value) ? value : 'dark'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mode', settings.mode); if (gallery && !gallery.isDestroyed()) gallery.setBackgroundColor(lightNow() ? '#FAFAFC' : '#0F0F0F'); }
     else if (key === 'lite') { settings.lite = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('lite', settings.lite); }
     else if (key === 'highContrast') { settings.highContrast = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('contrast', settings.highContrast); }
     else if (key === 'autoUpdate') { settings.autoUpdate = !!value; saveSettings(); if (value) updates.check({ quiet: true }); }

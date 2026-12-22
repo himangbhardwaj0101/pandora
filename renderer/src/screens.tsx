@@ -8,6 +8,7 @@ import {
   LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, ChevronDownIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
   BubbleIcon, PinIcon, UnpinIcon, PaletteIcon, PowerOnIcon, ResetPositionIcon,
   PadlockIcon as MaskIcon, ShowIcon,
+  PullCordIcon,
 } from './icons';
 import { shown } from './secrets';
 import { api, errText, relTime, UNSORTED, type Item, type Settings, type ShortcutKey } from './api';
@@ -24,7 +25,8 @@ import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import { THEMES, getTheme, applyTheme, getContrast, applyContrast, getLite, applyLite, type ThemeName } from './theme';
+import { PullCordSwitch } from './PullCordSwitch';
+import { THEMES, getTheme, applyTheme, getContrast, applyContrast, getLite, applyLite, applyMode, useMode, type ThemeName } from './theme';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuCheckboxItem, DropdownMenuTrigger,
@@ -70,6 +72,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
   const [keepOpen, setKeepOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<ThemeName>(getTheme());
   const [contrast, setContrast] = React.useState(getContrast());
+  const { mode, light } = useMode();
   const [lite, setLite] = React.useState(getLite());
   React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
   const set = async (key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'helper' | 'mnemeKeep' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
@@ -223,6 +226,16 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
         ))}
       </>;
       case 'look': return <>
+        {group(<>
+          <div className='flex min-h-[124px] items-stretch gap-4 pl-4 pr-10'>
+            <div className='flex min-w-0 flex-1 flex-col justify-center gap-0.5'>
+              <span className='flex items-center gap-2 text-sm font-medium leading-5'><PullCordIcon className='size-4 text-muted-foreground' />Light or dark</span>
+              <span className='text-sm leading-5 text-muted-foreground'>Pull the cord, or tap the bead.</span>
+            </div>
+            <PullCordSwitch label='Light mode' on={light} onChange={(v) => applyMode(v ? 'light' : 'dark')} />
+          </div>
+          {row('Match Windows', 'Follow your PC’s own light or dark setting.', <Switch id='st-mode' checked={mode === 'system'} onCheckedChange={(v) => applyMode(v ? 'system' : light ? 'light' : 'dark')} />, 'st-mode')}
+        </>)}
         <div role='radiogroup' aria-label='Theme' className='grid grid-cols-2 gap-3 max-[760px]:grid-cols-1'>
           {THEMES.map((t) => (
             // each theme shows its own P, as in first-run setup; highlight only, no tick
@@ -318,7 +331,7 @@ function shortcutGroups(s: ShortcutInfo): [string, [string, string[]][]][] {
     ['Gallery', [['Search', ['/']], ['Paste into this window', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Hide or show the sidebar', ['Ctrl B']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
     ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
     ['A save', [['Previous / next', ['←', '→']], ['Change collections', ['L']], ['Comment on a part', ['C']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
-    s.helper === 'mneme' ? ['Shelf', [['Save what you copied', ['Ctrl V']], ['Copy one of the first nine clips', ['Ctrl 1', '9']], ['Preview a clip', ['Space']], ['Select several', ['Ctrl', 'Click']], ['Close', ['Esc']]]] : ['Bubble', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
+    s.helper === 'mneme' ? ['Shelf', [['Save what you copied', ['Ctrl V']], ['Copy one of the first nine clips', ['Ctrl 1–9']], ['Preview a clip', ['Space']], ['Select several', ['Ctrl Click']], ['Close', ['Esc']]]] : ['Bubble', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
   ];
 }
 
@@ -412,7 +425,7 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
 // sel finds the thing to point at; box (optional) picks the outline around it
 // that people actually see, e.g. the whole search bar rather than its button.
 const TOUR: { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] }[] = [
-  { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. Copy something, then click the P, or press <Kbd>Ctrl Shift P</Kbd> to open it.</>, action: ['Show me the P', () => api.showWidget()] },
+  { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. Copy something and press <Kbd>Alt V</Kbd> to save it straight away. Click the P to pick where it goes.</>, action: ['Show me the P', () => api.showWidget()] },
   { sel: '[aria-label="Add to Pandora"]', title: 'Or paste right here', body: <>Press <Kbd>Ctrl V</Kbd> anywhere in the gallery, paste a link below, or drop images in. With a collection open, saves go straight into it.</> },
   { sel: '[data-pd="search"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
 ];

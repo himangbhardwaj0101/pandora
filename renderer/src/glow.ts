@@ -3,7 +3,7 @@
 //
 // Cheap on purpose. Each group of lights is drawn once, at half size, into a small canvas; after that it
 // is only moved, stretched and faded, which the graphics card does alone. Nothing runs while it rests.
-// Colours come from the --glow-* variables in styles.css (one set per theme, and red for bad news).
+// Colours come from the --lamp-* variables in styles.css (one set per theme, and red for bad news).
 export type GlowSize = { w: number; h: number; /** how big the lights are drawn */ u: number; /** how high the glow stands */ H: number };
 export type Tone = 'theme' | 'red';
 type Part = 'shade' | 'spill' | 'side' | 'base' | 'add';
@@ -23,7 +23,7 @@ function coloursOf(tone: Tone): Colours {
   probe.dataset.theme = document.documentElement.dataset.theme || 'default';
   if (tone === 'red') probe.dataset.tone = 'red';
   document.body.append(probe);
-  const cs = getComputedStyle(probe), v = (n: string) => cs.getPropertyValue(`--glow-${n}`).trim();
+  const cs = getComputedStyle(probe), v = (n: string) => cs.getPropertyValue(`--lamp-${n}`).trim();
   const c = { deep: v('deep'), bright: v('bright'), soft: v('soft'), hot: v('hot'), pale: v('pale'), shade: v('shade'), shadeOpacity: parseFloat(v('shade-o')) || 0.6 };
   probe.remove();
   return c;

@@ -18,8 +18,8 @@
 // sit above its canvas on a solid face (styles.css, "Kyma goes behind the controls").
 import * as React from 'react';
 import { DistortionWave, WaveController, hexToRgb, snapshot, type CaptureRequest, type DistortionWaveHandle, type Palette } from 'distortion-waves';
-import { LOGO_PALETTES } from './logoPalettes';
-import { useLite } from './theme';
+import { palettesNow } from './logoPalette';
+import { isLight, useLite } from './theme';
 import { GLYPH, GlyphLayer, runGlyphs, type Glyph } from './grammata';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
@@ -36,6 +36,8 @@ export const KYMA_STYLE = {
 export const KYMA_GLYPH: Glyph = { ...GLYPH, source: 'key', size: 5, spacing: 3.05, density: 0.43, strength: 0.45, opacity: 0.7, ripples: 6, rippleGap: 1, colour: 'accent', rotate: 'random', flicker: 0 };
 // Each theme's glyph colour: its brightest heat.
 const ACCENT: Record<string, string> = { default: '#D44DFF', magma: '#FFAC32', jade: '#99FF32', pink: '#FF80FF' };
+// On white the glyphs need the deep end of the heat instead, or they vanish.
+const ACCENT_LIGHT: Record<string, string> = { default: '#7735FF', magma: '#E0125C', jade: '#0B8F57', pink: '#C01FB0' };
 // Already saved, or a failed save: red, whatever the theme (Himang, 2026-12-13).
 export const KYMA_FAIL = { wave: ['#3B0A12', '#B3132B', '#FF3250', '#FF8A8A', '#FFD1D1'], accent: '#FF5A6E' };
 
@@ -47,8 +49,8 @@ function paletteOf(hexes: string[]): Palette {
 }
 export function kymaColours(outcome: KymaOutcome, theme = document.documentElement.dataset.theme || 'default') {
   if (outcome === 'fail' || outcome === 'dupe') return { palette: paletteOf(KYMA_FAIL.wave), glyph: KYMA_FAIL.accent, list: KYMA_FAIL.wave };
-  const wave = (LOGO_PALETTES[theme] || LOGO_PALETTES.default).colors;
-  return { palette: paletteOf(wave), glyph: ACCENT[theme] || ACCENT.default, list: wave };
+  const wave = (palettesNow()[theme] || palettesNow().default).colors, accent = isLight() ? ACCENT_LIGHT : ACCENT;
+  return { palette: paletteOf(wave), glyph: accent[theme] || accent.default, list: wave };
 }
 
 // Where a wave starts (Himang, 2026-12-13): the thumbnail at the left (Already saved, drops), the left edge
@@ -84,6 +86,10 @@ function settled(el: HTMLElement, gone: () => boolean, max = 900): Promise<void>
 // What stays still while a wave passes. The same list is in styles.css.
 const STILL = 'button, input, textarea, [data-kyma-still]';
 
+// Since Chromium changed what a border that isn't there measures, the package leaves "no border" out of its picture
+// and everything gets a thick grey one. So each side is said out loud.
+const borders = (el: Element) => { const c = getComputedStyle(el); return { 'border-top-width': c.borderTopWidth, 'border-right-width': c.borderRightWidth, 'border-bottom-width': c.borderBottomWidth, 'border-left-width': c.borderLeftWidth }; };
+
 // The package's own picture of the element, minus the controls. They keep their room (opacity, not
 // removed), so the words beside them are pictured exactly where they are.
 async function picture({ element, width, height, scale, background, ignore }: CaptureRequest & { ignore: (el: Element) => boolean }) {
@@ -94,9 +100,12 @@ async function picture({ element, width, height, scale, background, ignore }: Ca
     transform: 'none', translate: 'none', rotate: 'none', scale: 'none', opacity: '1', visibility: 'visible', 'box-sizing': 'border-box',
     width: `${element.offsetWidth}px`, height: `${element.offsetHeight}px`, 'min-width': '0', 'min-height': '0', 'max-width': 'none', 'max-height': 'none',
   };
-  const shot = await snapshot(element, { width, height, scale, background, skip: ignore, force: (el) => (el === element ? root : el.matches(STILL) ? { opacity: '0' } : undefined) });
+  const shot = await snapshot(element, { width, height, scale, background, skip: ignore, force: (el) => ({ ...borders(el), ...(el === element ? root : el.matches(STILL) ? { opacity: '0' } : undefined) }) });
   return shot.canvas;
 }
+
+// On white the wave goes from pale to deep, like the glow it runs with.
+const ON_WHITE: Record<string, string[]> = { default: ['#D9B3FF', '#C95CFF', '#9A4DFF', '#6A2BF0'], magma: ['#FFD28A', '#FF9A3D', '#FF5A6E', '#E3125F'], jade: ['#B9F27A', '#5FE08A', '#0DCF74', '#089A58'], pink: ['#FFC0FB', '#FF8CF5', '#DE4BF3', '#A321BA'], red: ['#FFC2C6', '#FF8088', '#FF3250', '#CC1030'] };
 
 // The same wave for a shape that isn't a pill: the Shelf and "Add to Pandora" (glow.ts draws their light).
 // `root` has the solid face, `content` holds the words. It waits for the shape to stop, and calls `onStart` as it
@@ -125,7 +134,8 @@ export function kymaOn(root: HTMLElement, content: HTMLElement, { type = 'horizo
   (async () => {
     await settled(content, () => over);
     if (over) return;
-    const c = kymaColours(outcome), style = { ...KYMA_STYLE, strength: KYMA_STYLE.strength * soft, rimStrength: KYMA_STYLE.rimStrength * soft, particleCount: Math.round(KYMA_STYLE.particleCount * soft) };
+    const white = isLight() ? ON_WHITE[outcome === 'saved' ? document.documentElement.dataset.theme || 'default' : 'red'] : null;
+    const c = white ? { palette: { colors: white.map((h) => hexToRgb(h)), ahead: hexToRgb(white[3]), behind: hexToRgb(white[2]) }, glyph: white[3], list: white } : kymaColours(outcome), style = { ...KYMA_STYLE, strength: KYMA_STYLE.strength * soft, rimStrength: KYMA_STYLE.rimStrength * soft, particleCount: Math.round(KYMA_STYLE.particleCount * soft) };
     wave = new WaveController(root, content);
     wave.update({ type, palette: c.palette, waveStyle: style, scale: scaleFor(content), live: true, reducedMotion: 'system', prewarm: false, capture: picture, onFinish: () => end() });
     try { await wave.prepare(); } catch { /* falls back to colour alone */ }

@@ -104,6 +104,7 @@ contextBridge.exposeInMainWorld('pandora', {
   onLibraryNotice: (fn) => ipcRenderer.on('library:notice', (_e, n) => fn(n)),
   onNav: (fn) => ipcRenderer.on('nav', (_e, dir) => fn(dir)),
   onTheme: (fn) => ipcRenderer.on('theme', (_e, t) => fn(t)),
+  onMode: (fn) => ipcRenderer.on('mode', (_e, m) => fn(m)),
   onContrast: (fn) => ipcRenderer.on('contrast', (_e, on) => fn(!!on)),
   onLite: (fn) => ipcRenderer.on('lite', (_e, on) => fn(!!on)),
   onCorner: (fn) => ipcRenderer.on('widget:corner', (_e, on) => fn(on)),

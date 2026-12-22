@@ -62,6 +62,7 @@ export function AddCard({ into, busy, news, onClose, onPaste, onLink }: Props) {
   const act = (fn?: () => void) => () => { onClose(); fn?.(); };
   const view = (k: typeof state, node: React.ReactNode) => <div key={k} data-on={state === k || undefined} inert={state !== k} className='pd-add-view pd-lit-words flex flex-col gap-2 p-2'>{node}</div>;
   const row = 'flex h-11 items-center gap-2.5 rounded-2xl p-1';
+  const press = `${row} pd-plain outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50`;
   const go = () => { if (draft.trim()) { onLink(draft.trim()); setDraft(''); } else onPaste(); };
   const last = React.useRef(news); if (news) last.current = news; // its words stay while they fade
   const n = last.current;
@@ -69,10 +70,10 @@ export function AddCard({ into, busy, news, onClose, onPaste, onLink }: Props) {
     <section ref={it} aria-label='Add to Pandora' data-tone={tone === 'red' ? 'red' : undefined} data-state={state} onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} className='pd-lit pd-add rounded-3xl'>
       <div ref={under} aria-hidden className='pd-glow-fill' />
       <div ref={face} className='pd-lit-face' >
-        <div ref={words} className='grid size-full'>
+        <div ref={words} className='grid size-full grid-cols-[minmax(0,1fr)]'>
           {/* Click the card (or Ctrl V anywhere, this field included) to save what you copied; with a link typed in, the click saves that link. */}
           {view('idle', <>
-            <button type='button' onClick={go} className={`${row} pd-plain outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50`}>{top('idle', into ? `Add to ${into}` : 'Add to Pandora', 'Drop images or Ctrl V')}</button>
+            <button type='button' onClick={go} className={press}>{top('idle', into ? `Add to ${into}` : 'Add to Pandora', 'Drop images or Ctrl V')}</button>
             <InputGroup data-kyma-still='' className='h-8 rounded-full bg-background'>
               <InputGroupAddon><LinkIcon className='size-3.5' /></InputGroupAddon>
               <label htmlFor='add-link' className='sr-only'>Link to save</label>
@@ -81,7 +82,7 @@ export function AddCard({ into, busy, news, onClose, onPaste, onLink }: Props) {
           </>)}
           {view('up', <><div className={row}>{top('up', busy && busy.total > 1 ? `Saving ${Math.min(busy.done + 1, busy.total)} of ${busy.total}…` : 'Saving…', `Going into ${into || 'Unsorted'}`)}</div>
             <span data-kyma-still='' className='flex h-8 items-center gap-1.5 rounded-full bg-background px-3 text-sm text-muted-foreground'><LinkIcon className='size-3.5' />Paste a link</span></>)}
-          {n && state !== 'idle' && state !== 'up' && view(n.kind, <><div className={row}>{top(n.kind, n.title, n.sub)}</div>
+          {n && state !== 'idle' && state !== 'up' && view(n.kind, <>{n.kind === 'fail' ? <div className={row}>{top(n.kind, n.title, n.sub)}</div> : <button type='button' title='Save what you copied' onClick={act(go)} className={press}>{top(n.kind, n.title, n.sub)}</button>}
             <div className='flex h-8 gap-1.5'>
               {n.undo && <Button variant='ghost' className={pill} onClick={act(n.undo)}><UndoIcon data-icon='inline-start' />Undo</Button>}
               {n.view && <Button variant='ghost' className={pill} onClick={act(n.view)}>View it<ArrowUpRightIcon data-icon='inline-end' /></Button>}

@@ -9,15 +9,16 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
-import { getTheme, applyTheme, THEMES, type ThemeName } from './theme';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { getTheme, applyTheme, applyMode, useMode, THEMES, type Mode, type ThemeName } from './theme';
 import { MetalButton } from './components/metal-button';
 import { HeatLogo } from './HeatLogo';
 import { HeatTick } from './HeatIcons';
-import { FolderIcon } from './icons';
+import { FolderIcon, MoonIcon, SunIcon } from './icons';
 import { soft, base, quick, ease } from './motion';
 import construct from './assets/p-construct.svg?raw';
 import { playHeatText, heatTextCan } from './heatText';
-import { LOGO_PALETTES } from './logoPalettes';
+import { palettesNow } from './logoPalette';
 import { LearnChevron } from './kit';
 
 // What setup needs from the app. The real app passes window.pandora through
@@ -51,8 +52,8 @@ const blueprint = construct
   .replace(/width="800" height="1000"/, 'width="100%" height="100%"')
   .replace(/<rect x="77.42"[^>]*\/>/, '')
   .replace(/#151413/g, 'currentColor')
-  .replace(/#B9B4AD/g, '#5b6369')
-  .replace(/#FFFFFF/g, '#0b0d0f')
+  .replace(/#B9B4AD/g, 'var(--pd-guide)')
+  .replace(/#FFFFFF/g, 'var(--background)')
   // drawn smaller than the export, so the hairlines get a little heavier to stay crisp
   .replace(/stroke-width="([\d.]+)"/g, (_: string, w: string) => `stroke-width="${(+w * 1.5).toFixed(2)}"`);
 
@@ -128,7 +129,7 @@ function WelcomeTitle() {
   React.useLayoutEffect(() => {
     if (!heat || !ref.current) return;
     welcomeHeated = true;
-    const pal = LOGO_PALETTES[getTheme()] || LOGO_PALETTES.default;
+    const pal = palettesNow()[getTheme()] || palettesNow().default;
     return playHeatText(ref.current, { ramp: pal.colors, delay: 150, duration: 1700 });
   }, [heat]);
   const cls = 'm-0 max-w-full text-balance font-heading text-4xl font-semibold tracking-tight';
@@ -213,9 +214,15 @@ function Library({ box, path, choice, setChoice, onChange, err }: {
 }
 
 function Theme({ theme, setTheme }: { theme: ThemeName; setTheme: (t: ThemeName) => void }) {
+  const { light } = useMode();
   return (
     <div className='flex w-full flex-col gap-5'>
       <StepHead n={2} title='Pick a look' />
+      <ToggleGroup aria-label='Light or dark' value={[light ? 'light' : 'dark']} onValueChange={(v: string[]) => { if (v[0]) applyMode(v[0] as Mode); }}
+        spacing={0} pill='rounded-full bg-background shadow-sm' className='-mt-1 w-56 self-center rounded-full bg-muted p-0.5'>
+        <ToggleGroupItem value='dark' size='sm' className='flex-1 rounded-full! aria-pressed:shadow-none'><MoonIcon className='size-4' />Dark</ToggleGroupItem>
+        <ToggleGroupItem value='light' size='sm' className='flex-1 rounded-full! aria-pressed:shadow-none'><SunIcon className='size-4' />Light</ToggleGroupItem>
+      </ToggleGroup>
       <div role='radiogroup' aria-label='Theme' className='pd-fit-grid gap-3 [--pd-col:200px]'>
         {THEMES.map((t) => (
           <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => setTheme(t.id)}

@@ -45,6 +45,14 @@ export function ShelfPreview(p: Props) {
   React.useEffect(() => { if (!seen) return; const t = window.setTimeout(() => setSeen(false), SEEN); return () => window.clearTimeout(t); }, [seen]);
   React.useEffect(() => { askRevealWith((go) => setAsk(() => go)); return () => askRevealWith(null); }, []);
 
+  // A new note is ready to write in as soon as it can be seen.
+  const pen = React.useRef<HTMLTextAreaElement>(null);
+  React.useEffect(() => {
+    if (!p.note || !open) return;
+    const t = window.setInterval(() => { pen.current?.focus({ preventScroll: true }); if (document.activeElement === pen.current) window.clearInterval(t); }, 30);
+    return () => window.clearInterval(t);
+  }, [p.note, open]);
+
   const lift = React.useRef<Lift | null>(null);
   React.useLayoutEffect(() => {
     const paint = (t: number, closing: boolean) => {
@@ -120,7 +128,7 @@ export function ShelfPreview(p: Props) {
         </header>
 
         <div className='relative min-h-0 flex-1'>
-          {p.note && <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} aria-label='Note' placeholder='Write something. Ctrl Enter saves it.' onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && text.trim()) { e.preventDefault(); p.onNote(text); } }}
+          {p.note && <textarea ref={pen} value={text} onChange={(e) => setText(e.target.value)} aria-label='Note' placeholder='Write something. Ctrl Enter saves it.' onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && text.trim()) { e.preventDefault(); p.onNote(text); } }}
             className='pd-thin size-full resize-none rounded-[18px] bg-card p-4 text-sm leading-5 outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50' />}
           {cols.length > 0 && <div className='absolute inset-x-0 bottom-0 grid grid-cols-[1fr_1.15fr_1.25fr_1.6fr] gap-2'>
             {rows.map(([n, v]) => <button key={n} type='button' title={`Copy ${n}`} onClick={() => p.copyText(v)} className={`${pill} flex h-12 min-w-0 flex-col justify-center rounded-[14px] px-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}><span className='text-xs leading-4 text-muted-foreground'>{n}</span><span className='truncate text-[13px] leading-[18px]'>{v}</span></button>)}

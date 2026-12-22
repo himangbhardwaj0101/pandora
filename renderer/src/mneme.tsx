@@ -184,7 +184,8 @@ function Shelf() {
     }
     // Something that looks private is saved masked, like everywhere in Pandora.
     const { item } = await api.save(p.token, [], p.title || '', p.sensitive?.length ? true : undefined);
-    places.current.set(item.id, `slot-${count.current}`); // it takes the place of its own "Saving…" card
+    const slot = `slot-${count.current}`;
+    if (s.current.news?.kind === 'saving' && ![...places.current.values()].includes(slot)) places.current.set(item.id, slot); // it takes the place of its own "Saving…" card
     const at = await api.getLibrary(); setLib(takeLibrary(at));
     if (!item.masked) recent.current.set(item.id, Date.now());
     setClips(await api.mneme.add(item.id));
@@ -293,7 +294,7 @@ function Shelf() {
   const dropClip = async (id: string) => { setPicks((p) => p.filter((x) => x !== id)); if (look?.id === id) setLook({ id, open: false }); setClips(await api.mneme.drop(id)); };
   const pick = (id: string) => setPicks((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const picked = list.filter((c) => picks.includes(c.id));
-  const joinPicks = async () => { const ids = picked.flatMap((c) => c.its.map((i) => i.id)); setPicks([]); const id = await api.mneme.join(ids); if (id) flashHit(id); announce(`${ids.length} kept as one card`); };
+  const joinPicks = async () => { const ids = picked.flatMap((c) => c.its.map((i) => i.id)); setPicks([]); await api.mneme.join(ids); announce(`${ids.length} kept as one card`); };
   const dragOut = (c: Card) => (e: React.DragEvent) => {
     const its = (picks.includes(c.id) ? picked : [c]).flatMap((x) => x.its);
     dragging.current = true;
@@ -354,7 +355,10 @@ function Shelf() {
     x.to(SIZE.bar);
     const ro = new ResizeObserver(() => { if (s.current.state === 'open') x.to([openWidth(), OPEN_H, 32]); else x.draw(); sized(); });
     ro.observe(desk.current!);
-    return () => ro.disconnect();
+    // Another theme or mode: the same light in its colours.
+    const mo = new MutationObserver(() => x.glow.dye(it.current!.dataset.tone === 'red' ? 'red' : 'theme'));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode'] });
+    return () => { ro.disconnect(); mo.disconnect(); };
   }, []);
   const tone = news && (news.kind === 'fail' || (news.kind === 'dupe' && AGAIN === 'red')) ? 'red' : 'theme';
   React.useLayoutEffect(() => {
@@ -435,7 +439,7 @@ function Shelf() {
 
   function openView() {
     const slot = news?.kind === 'saving' || news?.kind === 'fail' ? news : null, shows = list.slice(0, many), appNames = [...new Set(base.map(app).filter(Boolean))];
-    const tab = (id: string, on: boolean) => ({ variant: 'ghost' as const, 'aria-pressed': on, className: `rounded-full ${on ? 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground' : 'pd-shelf-ctl text-muted-foreground'}`, onClick: () => { setView(id); setPicks([]); } });
+    const tab = (id: string, on: boolean) => ({ variant: 'ghost' as const, 'aria-pressed': on, className: `rounded-full ${on ? 'pd-on' : 'pd-shelf-ctl text-muted-foreground'}`, onClick: () => { setView(id); setPicks([]); } });
     const round = 'size-9 rounded-full pd-shelf-ctl text-muted-foreground';
     return (
       <div className='grid size-full grid-rows-[36px_32px_148px] content-start gap-3 overflow-hidden pl-4 pt-3'>
@@ -460,7 +464,7 @@ function Shelf() {
           </> : <>
             <Button {...tab(view === 'fav' ? 'all' : 'fav', view === 'fav')} size='icon' aria-label='Starred' title='Starred'><StarIcon /></Button>
             <DropdownMenu onOpenChange={menu}>
-              <DropdownMenuTrigger render={<Button variant='ghost' size='icon' className={`rounded-full ${kinds.length ? 'bg-primary text-primary-foreground hover:bg-primary' : 'pd-shelf-ctl text-muted-foreground'}`} aria-label='Filter by type or app' title='Filter by type or app' />}><AppsIcon /></DropdownMenuTrigger>
+              <DropdownMenuTrigger render={<Button variant='ghost' size='icon' className={`rounded-full ${kinds.length ? 'pd-on' : 'pd-shelf-ctl text-muted-foreground'}`} aria-label='Filter by type or app' title='Filter by type or app' />}><AppsIcon /></DropdownMenuTrigger>
               <DropdownMenuContent align='start' className='w-44'>
                 {[...(['Pictures', 'Links', 'Colours', 'Text', 'Sets'] as Group[]).map((g) => [g, g === 'Sets' ? 'Kept together' : g]), ...appNames.map((a) => [`@${a}`, `From ${a}`])].map(([k, n]) => <DropdownMenuCheckboxItem key={k} checked={kinds.includes(k)} onCheckedChange={(on) => setKinds((l) => (on ? [...l, k] : l.filter((o) => o !== k)))}>{n}</DropdownMenuCheckboxItem>)}
               </DropdownMenuContent>

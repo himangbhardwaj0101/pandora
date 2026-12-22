@@ -940,7 +940,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
               />
             )}
 
-            {firstRun && <FirstRun />}
+            {firstRun && <FirstRun keys={keyInfo} />}
 
             {emptyColl && (
               <Empty data-fold='mid' className='pd-rise border border-border py-20'>
@@ -1652,11 +1652,13 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
   );
 }
 
-function FirstRun() {
+function FirstRun({ keys }: { keys: ShortcutInfo }) {
+  const shelf = keys.helper === 'mneme', say = (k: string) => <Kbd>{k.replace(/\+/g, ' ')}</Kbd>, name = shelf ? 'Shelf' : 'Bubble';
+  const opens = <>{say(shelf ? keys.mnemeShortcut : keys.shortcut)} opens {name} anywhere{shelf ? ', at the top of your screen' : ', or click the P in the corner of your screen'}.</>;
   const steps: [string, React.ReactNode][] = [
-    ['Open Bubble', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click the P in the corner of your screen.</>],
     ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
-    ['Paste and save', <><Kbd>Ctrl V</Kbd>, pick a collection, then <Kbd>Enter</Kbd>. That's it.</>],
+    keys.saveShortcut ? [`Press ${keys.saveShortcut.replace(/\+/g, ' ')}`, <>From any app. What you copied goes straight into {name} and stays in this box.</>] : ['Paste and save', <>Click {name}, or press <Kbd>Ctrl V</Kbd> right here.</>],
+    ['Find it again', opens],
   ];
   return (
     <section aria-label='Get started' className='pd-rise flex flex-col items-center gap-6 px-6 pb-10 pt-[72px] text-center'>

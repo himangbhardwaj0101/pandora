@@ -59,16 +59,44 @@ export function useLite() {
   React.useEffect(() => { const on = () => setV(isLite()); window.addEventListener('pd-lite', on); return () => window.removeEventListener('pd-lite', on); }, []);
   return v;
 }
+// Light or dark, or whatever Windows is set to. `data-mode` on <html> says which one is showing
+// (styles.css, "Light"); `mode` in settings.json is the choice itself. Dark until someone picks.
+export type Mode = 'light' | 'dark' | 'system';
+const isMode = (m: unknown): m is Mode => m === 'light' || m === 'dark' || m === 'system';
+const windowsLight = matchMedia('(prefers-color-scheme: light)');
+export function getMode(): Mode { try { const m = localStorage.getItem('pd-mode'); return isMode(m) ? m : 'dark'; } catch { return 'dark'; } }
+export function isLight() { return document.documentElement.dataset.mode === 'light'; }
+function paintMode(m: Mode) {
+  const light = m === 'light' || (m === 'system' && windowsLight.matches);
+  const h = document.documentElement;
+  h.dataset.mode = light ? 'light' : 'dark'; h.classList.toggle('dark', !light);
+  try { localStorage.setItem('pd-mode', m); } catch { /* ignore */ }
+  window.dispatchEvent(new CustomEvent('pd-theme', { detail: getTheme() })); // the P, the metal and the rest take their other colours
+}
+export function applyMode(m: Mode) {
+  paintMode(m);
+  window.pandora?.setSetting?.('mode', m).catch(() => {});
+}
+export function useMode() {
+  const now = () => `${getMode()} ${isLight()}`;
+  const [v, set] = React.useState(now);
+  React.useEffect(() => { const on = () => set(now()); window.addEventListener('pd-theme', on); on(); return () => window.removeEventListener('pd-theme', on); }, []);
+  return { mode: v.split(' ')[0] as Mode, light: v.endsWith('true') };
+}
+windowsLight.addEventListener('change', () => { if (getMode() === 'system') paintMode('system'); });
 paint(getTheme());
+paintMode(getMode());
 paintContrast(getContrast());
 paintLite(getLite());
 if (window.pandora) {
   window.pandora.getSettings?.().then((s) => {
     if (valid(s?.theme) && s.theme !== getTheme()) paint(s.theme);
     if (typeof s?.highContrast === 'boolean' && s.highContrast !== getContrast()) paintContrast(s.highContrast);
+    if (isMode(s?.mode) && s.mode !== getMode()) paintMode(s.mode);
     if (typeof s?.lite === 'boolean' && s.lite !== getLite()) paintLite(s.lite);
   }).catch(() => {});
   window.pandora.onTheme?.((t) => { if (valid(t)) paint(t); });
+  window.pandora.onMode?.((m) => { if (isMode(m)) paintMode(m); });
   window.pandora.onContrast?.((on) => paintContrast(on));
   window.pandora.onLite?.((on) => paintLite(on));
 }
