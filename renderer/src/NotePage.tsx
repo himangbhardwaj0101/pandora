@@ -8,7 +8,7 @@ import * as React from 'react';
 import { Reorder, useDragControls } from 'motion/react';
 import { api, errText, type Item, type Library } from './api';
 import {
-  AddIcon, BackIcon, CheckIcon, ChevronDownIcon, CloseIcon, CodeIcon, CopyIcon, DeleteIcon, DetailsIcon, DownIcon, DuplicateIcon,
+  AddIcon, ArrowUpRightIcon, BackIcon, CheckIcon, ChevronDownIcon, CloseIcon, CodeIcon, CopyIcon, DeleteIcon, DetailsIcon, DownIcon, DuplicateIcon,
   ExternalIcon, GripIcon, HideIcon, LinkIcon, PadlockIcon, PinIcon, PaletteIcon, SelectIcon, TextInIcon, UpIcon,
 } from './icons';
 import { pinSaves } from './pins';
@@ -44,10 +44,12 @@ type Menu = { piece: number; row: number | null; x: number; y: number };
 type Slash = { piece: number; at: number; word: string; n: number; x: number; y: number };
 type Where = 'start' | 'end' | number;
 
-export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, onCreated, showToast }: {
+export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, onCreated, showToast, small }: {
   /** the note, or null for a new one */
   it: Item | null; from: string; into: string | null; lib: Library; all: Item[];
   onBack: () => void; onDelete: (it: Item) => void; onCreated: (id: string) => void; showToast: (t: Toast) => void;
+  /** Inside the Shelf: the same editor with a slim header, no details beside it, and a way to the full page. */
+  small?: { onDone: (id: string | null) => void; onFull: (id: string | null) => void; onMenu: (open: boolean) => void };
 }) {
   // ---------- the page as it is being written ----------
   const [newId, setNewId] = React.useState<string | null>(null);
@@ -242,7 +244,8 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
   const [asked, setAsked] = React.useState(false); // Show was agreed to once on this page
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || document.querySelector('[role=dialog],[role=alertdialog],[role=menu],[data-slot=popover-content]')) return;
+      if (e.defaultPrevented || document.querySelector(small ? '[role=alertdialog],[role=menu]' : '[role=dialog],[role=alertdialog],[role=menu],[data-slot=popover-content]')) return;
+      if (small) { if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); void done(); } return; }
       const el = document.activeElement as HTMLElement | null, typing = !!el && /^(INPUT|TEXTAREA)$/.test(el.tagName);
       if (e.key === 'Escape') { if (details.narrow && details.open) details.setOpen(false); else onBack(); }
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !(el?.id === 'note-input')) { e.preventDefault(); onBack(); }
@@ -255,10 +258,20 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
   const sum = kindsOf(pieces.map(asBlock)), contains = sum.has.map((k) => HAS[k]).join(', ') || 'Nothing yet';
   const words = [title, ...pieces.map((p) => (p.kind === 'list' ? p.items.map((i) => i.t).join(' ') : p.kind === 'secret' ? '' : blockText(asBlock(p), true).replace(/^`{3,}.*$/gm, '')))].join(' ');
   const multi = pieces.length > 1;
+  // Out of the small window: write what is left first, so nothing typed is lost on the way.
+  const flushed = async () => { await save(); return rec.current.id && pieces.some(full) ? rec.current.id : null; };
+  const done = async () => small!.onDone(await flushed());
+  const onMenu = small?.onMenu; React.useEffect(() => { if (!menuOpen || !onMenu) return; onMenu(true); return () => onMenu(false); }, [menuOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
-      <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
+      {small ? <header className='flex h-9 flex-none items-center gap-2 pl-1'>
+        <b className='min-w-0 flex-1 truncate font-semibold'>{opened ? 'Edit note' : 'New note'}</b>
+        <span role='status' className='flex-none text-xs text-muted-foreground'>{blank ? 'Saves as you write' : state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'bad' ? 'Not saved' : ''}</span>
+        {!hide && <Button variant='ghost' size='icon' className='pd-shelf-ctl' aria-label='Mask this note' title='Mask this note (hides what looks private)' onClick={() => maskIt(true)}><HideIcon /></Button>}
+        <Button variant='ghost' size='icon' className='pd-shelf-ctl' aria-label='Open full size in Pandora' title='Open full size in Pandora' onClick={async () => small.onFull(await flushed())}><ArrowUpRightIcon /></Button>
+        <Button title='Ctrl Enter' onClick={done}>{opened ? 'Done' : 'Save'}</Button>
+      </header> : <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
         <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown({ masked: hide }, title.trim()) || (it ? shown(it, it.title) : 'New note')}</span>} />
         <span role='status' className='flex-none text-xs text-muted-foreground max-[760px]:sr-only'>{blank ? 'Saves as you write' : state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'bad' ? 'Not saved' : ''}</span>
         <div className='no-drag flex flex-none items-center gap-1'>
@@ -268,16 +281,16 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
           <Button variant='ghost' size='icon-lg' className='rounded-full' disabled={!it} aria-label='Delete note' title='Move to Trash' onClick={() => { if (it) { rec.current.dirty = false; window.clearTimeout(rec.current.timer); rec.current.made = false; onDelete(it); } }}><DeleteIcon /></Button>
           <Button variant='ghost' size='icon-lg' className={`rounded-full ${details.open ? 'bg-foreground/10' : ''}`} aria-pressed={details.open} aria-label='Details' title={details.open ? 'Hide details' : 'Show details'} onClick={() => details.setOpen(!details.open)}><DetailsIcon /></Button>
         </div>
-      </header>
+      </header>}
       <div ref={details.ref} className='pd-page-body relative flex min-h-0 flex-1'>
         <div className='pd-thin min-w-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]'>
-          <div ref={root} data-fold='mid' tabIndex={-1} className='pd-note mx-auto flex min-h-full w-full max-w-[840px] flex-col px-[60px] pb-10 pt-12 outline-none' onPointerDown={() => setSlash(null)}>
+          <div ref={root} data-fold='mid' tabIndex={-1} className={`pd-note mx-auto flex min-h-full w-full max-w-[840px] flex-col outline-none ${small ? 'pb-3 pl-[54px] pr-5 pt-4' : 'px-[60px] pb-10 pt-12'}`} onPointerDown={() => setSlash(null)}>
             <textarea ref={titleRef} rows={1} aria-label='Title' placeholder='Untitled' maxLength={200} value={secretTitle ? shown({ masked: true }, title) : title} readOnly={secretTitle}
               onChange={(e) => { setTitle(e.target.value.replace(/\n/g, ' ')); touch(); }}
               onKeyDown={(e) => { if (plainEnter(e) || (e.key === 'ArrowDown' && e.currentTarget.selectionStart === title.length)) { e.preventDefault(); caret(pieces[0].id, e.key === 'Enter' && pieces[0].kind === 'text' ? 'end' : 'start'); } }}
-              className='mb-5 flex-none font-heading text-[34px] font-bold leading-[44px] tracking-tight placeholder:text-foreground/20' />
+              className={`flex-none font-heading font-bold tracking-tight placeholder:text-foreground/20 ${small ? 'mb-2 text-xl leading-7' : 'mb-5 text-[34px] leading-[44px]'}`} />
 
-            <Reorder.Group as='div' axis='y' values={pieces.map((p) => p.id)} onReorder={(ids: number[]) => change(ids.map((id) => pieces.find((p) => p.id === id)!))} className='flex flex-col gap-5'>
+            <Reorder.Group as='div' axis='y' values={pieces.map((p) => p.id)} onReorder={(ids: number[]) => change(ids.map((id) => pieces.find((p) => p.id === id)!))} className={`flex flex-col ${small ? 'gap-3.5' : 'gap-5'}`}>
               {pieces.map((p) => (
                 <PieceBox key={p.id} p={p} multi={multi} gliding={gliding} lit={menuOpen && menu?.piece === p.id && menu.row === null} onDragging={setGliding}
                   onMenu={(e) => openMenu(e, p.id, null)} onMove={(d) => movePiece(p.id, d)}>
@@ -330,20 +343,20 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
               ))}
             </Reorder.Group>
 
-            <div aria-hidden className='min-h-16 flex-1 cursor-text' onClick={tail} />
-            <div className='flex flex-none flex-col gap-3'>
-              <span className='text-sm text-muted-foreground'>{blank ? 'Start with' : 'Add'}</span>
-              <div className='flex flex-wrap gap-2'>
+            <div aria-hidden className={`flex-1 cursor-text ${small ? 'min-h-4' : 'min-h-16'}`} onClick={tail} />
+            <div className={small ? 'flex flex-none items-center gap-3' : 'flex flex-none flex-col gap-3'}>
+              <span className='flex-none text-sm text-muted-foreground'>{blank ? 'Start with' : 'Add'}</span>
+              <div className={`flex flex-wrap ${small ? 'gap-1.5' : 'gap-2'}`}>
                 {[...ADDS, ...(blank ? [['link', 'Link', '', LinkIcon] as typeof ADDS[number]] : [])].map(([k, name, , Icon]) => (
-                  <Button key={k} variant={blank && pieces[0].kind === k ? 'default' : 'secondary'} size='lg' aria-pressed={blank ? pieces[0].kind === k : undefined} onClick={() => (blank ? start(k) : addEnd(k))}><Icon data-icon='inline-start' />{name}</Button>
+                  <Button key={k} variant={blank && pieces[0].kind === k ? 'default' : 'secondary'} size={small ? 'sm' : 'lg'} aria-pressed={blank ? pieces[0].kind === k : undefined} onClick={() => (blank ? start(k) : addEnd(k))}><Icon data-icon='inline-start' />{name}</Button>
                 ))}
               </div>
             </div>
             <span className='sr-only' role='status'>{say}</span>
           </div>
         </div>
-        {details.narrow && details.open && <button type='button' aria-label='Hide details' onClick={() => details.setOpen(false)} className='pd-fade-in absolute inset-0 z-[5] cursor-default bg-black/45' />}
-        {details.open && (it
+        {!small && details.narrow && details.open && <button type='button' aria-label='Hide details' onClick={() => details.setOpen(false)} className='pd-fade-in absolute inset-0 z-[5] cursor-default bg-black/45' />}
+        {!small && details.open && (it
           ? <ItemAside key={it.id} it={it} lib={lib} all={all} narrow={details.narrow} words={words} contains={contains} pickRef={pick} showToast={showToast} />
           : (
             <aside aria-label='Details' className={`flex w-80 max-w-full flex-none flex-col gap-4 border-l border-divider px-5 pt-4 ${details.narrow ? 'absolute inset-y-0 right-0 z-[6] bg-[var(--pd-page)] shadow-2xl' : ''}`}>

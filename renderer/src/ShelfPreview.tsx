@@ -3,9 +3,11 @@
 // these, and several clips kept together. It grows out of the clip and goes back into it (Lift).
 import * as React from 'react';
 import { api, collArt, sourceOf, UNSORTED, type Item, type Library } from './api';
-import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, ExternalIcon, PadlockIcon, ShowIcon, StackIcon, StarIcon } from './icons';
+import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, EditIcon, ExternalIcon, PadlockIcon, ShowIcon, StackIcon, StarIcon } from './icons';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { CollectionPicker } from './CollectionPicker';
+import type { Toast } from './pieces';
 import { SourceMark } from './SourceMark';
 import { Painted, SecretRow, TickBox, Words } from './NoteCard';
 import { blockText, colourRows, copyText, cssOf, inkOn, isFull, noteOf, parseColour, secretRows, toText, type Block } from './notes';
@@ -15,18 +17,21 @@ import { Lift } from './shelfShape';
 import { ago, coloursIn, Face, hostOf, KIND_LABEL, kindOf, nameOf, Pic, type Card } from './ShelfClip';
 
 export const PREVIEW_W = 616, GAP = 12;
-export const previewHeight = (c: Card | null) => (c && !c.set && (c.its[0].image || long(c.its[0])) ? 348 : 264);
+/** A note being written takes what the window has. */
+export const previewHeight = (c: Card | null, writing = false) => (writing ? 372 : c && !c.set && (c.its[0].image || long(c.its[0])) ? 348 : 264);
+const NotePage = React.lazy(() => import('./NotePage').then((m) => ({ default: m.NotePage }))); // only fetched when someone writes, so a resting Shelf stays small
 const long = (it: Item) => it.kind === 'note' && ((it.text || '').split('\n').length > 5 || (it.text || '').length > 420);
 const pill = 'pd-shelf-ctl';
 const SEEN = 30000; // Show hides again by itself after this
 
 type Way = { label: string; go: () => void };
 type Props = {
-  card: Card | null; note: boolean; // note: writing a new one
+  card: Card | null; note: boolean; // note: writing, a new one without a card
   open: boolean; top: number; lib: Library; fav: boolean;
   source: () => Element | null; ready: () => boolean; onGone: () => void; onClose: () => void; onMenu: (open: boolean) => void;
   copyText: (text: string, done?: string) => void; copyPicture: (it: Item) => void; copyAll: (c: Card) => void;
-  onStar: () => void; onDrop: () => void; onNote: (text: string) => void;
+  onStar: () => void; onDrop: () => void; onEdit: (on: boolean) => void;
+  onMade: (id: string) => void; onWritten: (id: string | null) => void; onFull: (id: string | null) => void; all: Item[]; count: (collection: string) => number;
 };
 
 export function ShelfPreview(p: Props) {
@@ -34,11 +39,11 @@ export function ShelfPreview(p: Props) {
   const box = React.useRef<HTMLElement>(null), hero = React.useRef<HTMLDivElement>(null), body = React.useRef<HTMLDivElement>(null);
   const [seenId, setSeenId] = React.useState(''), seen = !!card && seenId === card.id, setSeen = (on: boolean) => setSeenId(on && card ? card.id : '');
   const [ask, setAsk] = React.useState<null | (() => void)>(null);
-  const [ci, setCi] = React.useState(0), [menu, setMenu] = React.useState(''), [text, setText] = React.useState('');
+  const [ci, setCi] = React.useState(0), [menu, setMenu] = React.useState(''), [hint, setHint] = React.useState<Toast | null>(null);
   const now = React.useRef(p); now.current = p;
   const veiled = !!it?.masked && !seen;
-  const cols = it && k === 'colour' ? coloursIn(it) : [], pic = !!it?.image;
-  const H = Math.min(previewHeight(card), innerHeight - top - GAP - 8), tall = React.useRef(H); tall.current = H;
+  const cols = it && k === 'colour' && !p.note ? coloursIn(it) : [], pic = !!it?.image && !p.note;
+  const H = Math.min(previewHeight(card, p.note), innerHeight - top - GAP - 8), tall = React.useRef(H); tall.current = H;
   React.useEffect(() => { setCi(0); setAsk(null); }, [card?.id]);
 
   // Shown for half a minute at most, and never still shown in the next clip.
@@ -46,12 +51,12 @@ export function ShelfPreview(p: Props) {
   React.useEffect(() => { askRevealWith((go) => setAsk(() => go)); return () => askRevealWith(null); }, []);
 
   // A new note is ready to write in as soon as it can be seen.
-  const pen = React.useRef<HTMLTextAreaElement>(null);
   React.useEffect(() => {
     if (!p.note || !open) return;
-    const t = window.setInterval(() => { pen.current?.focus({ preventScroll: true }); if (document.activeElement === pen.current) window.clearInterval(t); }, 30);
+    const t = window.setInterval(() => { const f = box.current?.querySelector<HTMLElement>('.pd-note [data-first], .pd-note [data-item]'); f?.focus({ preventScroll: true }); if (f && document.activeElement === f) window.clearInterval(t); }, 30);
     return () => window.clearInterval(t);
   }, [p.note, open]);
+  React.useEffect(() => { if (!hint) return; const t = window.setTimeout(() => setHint(null), hint.ms || 3000); return () => window.clearTimeout(t); }, [hint]);
 
   const lift = React.useRef<Lift | null>(null);
   React.useLayoutEffect(() => {
@@ -108,14 +113,17 @@ export function ShelfPreview(p: Props) {
   return (
     <section ref={box} role='dialog' aria-label={card ? `Preview of ${nameOf(card)}` : 'New note'} inert={!open} className='pd-peek text-sm text-foreground' style={{ visibility: 'hidden' }}>
       <div ref={body} className='absolute left-0 top-0 flex flex-col gap-3 p-3' style={{ width: W, height: H }}>
+        {p.note && <React.Suspense fallback={null}>
+          <NotePage key={it?.id || 'new'} it={it} from='Shelf' into={null} lib={p.lib} all={p.all} onBack={p.onClose} onDelete={() => {}} onCreated={p.onMade} showToast={setHint} small={{ onDone: p.onWritten, onFull: p.onFull, onMenu: p.onMenu }} />
+          {hint && <div role='status' className='pd-pop-in absolute bottom-6 left-1/2 z-[8] flex h-9 max-w-[90%] -translate-x-1/2 items-center gap-2 rounded-full border border-foreground/10 bg-popover pl-4 pr-1.5 text-[13px] shadow-lg'><span className='truncate pr-2'>{hint.text}</span>{hint.action && <Button variant='secondary' size='sm' className='h-7 rounded-full' onClick={() => { hint.act?.(); setHint(null); }}>{hint.action}</Button>}</div>}
+        </React.Suspense>}
+        {!p.note && <>
         <header className='flex h-9 flex-none items-center gap-2 pl-1'>
-          <b className='min-w-0 flex-1 truncate font-semibold'>{p.note ? 'New note' : cols.length > 1 ? `${cols.length} colours` : k ? KIND_LABEL[k] : ''}{card?.set ? `, ${card.its.length} clips` : ''}</b>
-          {it && <DropdownMenu open={menu === 'coll'} onOpenChange={setM('coll')}>
-            <DropdownMenuTrigger render={<Button variant='ghost' className={`${pill} max-w-44`} title='Which collection it is in' />}><i className='size-[7px] flex-none rounded-full' style={{ background: collArt(own) }} /><span className='truncate'>{own}</span><ChevronDownIcon data-icon='inline-end' /></DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className='w-56'>
-              {p.lib.collections.map((c) => <DropdownMenuCheckboxItem key={c} checked={it.collections.includes(c)} onCheckedChange={(on) => api.setInCollection(it.id, c, !!on)}><i className='size-[7px] flex-none rounded-full' style={{ background: collArt(c) }} /><span className='truncate'>{c}</span></DropdownMenuCheckboxItem>)}
-            </DropdownMenuContent>
-          </DropdownMenu>}
+          <b className='min-w-0 flex-1 truncate font-semibold'>{cols.length > 1 ? `${cols.length} colours` : k ? KIND_LABEL[k] : ''}{card?.set ? `, ${card.its.length} clips` : ''}</b>
+          {it && it.kind === 'note' && <Button variant='ghost' className={pill} title='Change what it says' onClick={() => p.onEdit(true)}><EditIcon data-icon='inline-start' />Edit</Button>}
+          {it && <CollectionPicker bare open={menu === 'coll'} onOpenChange={setM('coll')} align='end' applied={it.collections.filter((c) => c !== UNSORTED)} collections={p.lib.collections} count={p.count}
+            onToggle={(c, on) => { void api.setInCollection(it.id, c, on); }} onCreate={async (name) => { await api.setInCollection(it.id, await api.addCollection(name, true), true); }}
+            trigger={<Button variant='ghost' className={`${pill} max-w-44`} title='Which collection it is in'><i className='size-[7px] flex-none rounded-full' style={{ background: collArt(own) }} /><span className='truncate'>{own}</span><ChevronDownIcon data-icon='inline-end' /></Button>} />}
           {card && <Button variant='ghost' size='icon' className={`${pill} ${p.fav ? 'text-[var(--glow-bright)] [&_path]:fill-current' : ''}`} aria-pressed={p.fav} aria-label={p.fav ? 'Remove the star' : 'Star it'} title={p.fav ? 'Remove the star' : 'Star it: it stays for good'} onClick={p.onStar}><StarIcon /></Button>}
           {card ? <span className='flex'>
             <Button className={ways.length > 1 ? 'rounded-r-none pr-2' : ''} onClick={() => { ways[0]?.go(); setCopied(true); }}>{copied ? <CheckIcon data-icon='inline-start' /> : <CopyIcon data-icon='inline-start' />}{copied ? 'Copied' : 'Copy'}</Button>
@@ -123,13 +131,11 @@ export function ShelfPreview(p: Props) {
               <DropdownMenuTrigger render={<Button size='icon' className='w-7 rounded-l-none' aria-label='More ways to copy' title='More ways to copy' />}><ChevronDownIcon /></DropdownMenuTrigger>
               <DropdownMenuContent align='end' className='w-52'>{ways.map((w) => <DropdownMenuItem key={w.label} onClick={() => { w.go(); setCopied(true); }}>{w.label}</DropdownMenuItem>)}</DropdownMenuContent>
             </DropdownMenu>}
-          </span> : p.note && <Button disabled={!text.trim()} onClick={() => p.onNote(text)}>Save</Button>}
+          </span> : null}
           <Button variant='ghost' size='icon' className={pill} aria-label='Close the preview' title='Close (Esc)' onClick={p.onClose}><CloseIcon /></Button>
         </header>
 
         <div className='relative min-h-0 flex-1'>
-          {p.note && <textarea ref={pen} value={text} onChange={(e) => setText(e.target.value)} aria-label='Note' placeholder='Write something. Ctrl Enter saves it.' onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && text.trim()) { e.preventDefault(); p.onNote(text); } }}
-            className='pd-thin size-full resize-none rounded-[18px] bg-card p-4 text-sm leading-5 outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50' />}
           {cols.length > 0 && <div className='absolute inset-x-0 bottom-0 grid grid-cols-[1fr_1.15fr_1.25fr_1.6fr] gap-2'>
             {rows.map(([n, v]) => <button key={n} type='button' title={`Copy ${n}`} onClick={() => p.copyText(v)} className={`${pill} flex h-12 min-w-0 flex-col justify-center rounded-[14px] px-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}><span className='text-xs leading-4 text-muted-foreground'>{n}</span><span className='truncate text-[13px] leading-[18px]'>{v}</span></button>)}
           </div>}
@@ -151,6 +157,7 @@ export function ShelfPreview(p: Props) {
           {it && <Button variant='ghost' size='sm' className={pill} onClick={() => api.openGallery(it.id)}>Show in Pandora<ArrowUpRightIcon data-icon='inline-end' /></Button>}
           <Button variant='ghost' size='sm' className={pill} title='It stays in Pandora' onClick={p.onDrop}>Remove from Shelf</Button>
         </footer>}
+        </>}
       </div>
 
       {(pic || cols.length > 0) && it && <div ref={hero} data-to={JSON.stringify(to)} className={`absolute overflow-hidden bg-card ${cols.length ? 'flex' : ''}`}>

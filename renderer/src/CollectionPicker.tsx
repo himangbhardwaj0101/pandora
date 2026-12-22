@@ -23,7 +23,7 @@ export function CollTile({ name, className = '' }: { name: string; className?: s
 
 type Row = { kind: 'coll'; name: string; on: boolean } | { kind: 'create'; name: string };
 
-export function CollectionPicker({ open, onOpenChange, trigger, applied, collections, count, onToggle, onCreate, align = 'start', side = 'bottom' }: {
+export function CollectionPicker({ open, onOpenChange, trigger, applied, collections, count, onToggle, onCreate, align = 'start', side = 'bottom', label = 'Change or add collections', list, bare = false }: {
   open: boolean; onOpenChange: (v: boolean) => void;
   /** the element that opens the picker (rendered by the popover trigger) */
   trigger: React.ReactElement;
@@ -32,6 +32,10 @@ export function CollectionPicker({ open, onOpenChange, trigger, applied, collect
   onToggle: (name: string, on: boolean) => void;
   onCreate: (name: string) => Promise<void> | void;
   align?: 'start' | 'center' | 'end'; side?: 'top' | 'bottom';
+  /** what the box asks for, and the heading over the list, where it isn't about one save */
+  label?: string; list?: string;
+  /** in the Shelf: no card beside the list and no L */
+  bare?: boolean;
 }) {
   const [q, setQ] = React.useState('');
   const [active, setActive] = React.useState(0);
@@ -60,6 +64,7 @@ export function CollectionPicker({ open, onOpenChange, trigger, applied, collect
   const pick = async (r: Row | undefined) => {
     if (!r) return;
     if (r.kind === 'create') { await onCreate(r.name); setQ(''); return; }
+    if (needle && r.on && r.name.toLowerCase() === needle) { setQ(''); return; } // typed in full and there already
     onToggle(r.name, !r.on);
   };
 
@@ -115,19 +120,19 @@ export function CollectionPicker({ open, onOpenChange, trigger, applied, collect
         <div className='flex flex-none items-center gap-2 border-b border-divider pl-3.5 pr-2.5'>
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
             role='combobox' aria-expanded='true' aria-controls={`${id}-list`} aria-activedescendant={rows.length ? `${id}-${at}` : undefined}
-            aria-label='Change or add collections' placeholder='Change or add collections…'
+            aria-label={label} placeholder={`${label}…`}
             className='h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground' />
-          <Kbd>L</Kbd>
+          {!bare && <Kbd>L</Kbd>}
         </div>
         <div ref={listRef} id={`${id}-list`} role='listbox' aria-multiselectable='true' aria-label='Collections' className='pd-thin flex min-h-0 flex-1 flex-col overflow-y-auto p-1'>
           {top.map((_, k) => row(rows[k], k))}
           {top.length > 0 && (rest.length > 0 || canCreate) && <div role='separator' className='-mx-1 my-1 h-px flex-none bg-divider' />}
-          {rest.length > 0 && <div className='px-2.5 pb-1 pt-1.5 text-xs text-muted-foreground'>{top.length ? 'Other collections' : 'Collections'}</div>}
+          {rest.length > 0 && <div className='px-2.5 pb-1 pt-1.5 text-xs text-muted-foreground'>{top.length ? 'Other collections' : list || 'Collections'}</div>}
           {rest.map((_, k) => row(rows[top.length + k], top.length + k))}
           {canCreate && row(rows[rows.length - 1], rows.length - 1)}
           {rows.length === 0 && <div className='px-2.5 py-2 text-sm text-muted-foreground'>No collections yet. Type a name to make one.</div>}
         </div>
-        {hovered && card && (
+        {hovered && card && !bare && (
           <div aria-hidden className={`pointer-events-none absolute w-60 rounded-2xl border border-foreground/10 bg-popover p-3 text-sm shadow-lg ring-1 ring-black/50 ${card.left ? 'right-[calc(100%+8px)]' : 'left-[calc(100%+8px)]'}`} style={{ top: card.top }}>
             <div className='flex min-w-0 items-center gap-2.5'><CollDot name={hovered} /><span className='min-w-0 truncate font-medium'>{hovered}</span></div>
             <div className='-mx-3 my-2.5 h-px bg-divider' />

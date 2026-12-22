@@ -11,6 +11,7 @@ import { AddIcon, AlertIcon, AppsIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, C
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { api, collArt, errText, fileExt, sourceOf, takeLibrary, type Clip, type Item, type Library, type Peek, type Pending } from './api';
+import { CollectionPicker } from './CollectionPicker';
 import { searchable } from './pieces';
 import { copyText as noteOut } from './notes';
 import { Mark } from './Mark';
@@ -84,8 +85,9 @@ function Shelf() {
   const [kinds, setKinds] = React.useState<string[]>([]); // of a type, or from an app
   const [picks, setPicks] = React.useState<string[]>([]);
   const [hit, setHit] = React.useState('');
+  const [adding, setAdding] = React.useState(false); // the + menu: which collections show, or a new one
   const [done, setDone] = React.useState<Record<string, string>>({});
-  const [look, setLook] = React.useState<{ id: string | null; open: boolean } | null>(null); // id null: a new note
+  const [look, setLook] = React.useState<{ id: string | null; open: boolean; edit?: boolean } | null>(null); // id null: a new note; edit: writing in that one
   const [menus, setMenus] = React.useState(0);
   const [many, setMany] = React.useState(24);
   const [more, setMore] = React.useState(false);
@@ -283,7 +285,7 @@ function Shelf() {
   const groups = kinds.filter((k) => !k.startsWith('@')), apps = kinds.filter((k) => k.startsWith('@')).map((k) => k.slice(1));
   const list = base.filter((c) => (!groups.length || groups.includes(groupOf(kindOf(c)))) && (!apps.length || apps.includes(app(c))) && (!find || c.its.some((i) => searchable(i).includes(find))));
   const cardOf = (id: string | null) => (id === null ? null : cards.find((c) => c.id === id) || base.find((c) => c.id === id) || (by.has(id) ? single(by.get(id)!) : null));
-  const looked = look ? cardOf(look.id) : null;
+  const looked = look ? cardOf(look.id) : null, writing = !!look && (look.id === null || !!look.edit);
   React.useEffect(() => { if (look?.open && look.id !== null && !looked) setLook({ ...look, open: false }); }, [looked, look]);
 
   // ---- out of the Shelf
@@ -337,7 +339,7 @@ function Shelf() {
 
   act.current.openShelf = openShelf; act.current.shut = shut; act.current.reveal = reveal;
   act.current.keys = (e) => {
-    if (!s.current.open || s.current.menus) return;
+    if (!s.current.open || s.current.menus || e.defaultPrevented) return;
     const el = e.target as HTMLElement, writing = el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !!q), on = (document.activeElement?.closest('[data-clip]') as HTMLElement | null)?.dataset.clip, cmd = e.ctrlKey || e.metaKey;
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -345,7 +347,7 @@ function Shelf() {
       else if (look?.open) unlook(); else if (picks.length) setPicks([]); else if (q) setQ(''); else if (kinds.length) setKinds([]); else shut();
       return;
     }
-    if (el.tagName === 'TEXTAREA') return;
+    if (el.tagName === 'TEXTAREA' || el.closest('.pd-note')) return;
     if (cmd && /^[1-9]$/.test(e.key)) { e.preventDefault(); const c = list[+e.key - 1]; if (c) void copy([c]).then(() => window.setTimeout(shut, 260)); return; }
     if (cmd && e.key.toLowerCase() === 'v' && !writing) { e.preventDefault(); quick(); return; }
     if (cmd || e.altKey) return;
@@ -401,11 +403,11 @@ function Shelf() {
   // Which parts of the big window are there for the mouse. The rest belongs to whatever is behind it.
   React.useEffect(() => {
     if (!full.current) return;
-    if (menus || (look?.open && look.id === null)) { api.mneme.solid(null); return; }
+    if (menus) { api.mneme.solid(null); return; }
     const [w, h] = state === 'open' ? [openWidth(), OPEN_H] : SIZE[state], W = innerWidth, rects: [number, number, number, number][] = [[(W - w) / 2, 0, w, h]];
-    if (look?.open && open) rects.push([(W - PREVIEW_W) / 2, OPEN_H, PREVIEW_W, GAP + previewHeight(looked)]);
+    if (look?.open && open) rects.push([(W - PREVIEW_W) / 2, OPEN_H, PREVIEW_W, GAP + previewHeight(looked, writing)]);
     api.mneme.solid(rects);
-  }, [state, menus, look, open, looked, news?.n, innerWidth]); // the window grows a moment after the state changes: measured again then, or clicks fall through
+  }, [state, menus, look, open, looked, writing, news?.n, innerWidth]); // the window grows a moment after the state changes: measured again then, or clicks fall through
   React.useEffect(() => { document.documentElement.dataset.shelf = state; }, [state]);
 
   const measure = () => { const r = row.current; if (r) { setMore(r.scrollWidth - r.scrollLeft - r.clientWidth > 24); if (r.scrollLeft + r.clientWidth * 2 > r.scrollWidth && many < list.length) setMany((n) => n + 24); } };
@@ -485,10 +487,10 @@ function Shelf() {
               <Button {...tab('all', view === 'all')}>All<span className='tabular-nums opacity-60'>{cards.length}</span></Button>
               {cats.map((c) => <Button key={c} {...tab(`#${c}`, view === `#${c}`)}><i className='size-[7px] rounded-full' style={{ background: collArt(c) }} />{c}</Button>)}
             </span>
-            <DropdownMenu onOpenChange={menu}>
-              <DropdownMenuTrigger render={<Button variant='ghost' size='icon' className='pd-shelf-ctl flex-none rounded-full text-muted-foreground' aria-label='Show collections here' title='Show collections here' />}><AddIcon /></DropdownMenuTrigger>
-              <DropdownMenuContent align='start' className='w-52'>{lib.collections.map((c) => <DropdownMenuCheckboxItem key={c} checked={cats.includes(c)} onCheckedChange={(on) => { void api.mneme.cats(on ? [...cats, c] : cats.filter((o) => o !== c)); if (!on && view === `#${c}`) setView('all'); }}><i className='size-[7px] flex-none rounded-full' style={{ background: collArt(c) }} /><span className='truncate'>{c}</span></DropdownMenuCheckboxItem>)}</DropdownMenuContent>
-            </DropdownMenu>
+<CollectionPicker bare open={adding} onOpenChange={(on) => { setAdding(on); menu(on); }} label='Find or add a collection' list='Show on your Shelf' applied={cats} collections={lib.collections} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
+              onToggle={(c, on) => { void api.mneme.cats(on ? [...cats, c] : cats.filter((o) => o !== c)); if (!on && view === `#${c}`) setView('all'); }}
+              onCreate={async (name) => { const c = await api.addCollection(name, true); await api.mneme.cats([...cats.filter((o) => o !== c), c]); }}
+              trigger={<Button variant='ghost' size='icon' className='pd-shelf-ctl flex-none rounded-full text-muted-foreground' aria-label='Show collections here' title='Show collections here, or make a new one'><AddIcon /></Button>} />
           </>}
           <span className='flex-1' />
           {news?.kind === 'saved' && news.ids ? <Button variant='ghost' size='sm' className={x} onClick={undo}>Undo</Button>
@@ -525,10 +527,14 @@ function Shelf() {
         </div></div>
         <div ref={edge} aria-hidden className='pd-lit-edge' />
       </section>
-      {look && <div className='pd-shelf pointer-events-auto'><ShelfPreview card={looked} note={look.id === null} open={look.open && open} top={OPEN_H} lib={lib} fav={!!look.id && fav.includes(look.id)}
+      {look && <div className='pd-shelf pointer-events-auto'><ShelfPreview card={looked} note={writing} open={look.open && open} top={OPEN_H} lib={lib} fav={!!look.id && fav.includes(look.id)}
         source={() => (look.id === null ? null : words.current!.querySelector(`[data-view=open] [data-clip="${CSS.escape(look.id)}"]`))} ready={() => (shape.current?.height || 0) > 250} onGone={() => setLook((l) => (l && !l.open ? null : l))} onClose={unlook} onMenu={menu}
         copyText={putText} copyPicture={(i) => { void api.copyItem(i.id).then(mine); }} copyAll={(c) => { void copy([c], look.id || ''); }}
-        onStar={() => look.id && api.mneme.star(look.id, !fav.includes(look.id))} onDrop={() => look.id && dropClip(look.id)} onNote={(t) => { unlook(); void run(async () => [await put(await api.pasteText(t))]); }} /></div>}
+        onStar={() => look.id && api.mneme.star(look.id, !fav.includes(look.id))} onDrop={() => look.id && dropClip(look.id)} onEdit={(on) => setLook((l) => (l ? { ...l, edit: on } : l))} all={lib.items} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
+        onMade={(id) => { void api.mneme.add(id).then(setClips); }} onFull={(id) => { api.openGallery(id || 'note:new'); shut(); }}
+        onWritten={(id) => { if (look.id !== null) { setLook((l) => (l ? { ...l, edit: false } : l)); return; } unlook(); if (!id) return;
+          const n = lib.items.find((i) => i.id === id), secret = n?.sensitive?.length && !n.masked;
+          if (secret) tell({ kind: 'none', title: `Looks like ${describe(n.sensitive)}`, sub: 'Mask it?', mask: id }, 9000); else tell({ kind: 'saved', title: 'Saved to Shelf', ids: [id] }); }} /></div>}
     </div>
   );
 }
