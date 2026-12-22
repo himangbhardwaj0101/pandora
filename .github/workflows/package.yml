@@ -59,4 +59,5 @@ jobs:
         run: npx electron test/clipboard.js
       - name: Among other Windows apps, with real keys and a real mouse
         shell: pwsh
+        env: { PD_FRAMES: 1 }
         run: node test/windows.js

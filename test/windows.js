@@ -50,6 +50,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     for (const k of ['dragenter', 'drop', 'pointerdown', 'click', 'blur', 'visibilitychange']) window.addEventListener(k, (e) => l.push(`${Math.round(performance.now())} ${k} ${e.target && e.target.closest ? (e.target.closest('button') || e.target).getAttribute('aria-label') || '' : document.visibilityState}`), true); });
   trail = async () => JSON.stringify([await shelf.evaluate(() => [Math.round(performance.now()), ...window.trail.slice(-18)]), said().trim().split('\n').slice(-4), await box(), saves().map((x) => x.title)]);
   await click([320, 432]);
+  await t('at rest it covers only its own bar', async () => { await until('rest', async () => (await state()) === 'bar', 12000); await wait(500); const b = await box(); assert.deepStrictEqual([b.width, b.height], [160, 6]); });
 
   await t('Alt C, then V with Alt still down: copied and saved, nothing typed, no menu', async () => {
     await clip('before');
@@ -117,6 +118,28 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await click(await place(shelf.getByRole('button', { name: /Show in Pandora/ }))); await wait(1000); await same('Show in Pandora');
     const again = spawn(require('electron'), [REPO], { env: { ...process.env, PANDORA_TEST_HOME: home, PANDORA_TEST_KEYS: '1' } }); await new Promise((r) => { again.on('exit', r); setTimeout(r, 15000); }); await wait(4500);
     assert.strictEqual((await G()).length, 1, 'starting Pandora again made another window');
+  });
+
+  await t('the colour picker: the Shelf folds, a click takes the colour, the Shelf comes back with it', async () => {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /gallery/.test(w.webContents.getURL())).forEach((w) => w.close())); await wait(600);
+    await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000); await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
+    await click(await place(shelf.getByRole('button', { name: /colour/i }).first()));
+    const seen = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /grab/.test(w.webContents.getURL()) && w.isVisible()).length);
+    await until('the picker', async () => (await seen()) === 1); await wait(400); await click([180, 590]); // the purple patch
+    await until('the picker to go', async () => (await seen()) === 0); await wait(700);
+    assert.strictEqual(await clip(), '#800080'); assert.strictEqual(await state(), 'copied');
+  });
+  await t('one helper window, however often it is switched, opened and shut', async () => {
+    const all = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL().split('/').pop().split('.')[0]).filter((n) => n !== 'gallery').sort());
+    for (let i = 0; i < 6; i++) { await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await wait(i % 2 ? 90 : 260); }
+    assert.deepStrictEqual(await all(), ['mneme']);
+    if (process.env.PD_FRAMES) { // what is on the screen while it opens and shuts
+      await wait(6000); await app.evaluate(() => { globalThis.pdShots = []; });
+      const film = app.evaluate(async ({ desktopCapturer }) => { const end = Date.now() + 2600; while (Date.now() < end) { const t = Date.now(), [x] = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1024, height: 768 } }); globalThis.pdShots.push([t, x.thumbnail]); } return globalThis.pdShots.map(([t, i]) => [t, i.crop({ x: 0, y: 0, width: 1024, height: 680 }).resize({ width: 360 }).toJPEG(45).toString('base64')]); });
+      await wait(150); await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await wait(1300); await tap([VK.LCTRL, VK.LSHIFT], 0x4d);
+      for (const [at, b] of await film) console.log(`FRAME ${at} ${b}`);
+    }
+    for (const h of ['pyxis', 'mneme', 'none']) { const w = app.windows().find((x) => /gallery|mneme|widget/.test(x.url())); await w.evaluate((v) => { window.pandora.setSetting('helper', v); }, h).catch(() => {}); await wait(350); if (h === 'none') { assert.deepStrictEqual(await all(), []); } else assert.strictEqual((await all()).length, 1); }
   });
 
   other.kill();

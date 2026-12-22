@@ -200,6 +200,7 @@ function createWidget() {
   widget = new BrowserWindow({
     ...boundsFor(widgetSize.w, widgetSize.h),
     frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
+    minWidth: 1, minHeight: 1, // or Windows makes it at least 136 x 39, and the clear part around it takes clicks meant for what's behind
     skipTaskbar: true, alwaysOnTop: settings.alwaysOnTop, show: false, hasShadow: false,
     backgroundColor: '#00000000', icon: appIcon(), title: 'Pandora',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }

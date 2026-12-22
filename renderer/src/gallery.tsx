@@ -192,7 +192,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       if (st.taken.length) showToast({ kind: 'bad', text: `${plain(st[st.taken[0]])} is taken by another app`, sub: st.taken[0] === 'saveShortcut' ? 'Pick other keys to save from any app.' : st.taken[0] === 'copyShortcut' ? 'Pick other keys to copy from any app.' : `Pick a new shortcut so ${st.helper === 'mneme' ? 'Shelf' : st.helper === 'none' ? 'Pandora' : 'Bubble'} opens from anywhere.`, action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
       else if (st.saveKeyNew && st.setupDone && !st.libraryMissing) {
         api.setSetting('saveKeyTold', true).catch(() => {});
-        showToast({ kind: 'info', icon: 'keys', text: `New: ${plain(st.saveShortcut)} saves what you copied`, sub: 'From any app, straight into Pandora.', action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
+        showToast({ kind: 'info', icon: 'keys', text: st.copyShortcut ? `New: ${plain(st.copyShortcut)}, then ${plain(st.saveShortcut)}` : `New: ${plain(st.saveShortcut)} saves what you copied`, sub: st.copyShortcut ? 'Copies what you selected in any app, then saves it here.' : 'From any app, straight into Pandora.', action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
       }
     }).catch(() => {});
     const takeClips = (l: Clip[]) => { clipIds = new Set(l.flatMap((c) => c.parts || [c.id])); setClips(l); };
