@@ -2,7 +2,7 @@
 // recovery screen, keyboard shortcuts, update and offline banners, the
 // first-save tour, the card right-click menu and the multi-select bar.
 import * as React from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, type MotionStyle } from 'motion/react';
 import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
   LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
@@ -589,13 +589,13 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
 }
 
 // ---------------- several selected ----------------
-export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onDownload, onDelete, onAll, onClear }: {
-  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void;
+export function SelectionBar({ left, count, total, collections, allMasked, onMove, onMask, onDownload, onDelete, onAll, onClear }: {
+  left: number; count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void;
 }) {
   return (
-    <motion.div role='toolbar' aria-label={`${count} selected`}
+    <motion.div role='toolbar' aria-label={`${count} selected`} data-fold='mid' style={{ '--pd-left': `${left}px` } as MotionStyle}
       initial={{ opacity: 0, y: 32, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 24, scale: 0.97, transition: quick }}
-      className='fixed bottom-7 left-[var(--pd-left,0px)] right-0 z-[78] mx-auto flex w-fit max-w-[calc(100%-var(--pd-left,0px)-24px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
+      className='fixed bottom-7 left-[var(--pd-left)] right-0 z-[78] mx-auto flex w-fit max-w-[calc(100%-var(--pd-left)-24px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Clear selection' onClick={onClear}><CloseIcon /></Button>
       <span className='pr-2 text-sm font-semibold tabular-nums'><span key={count} className='pd-tick'>{count}</span> selected</span>
       {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}>Select all {total}</Button>}

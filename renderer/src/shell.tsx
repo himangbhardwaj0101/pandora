@@ -4,7 +4,6 @@ import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { HeatLogo } from './HeatLogo';
 import { SearchIcon, ImageIcon, NoteIcon, FolderIcon, SettingsIcon, SidebarHideIcon, SidebarShowIcon } from './icons';
-import { ease } from './motion';
 import { isLite } from './theme';
 
 export const STRIP_W = 60;
@@ -12,49 +11,104 @@ export const SIDE_W = 240;
 const NARROW = '(max-width: 899px)';
 const KEY = 'pd-sidebar';
 
+// How many cards fit side by side. Counted as if the sidebar were open, so folding it only makes the
+// cards wider: nothing changes column, and nothing trades places.
+export const GRID_GAP = 16;
+const MAX_COLS = 7;
+function countCols(narrow: boolean) {
+  const page = innerWidth - STRIP_W - 8 - 24 - 24; // the panel's right margin, the page's padding, its scrollbar
+  const fit = (w: number, least: number) => Math.max(1, Math.min(MAX_COLS, Math.floor((w + GRID_GAP) / (least + GRID_GAP))));
+  return narrow ? fit(page, 220) : fit(page - SIDE_W, 200);
+}
+
 // Whether the sidebar is open. A wide window remembers the choice; a narrow one
 // starts closed each time and opens the sidebar over the page.
-export function useSidebar() {
+export function useSidebar(panel: React.RefObject<HTMLElement | null>) {
   const [narrow, setNarrow] = React.useState(() => matchMedia(NARROW).matches);
   const [wide, setWide] = React.useState(() => { try { return localStorage.getItem(KEY) !== 'closed'; } catch { return true; } });
   const [drawer, setDrawer] = React.useState(false);
+  const [cols, setCols] = React.useState(() => countCols(matchMedia(NARROW).matches));
   React.useEffect(() => {
     const m = matchMedia(NARROW);
     const on = () => { setNarrow(m.matches); setDrawer(false); };
+    const size = () => setCols(countCols(m.matches));
     m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
+    window.addEventListener('resize', size);
+    return () => { m.removeEventListener('change', on); window.removeEventListener('resize', size); };
   }, []);
   const open = narrow ? drawer : wide;
+  const left = STRIP_W + (open && !narrow ? SIDE_W : 0);
+  const before = useFold(panel, left);
   const setOpen = (v: boolean) => {
     if (narrow) { setDrawer(v); return; }
+    if (v !== wide) before();
     setWide(v);
     try { localStorage.setItem(KEY, v ? 'open' : 'closed'); } catch { /* ignore */ }
   };
-  return { open, setOpen, narrow, left: STRIP_W + (open && !narrow ? SIDE_W : 0) };
+  return { open, setOpen, narrow, left, cols };
 }
 
-// Folding lays the page out once, then slides a few whole layers into place:
-// the panel's plate, anything marked data-fold='move', and the grid
-// (data-fold='scale') as one picture. Nothing is laid out again on the way.
-export function useFold(panel: React.RefObject<HTMLElement | null>, left: number) {
-  const was = React.useRef(left);
+// Folding. The page is laid out once, at its new size, and every marked piece then travels from
+// where it was on screen to where it belongs, all on one clock and with transforms only:
+//   data-fold='edge'  the panel's left part
+//   data-fold='move'  keeps its distance from the panel's left edge (titles, chips)
+//   data-fold='mid'   keeps its place in the middle (empty pages)
+//   data-fold='card'  moves and grows with its column
+//   data-fold='tile'  the same, for one whose height never changes
+// Pressing again halfway starts from where things are at that moment.
+const FOLD: KeyframeAnimationOptions = { duration: 340, easing: 'cubic-bezier(.32, .72, 0, 1)' };
+function useFold(panel: React.RefObject<HTMLElement | null>, left: number) {
+  const from = React.useRef<Map<HTMLElement, DOMRect> | null>(null);
+  const running = React.useRef<Animation[]>([]);
+  const pieces = () => [...document.querySelectorAll<HTMLElement>('[data-fold]')]; // messages and the selection bar float outside the panel
+  const bleed = (on: boolean) => panel.current?.querySelectorAll<HTMLElement>('.pd-page, .pd-page > header, .pd-page > main')
+    .forEach((n) => { if (on) n.style.setProperty('--pd-bleed', `${SIDE_W}px`); else n.style.removeProperty('--pd-bleed'); });
+
   React.useLayoutEffect(() => {
-    const d = was.current - left;
-    was.current = left;
+    const was = from.current; from.current = null;
     const el = panel.current;
-    if (!d || !el || isLite() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const time = { duration: 220, easing: `cubic-bezier(${ease.join()})` };
-    el.querySelectorAll<HTMLElement>('[data-fold]').forEach((n) => {
-      if (n.dataset.fold === 'plate') n.animate([{ left: `${d}px` }, { left: '0px' }], time);
-      // Opening: what's on the page is already in place, so it only fades up (sliding it in would cut it off at the panel's edge).
-      else if (d < 0) n.animate([{ opacity: 0.35 }, { opacity: 1 }], time);
-      else if (n.dataset.fold === 'move') n.animate([{ transform: `translateX(${d}px)` }, { transform: 'none' }], time);
-      else {
-        const w = n.offsetWidth;
-        n.animate([{ transform: `scale(${(w - d) / w})`, opacity: 0.6 }, { transform: 'none', opacity: 1 }], time);
-      }
-    });
+    running.current.forEach((a) => a.cancel()); running.current = [];
+    bleed(false);
+    if (!was || !el) return;
+    const seen = (r: DOMRect) => r.bottom > -40 && r.top < innerHeight + 40;
+
+    // Scrolled down, cards of another size would push the page up or down: hold on to the first card in view.
+    const page = el.querySelector('main');
+    if (page && page.scrollTop > 0) {
+      const top = page.getBoundingClientRect().top;
+      const held = [...was].filter(([n, r]) => (n.dataset.fold === 'card' || n.dataset.fold === 'tile') && r.top >= top).sort((a, b) => a[1].top - b[1].top)[0];
+      if (held) page.scrollTop += held[0].getBoundingClientRect().top - held[1].top;
+    }
+
+    const moves: [HTMLElement, Keyframe][] = [];
+    let opening = false;
+    for (const n of pieces()) {
+      const a = was.get(n); if (!a) continue;
+      const b = n.getBoundingClientRect();
+      if (!a.width || !b.width || (!seen(a) && !seen(b))) continue;
+      const kind = n.dataset.fold;
+      if (kind === 'edge') opening = b.left > a.left;
+      const x = kind === 'mid' ? (a.left + a.right - b.left - b.right) / 2 : a.left - b.left;
+      const zoom = a.width / b.width;
+      moves.push([n, { transform: kind === 'card' || kind === 'tile' ? `translate(${x}px, ${a.top - b.top}px) scale(${zoom})` : `translateX(${x}px)` }]);
+      // A note's height follows its words, not its width: cut to its old height so it can't lie over the card below.
+      const over = kind === 'card' ? b.height - a.height / zoom : 0;
+      if (over > 2) moves.push([n, { clipPath: `inset(0px 0px ${over}px round 16px)` }]);
+    }
+    // Opening starts with the page still over the sidebar, so it may draw past the panel's edge until it has moved off it.
+    if (opening) bleed(true);
+    running.current = moves.map(([n, k]) => n.animate(k.transform
+      ? [{ ...k, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }]
+      : [k, { clipPath: 'inset(0px 0px 0px round 16px)' }], FOLD));
+    const last = running.current[0];
+    if (last) last.onfinish = () => bleed(false);
   }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Called just before the sidebar changes, while everything is still where the eye last saw it.
+  return () => {
+    if (isLite() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    from.current = new Map(pieces().map((n) => [n, n.getBoundingClientRect()]));
+  };
 }
 
 export type Place = 'gallery' | 'notes' | 'collections' | 'trash';

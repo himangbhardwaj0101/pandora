@@ -21,7 +21,7 @@ import {
 import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
-import { Crumbs, SIDE_W, STRIP_W, Strip, useFold, useSidebar, type Place as PageName } from './shell';
+import { Crumbs, GRID_GAP, SIDE_W, STRIP_W, Strip, useSidebar, type Place as PageName } from './shell';
 import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { MetalButton } from './components/metal-button';
@@ -117,9 +117,8 @@ function Gallery() {
   const [fGroup, setFGroup] = React.useState<'source' | 'color' | 'bg' | 'coll'>('source');
   const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
   const [collFind, setCollFind] = React.useState<string | null>(null); // the sidebar's own "Filter collections" field, once opened
-  const side = useSidebar();
   const panelRef = React.useRef<HTMLDivElement>(null);
-  useFold(panelRef, side.left);
+  const side = useSidebar(panelRef);
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [hidden, setHidden] = React.useState<string[]>([]); // deleted, waiting out the undo window
   const [saving, setSaving] = React.useState(0);
@@ -544,6 +543,23 @@ function Gallery() {
 
   // ---------- derived ----------
   const countColl = (c: string) => all.filter((i) => i.collections.includes(c)).length;
+  // What a card can do. The object never changes, so a card is only drawn again when something it shows has changed
+  // (folding the sidebar used to redraw every save); each call goes to the newest version.
+  const cardDo: CardActions = {
+    open: (it, e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || selected.length) toggleSel(it.id, e.shiftKey); else setOpenId(it.id); },
+    menu: (it, e) => { e.preventDefault(); let x = e.clientX, y = e.clientY; if (!x && !y) { const r = e.currentTarget.getBoundingClientRect(); x = r.left + 16; y = r.top + 48; } setCtx({ id: it.id, x, y }); },
+    copy: (it) => { copyOne(it.id); },
+    toggleColl: (it, name, on) => { api.setInCollection(it.id, name, on); },
+    count: countColl,
+    dragStart: (it, e) => { e.dataTransfer.setData('text/plain', it.title); e.dataTransfer.effectAllowed = 'copy'; dragFrom.current = { rect: e.currentTarget.getBoundingClientRect(), src: thumbSrc(it) }; setDragId(it.id); },
+    dragEnd: () => { setDragId(null); setDropTarget(null); },
+  };
+  const cardNow = React.useRef(cardDo); cardNow.current = cardDo;
+  const [cardOn] = React.useState<CardActions>(() => ({
+    open: (it, e) => cardNow.current.open(it, e), menu: (it, e) => cardNow.current.menu(it, e), copy: (it) => cardNow.current.copy(it),
+    toggleColl: (it, name, on) => cardNow.current.toggleColl(it, name, on), count: (name) => cardNow.current.count(name),
+    dragStart: (it, e) => cardNow.current.dragStart(it, e), dragEnd: () => cardNow.current.dragEnd(),
+  }));
   const count = (fn: (i: Item) => boolean, skip: keyof Filters) => all.filter((i) => matches(i, skip) && fn(i)).length;
   const collRows = [...lib.collections, UNSORTED].filter((c) => !collFind?.trim() || c.toLowerCase().includes(collFind.trim().toLowerCase()));
   const chips: { label: string; kind?: string; hex?: string; clear: () => void }[] = [];
@@ -582,7 +598,7 @@ function Gallery() {
     <div
       inert={setup || undefined}
       className='pd-window-in relative flex h-screen overflow-hidden bg-sidebar text-foreground'
-      style={{ '--pd-left': `${side.left}px` } as React.CSSProperties}
+      style={{ '--pd-grid': side.cols } as React.CSSProperties}
       onDragOver={(e) => {
         if (dragId) return;
         const types = [...e.dataTransfer.types];
@@ -595,7 +611,7 @@ function Gallery() {
 
       {/* ---------------- sidebar ---------------- */}
       <nav id='pd-sidebar' aria-label='Library' inert={!side.open} style={{ left: STRIP_W, width: SIDE_W }}
-        className={`absolute inset-y-0 flex flex-col bg-sidebar text-sidebar-foreground transition-[opacity,translate,visibility] duration-[220ms] [transition-timing-function:var(--pd-out)] ${side.narrow ? 'z-[9] border-r border-sidebar-border shadow-2xl' : ''} ${side.open ? '' : 'invisible -translate-x-6 opacity-0'}`}>
+        className={`absolute inset-y-0 flex flex-col bg-sidebar text-sidebar-foreground transition-[opacity,translate,visibility] duration-[340ms] [transition-timing-function:var(--pd-fold)] ${side.narrow ? 'z-[9] border-r border-sidebar-border shadow-2xl' : ''} ${side.open ? '' : side.narrow ? 'invisible -translate-x-full' : 'invisible -translate-x-6 opacity-0'}`}>
         <div className='drag flex h-16 flex-none items-center px-5 pt-2 font-heading text-[15px] font-semibold tracking-tight'>Pandora</div>
         <div className='pd-side-list flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-6'>
         <Section id='browse' title='Library' collapsed={collapsed} setCollapsed={setCollapsed}>
@@ -718,13 +734,15 @@ function Gallery() {
           </div>
         </div>
       </nav>
-      {side.narrow && side.open && <button type='button' aria-label='Close the sidebar' onClick={() => side.setOpen(false)} className='pd-fade-in absolute inset-y-0 right-0 z-[8] cursor-default bg-black/45' style={{ left: STRIP_W }} />}
+      {side.narrow && <button type='button' aria-label='Close the sidebar' inert={!side.open} onClick={() => side.setOpen(false)} className={`absolute inset-y-0 right-0 z-[8] cursor-default bg-black/45 transition-opacity duration-[340ms] [transition-timing-function:var(--pd-fold)] ${side.open ? '' : 'pointer-events-none opacity-0'}`} style={{ left: STRIP_W }} />}
 
       {/* ---------------- main ---------------- */}
       <div ref={panelRef} className='relative my-2 mr-2 min-w-0 flex-1' style={{ marginLeft: side.left - STRIP_W }}>
-      <div aria-hidden data-fold='plate' className='pd-plate absolute inset-0 rounded-[20px]' />
-      <div className='absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
-      <header className='drag flex h-14 flex-none items-center gap-3 border-b border-divider pl-6 pr-[136px]'>
+      {/* The panel is drawn in two parts, so its left edge can slide while its corners stay round. */}
+      <div aria-hidden className='pd-plate absolute inset-y-0 left-60 right-0 rounded-r-[20px] !border-l-0' />
+      <div aria-hidden data-fold='edge' className='pd-plate absolute inset-y-0 left-0 w-[480px] rounded-l-[20px] !border-r-0' />
+      <div className='pd-page absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
+      <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
         <Crumbs {...crumbs} />
         <InputGroup className='no-drag h-9 w-[420px] min-w-[120px] shrink-[99] has-[[data-pd=search]:focus-visible]:border-ring has-[[data-pd=search]:focus-visible]:ring-3 has-[[data-pd=search]:focus-visible]:ring-ring/50'>
           <InputGroupAddon><SearchIcon /></InputGroupAddon>
@@ -735,7 +753,7 @@ function Gallery() {
           </InputGroupAddon>
         </InputGroup>
       </header>
-      <main className='pd-thin flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden pb-10 pl-6 pr-3.5 pt-5 [scrollbar-gutter:stable] [&>*]:shrink-0'>
+      <main className='pd-thin flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden pb-10 pr-3.5 pt-5 [scrollbar-gutter:stable] [&>*]:shrink-0'>
         <AnimatePresence initial={false}>
           {update && update.version && (update.phase === 'available' || update.phase === 'ready') && updateLater !== `${update.phase} ${update.version}` && !settingsOpen && (
             <UpdateBanner key='update' u={update} onSee={() => { setSettingsPage('about'); setSettingsOpen(true); }} onRestart={() => api.restartToUpdate()} onLater={() => setUpdateLater(`${update.phase} ${update.version}`)} />
@@ -790,7 +808,7 @@ function Gallery() {
             {!firstRun && (
               <>
                 {chips.length > 0 && (
-                <div className='flex flex-wrap items-center gap-2'>
+                <div data-fold='move' className='flex flex-wrap items-center gap-2'>
                   {chips.map((c) => (
                     <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.kind ? `${c.kind} ` : ''}${c.label}`} className='pd-pop-in gap-1.5 rounded-full px-[18px] has-data-[icon=inline-end]:pr-3.5'>
                       {c.hex && <span className='size-3 rounded-full ring-1 ring-foreground/20' style={{ background: c.hex }} />}
@@ -812,8 +830,7 @@ function Gallery() {
             )}
 
             {(visible.length > 0 || saving > 0) && (
-              <div data-fold='scale' className='origin-top-right'>
-              <Masonry
+              <Masonry cols={side.cols} left={side.left}
                 lead={Array.from({ length: saving }).map((_, k) => (
                   <article key={`s${k}`} className='pd-card pd-heat-ring overflow-hidden rounded-2xl bg-card' style={{ height: LEAD_H }}>
                     <Skeleton className='h-[180px] rounded-none' />
@@ -824,25 +841,17 @@ function Gallery() {
                   </article>
                 ))}
                 items={visible}
-                render={(it, k, height) => (
-                  <Card key={it.id} it={it} height={height} index={k} fresh={fresh.includes(it.id)} dragging={dragId === it.id}
-                    collections={lib.collections} countColl={countColl}
-                    selected={selected.includes(it.id)} selecting={selected.length > 0}
-                    onOpen={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || selected.length) toggleSel(it.id, e.shiftKey); else setOpenId(it.id); }}
-                    onMenu={(e) => { e.preventDefault(); let x = e.clientX, y = e.clientY; if (!x && !y) { const r = e.currentTarget.getBoundingClientRect(); x = r.left + 16; y = r.top + 48; } setCtx({ id: it.id, x, y }); }}
-                    onCopy={() => copyOne(it.id)}
-                    onToggleColl={(name, on) => { api.setInCollection(it.id, name, on); }}
-                    onDragStart={(e) => { e.dataTransfer.setData('text/plain', it.title); e.dataTransfer.effectAllowed = 'copy'; dragFrom.current = { rect: e.currentTarget.getBoundingClientRect(), src: thumbSrc(it) }; setDragId(it.id); }}
-                    onDragEnd={() => { setDragId(null); setDropTarget(null); }} />
+                render={(it, k) => (
+                  <Card key={it.id} it={it} index={k} fresh={fresh.includes(it.id)} dragging={dragId === it.id}
+                    collections={lib.collections} selected={selected.includes(it.id)} selecting={selected.length > 0} on={cardOn} />
                 )}
               />
-              </div>
             )}
 
             {firstRun && <FirstRun />}
 
             {emptyColl && (
-              <Empty className='pd-rise border border-border py-20'>
+              <Empty data-fold='mid' className='pd-rise border border-border py-20'>
                 <EmptyHeader>
                   <EmptyMedia><span aria-hidden className='block size-14 rounded-2xl border border-foreground/10' style={{ background: collArt(f.coll!) }} /></EmptyMedia>
                   <EmptyTitle>Nothing in {f.coll} yet</EmptyTitle>
@@ -853,7 +862,7 @@ function Gallery() {
             )}
 
             {noMatch && (
-              <Empty className='pd-rise border border-border py-20'>
+              <Empty data-fold='mid' className='pd-rise border border-border py-20'>
                 <EmptyHeader>
                   <EmptyMedia><HeatEmpty size={56} /></EmptyMedia>
                   <EmptyTitle>Nothing matches these filters</EmptyTitle>
@@ -919,7 +928,7 @@ function Gallery() {
 
       <AnimatePresence>
         {selected.length > 0 && !openItem && (
-          <SelectionBar key='sel' count={selected.length} total={visible.length} collections={lib.collections}
+          <SelectionBar key='sel' left={side.left} count={selected.length} total={visible.length} collections={lib.collections}
             allMasked={selected.every((id) => all.find((i) => i.id === id)?.masked)}
             onMask={async () => {
               if (selected.every((id) => all.find((i) => i.id === id)?.masked)) { askUnmask(selected); return; }
@@ -952,7 +961,7 @@ function Gallery() {
         </motion.div>
       )}
 
-      <ol aria-label='Notifications' className='pointer-events-none fixed bottom-7 left-[var(--pd-left)] right-0 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-var(--pd-left)-48px)] list-none flex-col items-center gap-2 p-0'>
+      <ol aria-label='Notifications' data-fold='mid' style={{ '--pd-left': `${side.left}px` } as React.CSSProperties} className='pointer-events-none fixed bottom-7 left-[var(--pd-left)] right-0 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-var(--pd-left)-48px)] list-none flex-col items-center gap-2 p-0'>
         <AnimatePresence initial={false}>
           {toasts.map((t, k) => <ToastView key={t.id} t={t} depth={toasts.length - 1 - k} onClose={() => dismiss(t.id)} />)}
         </AnimatePresence>
@@ -1070,11 +1079,16 @@ function Thumb({ it, className = '', full = false, fit = 'cover', reveal = false
 // where it came from bottom-left, download bottom-right.
 const genericTitle = (t?: string | null) => !t || /^(screenshot|image|untitled|pasted)\b/i.test(t.trim());
 
-function Card({ it, height, index, fresh, dragging, collections, countColl, selected = false, selecting = false, onOpen, onMenu, onCopy, onToggleColl, onDragStart, onDragEnd }: {
-  it: Item; height: number; index: number; fresh: boolean; dragging: boolean; collections: string[]; selected?: boolean; selecting?: boolean;
-  onOpen: (e: React.MouseEvent) => void; onMenu?: (e: React.MouseEvent) => void; onCopy: () => void; onToggleColl: (name: string, on: boolean) => void; countColl: (name: string) => number;
-  onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
+interface CardActions {
+  open: (it: Item, e: React.MouseEvent) => void; menu: (it: Item, e: React.MouseEvent) => void; copy: (it: Item) => void;
+  toggleColl: (it: Item, name: string, on: boolean) => void; count: (name: string) => number;
+  dragStart: (it: Item, e: React.DragEvent) => void; dragEnd: () => void;
+}
+const Card = React.memo(function Card({ it, index, fresh, dragging, collections, selected = false, selecting = false, on }: {
+  it: Item; index: number; fresh: boolean; dragging: boolean; collections: string[]; selected?: boolean; selecting?: boolean; on: CardActions;
 }) {
+  const onOpen = (e: React.MouseEvent) => on.open(it, e);
+  const onToggleColl = (name: string, v: boolean) => on.toggleColl(it, name, v);
   // Very wide strips (a thin screenshot of a bar) would make a card too short
   // for its buttons, so cards stop at 2:1 and show the whole strip inside.
   const wide = isWide(it);
@@ -1086,9 +1100,9 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
   const show = selecting ? 'opacity-0 invisible' : menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
   const chip = 'h-9 gap-2 rounded-full border-0 bg-background/92 pl-[18px] pr-[22px] text-sm font-medium text-foreground hover:bg-background/95';
   return (
-    <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu}
-      style={{ '--d': `${Math.min(index, 14) * 28}ms`, height } as React.CSSProperties}
-      className={`pd-card pd-card-img block w-full min-w-0 ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-picked' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
+    <article draggable onDragStart={(e) => on.dragStart(it, e)} onDragEnd={on.dragEnd} onContextMenu={(e) => on.menu(it, e)}
+      style={{ '--d': `${Math.min(index, 14) * 28}ms` } as React.CSSProperties}
+      className={`pd-card pd-card-img block size-full min-w-0 ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-picked' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
       <button type='button' data-grid-cell onClick={onOpen} aria-pressed={selecting ? selected : undefined} aria-label={`${selecting ? 'Select' : 'Open'} ${title || 'save'}${it.kind === 'note' ? `, ${noteWords(it)}` : thumbSrc(it) ? '' : `, ${it.site || 'Link'}`}`} title={named ? title : undefined}
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
         <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
@@ -1124,14 +1138,14 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
 
       <div className={`pointer-events-none absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2 transition-all duration-200 ${show} ${menu ? '' : '-translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0'}`}>
         <CollectionPicker open={menu} onOpenChange={setMenu} applied={it.collections} collections={collections}
-          count={countColl} onToggle={onToggleColl}
+          count={on.count} onToggle={onToggleColl}
           onCreate={async (name) => { const n = await api.addCollection(name, true); onToggleColl(n, true); }}
           trigger={<Button variant='ghost' title='Change collections' className={`pointer-events-auto min-w-0 max-w-[60%] justify-start gap-1.5 ${chip}`}>
             {it.collections[0] && <CollDot name={it.collections[0]} />}
             <span className='truncate'>{it.collections[0] || UNSORTED}{it.collections.length > 1 ? ` +${it.collections.length - 1}` : ''}</span>
             <ChevronDownIcon className='size-3.5 flex-none opacity-70' />
           </Button>} />
-        <Button className='pointer-events-auto h-9 rounded-full px-3.5 font-semibold' onClick={onCopy}>Copy</Button>
+        <Button className='pointer-events-auto h-9 rounded-full px-3.5 font-semibold' onClick={() => on.copy(it)}>Copy</Button>
       </div>
 
       <div className={`pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-end justify-between gap-2 transition-all duration-200 ${show} ${menu ? '' : 'translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0'}`}>
@@ -1149,7 +1163,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
       </div>
     </article>
   );
-}
+});
 
 function searchable(i: Item) {
   // Notes, note text and words read from pictures are all searchable; while a save is masked, its secrets aren't.
@@ -1191,32 +1205,36 @@ function Place({ still, ...rest }: { still: boolean } & React.ComponentProps<typ
   return <motion.div {...rest} className={`min-w-0 ${stay ? 'pd-still' : ''}`} />;
 }
 
-function Masonry<T extends Item>({ items, render, lead }: { items: T[]; render: (it: T, index: number, height: number) => React.ReactNode; lead?: React.ReactNode[] }) {
+function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items: T[]; render: (it: T, index: number) => React.ReactNode; lead?: React.ReactNode[]; cols: number; left: number }) {
   // Columns are equal and fixed: their width comes from the container, never
   // from what is inside them. Every card gets an exact height from its saved
   // size (cardHeight), so the columns balance exactly, nothing waits for an
   // image to load, and no card can grow wider than its column.
   const ref = React.useRef<HTMLDivElement>(null);
-  const [width, setWidth] = React.useState(0);
+  // Measured from the window's left edge, not the panel's: folding the sidebar moves the panel by a known
+  // amount, so the new width is right in the first pass instead of being measured and laid out a second time.
+  const [right, setRight] = React.useState(0);
+  const at = React.useRef(left); at.current = left;
   React.useLayoutEffect(() => {
     const el = ref.current; if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
-    ro.observe(el); setWidth(Math.floor(el.clientWidth));
+    const read = (w: number) => setRight(Math.floor(w) + at.current);
+    const ro = new ResizeObserver(([e]) => read(e.contentRect.width));
+    ro.observe(el); read(el.clientWidth);
     return () => ro.disconnect();
   }, []);
   const shownIds = React.useRef<Set<string>>(new Set()); // what was on screen before this change
   React.useEffect(() => { shownIds.current = new Set(items.map((i) => i.id)); }, [items]);
-  const gap = 16;
-  const w = width || 1100;
-  const n = Math.max(1, Math.min(7, Math.floor((w + gap) / (220 + gap))));
-  const colW = (w - gap * (n - 1)) / n;
+  const gap = GRID_GAP;
+  const colAt = (from: number) => ((right ? right - from : 1100) - gap * (n - 1)) / n;
+  const colW = colAt(left);
+  // Which column a card goes in is worked out for the open sidebar, so folding never deals the cards again.
+  const dealW = colAt(Math.max(left, innerWidth >= 900 ? STRIP_W + SIDE_W : 0));
   const cols: React.ReactNode[][] = Array.from({ length: n }, () => []);
   const h = new Array(n).fill(0);
   const put = (node: React.ReactNode, height: number) => { const c = h.indexOf(Math.min(...h)); cols[c].push(node); h[c] += height + gap; };
   (lead || []).forEach((node) => put(node, LEAD_H));
   items.forEach((it, k) => {
-    const ch = Math.round(cardHeight(it, colW));
-    put(<Place key={it.id} still={shownIds.current.has(it.id)} variants={cardOut(it.id)} animate='here' exit='gone'>{render(it, k, ch)}</Place>, ch);
+    put(<Place key={it.id} data-fold='card' style={{ height: Math.round(cardHeight(it, colW)) }} still={shownIds.current.has(it.id)} variants={cardOut(it.id)} animate='here' exit='gone'>{render(it, k)}</Place>, Math.round(cardHeight(it, dealW)));
   });
   // A card that only moved to another column just hands over to its twin;
   // a card that left the list (deleted, filtered out) shrinks away.
@@ -2033,7 +2051,7 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
   return (
     <>
       <div className='flex flex-wrap items-center gap-3'>
-        <div className='mr-auto flex min-w-0 items-baseline gap-3'>
+        <div data-fold='move' className='mr-auto flex min-w-0 items-baseline gap-3'>
           <h1 className='m-0 text-xl font-semibold tracking-tight'>Collections</h1>
           <span className='text-sm text-muted-foreground'>{lib.collections.length} collections</span>
         </div>
@@ -2047,13 +2065,13 @@ function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: I
         </Button>
       </div>
 
-      <div className='mt-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-4 gap-y-6'>
+      <div className='mt-2 grid grid-cols-[repeat(var(--pd-grid),minmax(0,1fr))] gap-x-4 gap-y-6'>
         <AnimatePresence mode='popLayout' initial={false}>
         {shown.map((c) => {
           const n = countOf(c); const virtual = c === UNSORTED; const widget = !virtual && !lib.widgetHidden.includes(c);
           const covers = all.filter((i) => memberOf(i, c) && i.image).slice(0, 4);
           return (
-            <motion.div key={c}
+            <motion.div key={c} data-fold='tile'
               initial={{ opacity: 0, scale: 0.92, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.88, filter: 'blur(6px)', transition: { duration: 0.22 } }}
               className='group relative flex min-w-0 flex-col gap-3 pd-rise' style={{ animationDelay: `${Math.min(shown.indexOf(c), 12) * 30}ms` }}>
               <button type='button' data-grid-cell onClick={() => onOpen(c)} aria-label={[`Open ${c}`, [widget && 'In widget', n === 0 && 'Empty — drag saves here'].filter(Boolean).join(' ')].filter(Boolean).join(', ')} className='relative h-[240px] overflow-hidden rounded-2xl bg-card border border-foreground/10 outline-none transition-transform duration-300 [transition-timing-function:var(--pd-ease)] hover:-translate-y-1 focus-visible:ring-3 focus-visible:ring-ring/50'>

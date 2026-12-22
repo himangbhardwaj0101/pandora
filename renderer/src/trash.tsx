@@ -50,15 +50,15 @@ export function TimerPicker({ days, onPick, open, onOpenChange, compact = false 
   );
 }
 
-function TrashCard({ t, days, selected, selecting, onSelect, onRestore, onForever }: {
-  t: Trashed; days: number; selected: boolean; selecting: boolean; onSelect: () => void; onRestore: () => void; onForever: () => void;
+function TrashCard({ t, order, days, selected, selecting, onSelect, onRestore, onForever }: {
+  t: Trashed; order: string; days: number; selected: boolean; selecting: boolean; onSelect: () => void; onRestore: () => void; onForever: () => void;
 }) {
   const ms = msLeft(t, days);
   const soon = ms < 3.5 * DAY;
   const show = 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
   const src = thumbSrc(t);
   return (
-    <motion.article layout exit={{ opacity: 0, scale: 0.94, transition: quick }} transition={spring}
+    <motion.article data-fold='card' layout layoutDependency={order} exit={{ opacity: 0, scale: 0.94, transition: quick }} transition={spring}
       className={`group relative aspect-[4/3] overflow-hidden rounded-2xl bg-card border ${selected ? 'pd-heat-ring border-transparent' : 'border-foreground/10'}`}>
       <button type='button' data-grid-cell onClick={onSelect} aria-pressed={selected} aria-label={`Select ${shown(t, t.title) || 'save'}${src || t.kind === 'note' ? '' : `, ${t.site || 'Link'}`}`} className='absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50'>
         {t.kind === 'note' ? <div className='flex size-full flex-col gap-1.5 overflow-hidden p-4 pt-12 text-left opacity-70 transition-opacity group-hover:opacity-100'><span className='line-clamp-5 whitespace-pre-wrap text-sm leading-5 text-foreground/85 [overflow-wrap:anywhere]'>{shown(t, t.text)}</span></div>
@@ -83,6 +83,7 @@ type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; ac
 export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]; days: number; onDays: (d: number) => void; showToast: ToastFn }) {
   const [gone, setGone] = React.useState<string[]>([]); // hidden at once while main catches up
   const list = items.filter((t) => !gone.includes(t.id));
+  const order = list.map((t) => t.id).join(); // cards glide only when this changes; the sidebar's fold moves them itself
   const [timerOpen, setTimerOpen] = React.useState(false);
   const [selected, setSelected] = React.useState<string[]>([]);
   const [confirm, setConfirm] = React.useState<null | 'all' | 'some' | string>(null);
@@ -116,7 +117,7 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
           <motion.div key='sel' role='toolbar' aria-label={`${selected.length} selected`} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0, transition: spring }} exit={{ opacity: 0, y: -6, transition: quick }}
             className='flex flex-wrap items-center gap-2'>
             <Button variant='ghost' size='icon' className='size-10 rounded-full text-muted-foreground' aria-label='Stop selecting' onClick={endSelect}><CloseIcon /></Button>
-            <div className='mr-auto flex min-w-0 items-baseline gap-3'>
+            <div data-fold='move' className='mr-auto flex min-w-0 items-baseline gap-3'>
               <h1 className='m-0 text-xl font-semibold tracking-tight tabular-nums'>{selected.length ? `${selected.length} selected` : 'Select saves'}</h1>
               <span className='text-sm text-muted-foreground'>{selected.length ? `of ${list.length} in Trash` : 'Click the ones you want back, or want gone'}</span>
             </div>
@@ -126,7 +127,7 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
           </motion.div>
         ) : (
           <motion.div key='head' initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0, transition: spring }} exit={{ opacity: 0, y: 6, transition: quick }} className='flex flex-wrap items-center gap-3'>
-            <div className='mr-auto flex min-w-0 items-baseline gap-3'>
+            <div data-fold='move' className='mr-auto flex min-w-0 items-baseline gap-3'>
               <h1 className='m-0 text-xl font-semibold tracking-tight'>Trash</h1>
               <span className='text-sm text-muted-foreground'>{list.length ? `${list.length} ${list.length === 1 ? 'save' : 'saves'}` : 'Nothing here'}</span>
             </div>
@@ -138,7 +139,7 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
       </AnimatePresence>
 
       {list.length > 0 && (
-        <div className='flex items-center gap-3 rounded-2xl bg-muted/60 px-4 py-3 text-sm'>
+        <div data-fold='move' className='flex items-center gap-3 rounded-2xl bg-muted/60 px-4 py-3 text-sm'>
           <TimerIcon className='size-4 flex-none text-muted-foreground' />
           <span className='flex-1 text-muted-foreground'>Deleted saves stay here for <span className='font-medium text-foreground'>{days} days</span>, then they're gone for good. They don't show up in search, collections or the widget.</span>
           {soonest < 3.5 * DAY && <span className='flex-none font-medium text-destructive'>Next one goes in {inTime(soonest)}</span>}
@@ -146,10 +147,10 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
       )}
 
       {list.length ? (
-        <motion.div layout className='grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]'>
+        <motion.div layout layoutDependency={order} className='grid gap-4 [grid-template-columns:repeat(var(--pd-grid),minmax(0,1fr))]'>
           <AnimatePresence initial={false}>
             {[...list].sort((a, b) => at(a) - at(b)).map((t) => (
-              <TrashCard key={t.id} t={t} days={days} selected={selected.includes(t.id)} selecting={selecting}
+              <TrashCard key={t.id} order={order} t={t} days={days} selected={selected.includes(t.id)} selecting={selecting}
                 onSelect={() => setSelected(selected.includes(t.id) ? selected.filter((x) => x !== t.id) : [...selected, t.id])}
                 onRestore={() => restore([t.id])} onForever={() => setConfirm(t.id)} />
             ))}
