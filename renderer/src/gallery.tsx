@@ -819,7 +819,9 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       <div aria-hidden className='pd-plate absolute inset-y-0 left-60 right-0 rounded-r-[20px] !border-l-0' />
       <div aria-hidden data-fold='edge' className='pd-plate absolute inset-y-0 left-0 w-[480px] rounded-l-[20px] !border-r-0' />
       {/* An open save or note covers the list; the list stays as it was underneath, so going back lands in the same place. */}
-      <div inert={paged} className={`pd-page absolute inset-0 flex flex-col overflow-hidden rounded-[20px] ${paged ? 'invisible' : ''}`}>
+      {/* Under a save, a note or Settings the page waits, skipped by the browser: not seen, not reachable, and ready as it was.
+          Not `inert` or `visibility`: both are passed down, so every element in every card was worked out again, twice per save opened. */}
+      <div data-away={paged || undefined} style={paged ? { contentVisibility: 'hidden' } : undefined} className={`pd-page absolute inset-0 flex flex-col overflow-hidden rounded-[20px] ${paged ? 'opacity-0 pointer-events-none' : ''}`}>
       <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
         <Crumbs {...crumbs} />
         <InputGroup className='no-drag h-9 w-[420px] min-w-[120px] shrink-[99] has-[[data-pd=search]:focus-visible]:border-ring has-[[data-pd=search]:focus-visible]:ring-3 has-[[data-pd=search]:focus-visible]:ring-ring/50'>
@@ -1149,7 +1151,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
   if (it.kind === 'note') return <NoteCard {...{ it, index, width, fresh, dragging, collections, selected, selecting, on }} />;
   return (
     <article draggable onDragStart={(e) => on.dragStart(it, e)} onDragEnd={on.dragEnd} onContextMenu={(e) => on.menu(it, e)}
-      style={{ '--d': `${Math.min(index, 14) * 28}ms` } as React.CSSProperties}
+      style={{ '--d': `${Math.min(index, 12) * 10}ms` } as React.CSSProperties}
       className={`pd-card pd-card-img block size-full min-w-0 ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-picked' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
       <button type='button' data-grid-cell data-save={it.id} onClick={onOpen} aria-pressed={selecting ? selected : undefined} aria-label={`${selecting ? 'Select' : 'Open'} ${title || 'save'}${thumbSrc(it) ? '' : `, ${it.site || 'Link'}`}`} title={named ? title : undefined}
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
@@ -1185,7 +1187,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
       {/* scrim so white controls read on any image */}
       <div aria-hidden className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/10 to-black/60 transition-opacity duration-200 ${show}`} />
 
-      <div className={`pointer-events-none absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2 transition-all duration-200 ${show} ${menu ? '' : '-translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0'}`}>
+      <div className={`pointer-events-none absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2 transition-[opacity,translate] duration-200 ${show} ${menu ? '' : '-translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0'}`}>
         <CollectionPicker open={menu} onOpenChange={setMenu} applied={it.collections} collections={collections}
           count={on.count} onToggle={onToggleColl}
           onCreate={async (name) => { const n = await api.addCollection(name, true); onToggleColl(n, true); }}
@@ -1197,7 +1199,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
         <Button className='pointer-events-auto h-9 rounded-full px-3.5 font-semibold' onClick={() => on.copy(it)}>Copy</Button>
       </div>
 
-      <div className={`pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-end justify-between gap-2 transition-all duration-200 ${show} ${menu ? '' : 'translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0'}`}>
+      <div className={`pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-end justify-between gap-2 transition-[opacity,translate] duration-200 ${show} ${menu ? '' : 'translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0'}`}>
         {link ? (
           <Button variant='ghost' className={`pointer-events-auto min-w-0 justify-start gap-1.5 ${chip}`} onClick={() => api.openExternal(link)} title={link}>
             <ArrowUpRightIcon className='size-3.5 flex-none' /><span className='truncate'>{host || 'Visit site'}</span>
@@ -1244,7 +1246,7 @@ function NoteCard({ it, index, width, fresh, dragging, collections, selected, se
   const onToggle = (name: string, v: boolean) => on.toggleColl(it, name, v);
   return (
     <article draggable onDragStart={(e) => on.dragStart(it, e)} onDragEnd={on.dragEnd} onContextMenu={(e) => on.menu(it, e)}
-      style={{ '--d': `${Math.min(index, 14) * 28}ms` } as React.CSSProperties}
+      style={{ '--d': `${Math.min(index, 12) * 10}ms` } as React.CSSProperties}
       className={`pd-card block size-full min-w-0 ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-picked' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
       <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className='size-full overflow-hidden'><NoteFace it={it} width={width} live={!selecting} /></motion.div>
       <button type='button' data-grid-cell data-save={it.id} onClick={(e) => on.open(it, e)} aria-pressed={selecting ? selected : undefined} aria-label={`${selecting ? 'Select' : 'Open'} ${noteWords(it)}`}
@@ -1313,12 +1315,12 @@ function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items
   // Every card's place is known, so only the cards near the screen are in the page (a screen above and below).
   // The rest is empty space of the right height: the scrollbar and the layout are as if they were all there.
   // The band moves in half-screen steps, so scrolling draws again a few times a second at most.
-  // Small libraries draw everything: nothing to gain, and every card stays within reach of Tab.
-  const whole = items.length <= 200;
+  // Only a handful is drawn whole. Every card drawn costs again on each page change and each opened save.
+  const whole = items.length <= 40;
   const [band, setBand] = React.useState<[number, number]>(() => [0, innerHeight * 2]);
   const measure = React.useRef(() => {});
   measure.current = () => {
-    const el = ref.current; if (!el || whole) return;
+    const el = ref.current; if (!el || whole || el.closest('[data-away]')) return; // under another page nothing moves, and asking would lay it all out
     const vh = innerHeight || 800, step = Math.max(200, Math.round(vh / 2)), top = -el.getBoundingClientRect().top;
     const a = Math.floor((top - vh) / step) * step, b = Math.ceil((top + 2 * vh) / step) * step;
     setBand((o) => (o[0] === a && o[1] === b ? o : [a, b]));

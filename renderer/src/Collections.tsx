@@ -386,7 +386,7 @@ export function CollectionsPage({ lib, all, colls, onOpen }: { lib: Library; all
             const line = [own ? saves(inside.length) : inside.length ? `${saves(inside.length)}, not in any collection` : 'Everything is filed', kids && `${kids} inside`, parent && `in ${parent}`].filter(Boolean).join(' · ');
             return (
               <motion.div key={c} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.18 } }}
-                className='pd-rise group flex min-w-0 flex-col gap-3' style={{ animationDelay: `${Math.min(k + 1, 12) * 28}ms` }}>
+                className='pd-rise group flex min-w-0 flex-col gap-3' style={{ animationDelay: `${Math.min(k + 1, 12) * 10}ms` }}>
                 <button type='button' data-grid-cell data-fold='card' onClick={() => onOpen(c)} aria-label={`Open ${c}, ${line}`}
                   className='relative block aspect-[4/3] w-full overflow-hidden rounded-2xl border border-foreground/10 bg-card outline-none transition-[translate,box-shadow] duration-300 [transition-timing-function:var(--pd-ease)] hover:-translate-y-[3px] hover:shadow-[0_14px_30px_rgb(0_0_0/.45)] focus-visible:ring-3 focus-visible:ring-ring/50'>
                   <Face src={coverSrc(cover, all, true)} pics={inside.filter(picture)} />

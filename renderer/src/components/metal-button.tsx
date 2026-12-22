@@ -48,11 +48,15 @@ function useReducedMotion() {
 export function MetalButton({ children, className = '', type = 'button', ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const s = useShade();
   const still = useReducedMotion();
+  // The metal moves when the button arrives and while the pointer is on it, then holds its frame: in the
+  // search window it would otherwise redraw for as long as the results are read.
+  const [near, setNear] = React.useState(false), [fresh, setFresh] = React.useState(true);
+  React.useEffect(() => { const t = window.setTimeout(() => setFresh(false), 2500); return () => window.clearTimeout(t); }, []);
   // Light mode: the same pill in its face colour, no shader.
   if (useLite()) return <button {...props} type={type} className={`pd-metal-btn ${className}`.trim()} style={{ background: s.face, color: s.text, borderRadius: 999, boxShadow: `inset 0 0 0 1.5px ${s.tint}99` }}>{children}</button>;
   return (
-    <MetalFx variant='button' theme='dark' strength={1} glowGain={1} innerShadow ringCssPx={1.5} paused={still}
-      className='pd-metal' style={{ background: s.face, color: s.text, borderRadius: 999 }}>
+    <MetalFx variant='button' theme='dark' strength={1} glowGain={1} innerShadow ringCssPx={1.5} paused={still || !(fresh || near)}
+      onPointerEnter={() => setNear(true)} onPointerLeave={() => setNear(false)} className='pd-metal' style={{ background: s.face, color: s.text, borderRadius: 999 }}>
       <button {...props} type={type} className={`pd-metal-btn ${className}`.trim()} style={{ background: s.face, color: s.text }}>{children}</button>
     </MetalFx>
   );

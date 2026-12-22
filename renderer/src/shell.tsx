@@ -87,7 +87,7 @@ function useFold(panel: React.RefObject<HTMLElement | null>, left: number) {
     for (const n of pieces()) {
       const a = was.get(n); if (!a) continue;
       const b = n.getBoundingClientRect();
-      if (!a.width || !b.width || (!seen(a) && !seen(b))) continue;
+      if (!a.width || !b.width || (!seen(a) && !seen(b)) || n.closest('[data-away]')) continue;
       const kind = n.dataset.fold;
       if (kind === 'edge') opening = b.left > a.left;
       if (kind === 'wide') { wide.push([n, a.left - b.left]); continue; }
