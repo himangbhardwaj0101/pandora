@@ -33,8 +33,24 @@ const target = async (pic) => {
   return p;
 };
 
+// Why something is still in front: the windows from the top down, and which way of asking helps.
+async function whatIsAbove(app, hwnd, at) {
+  const P = 'intptr_t', next = user.func(`${P} __stdcall GetWindow(${P} w, uint32_t how)`), first = user.func(`${P} __stdcall GetTopWindow(${P} w)`), ex = user.func(`${P} __stdcall GetWindowLongPtrW(${P} w, int n)`), seen = user.func(`bool __stdcall IsWindowVisible(${P} w)`);
+  const order = () => { const o = []; for (let h = first(0), i = 0; h && i < 300 && o.length < 8; h = next(h, 2), i++) if (seen(h)) o.push(`${h}${String(h) === hwnd ? '*' : ''}:${Number(ex(h, -20)).toString(16)}`); return o.join(' '); };
+  const out = [`shelf ${hwnd}, on the point ${at()}`, order()];
+  const ways = {
+    state: (w) => [w.isVisible(), w.isAlwaysOnTop(), w.getOpacity()], raise: (w, m) => String(m.raise(w.getNativeWindowHandle().readBigInt64LE())), moveTop: (w) => w.moveTop(),
+    again: (w) => { w.setAlwaysOnTop(false); w.setAlwaysOnTop(true, 'pop-up-menu'); }, screen: (w) => { w.setAlwaysOnTop(true, 'screen-saver'); w.moveTop(); }, reshow: (w) => { w.hide(); w.showInactive(); },
+  };
+  for (const [name, f] of Object.entries(ways)) {
+    const r = await app.evaluate(({ BrowserWindow }, f) => { try { return eval(`(${f})`)(BrowserWindow.getAllWindows().find((x) => /mneme/.test(x.webContents.getURL())), process.mainModule.require('./lib/winkeys')); } catch (e) { return String(e); } }, String(f));
+    await wait(300); out.push(`${name} ${JSON.stringify(r)}: ${at() === hwnd ? 'IN FRONT' : 'behind'}, ${order()}`);
+  }
+  return out.join('\n       ');
+}
 let failed = 0;
-const t = async (name, f) => { try { await f(); console.log('  ✓', name); } catch (e) { failed++; console.log('  ✗', name, '\n     ', e.message, '\n     ', await trail().catch(() => '')); } };
+const only = process.env.PD_ONLY && new RegExp(process.env.PD_ONLY); // PD_ONLY="picker|Alt V" runs just those
+const t = async (name, f) => { if (only && !only.test(name)) return; try { await f(); console.log('  ✓', name); } catch (e) { failed++; console.log('  ✗', name, '\n     ', e.message, '\n     ', await trail().catch(() => '')); } };
 let trail = async () => ''; // what the Shelf went through and what the other app saw, for a test that failed
 
 (async () => {
@@ -138,7 +154,8 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     const hwnd = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme/.test(w.webContents.getURL())).getNativeWindowHandle().readBigUInt64LE().toString());
     const b = await box(), at = () => String(koffi.address(top(under((BigInt(b.y + 3) << 32n) | BigInt(b.x + 80)), 2)));
     await app.evaluate(({ BrowserWindow }, b) => { const w = global.cover = new BrowserWindow({ x: b.x - 100, y: 0, width: 500, height: 200, frame: false, alwaysOnTop: true, title: 'cover' }); w.setAlwaysOnTop(true, 'screen-saver'); w.moveTop(); }, b);
-    await wait(500); console.log('     ', at() === hwnd ? 'never covered' : 'covered, waiting'); try { await until('the Shelf in front again', () => at() === hwnd, 4000);
+    await wait(500); console.log('     ', at() === hwnd ? 'never covered' : 'covered, waiting');
+    try { await until('the Shelf in front again', () => at() === hwnd, 4000).catch(async (e) => { console.log('     ', await whatIsAbove(app, hwnd, at)); throw e; });
       await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
       assert.strictEqual(String(koffi.address(top(under((BigInt(b.y + 60) << 32n) | BigInt(b.x + 80)), 2))), hwnd, 'open, it is behind');
     } finally { await app.evaluate(() => { global.cover.destroy(); }); await click([320, 432]); }
