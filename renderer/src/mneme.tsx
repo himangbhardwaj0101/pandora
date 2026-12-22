@@ -322,7 +322,11 @@ function Shelf() {
   };
   const lookAt = (id: string | null) => {
     setLook({ id, open: true });
-    if (id) row.current?.querySelector(`[data-clip="${id}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+    // Only the row moves: scrollIntoView would push the whole Shelf sideways for the last card.
+    const r = row.current, c = id && r?.querySelector<HTMLElement>(`[data-clip="${id}"]`);
+    if (!r || !c) return;
+    const a = r.getBoundingClientRect(), b = c.getBoundingClientRect(), by = b.right > a.right - 60 ? b.right - a.right + 60 : b.left < a.left + 60 ? b.left - a.left - 60 : 0;
+    if (by) r.scrollBy({ left: by, behavior: 'smooth' });
   };
   const unlook = () => { setLook((l) => (l ? { ...l, open: false } : l)); search.current?.focus({ preventScroll: true }); };
   const menu = (on: boolean) => setMenus((n) => Math.max(0, n + (on ? 1 : -1)));

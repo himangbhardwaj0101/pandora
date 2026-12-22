@@ -600,7 +600,7 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-shelf-ctl { background: var(--shelf-ctl); }
 .pd-on, .pd-on:hover { background: var(--primary) !important; color: var(--primary-foreground) !important; }
 .pd-shelf-ctl:hover, .pd-shelf-ctl[aria-expanded=true] { background: var(--shelf-hover); }
-.pd-clip { position: relative; flex: none; scroll-margin-inline: 60px; width: 188px; height: 148px; overflow: hidden; border-radius: 16px; background: var(--shelf-card, var(--card)); transition: margin 380ms cubic-bezier(.22, 1, .36, 1), opacity 300ms, scale 380ms cubic-bezier(.22, 1, .36, 1);
+.pd-clip { position: relative; flex: none; width: 188px; height: 148px; overflow: hidden; border-radius: 16px; background: var(--shelf-card, var(--card)); transition: margin 380ms cubic-bezier(.22, 1, .36, 1), opacity 300ms, scale 380ms cubic-bezier(.22, 1, .36, 1);
   @starting-style { margin-left: -198px; opacity: 0; scale: .92; } }
 .pd-clip::after { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px var(--border); transition: box-shadow 250ms; }
 .pd-clip[data-hit]::after { box-shadow: inset 0 0 0 2px var(--glow-bright), inset 0 -40px 40px -20px var(--glow-deep); }
