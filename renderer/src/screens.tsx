@@ -177,7 +177,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
       </>;
       case 'widget': { const mn = s.helper === 'mneme'; const keep = KEEPS.find(([h]) => h === s.mnemeKeep) || KEEPS[0]; return <>
         <div role='radiogroup' aria-label='Quick save helper' className='grid grid-cols-2 gap-3 max-[760px]:grid-cols-1'>
-          {([['pyxis', 'Bubble', 'A small round button in the corner. Drop or paste, pick a collection, done.'], ['mneme', 'Shelf', 'A drawer at the screen edge that keeps your latest clips close.']] as const).map(([id, name, note]) => (
+          {([['pyxis', 'Bubble', 'A small round button in the corner. Drop or paste, pick a collection, done.'], ['mneme', 'Shelf', 'A small shelf at the top of your screen that keeps your latest clips close.']] as const).map(([id, name, note]) => (
             <Choice key={id} on={s.helper === id} name={name} note={note} onPick={() => set('helper', id)}>
               <span className='relative block h-36 w-full overflow-hidden rounded-xl border border-foreground/10 bg-background'>
                 <span aria-hidden className='absolute left-5 top-5 h-20 w-[46%] rounded-lg bg-foreground/[.05]' />
@@ -188,7 +188,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
           ))}
         </div>
         {mn ? group(<>
-          {row('Show Shelf at the edge', 'Off: the shortcuts still work.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
+          {row('Show Shelf at the top', 'Off: the shortcuts still work.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
           {row('Keep on top', 'Shelf stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
           {row('Keep clips for', 'After this they leave the Shelf. They always stay in Pandora.',
             <DropdownMenu open={keepOpen} onOpenChange={setKeepOpen}>
@@ -241,7 +241,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
           <Switch id='st-lite' checked={lite} onCheckedChange={(v) => { setLite(v); applyLite(v); }} />, 'st-lite')}</>)}
       </>;
       case 'windows': return <>
-        {group(row('Start with Windows', `${s.helper === 'mneme' ? 'Shelf comes back to its edge' : 'Bubble comes back to its corner'} when you sign in.`, <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
+        {group(row('Start with Windows', `${s.helper === 'mneme' ? 'Shelf comes back to the top of your screen' : 'Bubble comes back to its corner'} when you sign in.`, <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
       </>;
       case 'about': return <>
         {group(<div className='flex items-center gap-4 px-4 py-4'>
@@ -318,7 +318,7 @@ function shortcutGroups(s: ShortcutInfo): [string, [string, string[]][]][] {
     ['Gallery', [['Search', ['/']], ['Paste into this window', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Hide or show the sidebar', ['Ctrl B']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
     ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
     ['A save', [['Previous / next', ['←', '→']], ['Change collections', ['L']], ['Comment on a part', ['C']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
-    s.helper === 'mneme' ? ['Shelf', [['Save what you copied', ['Ctrl V']], ['Close', ['Esc']]]] : ['Bubble', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
+    s.helper === 'mneme' ? ['Shelf', [['Save what you copied', ['Ctrl V']], ['Copy one of the first nine clips', ['Ctrl 1', '9']], ['Preview a clip', ['Space']], ['Select several', ['Ctrl', 'Click']], ['Close', ['Esc']]]] : ['Bubble', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
   ];
 }
 
@@ -684,6 +684,9 @@ export function UnmaskAsk({ showToast }: { showToast: ToastFn }) {
 // Showing a masked save (a peek that hides again) asks first too.
 let revealListener: ((go: () => void) => void) | null = null;
 export function askReveal(go: () => void) { if (revealListener) revealListener(go); else go(); }
+
+/** A window that asks in its own way (the Shelf) hands over what does it. */
+export function askRevealWith(fn: ((go: () => void) => void) | null) { revealListener = fn; }
 
 export function RevealAsk() {
   const [go, setGo] = React.useState<null | (() => void)>(null);

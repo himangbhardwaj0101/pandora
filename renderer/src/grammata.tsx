@@ -89,84 +89,88 @@ const KEY_TILES = [
   [[0, 0, 1, 5], [4, 0, 1, 5], [1, 2, 3, 1]],
 ];
 
+type GlyphNow = { glyph: Glyph; colours: string[]; accent: string };
+/** Draws the glyphs on `cv` for as long as the wave has a front. Returns what stops it. */
+export function runGlyphs(cv: HTMLCanvasElement, ctrlOf: () => unknown, live: { current: GlyphNow }, still: () => boolean) {
+  const c = cv.getContext('2d')!;
+  // Each glyph drawn once per colour into a small canvas, then stamped.
+  const atlas = new Map<string, HTMLCanvasElement>();
+  let atlasKey = '';
+  const stamp = (ch: string, col: string, g: Glyph, dpr: number) => {
+    const k = `${ch}|${col}`;
+    let a = atlas.get(k);
+    if (!a) {
+      const px = Math.ceil(g.size * 1.6 * dpr);
+      a = document.createElement('canvas'); a.width = a.height = px;
+      const x = a.getContext('2d')!;
+      x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = `${g.weight} ${g.size * dpr}px ${FONTS[g.font]}`;
+      x.fillText(ch, px / 2, px / 2 + g.size * dpr * 0.04);
+      atlas.set(k, a);
+    }
+    return a;
+  };
+  let raf = 0, drawn = false;
+  const t0 = performance.now();
+  const tick = () => {
+    raf = requestAnimationFrame(tick);
+    const { glyph: g, colours: cols0, accent: acc } = live.current;
+    const ctrl = ctrlOf() as unknown as { front?: FrontLike; geom?: { w: number; h: number } } | null;
+    const f = ctrl?.front, geo = ctrl?.geom;
+    const w = cv.clientWidth, h = cv.clientHeight, dpr = devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const e = f ? Math.max(0, Math.min(1, f.energy)) : 0;
+    if (!f || !geo || !f.width || e < 0.01 || still()) { if (drawn) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); drawn = false; } return; }
+    const cols = g.colour === 'white' ? ['#ffffff'] : g.colour === 'accent' ? [acc] : g.colour === 'ink' ? ['oklch(0.925 0.005 214.3)'] : cols0;
+    const key = JSON.stringify([g.font, g.weight, g.size, dpr, cols]);
+    if (key !== atlasKey) { atlas.clear(); atlasKey = key; }
+    const k = geo.w / f.width; // points → CSS pixels
+    const ox = f.ox * k, oy = f.oy * k, r = f.radius * k;
+    const band = Math.max(10, 70 * k) * g.band * (0.35 + g.softness * 1.3);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); drawn = true;
+    const cell = g.size * g.spacing;
+    const chars = g.source === 'key' ? [] : glyphChars(g);
+    const step = Math.floor(((performance.now() - t0) / 1000) * g.flicker);
+    for (let y = cell / 2; y < h + cell; y += cell) for (let x = cell / 2; x < w + cell; x += cell) {
+      const dist = Math.hypot(x - ox, y - oy), d = dist - r;
+      let m = Math.exp(-(d * d) / (2 * band * band));
+      for (let i = 1; i <= g.ripples; i++) { const dd = d + i * band * g.rippleGap; m = Math.max(m, Math.exp(-(dd * dd) / (2 * (band * 0.45) ** 2)) * (0.6 / i)); }
+      m *= e * g.strength;
+      if (m < 0.03) continue;
+      const n = hash(x, y);
+      if (n > g.density) continue;
+      // dithered mask: softer edges let fewer cells through, so the pattern frays
+      if (hash(y, x, 3) > m * (1.7 - g.softness * 0.7)) continue;
+      const theta = Math.atan2(y - oy, x - ox);
+      const col = cols[Math.floor(hash(x + 7, y + 3) * cols.length)];
+      const jx = (hash(x, y, 9) - 0.5) * g.jitter * g.size * 2, jy = (hash(x, y, 11) - 0.5) * g.jitter * g.size * 2;
+      const rot = g.rotate === 'follow' ? theta + Math.PI / 2 : g.rotate === 'random' ? Math.floor(hash(x, y, 5) * 4) * (Math.PI / 2) : 0;
+      c.globalAlpha = Math.min(1, m * 1.5) * g.opacity;
+      c.save(); c.translate(x + jx, y + jy); if (rot) c.rotate(rot);
+      if (g.source === 'key') {
+        c.fillStyle = col; const u = g.size / 5;
+        const kt = g.rotate === 'follow' ? KEY_TILES[(((Math.floor(((theta + Math.PI) * dist) / cell)) % 2) + 2) % 2] : KEY_TILES[Math.floor(hash(x, y, 2) * KEY_TILES.length)];
+        for (const [a, b, cw, ch] of kt) c.fillRect(-g.size / 2 + a * u, -g.size / 2 + b * u, cw * u, ch * u);
+      } else if (chars.length) {
+        // words read around the ring: the character follows the arc length; letters scatter and flicker
+        const idx = g.source === 'words'
+          ? (((Math.floor(((theta + Math.PI) * dist) / cell)) % chars.length) + chars.length) % chars.length
+          : Math.floor(hash(x, y, step % 997) * chars.length);
+        const ch = chars[idx];
+        if (ch.trim()) { const a = stamp(ch, col, g, dpr); const s = a.width / dpr; c.drawImage(a, -s / 2, -s / 2, s, s); }
+      }
+      c.restore();
+    }
+    c.globalAlpha = 1;
+  };
+  raf = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(raf);
+}
+
 export function GlyphLayer({ wave, glyph, colours, accent = '#D44DFF', reduce }: { wave: React.RefObject<DistortionWaveHandle | null>; glyph: Glyph; colours: string[]; accent?: string; reduce: 'system' | 'always' | 'never' }) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const live = React.useRef({ glyph, colours, accent }); live.current = { glyph, colours, accent };
-  React.useEffect(() => {
-    const cv = ref.current!; const c = cv.getContext('2d')!;
-    const still = () => reduce === 'always' || (reduce === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    // Each glyph drawn once per colour into a small canvas, then stamped.
-    const atlas = new Map<string, HTMLCanvasElement>();
-    let atlasKey = '';
-    const stamp = (ch: string, col: string, g: Glyph, dpr: number) => {
-      const k = `${ch}|${col}`;
-      let a = atlas.get(k);
-      if (!a) {
-        const px = Math.ceil(g.size * 1.6 * dpr);
-        a = document.createElement('canvas'); a.width = a.height = px;
-        const x = a.getContext('2d')!;
-        x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.font = `${g.weight} ${g.size * dpr}px ${FONTS[g.font]}`;
-        x.fillText(ch, px / 2, px / 2 + g.size * dpr * 0.04);
-        atlas.set(k, a);
-      }
-      return a;
-    };
-    let raf = 0, drawn = false;
-    const t0 = performance.now();
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const { glyph: g, colours: cols0, accent: acc } = live.current;
-      const ctrl = wave.current?.controller as unknown as { front?: FrontLike; geom?: { w: number; h: number } } | null;
-      const f = ctrl?.front, geo = ctrl?.geom;
-      const w = cv.clientWidth, h = cv.clientHeight, dpr = devicePixelRatio || 1;
-      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-      const e = f ? Math.max(0, Math.min(1, f.energy)) : 0;
-      if (!f || !geo || !f.width || e < 0.01 || still()) { if (drawn) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); drawn = false; } return; }
-      const cols = g.colour === 'white' ? ['#ffffff'] : g.colour === 'accent' ? [acc] : g.colour === 'ink' ? ['oklch(0.925 0.005 214.3)'] : cols0;
-      const key = JSON.stringify([g.font, g.weight, g.size, dpr, cols]);
-      if (key !== atlasKey) { atlas.clear(); atlasKey = key; }
-      const k = geo.w / f.width; // points → CSS pixels
-      const ox = f.ox * k, oy = f.oy * k, r = f.radius * k;
-      const band = Math.max(10, 70 * k) * g.band * (0.35 + g.softness * 1.3);
-      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); drawn = true;
-      const cell = g.size * g.spacing;
-      const chars = g.source === 'key' ? [] : glyphChars(g);
-      const step = Math.floor(((performance.now() - t0) / 1000) * g.flicker);
-      for (let y = cell / 2; y < h + cell; y += cell) for (let x = cell / 2; x < w + cell; x += cell) {
-        const dist = Math.hypot(x - ox, y - oy), d = dist - r;
-        let m = Math.exp(-(d * d) / (2 * band * band));
-        for (let i = 1; i <= g.ripples; i++) { const dd = d + i * band * g.rippleGap; m = Math.max(m, Math.exp(-(dd * dd) / (2 * (band * 0.45) ** 2)) * (0.6 / i)); }
-        m *= e * g.strength;
-        if (m < 0.03) continue;
-        const n = hash(x, y);
-        if (n > g.density) continue;
-        // dithered mask: softer edges let fewer cells through, so the pattern frays
-        if (hash(y, x, 3) > m * (1.7 - g.softness * 0.7)) continue;
-        const theta = Math.atan2(y - oy, x - ox);
-        const col = cols[Math.floor(hash(x + 7, y + 3) * cols.length)];
-        const jx = (hash(x, y, 9) - 0.5) * g.jitter * g.size * 2, jy = (hash(x, y, 11) - 0.5) * g.jitter * g.size * 2;
-        const rot = g.rotate === 'follow' ? theta + Math.PI / 2 : g.rotate === 'random' ? Math.floor(hash(x, y, 5) * 4) * (Math.PI / 2) : 0;
-        c.globalAlpha = Math.min(1, m * 1.5) * g.opacity;
-        c.save(); c.translate(x + jx, y + jy); if (rot) c.rotate(rot);
-        if (g.source === 'key') {
-          c.fillStyle = col; const u = g.size / 5;
-          const kt = g.rotate === 'follow' ? KEY_TILES[(((Math.floor(((theta + Math.PI) * dist) / cell)) % 2) + 2) % 2] : KEY_TILES[Math.floor(hash(x, y, 2) * KEY_TILES.length)];
-          for (const [a, b, cw, ch] of kt) c.fillRect(-g.size / 2 + a * u, -g.size / 2 + b * u, cw * u, ch * u);
-        } else if (chars.length) {
-          // words read around the ring: the character follows the arc length; letters scatter and flicker
-          const idx = g.source === 'words'
-            ? (((Math.floor(((theta + Math.PI) * dist) / cell)) % chars.length) + chars.length) % chars.length
-            : Math.floor(hash(x, y, step % 997) * chars.length);
-          const ch = chars[idx];
-          if (ch.trim()) { const a = stamp(ch, col, g, dpr); const s = a.width / dpr; c.drawImage(a, -s / 2, -s / 2, s, s); }
-        }
-        c.restore();
-      }
-      c.globalAlpha = 1;
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [wave, reduce]);
+  React.useEffect(() => runGlyphs(ref.current!, () => wave.current?.controller, live,
+    () => reduce === 'always' || (reduce === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches)), [wave, reduce]);
   return <canvas ref={ref} aria-hidden='true' className='glyphs' style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', mixBlendMode: glyph.blend === 'normal' ? 'normal' : glyph.blend }} />;
 }

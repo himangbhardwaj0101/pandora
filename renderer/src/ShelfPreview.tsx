@@ -1,0 +1,175 @@
+// A closer look at one clip, under the open Shelf. Every kind has its own: a picture as large as fits, a
+// colour in four ways of writing it, a list to tick, code in its colours, private lines behind Show, a note that mixes
+// these, and several clips kept together. It grows out of the clip and goes back into it (Lift).
+import * as React from 'react';
+import { api, collArt, sourceOf, UNSORTED, type Item, type Library } from './api';
+import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, ExternalIcon, PadlockIcon, ShowIcon, StackIcon, StarIcon } from './icons';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { SourceMark } from './SourceMark';
+import { Painted, SecretRow, TickBox, Words } from './NoteCard';
+import { blockText, colourRows, copyText, cssOf, inkOn, isFull, noteOf, parseColour, secretRows, toText, type Block } from './notes';
+import { askRevealWith } from './screens';
+import { describe, shown } from './secrets';
+import { Lift } from './shelfShape';
+import { ago, coloursIn, Face, hostOf, KIND_LABEL, kindOf, nameOf, Pic, type Card } from './ShelfClip';
+
+export const PREVIEW_W = 616, GAP = 12;
+export const previewHeight = (c: Card | null) => (c && !c.set && (c.its[0].image || long(c.its[0])) ? 348 : 264);
+const long = (it: Item) => it.kind === 'note' && ((it.text || '').split('\n').length > 5 || (it.text || '').length > 420);
+const pill = 'pd-shelf-ctl';
+const SEEN = 30000; // Show hides again by itself after this
+
+type Way = { label: string; go: () => void };
+type Props = {
+  card: Card | null; note: boolean; // note: writing a new one
+  open: boolean; top: number; lib: Library; fav: boolean;
+  source: () => Element | null; ready: () => boolean; onGone: () => void; onClose: () => void; onMenu: (open: boolean) => void;
+  copyText: (text: string, done?: string) => void; copyPicture: (it: Item) => void; copyAll: (c: Card) => void;
+  onStar: () => void; onDrop: () => void; onNote: (text: string) => void;
+};
+
+export function ShelfPreview(p: Props) {
+  const { card, open, top } = p, it = card && !card.set ? card.its[0] : null, k = card ? kindOf(card) : null;
+  const box = React.useRef<HTMLElement>(null), hero = React.useRef<HTMLDivElement>(null), body = React.useRef<HTMLDivElement>(null);
+  const [seenId, setSeenId] = React.useState(''), seen = !!card && seenId === card.id, setSeen = (on: boolean) => setSeenId(on && card ? card.id : '');
+  const [ask, setAsk] = React.useState<null | (() => void)>(null);
+  const [ci, setCi] = React.useState(0), [menu, setMenu] = React.useState(''), [text, setText] = React.useState('');
+  const now = React.useRef(p); now.current = p;
+  const veiled = !!it?.masked && !seen;
+  const cols = it && k === 'colour' ? coloursIn(it) : [], pic = !!it?.image;
+  const H = Math.min(previewHeight(card), innerHeight - top - GAP - 8), tall = React.useRef(H); tall.current = H;
+  React.useEffect(() => { setCi(0); setAsk(null); }, [card?.id]);
+
+  // Shown for half a minute at most, and never still shown in the next clip.
+  React.useEffect(() => { if (!seen) return; const t = window.setTimeout(() => setSeen(false), SEEN); return () => window.clearTimeout(t); }, [seen]);
+  React.useEffect(() => { askRevealWith((go) => setAsk(() => go)); return () => askRevealWith(null); }, []);
+
+  const lift = React.useRef<Lift | null>(null);
+  React.useLayoutEffect(() => {
+    const paint = (t: number, closing: boolean) => {
+      const el = box.current, from = now.current.source()?.getBoundingClientRect();
+      if (!el) return;
+      if (t <= 0.001) { el.style.visibility = 'hidden'; return; }
+      const W = Math.min(PREVIEW_W, innerWidth - 24), X = (innerWidth - W) / 2, Y = now.current.top + GAP, h1 = tall.current;
+      const a = from && from.width ? from : new DOMRect(X + 40, Y - 20, W - 80, h1 - 40), m = (x: number, y: number) => x + (y - x) * t;
+      const w = m(a.width, W), h = m(a.height, h1), s = el.style;
+      s.visibility = 'visible'; s.opacity = String(Math.max(0, Math.min(1, closing && !now.current.ready() ? (t - 0.4) * 2.4 : t * 9)));
+      s.transform = `translate(${m(a.x, X)}px, ${m(a.y, Y)}px)`; s.width = `${w}px`; s.height = `${h}px`; s.borderRadius = `${m(16, 28)}px`;
+      body.current!.style.opacity = String(Math.max(0, Math.min(1, (t - 0.5) / 0.4)));
+      const g = hero.current;
+      if (g) { // the picture or colour itself: from all of the clip to its place in the preview
+        const [hx, hy, hw, hh] = JSON.parse(g.dataset.to!) as number[], q = g.style;
+        q.left = `${m(0, hx)}px`; q.top = `${m(0, hy)}px`; q.width = `${m(a.width, hw)}px`; q.height = `${m(a.height, hh)}px`; q.borderRadius = `${m(16, 18)}px`;
+      }
+    };
+    lift.current = new Lift(paint, () => now.current.ready(), () => now.current.onGone());
+    paint(0, false);
+    return () => lift.current?.stop();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useLayoutEffect(() => { lift.current?.to(open); }, [open]);
+  React.useLayoutEffect(() => { lift.current?.repaint(); });
+
+  const setM = (id: string) => (on: boolean) => { setMenu(on ? id : ''); p.onMenu(on); };
+  const ways: Way[] = [];
+  const say = (label: string, value: string) => ways.push({ label, go: () => p.copyText(value) });
+  const rows = cols.length ? colourRows(parseColour(cols[Math.min(ci, cols.length - 1)])!) : [];
+  if (card?.set) ways.push({ label: 'Copy everything', go: () => p.copyAll(card) });
+  else if (it) {
+    if (k === 'picture') { ways.push({ label: 'Copy picture', go: () => p.copyPicture(it) }); if (it.text) say('Copy the text in it', it.text); }
+    else if (k === 'link') { say('Copy link', it.url || ''); say('Copy as Markdown', `[${it.title}](${it.url})`); if (it.image) ways.push({ label: 'Copy its picture', go: () => p.copyPicture(it) }); }
+    else if (k === 'colour') { rows.forEach(([n, v]) => say(`Copy ${n}`, v)); if (cols.length > 1) say('Copy all of them', cols.join('\n')); }
+    else {
+      const all = copyText(it.text || '', it.noteKind), list = noteOf(it).blocks.flatMap((b) => (b.kind === 'list' ? b.items : []));
+      say(k === 'code' ? 'Copy code' : k === 'list' ? 'Copy list' : 'Copy all of it', all);
+      if (list.some((i) => i.done) && list.some((i) => !i.done)) say('Copy what is left', list.filter((i) => !i.done).map((i) => `- ${i.t}`).join('\n'));
+      if (k === 'text' || k === 'mixed') { say('Copy as UPPERCASE', all.toUpperCase()); say('Copy as lowercase', all.toLowerCase()); }
+    }
+  }
+  const [copied, setCopied] = React.useState(false);
+  React.useEffect(() => { if (!copied) return; const t = window.setTimeout(() => setCopied(false), 1200); return () => window.clearTimeout(t); }, [copied]);
+  const W = Math.min(PREVIEW_W, innerWidth - 24), inner = W - 24;
+
+  // Where the picture or the colour ends up. A picture keeps its own shape.
+  const area = pic ? [12, 60, k === 'link' ? Math.round(inner * 0.46) : inner, H - 60 - 52] : [12, 60, inner, H - 60 - 60 - 52];
+  const ratio = it?.width && it?.height && !veiled ? it.width / it.height : area[2] / area[3];
+  const pw = Math.min(area[2], area[3] * ratio), ph = pw / ratio;
+  const to = pic ? [area[0] + (k === 'link' ? 0 : (area[2] - pw) / 2), area[1] + (area[3] - ph) / 2, pw, ph] : area;
+  const own = it?.collections[0] || UNSORTED;
+
+  return (
+    <section ref={box} role='dialog' aria-label={card ? `Preview of ${nameOf(card)}` : 'New note'} inert={!open} className='pd-peek text-sm text-foreground' style={{ visibility: 'hidden' }}>
+      <div ref={body} className='absolute left-0 top-0 flex flex-col gap-3 p-3' style={{ width: W, height: H }}>
+        <header className='flex h-9 flex-none items-center gap-2 pl-1'>
+          <b className='min-w-0 flex-1 truncate font-semibold'>{p.note ? 'New note' : cols.length > 1 ? `${cols.length} colours` : k ? KIND_LABEL[k] : ''}{card?.set ? `, ${card.its.length} clips` : ''}</b>
+          {it && <DropdownMenu open={menu === 'coll'} onOpenChange={setM('coll')}>
+            <DropdownMenuTrigger render={<Button variant='ghost' className={`${pill} max-w-44`} title='Which collection it is in' />}><i className='size-[7px] flex-none rounded-full' style={{ background: collArt(own) }} /><span className='truncate'>{own}</span><ChevronDownIcon data-icon='inline-end' /></DropdownMenuTrigger>
+            <DropdownMenuContent align='end' className='w-56'>
+              {p.lib.collections.map((c) => <DropdownMenuCheckboxItem key={c} checked={it.collections.includes(c)} onCheckedChange={(on) => api.setInCollection(it.id, c, !!on)}><i className='size-[7px] flex-none rounded-full' style={{ background: collArt(c) }} /><span className='truncate'>{c}</span></DropdownMenuCheckboxItem>)}
+            </DropdownMenuContent>
+          </DropdownMenu>}
+          {card && <Button variant='ghost' size='icon' className={`${pill} ${p.fav ? 'text-[var(--glow-bright)] [&_path]:fill-current' : ''}`} aria-pressed={p.fav} aria-label={p.fav ? 'Remove the star' : 'Star it'} title={p.fav ? 'Remove the star' : 'Star it: it stays for good'} onClick={p.onStar}><StarIcon /></Button>}
+          {card ? <span className='flex'>
+            <Button className={ways.length > 1 ? 'rounded-r-none pr-2' : ''} onClick={() => { ways[0]?.go(); setCopied(true); }}>{copied ? <CheckIcon data-icon='inline-start' /> : <CopyIcon data-icon='inline-start' />}{copied ? 'Copied' : 'Copy'}</Button>
+            {ways.length > 1 && <DropdownMenu open={menu === 'copy'} onOpenChange={setM('copy')}>
+              <DropdownMenuTrigger render={<Button size='icon' className='w-7 rounded-l-none' aria-label='More ways to copy' title='More ways to copy' />}><ChevronDownIcon /></DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-52'>{ways.map((w) => <DropdownMenuItem key={w.label} onClick={() => { w.go(); setCopied(true); }}>{w.label}</DropdownMenuItem>)}</DropdownMenuContent>
+            </DropdownMenu>}
+          </span> : p.note && <Button disabled={!text.trim()} onClick={() => p.onNote(text)}>Save</Button>}
+          <Button variant='ghost' size='icon' className={pill} aria-label='Close the preview' title='Close (Esc)' onClick={p.onClose}><CloseIcon /></Button>
+        </header>
+
+        <div className='relative min-h-0 flex-1'>
+          {p.note && <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} aria-label='Note' placeholder='Write something. Ctrl Enter saves it.' onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && text.trim()) { e.preventDefault(); p.onNote(text); } }}
+            className='pd-thin size-full resize-none rounded-[18px] bg-card p-4 text-sm leading-5 outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50' />}
+          {cols.length > 0 && <div className='absolute inset-x-0 bottom-0 grid grid-cols-[1fr_1.15fr_1.25fr_1.6fr] gap-2'>
+            {rows.map(([n, v]) => <button key={n} type='button' title={`Copy ${n}`} onClick={() => p.copyText(v)} className={`${pill} flex h-12 min-w-0 flex-col justify-center rounded-[14px] px-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}><span className='text-xs leading-4 text-muted-foreground'>{n}</span><span className='truncate text-[13px] leading-[18px]'>{v}</span></button>)}
+          </div>}
+          {it && k === 'link' && <div className={`absolute inset-y-0 right-0 flex flex-col justify-center gap-3 ${pic ? 'left-[48%]' : 'left-1'}`}>
+            <span className='flex flex-col gap-1'><b className='line-clamp-3 font-heading text-base font-semibold leading-6 [overflow-wrap:anywhere]'>{shown(it, it.title, seen)}</b><span className='line-clamp-2 text-muted-foreground [overflow-wrap:anywhere]'>{shown(it, it.url, seen).replace(/^https?:\/\/(www\.)?/, '')}</span></span>
+            <span><Button variant='ghost' className={pill} onClick={() => api.openExternal(it.url!)}>Open {pic ? 'in browser' : hostOf(it.url)}<ExternalIcon data-icon='inline-end' /></Button></span>
+          </div>}
+          {it && it.kind === 'note' && k !== 'colour' && <div className='pd-thin size-full overflow-y-auto rounded-[18px] bg-card p-4'><Blocks it={it} pick={p.copyText} /></div>}
+          {card?.set && <div className='pd-thin grid size-full auto-rows-[120px] grid-cols-4 gap-2 overflow-y-auto'>
+            {card.its.map((x) => <button key={x.id} type='button' title='Copy only this one' onClick={() => p.copyAll({ id: x.id, at: card.at, its: [x], set: false })} className='relative overflow-hidden rounded-[14px] bg-card outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring'><Face card={{ id: x.id, at: card.at, its: [x], set: false }} /></button>)}
+          </div>}
+        </div>
+
+        {card && <footer className='flex h-8 flex-none items-center gap-2 pl-1 text-[13px] text-muted-foreground'>
+          {card.set ? <StackIcon className='size-4' /> : it && it.kind !== 'note' ? <SourceMark source={sourceOf(it)} size={16} className='rounded-[5px]!' /> : null}
+          <span className='min-w-0 flex-1 truncate'>{card.set ? '' : it!.kind === 'note' ? '' : `${sourceOf(it!)}, `}{it && it.kind !== 'note' ? ago(card.at).toLowerCase() : ago(card.at)}{k === 'picture' && it && it.title !== sourceOf(it) ? `. ${shown(it, it.title, seen)}` : ''}</span>
+          {it && it.masked && it.kind !== 'note' && <Button variant='ghost' size='sm' className={pill} onClick={() => (seen ? setSeen(false) : setAsk(() => () => setSeen(true)))}>{seen ? 'Hide' : <><ShowIcon data-icon='inline-start' />Show</>}</Button>}
+          {it && !it.masked && !!it.sensitive?.length && <Button variant='ghost' size='sm' className={pill} title={`Looks like ${describe(it.sensitive)}`} onClick={() => api.updateItem(it.id, { masked: true })}><PadlockIcon data-icon='inline-start' />Mask it</Button>}
+          {it && <Button variant='ghost' size='sm' className={pill} onClick={() => api.openGallery(it.id)}>Show in Pandora<ArrowUpRightIcon data-icon='inline-end' /></Button>}
+          <Button variant='ghost' size='sm' className={pill} title='It stays in Pandora' onClick={p.onDrop}>Remove from Shelf</Button>
+        </footer>}
+      </div>
+
+      {(pic || cols.length > 0) && it && <div ref={hero} data-to={JSON.stringify(to)} className={`absolute overflow-hidden bg-card ${cols.length ? 'flex' : ''}`}>
+        {pic ? <><Pic it={it} full reveal={seen} />{veiled && <span className='absolute inset-0 flex items-center justify-center'><span className='flex h-8 items-center gap-1.5 rounded-full bg-black/80 pl-3 pr-4 font-medium text-white'><PadlockIcon className='size-3.5' />Masked</span></span>}</>
+          : cols.map((c, n) => { const v = parseColour(c)!, on = n === ci && cols.length > 1; return <button key={n} type='button' tabIndex={cols.length > 1 ? 0 : -1} aria-label={c} aria-pressed={on} title={c} onClick={() => setCi(n)} className='flex min-w-0 flex-1 items-end p-3 text-left font-mono text-xs outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' style={{ background: cssOf(v), color: inkOn(v) }}>{on ? <CheckIcon className='size-4' /> : cols.length > 1 && cols.length < 6 ? <span className='truncate'>{c}</span> : null}</button>; })}
+      </div>}
+
+      {ask && <div role='alertdialog' aria-label='Show this?' className='pd-fade-in absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-background/95 px-8 text-center'>
+        <span className='flex flex-col gap-1'><b className='font-heading text-lg font-semibold'>Show this?</b><span className='text-muted-foreground'>Anyone who can see your screen will see it. It hides again after 30 seconds.</span></span>
+        <span className='flex gap-2'><Button variant='secondary' autoFocus onClick={() => setAsk(null)}>Keep hidden</Button><Button onClick={() => { const go = ask; setAsk(null); go(); }}>Show</Button></span>
+      </div>}
+    </section>
+  );
+}
+
+/** A note's pieces, each in its own way. Private lines are dots with their own Show and Copy. */
+function Blocks({ it, pick }: { it: Item; pick: (t: string) => void }) {
+  const { blocks } = noteOf(it), full = blocks.filter(isFull), lone = full.length === 1;
+  const tick = (b: Block, n: number) => { if (b.kind === 'list') api.updateItem(it.id, { text: toText(blocks.map((x) => (x === b ? { ...b, items: b.items.map((i, j) => (j === n ? { ...i, done: !i.done } : i)) } : x))) }); };
+  return (
+    <div className='flex flex-col gap-3.5 leading-5'>
+      {full.map((b, n) => (b.kind === 'text' ? <p key={n} className='m-0 whitespace-pre-wrap [overflow-wrap:anywhere]'><Words text={b.text} live /></p>
+        : b.kind === 'list' ? <ul key={n} className='m-0 flex list-none flex-col p-0'>{b.items.map((i, j) => <li key={j}><button type='button' role='checkbox' aria-checked={i.done} onClick={() => tick(b, j)} className='flex min-h-8 w-full items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><TickBox on={i.done} /><span className={`min-w-0 [overflow-wrap:anywhere] ${i.done ? 'text-muted-foreground line-through' : ''}`}>{i.t}</span></button></li>)}</ul>
+        : b.kind === 'code' ? <pre key={n} className={`pd-thin m-0 overflow-x-auto font-mono text-xs leading-[19px] ${lone ? '' : 'rounded-xl bg-background px-3 py-2.5'}`}><Painted text={b.text} lang={b.lang} /></pre>
+        : b.kind === 'colour' ? <span key={n} className='flex h-10 gap-1 overflow-hidden rounded-xl'>{b.cols.map((c, j) => { const v = parseColour(c)!; return <button key={j} type='button' title={`Copy ${c}`} onClick={() => pick(c)} className='flex min-w-0 flex-1 items-center rounded-[5px] px-2.5 font-mono text-[11px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' style={{ background: cssOf(v), color: inkOn(v) }}><span className='truncate'>{c}</span></button>; })}</span>
+        : b.kind === 'link' ? <span key={n}><Words text={blockText(b, true)} live /></span>
+        : <span key={n} className='flex flex-col gap-2.5'>{b.lines.flatMap(secretRows).map((r, j) => <SecretRow key={j} {...r} />)}</span>))}
+    </div>
+  );
+}

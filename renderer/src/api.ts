@@ -12,7 +12,8 @@ export type SecretKind = 'password' | 'key' | 'card';
 export type Trashed = Item & { deletedAt: string };
 export type CollInfo = { parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
 export type CollUndo = { index: number; info: CollInfo; kids: string[] };
-export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string };
+export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string;
+  /** only the Shelf's window gets this: its stars, its collection buttons, and how many saves each has */ shelf?: { fav: string[]; cats: string[]; n: Record<string, number> } };
 // What main sends after the first full library: only the saves that changed,
 // plus every id in order (see galleryUpdate in main.js).
 export type LibraryPatch = { patch: { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; lastCollection: string; items: string[]; trash: string[]; changed: (Item | Trashed)[] } };
@@ -122,7 +123,10 @@ type Api = {
   onShortcutPressed(fn: (which: 'show' | 'save') => void): () => void;
   onSaveCopied(fn: () => void): void;
   onWidgetQuick(fn: () => void): void;
-  mneme: { get(): Promise<Clip[]>; add(id: string): Promise<Clip[]>; drop(id: string): Promise<Clip[]>; shape(s: 'rest' | 'pill' | 'drawer'): boolean; focus(): void; onChange(fn: (l: Clip[]) => void): void; onToggle(fn: () => void): void };
+  mneme: { get(): Promise<Clip[]>; add(id: string): Promise<Clip[]>; drop(id: string): Promise<Clip[]>; shape(s: 'rest' | 'full'): boolean; focus(): void;
+    join(ids: string[]): Promise<string | null>; star(id: string, on: boolean): Promise<Clip[]>; cats(list: string[]): Promise<Clip[]>; peek(): Promise<Peek | null>; copy(text: string): Promise<void>; drag(ids: string[]): void;
+    grab(): Promise<string | null>; screen(): Promise<string | null>; grabbed(box: [number, number, number, number] | null): void; solid(rects: [number, number, number, number][] | null): void; onOver(fn: (on: boolean) => void): void;
+    onChange(fn: (l: Clip[]) => void): void; onToggle(fn: () => void): void };
   backupLibrary(): Promise<{ path: string; count: number; bytes: number } | null>;
   restoreLibrary(): Promise<{ count: number; keptAt: string | null } | null>;
   downloadItems(ids: string[]): Promise<number>;
@@ -138,7 +142,9 @@ type Api = {
 /** The shortcuts that work from any app. An empty saveShortcut is switched off. */
 export type ShortcutKey = 'shortcut' | 'saveShortcut' | 'mnemeShortcut';
 /** A save Mneme keeps close, and since when. */
-export type Clip = { id: string; at: number };
+export type Clip = { id: string; at: number; /** several saves kept together as one card */ parts?: string[] };
+/** What is on the clipboard, for the Shelf to offer. Private parts are already dots. */
+export type Peek = { sig: string; kind: 'image' | 'link' | 'text'; text: string; thumb?: string; secret?: boolean };
 export type Settings = { libraryPath: string; shortcut: string; saveShortcut: string; mnemeShortcut: string; taken: ShortcutKey[]; saveKeyNew: boolean; helper: 'pyxis' | 'mneme'; mnemeKeep: number; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
   trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean };
 

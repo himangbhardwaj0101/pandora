@@ -677,6 +677,25 @@ function mockFetch(routes) {
     fs.writeFileSync(f, 'not json'); assert.deepStrictEqual(new Mneme(f).list(24), []);
   });
 
+  await t('Mneme: several kept as one card, stars that stay, and its collection buttons', () => {
+    const { Mneme } = require('../lib/mneme');
+    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-mn-')), 'mneme.json'), h = 3600e3;
+    const m = new Mneme(f);
+    for (const id of ['a', 'b', 'c']) m.add(id, h);
+    const set = m.join(['a', 'b', 'a'], 2 * h);
+    assert.deepStrictEqual(m.list(0).map((c) => c.id), [set, 'c'], 'its parts leave the list by themselves');
+    assert.deepStrictEqual(new Mneme(f).list(0)[0].parts, ['a', 'b']);
+    assert.strictEqual(m.join(['c'], 3 * h), 'c', 'one alone is not a set');
+    m.star(set, true); m.star('c', true); m.star('c', false);
+    assert.deepStrictEqual(m.list(24, 99 * h).map((c) => c.id), [set], 'a star outlasts the 24 hours');
+    m.setCats(['Icons', 'Icons', 'Dark UI', 7]); m.renamed('Icons', 'Signs'); m.renamed('Dark UI', null);
+    const items = [{ id: 'a', collections: [] }, { id: 'x', collections: ['Signs'] }, { id: 'y', collections: ['Other'] }, ...Array.from({ length: 40 }, (_, i) => ({ id: `m${i}`, collections: ['Signs'] }))];
+    const near = m.near(items, 0);
+    assert.deepStrictEqual(near.shelf, { fav: [set], cats: ['Signs'], n: { Signs: 41 } });
+    assert.strictEqual(near.items.length, 25, 'its clips, and the first 24 of a collection'); assert.ok(!near.items.some((i) => i.id === 'y'));
+    m.drop(set); assert.deepStrictEqual(m.fav, []);
+  });
+
   await t('main.js parses (a broken main process means Pandora never starts)', () => {
     new (require('vm').Script)(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').replace(/^#!.*/, ''), { filename: 'main.js' });
   });

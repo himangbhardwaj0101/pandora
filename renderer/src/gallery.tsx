@@ -7,10 +7,11 @@ import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { warmUp } from './warm';
 import { kymaRing } from './kyma';
+import { AddCard, type AddNews } from './AddCard';
 import {
   KeyboardIcon, PinIcon, ShelfIcon, TimerIcon, AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, SettingsIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
 } from './icons';
-import { api, applyLibraryUpdate, collArt, COLOR_SWATCHES, errText, fileExt, infoOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
+import { api, applyLibraryUpdate, collArt, COLOR_SWATCHES, errText, fileExt, infoOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type Duplicate, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
 import { Crumbs, GRID_GAP, SIDE_W, STRIP_W, Strip, useSidebar, type Place as PageName } from './shell';
@@ -159,7 +160,6 @@ function Gallery() {
   const dropIds = React.useRef<string[]>([]);
   const cancelUpload = React.useRef(false);
   const [folderAsk, setFolderAsk] = React.useState<{ name: string; files: File[]; into: string | null } | null>(null);
-  const [draft, setDraft] = React.useState('');
   const [toasts, setToasts] = React.useState<LiveToast[]>([]);
   const [fileOver, setFileOver] = React.useState<null | { images: number; others: number; folder: boolean }>(null);
   const [searchOpen, setSearchOpen] = React.useState(false);
@@ -192,7 +192,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         showToast({ kind: 'info', icon: 'keys', text: `New: ${plain(st.saveShortcut)} saves what you copied`, sub: 'From any app, straight into Pandora.', action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
       }
     }).catch(() => {});
-    const takeClips = (l: Clip[]) => { clipIds = new Set(l.map((c) => c.id)); setClips(l); };
+    const takeClips = (l: Clip[]) => { clipIds = new Set(l.flatMap((c) => c.parts || [c.id])); setClips(l); };
     api.mneme?.onChange(takeClips); api.mneme?.get().then(takeClips).catch(() => {});
     api.onSaveCopied?.(() => pasteNow.current());
     api.onUpdate?.(setUpdate);
@@ -366,14 +366,21 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     for (const i of all) if (i.sensitive?.length && i.masked === undefined && !seenSensitive.current.has(i.id)) { seenSensitive.current.add(i.id); offerMask(i); }
   }, [all, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const markFresh = (id: string) => { setFresh((x) => [...x, id]); window.setTimeout(() => setFresh((x) => x.filter((y) => y !== id)), 2600); };
+  // How a save went is said on the "Add to Pandora" card, or in the corner while the sidebar is folded.
+  const [addNews, setAddNews] = React.useState<AddNews | null>(null);
+  const addSaid = React.useRef(0);
+  const sideNow = React.useRef(side.open); sideNow.current = side.open;
+  const saySave = (news: Omit<AddNews, 'n'>, toast: Toast) => { if (sideNow.current) setAddNews({ ...news, n: ++addSaid.current }); else showToast(toast); };
+  const whenSaved = (d: Duplicate) => [new Date(d.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), d.collections[0] && `in ${d.collections[0]}`].filter(Boolean).join(', ');
   const quickLink = async (text: string) => {
     setSaving((n) => n + 1);
     try {
       const { item, warning } = await api.quickSaveLink(text, intoColl);
       markFresh(item.id);
-      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, sub: warning || 'Colours are picked out automatically', action: 'Undo', act: () => undoSave([item.id]) });
+      saySave({ kind: 'added', title: 'Saved', sub: warning || `In ${item.collections[0] || UNSORTED}`, undo: () => undoSave([item.id]) },
+        { kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, sub: warning || 'Colours are picked out automatically', action: 'Undo', act: () => undoSave([item.id]) });
     } catch (e) {
-      showToast({ kind: 'bad', text: 'Couldn\'t save that link', sub: errText(e), action: 'Retry', act: () => { quickLink(text); } });
+      saySave({ kind: 'fail', title: 'Couldn’t save', sub: errText(e), again: () => { quickLink(text); } }, { kind: 'bad', text: 'Couldn\'t save that link', sub: errText(e), action: 'Retry', act: () => { quickLink(text); } });
     } finally { setSaving((n) => n - 1); }
   };
   // Plain text becomes a note. If it looks private, the toast offers to mask it.
@@ -384,9 +391,10 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       markFresh(item.id);
       seenSensitive.current.add(item.id);
       if (item.sensitive?.length && item.masked === undefined) offerMask(item);
-      else showToast({ kind: 'ok', text: `Note saved to ${item.collections[0] || UNSORTED}`, sub: item.masked ? 'Masked: it stays hidden until you show it' : undefined, action: 'Undo', act: () => undoSave([item.id]) });
+      else saySave({ kind: 'added', title: 'Note saved', sub: item.masked ? 'Masked until you show it' : `In ${item.collections[0] || UNSORTED}`, undo: () => undoSave([item.id]) },
+        { kind: 'ok', text: `Note saved to ${item.collections[0] || UNSORTED}`, sub: item.masked ? 'Masked: it stays hidden until you show it' : undefined, action: 'Undo', act: () => undoSave([item.id]) });
     } catch (e) {
-      showToast({ kind: 'bad', text: 'Couldn\'t save that note', sub: errText(e) });
+      saySave({ kind: 'fail', title: 'Couldn’t save', sub: errText(e), again: () => { quickNote(text, title, masked); } }, { kind: 'bad', text: 'Couldn\'t save that note', sub: errText(e) });
     } finally { setSaving((n) => n - 1); }
   };
   const offerMask = (it: Item) => showToast({ kind: 'info', icon: 'lock', text: `Looks like ${describe(it.sensitive)}`, sub: `In “${shown({ masked: true }, it.title)}”. Mask it so it stays hidden until you show it?`, action: 'Mask', act: () => { api.updateItem(it.id, { masked: true }); }, ms: 9000 });
@@ -399,18 +407,18 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     if (r && 'needsText' in r && r.needsText) { quickNote(r.needsText); return; }
     showToast({ kind: 'info', text: 'Nothing to paste yet', sub: 'Copy a picture (Win Shift S), a link or some text first' });
   };
-  const quickFile = async (file: File, target: string | null = intoColl) => {
+  const quickFile = async (file: File, target: string | null = intoColl, again = false) => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     // Same screenshot pasted twice: say so instead of saving a copy.
-    const dup = await api.findDuplicateImage(bytes).catch(() => null);
-    if (dup) { showToast({ kind: 'info', text: 'Already in your box', sub: `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${dup.collections[0]}` : ''}`, action: 'View', act: () => setOpenId(dup.id) }); return; }
+    const dup = again ? null : await api.findDuplicateImage(bytes).catch(() => null);
+    if (dup) { saySave({ kind: 'dupe', title: 'Already saved', sub: whenSaved(dup), view: () => setOpenId(dup.id), again: () => { quickFile(file, target, true); } }, { kind: 'info', text: 'Already in your box', sub: `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${dup.collections[0]}` : ''}`, action: 'View', act: () => setOpenId(dup.id) }); return; }
     setSaving((n) => n + 1);
     try {
       const item = await api.quickSaveImage(bytes, fileExt(file.type), target);
       markFresh(item.id);
-      showToast({ kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, action: 'Undo', act: () => undoSave([item.id]) });
+      saySave({ kind: 'added', title: 'Saved', sub: `In ${item.collections[0] || UNSORTED}`, undo: () => undoSave([item.id]) }, { kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, action: 'Undo', act: () => undoSave([item.id]) });
     } catch (e) {
-      showToast({ kind: 'bad', text: 'Couldn\'t save that image', sub: errText(e) });
+      saySave({ kind: 'fail', title: 'Couldn’t save', sub: errText(e), again: () => { quickFile(file, target, again); } }, { kind: 'bad', text: 'Couldn\'t save that image', sub: errText(e) });
     } finally { setSaving((n) => n - 1); }
   };
 
@@ -519,6 +527,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     window.clearTimeout(dropTimer.current);
     dropIds.current = ids;
     setDrop((d) => d && d.key === key ? { ...d, phase: 'done', done: ids.length, title, sub, dupe } : d);
+    if (sideNow.current) setAddNews({ n: ++addSaid.current, kind: dupe ? 'dupe' : 'added', title: dupe ? 'Already saved' : ids.length > 1 ? `${ids.length} saved` : 'Saved', sub, view: ids.length === 1 ? () => setOpenId(ids[0]) : undefined, calm: true }); // the pill has the wave and the Undo
     dropTimer.current = window.setTimeout(clearDrop, 4600);
   };
   React.useEffect(() => () => { dropUrls.current.forEach((u) => URL.revokeObjectURL(u)); }, []);
@@ -639,7 +648,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const extraCount = [f.color, f.source, f.bg !== 'any', f.browse !== 'all' && !onNotes && f.coll].filter(Boolean).length;
   const here = all.filter((i) => (onNotes ? isBrowse(i, 'notes') && (!f.coll || memberOf(i, f.coll)) && (!f.note || isNoteKind(i, f.note)) : f.coll ? memberOf(i, f.coll) : isBrowse(i, f.browse))).length;
 
-  pasteNow.current = pasteCopied; // Ctrl Shift V while this window is in front
+  pasteNow.current = pasteCopied; // Alt V while this window is in front
   const paged = !!openItem || noteNew || !!settingsAt;
   const firstRun = loaded && lib.items.length === 0 && saving === 0 && !onNotes;
   const emptyColl = !onNotes && !!f.coll && !all.some((i) => memberOf(i, f.coll!)) && saving === 0;
@@ -794,22 +803,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         </Badges.Provider>
 
         <div className='flex flex-none flex-col gap-2 px-3 pb-3'>
-          <section aria-label='Add to Pandora' className='pd-add flex flex-col gap-2 rounded-3xl border border-foreground/10 p-2'>
-            {/* Click the card (or Ctrl V anywhere, this field included) to save what you copied; with a link typed in, the click saves that link. */}
-            <button type='button' onClick={() => { if (draft.trim()) { quickLink(draft.trim()); setDraft(''); } else pasteCopied(); }} className='flex items-center gap-2.5 rounded-2xl p-1 text-left outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50'>
-              <span className='flex size-9 flex-none items-center justify-center rounded-full bg-foreground/10'><UploadIcon className='size-4' /></span>
-              <span className='flex min-w-0 flex-col'>
-                <span className='truncate text-sm font-medium leading-5'>{saving ? 'Saving…' : intoColl ? `Add to ${intoColl}` : 'Add to Pandora'}</span>
-                <span className='text-xs leading-4 text-foreground/70'>Drop images or Ctrl V</span>
-              </span>
-            </button>
-            <InputGroup className='h-8 bg-background/60'>
-              <InputGroupAddon><LinkIcon className='size-3.5' /></InputGroupAddon>
-              <label htmlFor='add-link' className='sr-only'>Link to save</label>
-              <InputGroupInput id='add-link' value={draft} onChange={(e) => setDraft(e.target.value)} placeholder='Paste a link'
-                onKeyDown={(e) => { if (e.key === 'Enter' && draft.trim()) { quickLink(draft.trim()); setDraft(''); } }} />
-            </InputGroup>
-          </section>
+          <AddCard into={intoColl} busy={drop && drop.phase !== 'done' ? { done: drop.done, total: drop.total } : saving ? { done: 0, total: 1 } : null} news={addNews} onClose={() => setAddNews(null)} onPaste={pasteCopied} onLink={quickLink} />
 
           <div data-tour='widget' className='flex items-center gap-1.5 pl-2 pr-1 text-xs text-muted-foreground'>
             <span className='flex-1'>{keyInfo.helper === 'mneme' ? 'Shelf' : 'Bubble'}</span><Kbd>{(keyInfo.helper === 'mneme' ? keyInfo.mnemeShortcut : keyInfo.shortcut).replace(/\+/g, ' ')}</Kbd>

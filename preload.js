@@ -53,13 +53,25 @@ contextBridge.exposeInMainWorld('pandora', {
   openGallery: (focusId) => ipcRenderer.send('gallery:open', focusId),
   info: () => ipcRenderer.invoke('app:info'),
 
-  // Ctrl Shift V: main asks the window in front (or Pyxis, or Mneme) to save what was copied
+  // Alt V: main asks the window in front (or Pyxis, or Mneme) to save what was copied
   onSaveCopied: (fn) => ipcRenderer.on('save:copied', () => fn()),
   onWidgetQuick: (fn) => ipcRenderer.on('widget:quick', () => fn()),
   mneme: {
     get: () => ipcRenderer.invoke('mneme:get'),
     add: (id) => ipcRenderer.invoke('mneme:add', id),
     drop: (id) => ipcRenderer.invoke('mneme:drop', id),
+    join: (ids) => ipcRenderer.invoke('mneme:join', ids),
+    star: (id, on) => ipcRenderer.invoke('mneme:star', id, on),
+    cats: (list) => ipcRenderer.invoke('mneme:cats', list),
+    peek: () => ipcRenderer.invoke('mneme:peek'),
+    copy: (text) => ipcRenderer.invoke('mneme:copy', text),
+    drag: (ids) => ipcRenderer.send('mneme:drag', ids),
+    grab: () => ipcRenderer.invoke('mneme:grab'),
+    screen: () => ipcRenderer.invoke('grab:screen'),
+    grabbed: (box) => ipcRenderer.send('grab:done', box),
+    // Which parts of the window are there for the mouse (null = all of it), and whether the pointer is on one.
+    solid: (rects) => ipcRenderer.send('mneme:solid', rects),
+    onOver: (fn) => ipcRenderer.on('mneme:over', (_e, on) => fn(on)),
     // Waits for the window, like growWidget.
     shape: (s) => ipcRenderer.sendSync('mneme:shape', s),
     focus: () => ipcRenderer.send('mneme:focus'),

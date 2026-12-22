@@ -108,3 +108,5 @@ export function bitsOf(text: string): Bit[] {
   put(text.slice(at));
   return out;
 }
+/** The words a note leaves with when it's copied (the same as main's "Copy"). */
+export const copyText: (text: string, kind?: string | null) => string = N.copyText;

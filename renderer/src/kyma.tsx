@@ -17,10 +17,10 @@
 // and the words ripple. Two halves: they are left out of the wave's picture (`picture` below) and they
 // sit above its canvas on a solid face (styles.css, "Kyma goes behind the controls").
 import * as React from 'react';
-import { DistortionWave, hexToRgb, snapshot, type CaptureRequest, type DistortionWaveHandle, type Palette } from 'distortion-waves';
+import { DistortionWave, WaveController, hexToRgb, snapshot, type CaptureRequest, type DistortionWaveHandle, type Palette } from 'distortion-waves';
 import { LOGO_PALETTES } from './logoPalettes';
 import { useLite } from './theme';
-import { GLYPH, GlyphLayer, type Glyph } from './grammata';
+import { GLYPH, GlyphLayer, runGlyphs, type Glyph } from './grammata';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 
@@ -96,6 +96,50 @@ async function picture({ element, width, height, scale, background, ignore }: Ca
   };
   const shot = await snapshot(element, { width, height, scale, background, skip: ignore, force: (el) => (el === element ? root : el.matches(STILL) ? { opacity: '0' } : undefined) });
   return shot.canvas;
+}
+
+// The same wave for a shape that isn't a pill: the Shelf and "Add to Pandora" (glow.ts draws their light).
+// `root` has the solid face, `content` holds the words. It waits for the shape to stop, and calls `onStart` as it
+// sets off, so the glow can rise with it. The answer stops it: with `true` (something else is about to
+// happen) it fades out at the size it had, so it doesn't stretch along with the shape.
+export function kymaOn(root: HTMLElement, content: HTMLElement, { type = 'horizontal', outcome = 'saved', source, soft = 1, onStart, onEnd }:
+  { type?: 'horizontal' | 'center'; outcome?: KymaOutcome; source?: () => Element | null; soft?: number; onStart?: () => void; onEnd?: () => void }) {
+  let over = false, wave: WaveController | null = null, cv: HTMLCanvasElement | null = null, stopGlyphs: (() => void) | null = null, timer = 0;
+  const clear = () => { window.clearTimeout(timer); stopGlyphs?.(); cv?.remove(); wave?.destroy(); wave = null; onEnd?.(); };
+  const end = (fade = false) => {
+    if (over) return;
+    over = true;
+    if (!fade || !wave || !cv) { clear(); return; }
+    // Copied in the same frame the wave draws in, which is the only moment its pixels can be read.
+    requestAnimationFrame(() => {
+      const b = root.getBoundingClientRect(), copy = document.createElement('canvas'), x = copy.getContext('2d')!;
+      const from = [...root.querySelectorAll<HTMLCanvasElement>(':scope > canvas')].filter((c) => c.width && c.style.display !== 'none');
+      copy.width = from[0]?.width || 1; copy.height = from[0]?.height || 1;
+      for (const c of from) x.drawImage(c, 0, 0, copy.width, copy.height);
+      copy.setAttribute('aria-hidden', 'true');
+      copy.style.cssText = `position:absolute;left:50%;bottom:0;margin-left:${-b.width / 2}px;width:${b.width}px;height:${b.height}px;pointer-events:none;z-index:2`;
+      clear(); root.append(copy);
+      copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-out' }).onfinish = () => copy.remove();
+    });
+  };
+  (async () => {
+    await settled(content, () => over);
+    if (over) return;
+    const c = kymaColours(outcome), style = { ...KYMA_STYLE, strength: KYMA_STYLE.strength * soft, rimStrength: KYMA_STYLE.rimStrength * soft, particleCount: Math.round(KYMA_STYLE.particleCount * soft) };
+    wave = new WaveController(root, content);
+    wave.update({ type, palette: c.palette, waveStyle: style, scale: scaleFor(content), live: true, reducedMotion: 'system', prewarm: false, capture: picture, onFinish: () => end() });
+    try { await wave.prepare(); } catch { /* falls back to colour alone */ }
+    if (over || !wave) return;
+    cv = document.createElement('canvas');
+    cv.setAttribute('aria-hidden', 'true'); cv.dataset.dwSkip = '';
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:var(--kyma-blend,screen);z-index:2;border-radius:inherit';
+    root.append(cv);
+    stopGlyphs = runGlyphs(cv, () => wave, { current: { glyph: KYMA_GLYPH, colours: c.list, accent: c.glyph } }, () => false);
+    onStart?.();
+    wave.play({ source: source?.() });
+    timer = window.setTimeout(end, 3000);
+  })();
+  return end;
 }
 
 type KymaProps = { play: boolean; outcome?: KymaOutcome; from?: KymaFrom; sourceEl?: () => Element | null; className: string; row: string; children: React.ReactNode };

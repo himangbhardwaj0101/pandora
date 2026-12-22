@@ -1,5 +1,5 @@
 // Pandora — main process
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, screen, globalShortcut, protocol, net, dialog, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, screen, globalShortcut, protocol, net, dialog, Notification, desktopCapturer } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -13,7 +13,7 @@ if (TEST_HOME) { app.setPath('documents', path.join(TEST_HOME, 'Documents')); ap
 // Tests also fix the clock (PANDORA_TEST_NOW) so dates on screen don't change with the day the suite runs.
 if (TEST_HOME && process.env.PANDORA_TEST_NOW) require('./lib/test-clock').freezeClock(Date.parse(process.env.PANDORA_TEST_NOW));
 const { Library, suggestCollection } = require('./lib/library');
-const { kindsIn } = require('./lib/sensitive');
+const { kindsIn, maskText } = require('./lib/sensitive');
 const { noteTitle, copyText } = require('./lib/notes');
 const { Mneme, KEEPS } = require('./lib/mneme');
 const { analyzeBitmap } = require('./lib/analyze');
@@ -67,8 +67,8 @@ const trayIcon = () => { const own = path.join(__dirname, 'assets', `tray-${sett
 // so it isn't sent megabytes of saves on every change. Sending copies the data
 // anyway, so there's no extra copy made here first.
 const forWidget = () => {
-  const near = settings.helper === 'mneme' && mneme ? new Set(mneme.list(settings.mnemeKeep).map((c) => c.id)) : null; // the Shelf shows its own saves
-  return { ...lib.outline(), items: near ? lib.data.items.filter((i) => near.has(i.id)) : [], trash: [] };
+  const near = settings.helper === 'mneme' && mneme ? mneme.near(lib.data.items, settings.mnemeKeep) : { items: [] }; // the Shelf shows its own saves
+  return { ...lib.outline(), ...near, trash: [] };
 };
 function broadcast() {
   clearTimeout(broadcastTimer); broadcastTimer = null;
@@ -106,14 +106,34 @@ function boundsFor(w, h) {
   return { x: Math.round(a.right - w), y: Math.round(a.bottom - h), width: Math.round(w), height: Math.round(h) };
 }
 
-// Mneme sits at the right edge of the screen: a small tab, a message, or the whole drawer.
-const MNEME = { rest: [56, 104], pill: [344, 56] };
+// Mneme (the Shelf) hangs from the middle of the screen's top edge. At rest its window is a thin bar and nothing
+// more. For everything else it gets one window big enough for its largest shape, so the shape can grow and shrink
+// inside it without the window ever changing size on the way. The empty part of that window lets clicks through:
+// main looks where the pointer is (`watchPointer`) and only holds the mouse over the shapes the page named.
+const SHELF = { rest: [160, 6], full: [1100, 640] };
 let mnemeShape = 'rest';
 function mnemeBounds() {
   const wa = screen.getPrimaryDisplay().workArea;
-  if (mnemeShape === 'drawer') { const w = Math.min(416, wa.width); return { x: wa.x + wa.width - w, y: wa.y, width: w, height: wa.height }; }
-  const [w, h] = MNEME[mnemeShape];
-  return { x: wa.x + wa.width - 12 - w, y: wa.y + wa.height - 24 - h, width: w, height: h };
+  const w = Math.min(SHELF[mnemeShape][0], wa.width), h = Math.min(SHELF[mnemeShape][1], wa.height);
+  return { x: wa.x + Math.round((wa.width - w) / 2), y: wa.y, width: w, height: h };
+}
+let solid = []; // [x, y, width, height] in the window; null = all of it
+let over = null, pointerTimer = null;
+function lookAtPointer() {
+  if (!widget || widget.isDestroyed()) { watchPointer(false); return; }
+  const p = screen.getCursorScreenPoint(), b = widget.getBounds(), x = p.x - b.x, y = p.y - b.y;
+  const inside = x >= 0 && y >= 0 && x < b.width && y < b.height;
+  const now = inside && (!solid || solid.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h));
+  if (now === over) return;
+  over = now;
+  widget.setIgnoreMouseEvents(!now);
+  widget.webContents.send('mneme:over', now);
+}
+// Only while the Shelf shows more than its bar, so at rest there is no timer at all.
+function watchPointer(on) {
+  clearInterval(pointerTimer); pointerTimer = null; over = null;
+  if (on) { pointerTimer = setInterval(lookAtPointer, 50); return; }
+  if (widget && !widget.isDestroyed()) widget.setIgnoreMouseEvents(false);
 }
 const helperName = () => (settings.helper === 'mneme' ? 'Shelf' : 'Bubble');
 
@@ -159,7 +179,7 @@ function finishSplash() {
 }
 
 function createWidget() {
-  mnemeShape = 'rest'; hideAfter = false;
+  mnemeShape = 'rest'; hideAfter = false; solid = []; watchPointer(false);
   widget = new BrowserWindow({
     ...boundsFor(widgetSize.w, widgetSize.h),
     frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
@@ -248,9 +268,12 @@ function withWidget(fn) {
   const w = widget;
   if (w.webContents.isLoading()) w.webContents.once('did-finish-load', () => setTimeout(() => { if (!w.isDestroyed()) fn(w); }, 250)); else fn(w);
 }
-// Ctrl+Shift+V: what was copied goes straight in, from any app. No card opens, and the app you're in keeps the keyboard.
+// Alt+V: what was copied goes straight in, from any app. No card opens, and the app you're in keeps the keyboard.
 let hideAfter = false; // Pyxis was out of sight: it goes away again once it has said what it saved
+let savedAt = 0;
 function saveCopied() {
+  const held = Date.now() - savedAt < 700; savedAt = Date.now();
+  if (held) return; // the keys are held down: Windows sends them again and again, and once is enough
   if (!settings.setupDone) { if (gallery && !gallery.isDestroyed()) gallery.webContents.send('shortcut:pressed', 'save'); return; }
   if (gallery && !gallery.isDestroyed() && gallery.isFocused() && settings.helper !== 'mneme') { gallery.webContents.send('save:copied'); return; }
   withWidget((w) => {
@@ -260,6 +283,42 @@ function saveCopied() {
 }
 // Ctrl+Shift+M: Mneme's drawer, open or shut.
 function toggleMneme() { withWidget((w) => { if (!w.isVisible()) hideAfter = settings.widgetCorner === false || pyxisAside; w.webContents.send('mneme:toggle'); }); }
+
+// "Grab text": the screen as it is now, held still under a cross, and the words in the part you drag over.
+// Read on this PC (lib/ocr.js); the picture is never saved. Resolves to the text, '' for none, null if cancelled.
+let grab = null;
+async function grabText() {
+  if (grab) return null;
+  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  if (widget && !widget.isDestroyed()) widget.setOpacity(0); // not in its own picture
+  let shot;
+  try {
+    await new Promise((r) => setTimeout(r, 120));
+    const size = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
+    const all = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
+    shot = (all.find((s) => s.display_id === String(d.id)) || all[0] || {}).thumbnail;
+  } finally { if (widget && !widget.isDestroyed()) widget.setOpacity(1); }
+  if (!shot || shot.isEmpty()) throw new Error('Pandora can’t see the screen');
+  const win = new BrowserWindow({ ...d.bounds, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false, skipTaskbar: true, show: false, hasShadow: false,
+    enableLargerThanScreen: true, backgroundColor: '#000000', title: 'Pandora', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
+  win.setAlwaysOnTop(true, 'screen-saver');
+  const box = await new Promise((done) => {
+    grab = { shot, done };
+    win.once('ready-to-show', () => { win.setBounds(d.bounds); win.show(); win.focus(); });
+    win.on('blur', () => done(null)); win.on('closed', () => done(null));
+    win.loadFile(path.join(__dirname, 'dist-renderer', 'grab.html'));
+  });
+  grab = null;
+  if (!win.isDestroyed()) win.destroy();
+  if (!Array.isArray(box) || !box.every(Number.isFinite)) return null;
+  const s = shot.getSize(), k = s.width / d.bounds.width, [x, y, w, h] = box.map((v) => Math.round(v * k));
+  const left = Math.max(0, x), top = Math.max(0, y), width = Math.min(s.width - left, w), height = Math.min(s.height - top, h);
+  if (width < 4 || height < 4) return null;
+  let img = shot.crop({ x: left, y: top, width, height });
+  if (width < 900) img = img.resize({ width: Math.min(width * 2, 1600), quality: 'best' }); // small words read better bigger
+  const z = img.getSize();
+  return (await ocr.readText(img.toPNG(), nativeImage.createFromBitmap(ocr.normalizeForText(img.toBitmap(), z.width, z.height), z).toPNG())).trim();
+}
 
 // The shortcuts that work from any app. Only the chosen helper's own one is held, so the other stays free.
 const KEYS = {
@@ -625,8 +684,8 @@ function registerIpc() {
   ipcMain.handle('open:external', (_e, url) => { if (/^https?:\/\//i.test(String(url))) shell.openExternal(url); });
 
   ipcMain.handle('collection:add', (_e, name, inWidget) => { const n = lib.addCollection(name, { inWidget: inWidget !== false }); broadcast(); return n; });
-  ipcMain.handle('collection:rename', (_e, from, to) => { lib.renameCollection(from, to); broadcast(); });
-  ipcMain.handle('collection:delete', (_e, name) => { const r = lib.deleteCollection(name); broadcast(); return r; });
+  ipcMain.handle('collection:rename', (_e, from, to) => { lib.renameCollection(from, to); mneme.renamed(from, to); broadcast(); });
+  ipcMain.handle('collection:delete', (_e, name) => { const r = lib.deleteCollection(name); mneme.renamed(name, null); broadcast(); return r; });
   ipcMain.handle('collection:restore', (_e, name, ids, index, inWidget, undo) => { lib.restoreCollection(name, ids, index, inWidget, undo); broadcast(); });
   ipcMain.handle('collection:info', (_e, name, patch) => { const r = lib.setCollectionInfo(name, patch || {}); broadcast(); return r; });
   // An uploaded cover is kept no bigger than it is ever shown.
@@ -646,10 +705,12 @@ function registerIpc() {
   });
   // ---- Mneme ----
   ipcMain.on('mneme:shape', (e, shape) => {
-    if (MNEME[shape] || shape === 'drawer') { mnemeShape = shape; if (settings.helper === 'mneme' && widget && !widget.isDestroyed()) widget.setBounds(mnemeBounds()); }
-    if (shape === 'rest' && (hideAfter || settings.widgetCorner === false)) { hideAfter = false; if (widget && !widget.isDestroyed()) widget.hide(); }
     e.returnValue = true;
+    if (!SHELF[shape] || settings.helper !== 'mneme' || !widget || widget.isDestroyed()) return;
+    if (shape !== mnemeShape) { mnemeShape = shape; solid = []; watchPointer(shape === 'full'); widget.setBounds(mnemeBounds()); }
+    if (shape === 'rest' && (hideAfter || settings.widgetCorner === false)) { hideAfter = false; widget.hide(); }
   });
+  ipcMain.on('mneme:solid', (_e, rects) => { solid = Array.isArray(rects) ? rects.filter((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)) : null; if (pointerTimer) lookAtPointer(); });
   ipcMain.on('mneme:focus', () => { if (widget && !widget.isDestroyed()) { widget.show(); widget.focus(); } });
   const mnemeSend = () => {
     const l = mneme.list(settings.mnemeKeep);
@@ -658,6 +719,34 @@ function registerIpc() {
   ipcMain.handle('mneme:get', () => mneme.list(settings.mnemeKeep));
   ipcMain.handle('mneme:add', (_e, id) => { mneme.add(String(id)); return mnemeSend(); });
   ipcMain.handle('mneme:drop', (_e, id) => { mneme.drop(String(id)); return mnemeSend(); });
+  ipcMain.handle('mneme:join', (_e, ids) => { const id = mneme.join(ids); mnemeSend(); return id; });
+  ipcMain.handle('mneme:star', (_e, id, on) => { mneme.star(String(id), !!on); return mnemeSend(); });
+  ipcMain.handle('mneme:cats', (_e, list) => { mneme.setCats(list); return mnemeSend(); });
+  // What is on the clipboard, to offer it. Asked only when someone comes to the Shelf, or while it collects copies;
+  // the Shelf never watches the clipboard by itself. Anything private is already dots here.
+  ipcMain.handle('mneme:peek', async () => {
+    const sig = (b) => crypto.createHash('sha1').update(b).digest('hex');
+    const img = await clip.readImage();
+    if (!img.isEmpty()) {
+      const { width, height } = img.getSize(), small = img.resize(width > height ? { height: Math.min(108, height) } : { width: Math.min(108, width) });
+      return { sig: `${width}x${height}-${sig(small.toBitmap())}`, kind: 'image', text: `${width} × ${height}`, thumb: small.toDataURL() };
+    }
+    const text = (await clip.readText()).trim();
+    if (!text) return null;
+    return { sig: sig(text), kind: normalizeUrl(text) ? 'link' : 'text', text: maskText(text).slice(0, 300), secret: kindsIn(text).length > 0 };
+  });
+  ipcMain.handle('mneme:copy', (_e, text) => clip.writeText(String(text || '')));
+  // A picture dragged out of the Shelf leaves as its file. The little picture under the pointer is the save's own, unless it's masked.
+  ipcMain.on('mneme:drag', (e, ids) => {
+    const its = (Array.isArray(ids) ? ids : []).map((id) => lib.data.items.find((i) => i.id === id)).filter((i) => i && i.image && fs.existsSync(lib.imagePath(i.image)));
+    if (!its.length) return;
+    let icon = its[0].masked ? nativeImage.createEmpty() : nativeImage.createFromPath(lib.imagePath(its[0].image));
+    icon = icon.isEmpty() ? nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png')).resize({ width: 48 }) : icon.resize({ width: 96 });
+    e.sender.startDrag({ file: lib.imagePath(its[0].image), files: its.map((i) => lib.imagePath(i.image)), icon });
+  });
+  ipcMain.handle('mneme:grab', () => grabText());
+  ipcMain.handle('grab:screen', () => grab && grab.shot.toDataURL());
+  ipcMain.on('grab:done', (_e, box) => { if (grab) grab.done(box); });
   ipcMain.on('widget:grow', (e, w, h) => { sizeWidget(Number(w) || 56, Number(h) || 56); e.returnValue = true; });
   ipcMain.on('widget:show', () => showWidget(true));
   ipcMain.on('widget:menu', () => {
@@ -921,8 +1010,10 @@ app.whenReady().then(() => {
   if (settings.tourDone === undefined || settings.tourDone === null) { settings.tourDone = !!(settings.welcomed || lib.data.items.length); saveSettings(); }
   // First-run setup is for new installs only: anyone who has opened Pandora before skips it.
   if (settings.setupDone === undefined || settings.setupDone === null) { settings.setupDone = !!settings.welcomed; saveSettings(); }
-  // Ctrl Shift V came after 1.3: someone who already uses Pandora gets it switched on and is told once; a new person is asked in the setup.
-  if (settings.saveShortcut === undefined) { settings.saveShortcut = settings.setupDone ? 'CommandOrControl+Shift+V' : ''; settings.saveKeyTold = !settings.setupDone; saveSettings(); }
+  // Alt V saves what was copied (Himang, 2026-12-22). New since 1.3: someone who already uses Pandora is told once, a new
+  // person sees it in the setup. Test builds had Ctrl Shift V; keys that somebody picked themselves stay.
+  if (settings.saveShortcut === undefined || (settings.saveShortcut === 'CommandOrControl+Shift+V' && !settings.altV)) { settings.saveShortcut = 'Alt+V'; settings.saveKeyTold = !settings.setupDone; }
+  if (!settings.altV) { settings.altV = true; saveSettings(); }
   mneme = new Mneme(path.join(app.getPath('userData'), 'mneme.json'));
   registerIpc();
   createWidget();

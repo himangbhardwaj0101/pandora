@@ -183,7 +183,7 @@ function Widget() {
   };
 
   resetRef.current = reset;
-  // Ctrl Shift V from any app: the same as clicking Pyxis. With the card open, what was copied goes into the card.
+  // Alt V from any app: the same as clicking Pyxis. With the card open, what was copied goes into the card.
   quickRef.current = () => { if (['open', 'drag', 'preview', 'failed'].includes(stepRef.current)) fromClipboard(); else if (stepRef.current !== 'fetching' && stepRef.current !== 'dropping') { window.clearTimeout(timer.current); pasteFromStar(); } };
 
   // Every note pill shrinks back on its own (Already saved, Nothing to save, Couldn't save), like Saved does.

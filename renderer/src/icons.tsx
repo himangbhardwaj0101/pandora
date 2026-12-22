@@ -8,6 +8,7 @@ import {
   KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon, DeletePutBackIcon, Clock01Icon, Delete04Icon, PlayIcon as PlayI, Undo02Icon, ArrowMoveDownRightIcon,
   Note01Icon, ViewIcon, PanelLeftCloseIcon, PanelLeftOpenIcon,
   ArrowLeft02Icon, ArrowUp02Icon, ArrowDown02Icon, SourceCodeIcon, CircleIcon as RoundIcon, DragDropVerticalIcon, PanelRightIcon, CopyPlusIcon, PreferenceHorizontalIcon, PinOffIcon as HugePinOffIcon, CommentAdd01Icon, ClipboardIcon as ClipIcon, BubblesIcon,
+  StarIcon as Star, NoteAddIcon as NoteAdd, ScanTextIcon as ScanText, PipetteIcon as Pipette, Alert02Icon as Alert,
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -101,3 +102,10 @@ export const ShelfIcon = make([
   part('M3 14H21', '1'), part('M8 14V8M16 14L13 8', '2'),
 ] as unknown as typeof Add01Icon);
 export const BubbleIcon = make(BubblesIcon);
+
+// the Shelf's own buttons
+export const StarIcon = make(Star);
+export const NewNoteIcon = make(NoteAdd);
+export const GrabTextIcon = make(ScanText);
+export const PipetteIcon = make(Pipette);
+export const AlertIcon = make(Alert);

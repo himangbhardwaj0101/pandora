@@ -293,14 +293,14 @@ function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
 }
 
 type SaveKeys = 'keep' | 'other' | 'off';
-const SAVE_KEYS = 'Ctrl+Shift+V';
+const SAVE_KEYS = 'Alt+V';
 function Paste({ pick, setPick, acc, recording, err }: { pick: SaveKeys; setPick: (p: SaveKeys) => void; acc: string; recording: boolean; err: string }) {
   const bad = err && <span role='alert' className='text-destructive'>{err}</span>;
   return (
     <div className='flex w-full flex-col gap-5'>
       <StepHead n={4} title='Save without opening anything' body='Copy something in any app and press these keys. It’s in your box.' />
       <div role='radiogroup' aria-label='Shortcut for saving what you copied' className='flex flex-col gap-3'>
-        <Opt on={pick === 'keep'} onPick={() => setPick('keep')} title='Use Ctrl Shift V'>{(pick === 'keep' && bad) || <span>Some apps use it to paste without formatting. Pandora takes over while it runs.</span>}</Opt>
+        <Opt on={pick === 'keep'} onPick={() => setPick('keep')} title='Use Alt V'>{(pick === 'keep' && bad) || <span>It goes straight into Bubble or Shelf. Some apps open their View menu with it, and Pandora takes over while it runs.</span>}</Opt>
         <Opt on={pick === 'other'} onPick={() => setPick('other')} title='Pick other keys'>
           {pick === 'other' && (recording || acc) && <span className='flex items-center gap-1.5 py-1' aria-live='polite'>{recording ? <PressKeys /> : <Keys acc={acc} className='bg-background/70' />}</span>}
           {(pick === 'other' && bad) || <span>{pick === 'other' && acc && !recording ? 'Click to change them.' : 'Ctrl or Alt, plus a letter or number.'}</span>}
