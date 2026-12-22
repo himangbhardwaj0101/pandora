@@ -146,7 +146,16 @@ function shapeShelf(shape) {
   mnemeShape = shape; solid = []; watchPointer(shape === 'full');
   const n = ++resizing, w = widget, seen = () => { if (n !== resizing) return; resizing = 0; if (w === widget) seeWidget(); };
   shelfDrawn = seen; seeWidget(); w.setBounds(mnemeBounds());
+  fitToBar();
   setTimeout(seen, 200);
+}
+// Should Windows still pad the small window, only the bar in it is there for the mouse.
+let cut = false;
+function fitToBar() {
+  if (process.platform !== 'win32' || !widget || widget.isDestroyed() || settings.helper !== 'mneme') return;
+  const b = mnemeBounds(), padded = widget.getBounds().height > b.height;
+  if (padded || cut) widget.setShape(padded ? [{ x: 0, y: 0, width: b.width, height: b.height }] : []);
+  cut = padded;
 }
 let shelfDrawn = () => {};
 function seeWidget() { if (widget && !widget.isDestroyed()) widget.setOpacity(resizing || (grab && !grab.shot) ? 0 : 1); }
@@ -200,7 +209,7 @@ function createWidget() {
   widget = new BrowserWindow({
     ...boundsFor(widgetSize.w, widgetSize.h),
     frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
-    minWidth: 1, minHeight: 1, // or Windows makes it at least 136 x 39, and the clear part around it takes clicks meant for what's behind
+    thickFrame: false, // with one, Windows makes it at least 136 x 39, and the clear part around the bar takes clicks meant for what's behind
     skipTaskbar: true, alwaysOnTop: settings.alwaysOnTop, show: false, hasShadow: false,
     backgroundColor: '#00000000', icon: appIcon(), title: 'Pandora',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
@@ -209,6 +218,7 @@ function createWidget() {
   widget.loadFile(path.join(__dirname, 'dist-renderer', settings.helper === 'mneme' ? 'mneme.html' : 'widget.html'));
   // During first-run setup the P waits: it appears when setup finishes (or the shortcut is tried).
   widget.once('ready-to-show', () => { if (!process.argv.includes('--gallery')) finishSplash(); if (onScreen() && settings.setupDone) widget.showInactive(); /* at sign-in too, so Start with Windows visibly brings the P back */ refreshTray(); });
+  cut = false; fitToBar();
   widget.on('blur', () => leftHelper());
   const w = widget;
   w.on('hide', () => { if (settings.helper === 'none') setTimeout(() => { if (settings.helper === 'none' && !w.isDestroyed() && !w.isVisible()) w.destroy(); }, 120 * 1000).unref(); }); // gives its memory back
