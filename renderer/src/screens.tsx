@@ -119,7 +119,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
     return row(KEY_NAME[k],
       live && keyErr ? <span className='text-destructive'>{keyErr}</span> : live ? 'Press the new keys. Esc to cancel.' : s?.taken.includes(k) ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : note,
       <span className='flex flex-none items-center gap-1'>
-        {live && k === 'saveShortcut' && s?.saveShortcut && <Button variant='ghost' className='rounded-full' onClick={() => { setRecording(null); set(k, ''); }}>Turn off</Button>}
+        {live && (k === 'saveShortcut' || k === 'copyShortcut') && s?.[k] && <Button variant='ghost' className='rounded-full' onClick={() => { setRecording(null); set(k, ''); }}>Turn off</Button>}
         <button type='button' aria-live='polite' aria-label={`${KEY_NAME[k]}, ${s?.[k] ? `now ${keys(s[k])}` : 'off'}. Change`} title='Click, then press the new keys'
           onClick={() => { setRecording(live ? null : k); setKeyErr(''); }}
           className={`flex h-9 flex-none items-center gap-1 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${live ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-muted'}`}>
@@ -212,6 +212,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
       </>; }
       case 'shortcuts': return <>
         {group(<>
+          {s.canCopy && keyRow('copyShortcut', 'Copies what you selected in any app, except ones run as administrator. It only copies.')}
           {keyRow('saveShortcut', s.helper === 'mneme' ? 'Goes straight onto your Shelf and into Pandora, from any app.' : 'Goes straight into Pandora from any app. No card opens.')}
           {s.helper === 'mneme' ? keyRow('mnemeShortcut', 'Works from any app.') : keyRow('shortcut', 'Works from any app.')}
           <div className='flex h-12 items-center gap-3 px-4 text-sm font-medium'><span className='flex-1'>Snip a screenshot (Windows)</span><span className='flex gap-1'>{['Win', 'Shift', 'S'].map((k) => <Kbd key={k}>{k}</Kbd>)}</span></div>
@@ -305,7 +306,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
 }
 
 const KEEPS: [number, string][] = [[24, '24 hours'], [168, '7 days'], [720, '30 days'], [0, 'Forever']];
-const KEY_NAME: Record<ShortcutKey, string> = { saveShortcut: 'Save what I copied', shortcut: 'Show or hide Bubble', mnemeShortcut: 'Open Shelf' };
+const KEY_NAME: Record<ShortcutKey, string> = { copyShortcut: 'Copy what’s selected', saveShortcut: 'Save what I copied', shortcut: 'Show or hide Bubble', mnemeShortcut: 'Open Shelf' };
 
 // A big pick with a picture: a theme, or Pyxis / Mneme.
 function Choice({ on, name, note, onPick, children }: { on: boolean; name: string; note: string; onPick: () => void; children: React.ReactNode }) {
@@ -324,10 +325,10 @@ function Choice({ on, name, note, onPick, children }: { on: boolean; name: strin
 // Shared by Settings › Shortcuts and the ? sheet, so both always match.
 // One cap per key; two ways to do the same thing sit a little apart.
 const Combo = ({ k }: { k: string }) => <span className='flex gap-1 [&+&]:ml-2'>{k.split(' ').map((x) => <Kbd key={x}>{x}</Kbd>)}</span>;
-export type ShortcutInfo = Pick<Settings, 'shortcut' | 'saveShortcut' | 'mnemeShortcut' | 'helper'>;
+export type ShortcutInfo = Pick<Settings, 'shortcut' | 'copyShortcut' | 'saveShortcut' | 'mnemeShortcut' | 'helper'>;
 function shortcutGroups(s: ShortcutInfo): [string, [string, string[]][]][] {
   return [
-    ['Anywhere', [...(s.saveShortcut ? [['Save what I copied', [keys(s.saveShortcut)]] as [string, string[]]] : []), s.helper === 'mneme' ? ['Open Shelf', [keys(s.mnemeShortcut)]] : ['Show or hide Bubble', [keys(s.shortcut)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
+    ['Anywhere', [...(s.copyShortcut ? [['Copy what’s selected', [keys(s.copyShortcut)]] as [string, string[]]] : []), ...(s.saveShortcut ? [['Save what I copied', [keys(s.saveShortcut)]] as [string, string[]]] : []), s.helper === 'mneme' ? ['Open Shelf', [keys(s.mnemeShortcut)]] : ['Show or hide Bubble', [keys(s.shortcut)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
     ['Gallery', [['Search', ['/']], ['Paste into this window', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Hide or show the sidebar', ['Ctrl B']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
     ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
     ['A save', [['Previous / next', ['←', '→']], ['Change collections', ['L']], ['Comment on a part', ['C']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],

@@ -123,6 +123,8 @@ type Api = {
   freshLibrary(): Promise<string>;
   onShortcutPressed(fn: (which: 'show' | 'save') => void): () => void;
   onSaveCopied(fn: () => void): void;
+  /** Alt C was pressed: whether something new was copied. */
+  onWidgetCopied(fn: (ok: boolean) => void): void;
   onWidgetQuick(fn: () => void): void;
   mneme: { get(): Promise<Clip[]>; add(id: string): Promise<Clip[]>; drop(id: string): Promise<Clip[]>; shape(s: 'rest' | 'full'): boolean; focus(): void;
     join(ids: string[]): Promise<string | null>; star(id: string, on: boolean): Promise<Clip[]>; cats(list: string[]): Promise<Clip[]>; peek(): Promise<Peek | null>; copy(text: string): Promise<void>; drag(ids: string[]): void;
@@ -141,12 +143,12 @@ type Api = {
   restartToUpdate(): void;
 };
 /** The shortcuts that work from any app. An empty saveShortcut is switched off. */
-export type ShortcutKey = 'shortcut' | 'saveShortcut' | 'mnemeShortcut';
+export type ShortcutKey = 'copyShortcut' | 'shortcut' | 'saveShortcut' | 'mnemeShortcut';
 /** A save Mneme keeps close, and since when. */
 export type Clip = { id: string; at: number; /** several saves kept together as one card */ parts?: string[] };
 /** What is on the clipboard, for the Shelf to offer. Private parts are already dots. */
 export type Peek = { sig: string; kind: 'image' | 'link' | 'text'; text: string; thumb?: string; secret?: boolean };
-export type Settings = { libraryPath: string; shortcut: string; saveShortcut: string; mnemeShortcut: string; taken: ShortcutKey[]; saveKeyNew: boolean; helper: 'pyxis' | 'mneme'; mnemeKeep: number; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
+export type Settings = { libraryPath: string; shortcut: string; canCopy: boolean; copyShortcut: string; saveShortcut: string; mnemeShortcut: string; taken: ShortcutKey[]; saveKeyNew: boolean; helper: 'pyxis' | 'mneme'; mnemeKeep: number; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
   trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; mode?: 'light' | 'dark' | 'system'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean };
 
 declare global { interface Window { pandora: Api } }

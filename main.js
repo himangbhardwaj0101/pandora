@@ -16,6 +16,7 @@ const { Library, suggestCollection } = require('./lib/library');
 const { kindsIn, maskText } = require('./lib/sensitive');
 const { noteTitle, copyText } = require('./lib/notes');
 const { Mneme, KEEPS } = require('./lib/mneme');
+const winkeys = require('./lib/winkeys');
 const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
 const clip = require('./lib/clip');
@@ -39,7 +40,7 @@ let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', mode: 'dark', highContrast: false, tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true, autoUpdate: true, setupDone: undefined,
-  helper: 'pyxis', saveShortcut: undefined, saveKeyTold: undefined, mnemeShortcut: 'CommandOrControl+Shift+M', mnemeKeep: 24 };
+  helper: 'pyxis', copyShortcut: undefined, saveShortcut: undefined, saveKeyTold: undefined, mnemeShortcut: 'CommandOrControl+Shift+M', mnemeKeep: 24 };
 let mneme;
 let libraryMissing = null; // the folder Pandora expected but couldn't find
 let widgetSize = { w: 56, h: 56 };
@@ -194,8 +195,26 @@ function createWidget() {
   widget.loadFile(path.join(__dirname, 'dist-renderer', settings.helper === 'mneme' ? 'mneme.html' : 'widget.html'));
   // During first-run setup the P waits: it appears when setup finishes (or the shortcut is tried).
   widget.once('ready-to-show', () => { if (!process.argv.includes('--gallery')) finishSplash(); if (settings.widgetCorner !== false && settings.setupDone) widget.showInactive(); /* at sign-in too, so Start with Windows visibly brings the P back */ refreshTray(); });
-  widget.on('blur', () => { if (!widget.isDestroyed()) widget.webContents.send('widget:blur'); });
+  widget.on('blur', () => leftHelper());
   widget.on('close', (e) => { if (!app.isQuitting) { e.preventDefault(); widget.hide(); } });
+}
+
+// Clicking anywhere else closes the open Bubble or Shelf. The Shelf waits while the mouse button is still down, because
+// that click may be the start of dragging something onto it (Windows can say so). Let go anywhere else and it closes.
+// Let go over the Shelf and it stays for the drop, until the next click somewhere else.
+let leaving = null;
+function leftHelper() {
+  const w = widget, left = () => { if (w && !w.isDestroyed()) w.webContents.send('widget:blur'); };
+  const stop = () => { clearInterval(leaving); leaving = null; };
+  stop();
+  if (settings.helper !== 'mneme' || !winkeys.mouseHeld()) return left();
+  let away = true; // the button went down outside the Shelf
+  leaving = setInterval(() => {
+    if (w.isDestroyed() || w !== widget || w.isFocused() || mnemeShape === 'rest') return stop();
+    const held = winkeys.mouseHeld();
+    lookAtPointer();
+    if (away && !held) { if (over) away = false; else { stop(); left(); } } else if (!away && held && !over) away = true;
+  }, 40);
 }
 
 function sizeWidget(w, h) {
@@ -274,14 +293,32 @@ function withWidget(fn) {
 // Alt+V: what was copied goes straight in, from any app. No card opens, and the app you're in keeps the keyboard.
 let hideAfter = false; // Pyxis was out of sight: it goes away again once it has said what it saved
 let savedAt = 0;
-function saveCopied() {
+let copying = null; // Alt C on its way: Alt V right behind it waits for what it brings
+async function saveCopied() {
+  winkeys.maskMenu(); // at once, while Alt is still down
   const held = Date.now() - savedAt < 700; savedAt = Date.now();
   if (held) return; // the keys are held down: Windows sends them again and again, and once is enough
+  if (copying) await copying;
   if (!settings.setupDone) { if (gallery && !gallery.isDestroyed()) gallery.webContents.send('shortcut:pressed', 'save'); return; }
   if (gallery && !gallery.isDestroyed() && gallery.isFocused() && settings.helper !== 'mneme') { gallery.webContents.send('save:copied'); return; }
   withWidget((w) => {
     if (!w.isVisible()) { hideAfter = true; w.showInactive(); }
     w.webContents.send('widget:quick');
+  });
+}
+// Alt+C: copies what is selected in whichever app is in front, so Alt C, Alt V saves it. Copies only. The Shelf comes down
+// to offer it, and both helpers say so when nothing came.
+let copiedAt = 0;
+async function copySelected() {
+  const held = Date.now() - copiedAt < 500; copiedAt = Date.now();
+  if (held || copying) return;
+  copying = winkeys.copy().catch((e) => { console.error('copy', e && e.message); return false; });
+  const ok = await copying; copying = null;
+  if (!settings.setupDone) return;
+  withWidget((w) => {
+    if (ok && settings.helper !== 'mneme') return; // Bubble has nothing to show until something is saved
+    if (!w.isVisible()) { hideAfter = true; w.showInactive(); }
+    w.webContents.send('widget:copied', ok);
   });
 }
 // Ctrl+Shift+M: Mneme's drawer, open or shut.
@@ -327,6 +364,7 @@ async function grabText() {
 const KEYS = {
   shortcut: { name: 'Show or hide Bubble', run: () => toggleWidget(), on: () => settings.helper !== 'mneme' },
   mnemeShortcut: { name: 'Open Shelf', run: () => toggleMneme(), on: () => settings.helper === 'mneme' },
+  copyShortcut: { name: 'Copy what’s selected', run: () => copySelected(), on: () => winkeys.available },
   saveShortcut: { name: 'Save what I copied', run: () => saveCopied(), on: () => true },
 };
 const taken = {}; // held by another app
@@ -777,7 +815,7 @@ function registerIpc() {
 
   // ---- settings screen ----
   const settingsSnap = () => ({
-    libraryPath: lib.root, shortcut: sayKeys(settings.shortcut), saveShortcut: sayKeys(settings.saveShortcut), mnemeShortcut: sayKeys(settings.mnemeShortcut),
+    libraryPath: lib.root, shortcut: sayKeys(settings.shortcut), canCopy: winkeys.available || !!TEST_HOME, copyShortcut: winkeys.available || TEST_HOME ? sayKeys(settings.copyShortcut) : '', saveShortcut: sayKeys(settings.saveShortcut), mnemeShortcut: sayKeys(settings.mnemeShortcut),
     taken: Object.keys(KEYS).filter((k) => taken[k]), saveKeyNew: settings.saveKeyTold === false, helper: settings.helper, mnemeKeep: settings.mnemeKeep, alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: startup.get(), version: app.getVersion(), libraryMissing,
     autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
@@ -827,7 +865,7 @@ function registerIpc() {
     else if (key === 'openAtLogin') { startup.set(!!value); refreshTray(); }
     else if (KEYS[key]) {
       const acc = String(value || '').replace(/^Ctrl\b/, 'CommandOrControl');
-      if (!acc && key !== 'saveShortcut') throw new Error('Pick some keys');
+      if (!acc && key !== 'saveShortcut' && key !== 'copyShortcut') throw new Error('Pick some keys');
       if (acc && !/^(CommandOrControl|Alt|Shift)(\+(CommandOrControl|Alt|Shift))*\+[A-Z0-9]$/.test(acc)) throw new Error('Use Ctrl, Alt or Shift plus a letter or number');
       const clash = acc && Object.keys(KEYS).find((k) => k !== key && settings[k] === acc);
       if (clash) throw new Error(`Already used for “${KEYS[clash].name}”`);
@@ -1018,6 +1056,7 @@ app.whenReady().then(() => {
   // person sees it in the setup. Test builds had Ctrl Shift V; keys that somebody picked themselves stay.
   if (settings.saveShortcut === undefined || (settings.saveShortcut === 'CommandOrControl+Shift+V' && !settings.altV)) { settings.saveShortcut = 'Alt+V'; settings.saveKeyTold = !settings.setupDone; }
   if (!settings.altV) { settings.altV = true; saveSettings(); }
+  if (settings.copyShortcut === undefined) { settings.copyShortcut = Object.values(settings).includes('Alt+C') ? '' : 'Alt+C'; saveSettings(); } // Alt C, unless its keys are in use here already
   mneme = new Mneme(path.join(app.getPath('userData'), 'mneme.json'));
   registerIpc();
   createWidget();

@@ -141,6 +141,11 @@ function Shelf() {
     api.mneme.onOver((on) => act.current.hover(on));
     api.onWidgetOpen(() => act.current.openShelf());
     api.onWidgetQuick(() => act.current.quick());
+    api.onWidgetCopied((ok) => {
+      if (s.current.mode === 'collect') return;
+      if (!ok) tell({ kind: 'none', title: 'Nothing copied', sub: 'Select something first' }, 2600);
+      else if (!s.current.open && !s.current.news) void act.current.reveal().then(() => { if (!s.current.hov) tuck(4500); });
+    });
     api.onWidgetBlur(() => { if (!dragging.current && !away.current) act.current.shut(); });
     const key = (e: KeyboardEvent) => act.current.keys(e);
     window.addEventListener('keydown', key);

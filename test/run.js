@@ -677,6 +677,17 @@ function mockFetch(routes) {
     fs.writeFileSync(f, 'not json'); assert.deepStrictEqual(new Mneme(f).list(24), []);
   });
 
+  await t('Alt C: lifts the keys that are held, copies, puts them back, and never sends Ctrl C to a terminal', () => {
+    const { copyPresses, isTerminal, record, VK } = require('../lib/winkeys');
+    const say = (l) => l.map(([k, up]) => (up ? '-' : '+') + Object.keys(VK).find((n) => VK[n] === k)).join(' ');
+    assert.strictEqual(say(copyPresses([VK.LALT], false)), '+NOTHING -NOTHING +LCTRL -LALT +C -C -LCTRL +LALT +NOTHING -NOTHING');
+    assert.strictEqual(say(copyPresses([VK.LCTRL, VK.LSHIFT], false)), '+NOTHING -NOTHING -LSHIFT +C -C +LSHIFT +NOTHING -NOTHING');
+    assert.strictEqual(say(copyPresses([], true)), '+LCTRL +INSERT -INSERT -LCTRL');
+    for (const [c, e, yes] of [['ConsoleWindowClass', '', true], ['', 'WindowsTerminal.exe', true], ['Chrome_WidgetWin_1', 'Code.exe', true], ['Chrome_WidgetWin_1', 'chrome.exe', false], ['Notepad', 'Notepad.exe', false]]) assert.strictEqual(isTerminal(c, e), yes, e || c);
+    const r = record(VK.INSERT, true, 0x52);
+    assert.deepStrictEqual([r.length, r.readUInt32LE(0), r.readUInt16LE(8), r.readUInt16LE(10), r.readUInt32LE(12)], [40, 1, 0x2d, 0x52, 3]);
+  });
+
   await t('Mneme: several kept as one card, stars that stay, and its collection buttons', () => {
     const { Mneme } = require('../lib/mneme');
     const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-mn-')), 'mneme.json'), h = 3600e3;

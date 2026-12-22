@@ -1,0 +1,121 @@
+// Pandora among other Windows apps, with real key presses and a real mouse: node test/windows.js   (Windows only)
+// Alt C then Alt V from another app, dragging a picture onto the Shelf, and one Gallery window however it's opened.
+const path = require('path'), fs = require('fs'), os = require('os'), assert = require('assert');
+const { spawn } = require('child_process');
+const { _electron: electron } = require('@playwright/test');
+const koffi = require('koffi');
+const { record, VK } = require('../lib/winkeys');
+
+const user = koffi.load('user32.dll');
+const send = user.func('uint32_t __stdcall SendInput(uint32_t n, void *inputs, int size)');
+const down = user.func('int16_t __stdcall GetAsyncKeyState(int vk)');
+const setPos = user.func('bool __stdcall SetCursorPos(int x, int y)');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const key = async (vk, up) => { send(1, record(vk, up), 40); await wait(25); };
+const tap = async (mods, vk) => { for (const m of mods) await key(m, false); await key(vk, false); await key(vk, true); for (const m of [...mods].reverse()) await key(m, true); };
+const button = (up) => { const b = Buffer.alloc(40); b.writeUInt32LE(up ? 4 : 2, 20); send(1, b, 40); };
+const nudge = () => { const b = Buffer.alloc(40); b.writeUInt32LE(1, 20); send(1, b, 40); }; // a move of nothing, so the app sees the new place
+const move = async (from, to, ms) => { const n = Math.max(1, Math.round(ms / 20)); for (let i = 1; i <= n; i++) { setPos(Math.round(from[0] + (to[0] - from[0]) * i / n), Math.round(from[1] + (to[1] - from[1]) * i / n)); nudge(); await wait(20); } };
+const click = async (at) => { setPos(...at); nudge(); await wait(60); button(false); await wait(50); button(true); await wait(150); };
+const until = async (what, f, ms = 8000) => { for (let t = Date.now(); ;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw new Error(`waited for ${what}`); await wait(60); } };
+
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-win-')), log = path.join(home, 'target.log'), REPO = path.join(__dirname, '..');
+fs.mkdirSync(path.join(home, 'userData'), { recursive: true }); fs.mkdirSync(path.join(home, 'Documents'));
+fs.writeFileSync(path.join(home, 'userData', 'settings.json'), JSON.stringify({ welcomed: true, setupDone: true, tourDone: true, helper: 'mneme' }));
+const pics = ['a', 'b'].map((n, i) => { const f = path.join(home, `${n}.png`); fs.copyFileSync(path.join(REPO, i ? 'test/fixture-pricing.png' : 'assets/icon.png'), f); return f; });
+const said = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '');
+const target = async (pic) => {
+  fs.writeFileSync(log, '');
+  const p = spawn('powershell', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'windows-target.ps1'), log, pic], { stdio: 'inherit' });
+  await until('the other app', () => said().includes('ready'), 30000); await wait(500);
+  await click([320, 432]); // its title bar: in front, and the words stay selected
+  return p;
+};
+
+let failed = 0;
+const t = async (name, f) => { try { await f(); console.log('  ✓', name); } catch (e) { failed++; console.log('  ✗', name, '\n     ', e.message); } };
+
+(async () => {
+  let other = await target(pics[0]);
+  const app = await electron.launch({ args: [REPO], cwd: REPO, env: { ...process.env, PANDORA_TEST_HOME: home, PANDORA_TEST_KEYS: '1' } });
+  const shelf = await until('the Shelf', () => app.windows().find((p) => p.url().includes('mneme.html')), 30000);
+  await shelf.waitForLoadState(); await wait(6500);
+  const state = () => shelf.evaluate(() => document.documentElement.dataset.shelf);
+  const saves = () => { const f = path.join(home, 'Documents', 'Pandora', 'pandora.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).items : []; };
+  const clip = (x) => app.evaluate(({ clipboard }, v) => (v === undefined ? clipboard.readText() : clipboard.writeText(v)), x);
+  const box = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme/.test(w.webContents.getURL())).getBounds());
+  const place = async (l) => { const b = await box(), r = await l.boundingBox(); return [Math.round(b.x + r.x + r.width / 2), Math.round(b.y + r.y + r.height / 2)]; };
+  await click([320, 432]);
+
+  await t('Alt C, then V with Alt still down: copied and saved, nothing typed, no menu', async () => {
+    await clip('before');
+    await key(VK.LALT, false); await key(VK.C, false); await key(VK.C, true); await key(0x56, false); await key(0x56, true); await wait(80); await key(VK.LALT, true);
+    await until('the save', () => saves().length === 1);
+    assert.strictEqual(await clip(), 'Words from another app');
+    assert.match(JSON.stringify(saves()[0]), /Words from another app/);
+    await wait(300); assert.ok(!/menu|text:/.test(said()), `the other app noticed: ${said()}`);
+    for (const k of [VK.ALT, VK.CTRL, VK.SHIFT]) assert.ok(!(down(k) & 0x8000), 'no key is left down');
+  });
+  await t('Alt C and Alt V, one after the other', async () => {
+    await clip('before'); await tap([VK.LALT], VK.C); await until('the copy', async () => (await clip()) === 'Words from another app');
+    await tap([VK.LALT], 0x56); await until('already there', async () => (await state()) === 'dupe');
+    await wait(300); assert.ok(!/menu|text:/.test(said()), `the other app noticed: ${said()}`);
+  });
+  await t('nothing selected: the clipboard stays as it was, and the Shelf says so', async () => {
+    await click([300, 505]); await clip('kept'); await tap([VK.LALT], VK.C);
+    await until('the message', async () => (await state()) === 'none'); assert.strictEqual(await clip(), 'kept');
+  });
+  await t('a command in a terminal keeps running', async () => {
+    const c = spawn('conhost.exe', ['cmd.exe', '/c', 'ping -n 60 127.0.0.1'], { windowsHide: false, detached: true }); let over = false; c.on('exit', () => { over = true; });
+    await wait(2500); await tap([VK.LALT], VK.C); await wait(1500);
+    const front = require('../lib/winkeys').frontApp(); c.kill();
+    assert.match(front.cls, /Console|CASCADIA/, `the terminal was not in front, ${front.cls} was`); assert.ok(!over, 'the command was stopped');
+  });
+
+  await t('dragging a picture onto the open Shelf: it stays, saves, and closes at the next click elsewhere', async () => {
+    await wait(3500); await click([320, 432]); await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
+    const n = saves().length, b = await box(), from = [130, 590], to = [b.x + Math.round(b.width / 2), b.y + 150];
+    setPos(...from); nudge(); await wait(100); button(false); await wait(250);
+    await move(from, [from[0] + 40, from[1] - 20], 900); assert.strictEqual(await state(), 'open', 'closed as the drag began');
+    await move([from[0] + 40, from[1] - 20], to, 1500); await wait(400); assert.strictEqual(await state(), 'open', 'closed on the way'); button(true);
+    await until('the save', () => saves().length === n + 1); await wait(1800); assert.strictEqual(await state(), 'open', 'closed after the drop');
+    await click([320, 432]); await until('closing', async () => (await state()) !== 'open', 3000);
+  });
+  await t('a click elsewhere closes the open Shelf', async () => {
+    await wait(1500); await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(500);
+    await click([320, 432]); await until('closing', async () => (await state()) !== 'open', 1500);
+  });
+  await t('dragging to the resting bar opens it and saves', async () => {
+    other.kill(); other = await target(pics[1]);
+    await until('rest', async () => (await state()) === 'bar', 12000); await wait(700);
+    const n = saves().length, b = await box(), from = [130, 590], top = [b.x + Math.round(b.width / 2) + 60, b.y + 1];
+    setPos(...from); nudge(); await wait(100); button(false); await wait(250); await move(from, top, 1200);
+    for (let i = 0; i < 20; i++) { nudge(); await wait(30); }
+    assert.notStrictEqual(await state(), 'bar', 'the bar did not open'); await move(top, [top[0] - 40, top[1] + 28], 300); await wait(300); button(true);
+    await until('the save', () => saves().length === n + 1);
+  });
+
+  await t('one Gallery window, however it is opened', async () => {
+    const G = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /gallery/.test(w.webContents.getURL())).map((w) => ({ id: w.id, seen: w.isVisible() && !w.isMinimized(), front: w.isFocused(), max: w.isMaximized() })));
+    const set = (what) => app.evaluate(({ BrowserWindow }, x) => BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL()))[x](), what);
+    const viaShelf = async (twice) => {
+      if ((await state()) !== 'open') await tap([VK.LCTRL, VK.LSHIFT], 0x4d);
+      await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
+      const at = await place(shelf.getByRole('button', { name: 'Open Pandora', exact: true })); await click(at); if (twice) await click(at); await wait(1500);
+    };
+    await viaShelf(true); const first = await until('the Gallery', async () => { const g = await G(); return g.length && g[0].seen && g; }, 15000); assert.strictEqual(first.length, 1);
+    const same = async (how) => { const g = await G(); console.log('     ', how, JSON.stringify(g)); assert.deepStrictEqual(g.map((x) => x.id), [first[0].id], how); assert.ok(g[0].seen && g[0].front, `${how}: not in front`); return g[0]; };
+    await click([320, 432]); await viaShelf(); await same('behind another app');
+    await set('minimize'); await wait(600); await viaShelf(); await same('minimised');
+    await set('maximize'); await wait(600); await viaShelf(); assert.ok((await same('maximised')).max, 'it lost its size');
+    await set('minimize'); await wait(600); await viaShelf(); assert.ok((await same('maximised, then minimised')).max, 'it lost its size');
+    await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await wait(900); await shelf.locator('[data-clip]').first().locator('[data-go]').focus(); await shelf.keyboard.press(' '); await wait(900);
+    await click(await place(shelf.getByRole('button', { name: /Show in Pandora/ }))); await wait(1000); await same('Show in Pandora');
+    const again = spawn(require('electron'), [REPO], { env: { ...process.env, PANDORA_TEST_HOME: home, PANDORA_TEST_KEYS: '1' } }); await new Promise((r) => { again.on('exit', r); setTimeout(r, 15000); }); await wait(4500);
+    assert.strictEqual((await G()).length, 1, 'starting Pandora again made another window');
+  });
+
+  other.kill();
+  await app.evaluate(({ app: a }) => { a.isQuitting = true; setTimeout(() => a.exit(0), 50); }).catch(() => {});
+  console.log(failed ? `${failed} failed` : 'windows: all passed'); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

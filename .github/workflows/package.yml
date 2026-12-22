@@ -10,6 +10,9 @@ on:
       - package.json
       - package-lock.json
       - scripts/after-pack.js
+      - lib/winkeys.js
+      - test/windows.js
+      - test/windows-target.ps1
       - .github/workflows/package.yml
   workflow_dispatch:
 
@@ -54,3 +57,6 @@ jobs:
       - name: The clipboard, on real Windows
         shell: pwsh
         run: npx electron test/clipboard.js
+      - name: Among other Windows apps, with real keys and a real mouse
+        shell: pwsh
+        run: node test/windows.js

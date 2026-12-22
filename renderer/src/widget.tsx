@@ -105,6 +105,7 @@ function Widget() {
     return () => window.clearTimeout(id);
   }, [step]);
   const resetRef = React.useRef<() => void>(() => {});
+  const [noCopy, setNoCopy] = React.useState(false); // Alt C found nothing to copy
   const quickRef = React.useRef<() => void>(() => {});
   const pendingRef = React.useRef(pending); pendingRef.current = pending;
   const timer = React.useRef<number | undefined>(undefined);
@@ -125,7 +126,8 @@ function Widget() {
     window.addEventListener('focus', onFocus);
     api.info().then((i) => setShortcut(i.shortcut.replace(/\+/g, ' ')));
     api.onWidgetOpen(() => { if (['idle', 'mini', 'saved', 'savefail', 'dupe', 'empty'].includes(stepRef.current)) setStep('open'); });
-    api.onWidgetQuick(() => quickRef.current());
+    api.onWidgetQuick(() => { setNoCopy(false); quickRef.current(); });
+    api.onWidgetCopied((ok) => { if (!ok && ['idle', 'mini', 'saved', 'dupe', 'empty', 'undone'].includes(stepRef.current)) { setNoCopy(true); setStep('empty'); window.setTimeout(() => { if (stepRef.current === 'empty') resetRef.current(); setNoCopy(false); }, 2600); } });
     api.onWidgetBlur(() => { if (['open', 'move', 'empty', 'menu'].includes(stepRef.current)) { setMenu(false); resetRef.current(); } });
   }, []);
 
@@ -571,8 +573,8 @@ function Widget() {
     return pill('border-border', 'status', <>
       <span className='flex size-10 flex-none items-center justify-center rounded-full bg-secondary'><UploadIcon className='size-4.5' /></span>
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='text-sm font-semibold'>The box is waiting</span>
-        <span className='truncate text-xs text-muted-foreground'>Copy a link or snip with Win Shift S</span>
+        <span className='text-sm font-semibold'>{noCopy ? 'Nothing copied' : 'The box is waiting'}</span>
+        <span className='truncate text-xs text-muted-foreground'>{noCopy ? 'Select something first' : 'Copy a link or snip with Win Shift S'}</span>
       </span>
       <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Close' onClick={reset}><CloseIcon /></Button>
     </>);

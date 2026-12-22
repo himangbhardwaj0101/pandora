@@ -92,6 +92,7 @@ const setupBackend: SetupBackend = {
   freshBox: () => api.freshLibrary(),
   shortcut: () => api.getSettings().then((s) => s.shortcut),
   setShortcut: (acc) => api.setSetting('shortcut', acc).then(() => {}),
+  setCopyShortcut: (acc) => api.setSetting('copyShortcut', acc).then(() => {}),
   setSaveShortcut: (acc) => api.setSetting('saveShortcut', acc).then(() => {}),
   onShortcutPressed: (fn) => api.onShortcutPressed(fn),
   finish: async (o) => {
@@ -149,7 +150,7 @@ function Gallery() {
   const [offline, setOffline] = React.useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [missing, setMissing] = React.useState<string | null>(null);
   const [setup, setSetup] = React.useState(false); // first-run setup, new installs only
-  const [keyInfo, setKeyInfo] = React.useState<ShortcutInfo>({ shortcut: 'Ctrl+Shift+P', saveShortcut: '', mnemeShortcut: 'Ctrl+Shift+M', helper: 'pyxis' });
+  const [keyInfo, setKeyInfo] = React.useState<ShortcutInfo>({ shortcut: 'Ctrl+Shift+P', copyShortcut: '', saveShortcut: '', mnemeShortcut: 'Ctrl+Shift+M', helper: 'pyxis' });
   const [trashDays, setTrashDays] = React.useState(30);
   const tourDone = React.useRef(true); // main says whether this person has used Pandora before
   // the drop-to-save pill (DropSave): what was dropped, how far it's got
@@ -186,7 +187,7 @@ function Gallery() {
     api.getSettings?.().then((st) => {
       setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
 const plain = (k: string) => k.replace(/\+/g, ' ');
-      if (st.taken.length) showToast({ kind: 'bad', text: `${plain(st[st.taken[0]])} is taken by another app`, sub: st.taken[0] === 'saveShortcut' ? 'Pick other keys to save from any app.' : `Pick a new shortcut so ${st.helper === 'mneme' ? 'Shelf' : 'Bubble'} opens from anywhere.`, action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
+      if (st.taken.length) showToast({ kind: 'bad', text: `${plain(st[st.taken[0]])} is taken by another app`, sub: st.taken[0] === 'saveShortcut' ? 'Pick other keys to save from any app.' : st.taken[0] === 'copyShortcut' ? 'Pick other keys to copy from any app.' : `Pick a new shortcut so ${st.helper === 'mneme' ? 'Shelf' : 'Bubble'} opens from anywhere.`, action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
       else if (st.saveKeyNew && st.setupDone && !st.libraryMissing) {
         api.setSetting('saveKeyTold', true).catch(() => {});
         showToast({ kind: 'info', icon: 'keys', text: `New: ${plain(st.saveShortcut)} saves what you copied`, sub: 'From any app, straight into Pandora.', action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });

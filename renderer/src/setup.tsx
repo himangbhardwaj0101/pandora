@@ -31,6 +31,7 @@ export type SetupBackend = {
   freshBox(): Promise<string>;                      // a new, empty library next to the old one
   shortcut(): Promise<string>;                      // e.g. "Ctrl+Shift+P"
   setShortcut(acc: string): Promise<void>;          // throws with a message when taken
+  setCopyShortcut?(acc: string): Promise<void>;     // Alt C, Windows only
   setSaveShortcut(acc: string): Promise<void>;      // the keys that save what you copied, '' for none; throws when taken
   onShortcutPressed(fn: (which: 'show' | 'save') => void): () => void; // a real global shortcut fired
   finish(o: { showP: boolean; onTop: boolean; login: boolean; skipped?: boolean }): Promise<void>;
@@ -305,7 +306,7 @@ function Paste({ pick, setPick, acc, recording, err }: { pick: SaveKeys; setPick
   const bad = err && <span role='alert' className='text-destructive'>{err}</span>;
   return (
     <div className='flex w-full flex-col gap-5'>
-      <StepHead n={4} title='Save without opening anything' body='Copy something in any app and press these keys. It’s in your box.' />
+      <StepHead n={4} title='Save without opening anything' body='Select something in any app. Alt C copies it, Alt V puts it in your box.' />
       <div role='radiogroup' aria-label='Shortcut for saving what you copied' className='flex flex-col gap-3'>
         <Opt on={pick === 'keep'} onPick={() => setPick('keep')} title='Use Alt V'>{(pick === 'keep' && bad) || <span>It goes straight into Bubble or Shelf. Some apps open their View menu with it, and Pandora takes over while it runs.</span>}</Opt>
         <Opt on={pick === 'other'} onPick={() => setPick('other')} title='Pick other keys'>
@@ -418,6 +419,7 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
     }
     if (step === 'paste') {
       if (pick === 'other' && (recording || !saveAcc)) { setRecording(true); setKeyErr('Press the keys you want first, or pick another answer.'); return; }
+      if (pick === 'off') await backend.setCopyShortcut?.('').catch(() => {});
       try { await backend.setSaveShortcut(pick === 'keep' ? SAVE_KEYS : pick === 'other' ? saveAcc : ''); } catch (e) { setKeyErr(why(e)); return; }
       await backend.finish(o).catch(() => {}); setStep('ready'); return;
     }

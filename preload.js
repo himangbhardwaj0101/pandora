@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld('pandora', {
 
   // Alt V: main asks the window in front (or Pyxis, or Mneme) to save what was copied
   onSaveCopied: (fn) => ipcRenderer.on('save:copied', () => fn()),
+  onWidgetCopied: (fn) => ipcRenderer.on('widget:copied', (_e, ok) => fn(ok)),
   onWidgetQuick: (fn) => ipcRenderer.on('widget:quick', () => fn()),
   mneme: {
     get: () => ipcRenderer.invoke('mneme:get'),
