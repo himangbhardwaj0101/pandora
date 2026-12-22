@@ -1,0 +1,56 @@
+# Builds the real Windows installer whenever what it is made of changes, installs
+# it on a clean Windows machine and checks that the installed Pandora starts and
+# can read text in a picture. Nothing is published.
+name: Package
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - package.json
+      - package-lock.json
+      - scripts/after-pack.js
+      - .github/workflows/package.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - name: Install it, then read a picture with the installed app
+        shell: pwsh
+        run: |
+          Get-ChildItem dist -File | Select-Object Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB) } } | Format-Table
+          $setup = Get-ChildItem dist -Filter 'Pandora Setup *.exe' | Select-Object -First 1
+          $to = "$env:RUNNER_TEMP\PandoraApp"
+          Start-Process $setup.FullName -ArgumentList '/S', "/D=$to" -Wait
+          $exe = "$to\Pandora.exe"
+          if (-not (Test-Path $exe)) { throw 'Pandora did not install' }
+          (Get-Item $exe).VersionInfo | Format-List ProductName, FileVersion, CompanyName
+          Get-Process Pandora -ErrorAction SilentlyContinue | Stop-Process -Force
+          $env:PANDORA_TEST_HOME = "$env:RUNNER_TEMP\home"
+          New-Item -ItemType Directory -Force $env:PANDORA_TEST_HOME | Out-Null
+          Copy-Item test\fixture-pricing.png "$env:RUNNER_TEMP\pricing.png"
+          $env:PANDORA_OCR_SELFTEST = "$env:RUNNER_TEMP\pricing.png"
+          $p = Start-Process $exe -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'Pandora started but did not finish' }
+          $text = Get-Content "$env:RUNNER_TEMP\pricing.png.txt" -Raw
+          Write-Host $text
+          if (-not $text -or $text.StartsWith('ERR')) { throw 'Text reading failed in the installed app' }
+      - name: The clipboard, on real Windows
+        shell: pwsh
+        run: npx electron test/clipboard.js
