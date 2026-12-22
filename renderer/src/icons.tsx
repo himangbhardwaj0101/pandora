@@ -6,7 +6,7 @@ import {
   Link01Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, SentIcon, Upload04Icon, PaintBoardIcon,
   ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon, TextIcon, ChartIncreaseIcon, Globe02Icon, Layers01Icon, Settings02Icon, PowerIcon, LockIcon, ArrowShrink02Icon,
   KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon, DeletePutBackIcon, Clock01Icon, Delete04Icon, PlayIcon as PlayI, Undo02Icon, ArrowMoveDownRightIcon,
-  Note01Icon, ViewIcon, PanelLeftCloseIcon, PanelLeftOpenIcon,
+  Sun03Icon as SunI, Moon02Icon as MoonI, Note01Icon, ViewIcon, PanelLeftCloseIcon, PanelLeftOpenIcon,
   ArrowLeft02Icon, ArrowUp02Icon, ArrowDown02Icon, SourceCodeIcon, CircleIcon as RoundIcon, DragDropVerticalIcon, PanelRightIcon, CopyPlusIcon, PreferenceHorizontalIcon, PinOffIcon as HugePinOffIcon, CommentAdd01Icon, ClipboardIcon as ClipIcon, BubblesIcon,
 } from '@hugeicons/core-free-icons';
 
@@ -101,3 +101,10 @@ export const ShelfIcon = make([
   part('M3 14H21', '1'), part('M8 14V8M16 14L13 8', '2'),
 ] as unknown as typeof Add01Icon);
 export const BubbleIcon = make(BubblesIcon);
+export const SunIcon = make(SunI);
+export const MoonIcon = make(MoonI);
+// A lamp with a pull cord, drawn the same way: Hugeicons' lamp shade, plus the cord and its bead.
+export const PullCordIcon = make([
+  part('M9 7C5.68629 7 3 9.68629 3 13L15 13C15 9.68629 12.3137 7 9 7Z', '0'), part('M6 13C6 14.6569 7.34315 16 9 16C10.6569 16 12 14.6569 12 13', '1'),
+  part('M2 13H16', '2'), part('M9 7V2', '3'), part('M20 2V17', '4'), part('M20 17A2 2 0 1 1 20 21A2 2 0 1 1 20 17', '5'),
+] as unknown as typeof Add01Icon);

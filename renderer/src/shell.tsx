@@ -3,8 +3,8 @@
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { HeatLogo } from './HeatLogo';
-import { SearchIcon, CustomizeIcon, ImageIcon, NoteIcon, FolderIcon, SettingsIcon, SidebarHideIcon, SidebarShowIcon } from './icons';
-import { isLite } from './theme';
+import { SearchIcon, CustomizeIcon, ImageIcon, NoteIcon, FolderIcon, SettingsIcon, SidebarHideIcon, SidebarShowIcon, SunIcon, MoonIcon } from './icons';
+import { isLite, applyMode, useMode } from './theme';
 
 export const STRIP_W = 60;
 export const SIDE_W = 240;
@@ -131,6 +131,7 @@ function StripButton({ title, on, onClick, children, ...rest }: { title: string;
 export function Strip({ place, sideOpen, onSearch, onGo, onSettings, onCustomize, onSide }: {
   place: Place; sideOpen: boolean; onSearch: () => void; onGo: (p: Place) => void; onSettings: () => void; onCustomize: () => void; onSide: () => void;
 }) {
+  const { light } = useMode();
   return (
     <nav aria-label='Pages' style={{ width: STRIP_W }} className='relative z-10 flex h-full flex-none flex-col items-center gap-1 border-r border-sidebar-border bg-sidebar pb-3'>
       <div className='drag flex h-16 w-full flex-none items-center justify-center pt-2'><HeatLogo size={24} /></div>
@@ -139,6 +140,7 @@ export function Strip({ place, sideOpen, onSearch, onGo, onSettings, onCustomize
       <StripButton title='Notes' on={place === 'notes'} onClick={() => onGo('notes')}><NoteIcon /></StripButton>
       <StripButton title='Collections' on={place === 'collections'} onClick={() => onGo('collections')}><FolderIcon /></StripButton>
       <span className='drag w-full flex-1' />
+      <StripButton title={light ? 'Switch to dark' : 'Switch to light'} onClick={() => applyMode(light ? 'dark' : 'light')}>{light ? <MoonIcon /> : <SunIcon />}</StripButton>
       <StripButton title='Customize sidebar' onClick={onCustomize}><CustomizeIcon /></StripButton>
       <StripButton title='Settings (Ctrl ,)' on={place === 'settings'} onClick={onSettings}><SettingsIcon /></StripButton>
       <StripButton title={sideOpen ? 'Hide sidebar (Ctrl B)' : 'Show sidebar (Ctrl B)'} aria-expanded={sideOpen} aria-controls='pd-sidebar' className='size-10 text-sidebar-foreground/65 hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-sidebar-foreground/65 aria-expanded:hover:bg-muted/50 aria-expanded:hover:text-foreground' onClick={onSide}>

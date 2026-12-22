@@ -8,7 +8,7 @@ function useId() { const r = React.useRef(''); if (!r.current) r.current = `pdh$
 function Heat({ size, children, warm = false }: { size: number; children: (stroke: string) => React.ReactNode; warm?: boolean }) {
   const id = useId();
   return (
-    <svg width={size} height={size} viewBox='0 0 24 24' fill='none' aria-hidden>
+    <svg width={size} height={size} viewBox='0 0 24 24' fill='none' aria-hidden className='pd-heat-mark'>
       <defs>
         <linearGradient id={id} x1='3' y1='3' x2='21' y2='21' gradientUnits='userSpaceOnUse'>
           {/* the current theme's heat, so every tick, cross and spinner follows the theme */}

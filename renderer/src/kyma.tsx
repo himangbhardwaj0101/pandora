@@ -18,8 +18,8 @@
 // sit above its canvas on a solid face (styles.css, "Kyma goes behind the controls").
 import * as React from 'react';
 import { DistortionWave, hexToRgb, snapshot, type CaptureRequest, type DistortionWaveHandle, type Palette } from 'distortion-waves';
-import { LOGO_PALETTES } from './logoPalettes';
-import { useLite } from './theme';
+import { palettesNow } from './logoPalette';
+import { isLight, useLite } from './theme';
 import { GLYPH, GlyphLayer, type Glyph } from './grammata';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
@@ -36,6 +36,8 @@ export const KYMA_STYLE = {
 export const KYMA_GLYPH: Glyph = { ...GLYPH, source: 'key', size: 5, spacing: 3.05, density: 0.43, strength: 0.45, opacity: 0.7, ripples: 6, rippleGap: 1, colour: 'accent', rotate: 'random', flicker: 0 };
 // Each theme's glyph colour: its brightest heat.
 const ACCENT: Record<string, string> = { default: '#D44DFF', magma: '#FFAC32', jade: '#99FF32', pink: '#FF80FF' };
+// On white the glyphs need the deep end of the heat instead, or they vanish.
+const ACCENT_LIGHT: Record<string, string> = { default: '#7735FF', magma: '#E0125C', jade: '#0B8F57', pink: '#C01FB0' };
 // Already saved, or a failed save: red, whatever the theme (Himang, 2026-12-13).
 export const KYMA_FAIL = { wave: ['#3B0A12', '#B3132B', '#FF3250', '#FF8A8A', '#FFD1D1'], accent: '#FF5A6E' };
 
@@ -47,8 +49,8 @@ function paletteOf(hexes: string[]): Palette {
 }
 export function kymaColours(outcome: KymaOutcome, theme = document.documentElement.dataset.theme || 'default') {
   if (outcome === 'fail' || outcome === 'dupe') return { palette: paletteOf(KYMA_FAIL.wave), glyph: KYMA_FAIL.accent, list: KYMA_FAIL.wave };
-  const wave = (LOGO_PALETTES[theme] || LOGO_PALETTES.default).colors;
-  return { palette: paletteOf(wave), glyph: ACCENT[theme] || ACCENT.default, list: wave };
+  const wave = (palettesNow()[theme] || palettesNow().default).colors, accent = isLight() ? ACCENT_LIGHT : ACCENT;
+  return { palette: paletteOf(wave), glyph: accent[theme] || accent.default, list: wave };
 }
 
 // Where a wave starts (Himang, 2026-12-13): the thumbnail at the left (Already saved, drops), the left edge

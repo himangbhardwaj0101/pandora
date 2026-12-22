@@ -10,7 +10,7 @@ import mapUrl from './assets/heat-map.png';
 import { HEAT } from './heat.glsl';
 import { Mark } from './Mark';
 import { useLite } from './theme';
-import { LOGO_PALETTES, useLogoPalette } from './logoPalette';
+import { palettesNow, useLogoPalette } from './logoPalette';
 
 const VERT = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID<<1&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}';
 let mapImg: HTMLImageElement | null = null;
@@ -56,7 +56,7 @@ export function HeatLogo({ size = 28, className = '', theme, busy = false, ...ov
   const [live, setLive] = React.useState(false);
   const lite = useLite();
   const appPalette = useLogoPalette();
-  const palette = (theme && LOGO_PALETTES[theme]) || appPalette;
+  const palette = (theme && palettesNow()[theme]) || appPalette;
   const colors = palette.colors.join(',');
   // Each theme opens with its own motion, then settles into the heat.
   const { mode } = palette.motion;
@@ -137,7 +137,7 @@ export function HeatLogo({ size = 28, className = '', theme, busy = false, ...ov
     <span className={`relative inline-block flex-none ${className}`} style={{ width: size, height: size }}>
       {/* Before the first frame (or without WebGL2): the full static P. Once live, a faint P stays
           underneath so the logo never disappears during the shader's dim phase. */}
-      <span className={`absolute inset-0 grid place-items-center transition-opacity duration-500 ${live ? 'opacity-30' : ''}`}>{live ? <Mark size={size} color={palette.faint} pad /> : <Mark size={size} heat={palette.still} />}</span>
+      <span className={`absolute inset-0 grid place-items-center transition-opacity duration-500 ${live ? 'opacity-30 not-dark:opacity-60' : ''}`}>{live ? <Mark size={size} color={palette.faint} pad /> : <Mark size={size} heat={palette.still} />}</span>
       {!lite && <canvas ref={ref} role='img' aria-label='Pandora' className='absolute inset-0 block size-full' />}
     </span>
   );
