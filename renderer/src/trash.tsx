@@ -62,7 +62,7 @@ function TrashCard({ t, order, days, selected, selecting, onSelect, onRestore, o
       className={`group relative aspect-[4/3] overflow-hidden rounded-2xl bg-card border ${selected ? 'pd-heat-ring border-transparent' : 'border-foreground/10'}`}>
       <button type='button' data-grid-cell onClick={onSelect} aria-pressed={selected} aria-label={`Select ${shown(t, t.title) || 'save'}${src || t.kind === 'note' ? '' : `, ${t.site || 'Link'}`}`} className='absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50'>
         {t.kind === 'note' ? <div className='flex size-full flex-col gap-1.5 overflow-hidden p-4 pt-12 text-left opacity-70 transition-opacity group-hover:opacity-100'><span className='line-clamp-5 whitespace-pre-wrap text-sm leading-5 text-foreground/85 [overflow-wrap:anywhere]'>{shown(t, t.text)}</span></div>
-          : src ? <img src={src} alt='' className={`size-full object-cover opacity-55 grayscale-[35%] transition-[opacity,filter] duration-300 group-hover:opacity-80 group-hover:grayscale-0 ${t.masked ? 'scale-110 blur-2xl' : ''}`} />
+          : src ? <img src={src} alt='' loading='lazy' decoding='async' className={`size-full object-cover opacity-55 grayscale-[35%] transition-[opacity,filter] duration-300 group-hover:opacity-80 group-hover:grayscale-0 ${t.masked ? 'scale-110 blur-2xl' : ''}`} />
           : <div className='flex size-full items-center justify-center bg-primary/10 text-sm text-muted-foreground'>{t.site || 'Link'}</div>}
       </button>
       <span className={`pointer-events-none absolute left-2.5 top-2.5 flex h-7 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium ${soon ? 'bg-destructive/85 text-background' : 'bg-background/92 text-foreground'}`}>
@@ -83,6 +83,15 @@ type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; ac
 export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]; days: number; onDays: (d: number) => void; showToast: ToastFn }) {
   const [gone, setGone] = React.useState<string[]>([]); // hidden at once while main catches up
   const list = items.filter((t) => !gone.includes(t.id));
+  // A big Trash (a tenth of a 10,000-save library) is drawn a page at a time: more cards are added as you scroll near the end.
+  const sorted = React.useMemo(() => items.filter((t) => !gone.includes(t.id)).sort((a, b) => at(a) - at(b)), [items, gone]);
+  const [limit, setLimit] = React.useState(120);
+  const more = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = more.current; if (!el) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setLimit((l) => l + 120); }, { rootMargin: '1500px' });
+    io.observe(el); return () => io.disconnect();
+  }, [limit, sorted.length > limit]); // eslint-disable-line react-hooks/exhaustive-deps
   const order = list.map((t) => t.id).join(); // cards glide only when this changes; the sidebar's fold moves them itself
   const [timerOpen, setTimerOpen] = React.useState(false);
   const [selected, setSelected] = React.useState<string[]>([]);
@@ -151,14 +160,16 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
       {list.length ? (
         <motion.div layout layoutDependency={order} className='grid gap-4 [grid-template-columns:repeat(var(--pd-grid),minmax(0,1fr))]'>
           <AnimatePresence initial={false}>
-            {[...list].sort((a, b) => at(a) - at(b)).map((t) => (
+            {sorted.slice(0, limit).map((t) => (
               <TrashCard key={t.id} order={order} t={t} days={days} selected={selected.includes(t.id)} selecting={selecting}
                 onSelect={() => setSelected(selected.includes(t.id) ? selected.filter((x) => x !== t.id) : [...selected, t.id])}
                 onRestore={() => restore([t.id])} onForever={() => setConfirm(t.id)} />
             ))}
           </AnimatePresence>
         </motion.div>
-      ) : (
+      ) : null}
+      {list.length > limit && <div ref={more} aria-hidden className='h-px flex-none' />}
+      {list.length ? null : (
         (() => {
           const inner = (<>
             <div ref={iconRef}><HeatEmpty size={64} /></div>

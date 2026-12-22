@@ -10,7 +10,7 @@ import { kymaRing } from './kyma';
 import {
   KeyboardIcon, PinIcon, ClipboardIcon, TimerIcon, AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, SettingsIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
 } from './icons';
-import { api, collArt, COLOR_SWATCHES, errText, fileExt, infoOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type Item, type Library, type UpdateState } from './api';
+import { api, applyLibraryUpdate, collArt, COLOR_SWATCHES, errText, fileExt, infoOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
 import { Crumbs, GRID_GAP, SIDE_W, STRIP_W, Strip, useSidebar, type Place as PageName } from './shell';
@@ -21,7 +21,7 @@ import {
   SettingsView, SETTINGS_PAGES, type SettingsPage, type ShortcutInfo, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk, UnmaskAsk, RevealAsk, askUnmask,
 } from './screens';
 import { DropSave, tagOf, type DropRun } from './DropSave';
-import { memberOf, searchable, Thumb, type Toast } from './pieces';
+import { collCount, memberOf, searchable, Thumb, type Toast } from './pieces';
 import { NoteFace, noteHeight, noteWords, KIND_ICON } from './NoteCard';
 import { noteOf } from './notes';
 import { NotePage } from './NotePage';
@@ -168,10 +168,20 @@ function Gallery() {
   const searchRef = React.useRef<HTMLButtonElement>(null);
   const deleteTimers = React.useRef<Record<string, number>>({});
 
+  const have = React.useRef<Library | null>(null);
   const pasteNow = React.useRef<() => void>(() => {});
   React.useEffect(() => {
-    api.onLibrary((l) => setLib(takeLibrary(l)));
-    api.getLibrary().then((l) => { setLib(takeLibrary(l)); setLoaded(true); });
+    // Updates arrive as patches; one that can't be applied (out of step) asks for the whole library instead.
+    const take = (l: Library) => { have.current = l; setLib(takeLibrary(l)); };
+    api.onLibrary((m) => { const next = applyLibraryUpdate(have.current, m); if (next) take(next); else if (have.current) api.getLibrary().then(take); });
+    api.getLibrary().then((l) => { take(l); setLoaded(true); });
+    // The library file: brought back after damage, or a change that couldn't be written.
+    const library = (n: LibraryNotice) => {
+      if (n === 'backup') showToast({ kind: 'ok', text: 'Your damaged library file is back', sub: 'Restored from its last good copy. Check that your newest saves are there.', ms: 20000 });
+      else if (n === 'nothing') showToast({ kind: 'bad', text: 'Your library file couldn’t be read', sub: 'The damaged file is kept in your library folder. You can restore a backup.', action: 'Restore', act: () => showSettings('library'), ms: 60000 });
+      else if (n) showToast({ kind: 'bad', text: n === 'full' ? 'Your disk is full' : 'Couldn’t write to your library', sub: n === 'full' ? 'Free up some space, and Pandora saves your changes again.' : 'Pandora keeps your changes and tries again with the next one.', ms: 12000 });
+    };
+    api.onLibraryNotice?.(library); api.libraryNotice?.().then(library).catch(() => {});
     api.onFocusItem((id) => { if (id.startsWith('settings')) { showSettings((id.split(':')[1] as SettingsPage) || 'library'); return; } setView('gallery'); setOpenId(id); });
     api.getSettings?.().then((st) => {
       setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
@@ -271,6 +281,13 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   }, []);
 
   const all = React.useMemo(() => lib.items.filter((i) => !hidden.includes(i.id)), [lib.items, hidden]);
+  // Get search ready while nothing else is happening, so the first letter typed doesn't have to read 10,000 saves first.
+  React.useEffect(() => {
+    let k = 0, h = 0;
+    const work = (d: IdleDeadline) => { while (k < all.length && d.timeRemaining() > 2) searchable(all[k++]); h = k < all.length ? requestIdleCallback(work) : 0; };
+    h = requestIdleCallback(work);
+    return () => cancelIdleCallback(h);
+  }, [all]);
   const has = (colour: string) => all.some((i) => i.color === colour);
   const trash = lib.trash || [];
   const nameQ = q.trim().toLowerCase();
@@ -566,7 +583,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   };
 
   // ---------- derived ----------
-  const countColl = (c: string) => all.filter((i) => i.collections.includes(c)).length;
+  const countColl = (c: string) => collCount(all, c);
   // What a card can do. The object never changes, so a card is only drawn again when something it shows has changed
   // (folding the sidebar used to redraw every save); each call goes to the newest version.
   const cardDo: CardActions = {
@@ -585,7 +602,8 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     dragStart: (it, e) => cardNow.current.dragStart(it, e), dragEnd: () => cardNow.current.dragEnd(),
   }));
   const count = (fn: (i: Item) => boolean, skip: keyof Filters) => all.filter((i) => matches(i, skip) && fn(i)).length;
-  const collN = (c: string) => all.filter((i) => memberOf(i, c) && (!onNotes || i.kind === 'note')).length;
+  const allNotes = React.useMemo(() => all.filter((i) => i.kind === 'note'), [all]);
+  const collN = (c: string) => collCount(onNotes ? allNotes : all, c);
   const collRows = [...lib.collections, UNSORTED].filter((c) => !collFind?.trim() || c.toLowerCase().includes(collFind.trim().toLowerCase()));
   const onNotes = view === 'gallery' && f.browse === 'notes';
   // The sidebar's rows, as the person arranged them (Customize sidebar).
@@ -827,7 +845,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
           {offline && <OfflineBanner key='offline' onClose={() => setOffline(false)} />}
         </AnimatePresence>
         {missing ? (
-          <LibraryMissing path={missing} onResolved={() => { setMissing(null); api.getLibrary().then((l) => setLib(takeLibrary(l))); }} />
+          <LibraryMissing path={missing} onResolved={() => { setMissing(null); api.getLibrary().then((l) => { have.current = l; setLib(takeLibrary(l)); }); }} />
         ) : view === 'trash' ? (
           <TrashView items={trash} days={trashDays} onDays={(d) => { setTrashDays(d); api.setSetting('trashDays', d).catch(() => {}); }} showToast={showToast} />
         ) : view === 'collections' ? (
@@ -1259,7 +1277,7 @@ function NoteCard({ it, index, width, fresh, dragging, collections, selected, se
 // skips its entrance, so after a save or a delete the gallery stays put instead of fading in from black.
 function Place({ still, ...rest }: { still: boolean } & React.ComponentProps<typeof motion.div>) {
   const [stay] = React.useState(still);
-  return <motion.div {...rest} className={`min-w-0 ${stay ? 'pd-still' : ''}`} />;
+  return <motion.div {...rest} className={`min-w-0 flex-none ${stay ? 'pd-still' : ''}`} />;
 }
 
 function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items: T[]; render: (it: T, index: number, width: number) => React.ReactNode; lead?: { node: React.ReactNode; h: number }[]; cols: number; left: number }) {
@@ -1286,20 +1304,56 @@ function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items
   const colW = colAt(left);
   // Which column a card goes in is worked out for the open sidebar, so folding never deals the cards again.
   const dealW = colAt(Math.max(left, innerWidth >= 900 ? STRIP_W + SIDE_W : 0));
-  const cols: React.ReactNode[][] = Array.from({ length: n }, () => []);
-  const h = new Array(n).fill(0);
-  const put = (node: React.ReactNode, height: number) => { const c = h.indexOf(Math.min(...h)); cols[c].push(node); h[c] += height + gap; };
-  (lead || []).forEach((l, k) => put(<div key={`lead${k}`} data-fold='card' className='min-w-0' style={{ height: l.h }}>{l.node}</div>, l.h));
-  items.forEach((it, k) => {
-    put(<Place key={it.id} data-fold='card' style={{ height: Math.round(cardHeight(it, colW)) }} still={shownIds.current.has(it.id)} variants={cardOut(it.id)} animate='here' exit='gone'>{render(it, k, Math.round(colW))}</Place>, Math.round(cardHeight(it, dealW)));
+  // Where everything goes: for every column, its cards in order with their top and height.
+  const leadH = (lead || []).map((l) => l.h).join();
+  const deal = React.useMemo(() => {
+    const cols = Array.from({ length: n }, () => ({ full: 0, tops: [] as { k: number; top: number; h: number }[] })); // k below 0 is a lead card
+    const dealt = new Array(n).fill(0);
+    const put = (k: number, h: number, dealH: number) => { let c = 0; for (let x = 1; x < n; x++) if (dealt[x] < dealt[c]) c = x; cols[c].tops.push({ k, top: cols[c].full, h }); cols[c].full += h + gap; dealt[c] += dealH + gap; };
+    const leads = leadH ? leadH.split(',').map(Number) : [];
+    leads.forEach((h, k) => put(k - leads.length, h, h));
+    items.forEach((it, k) => put(k, Math.round(cardHeight(it, colW)), Math.round(cardHeight(it, dealW))));
+    return cols;
+  }, [items, n, colW, dealW, gap, leadH]);
+
+  // Every card's place is known, so only the cards near the screen are in the page (a screen above and below).
+  // The rest is empty space of the right height: the scrollbar and the layout are as if they were all there.
+  // The band moves in half-screen steps, so scrolling draws again a few times a second at most.
+  // Small libraries draw everything: nothing to gain, and every card stays within reach of Tab.
+  const whole = items.length <= 200;
+  const [band, setBand] = React.useState<[number, number]>(() => [0, innerHeight * 2]);
+  const measure = React.useRef(() => {});
+  measure.current = () => {
+    const el = ref.current; if (!el || whole) return;
+    const vh = innerHeight || 800, step = Math.max(200, Math.round(vh / 2)), top = -el.getBoundingClientRect().top;
+    const a = Math.floor((top - vh) / step) * step, b = Math.ceil((top + 2 * vh) / step) * step;
+    setBand((o) => (o[0] === a && o[1] === b ? o : [a, b]));
+  };
+  React.useLayoutEffect(() => {
+    let raf = 0;
+    const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; measure.current(); }); };
+    window.addEventListener('scroll', soon, { passive: true, capture: true });
+    window.addEventListener('resize', soon);
+    return () => { window.removeEventListener('scroll', soon, { capture: true }); window.removeEventListener('resize', soon); cancelAnimationFrame(raf); };
+  }, []);
+  React.useLayoutEffect(() => { measure.current(); }); // what's above the cards can change too
+
+  const draw = (k: number, h: number) => {
+    if (k < 0) { const l = lead![lead!.length + k]; return <div key={`lead${lead!.length + k}`} data-fold='card' className='min-w-0 flex-none' style={{ height: h }}>{l.node}</div>; }
+    const it = items[k];
+    return <Place key={it.id} data-fold='card' style={{ height: h }} still={shownIds.current.has(it.id)} variants={cardOut(it.id)} animate='here' exit='gone'>{render(it, k, Math.round(colW))}</Place>;
+  };
+  const cols = deal.map(({ full, tops }) => {
+    const near = whole ? tops : tops.filter((t) => t.top < band[1] && t.top + t.h > band[0]);
+    return { full, from: near.length ? near[0].top : 0, nodes: near.map((t) => draw(t.k, t.h)) };
   });
   // A card that only moved to another column just hands over to its twin;
   // a card that left the list (deleted, filtered out) shrinks away.
-  const ids = new Set(items.map((i) => i.id));
+  const ids = React.useMemo(() => new Set(items.map((i) => i.id)), [items]);
   return (
     <div ref={ref} className='grid w-full min-w-0 items-start' style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, columnGap: gap }}>
       <LayoutGroup>
-        {cols.map((c, k) => <div key={k} className='flex min-w-0 flex-col' style={{ rowGap: gap }}><AnimatePresence mode='popLayout' initial={false} custom={ids}>{c}</AnimatePresence></div>)}
+        {cols.map((c, k) => <div key={k} className='flex min-w-0 flex-col' style={{ rowGap: gap, ...(whole ? {} : { paddingTop: c.from, height: Math.max(0, c.full - gap) }) }}><AnimatePresence mode='popLayout' initial={false} custom={ids}>{c.nodes}</AnimatePresence></div>)}
       </LayoutGroup>
     </div>
   );
@@ -1327,15 +1381,17 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
     setRecent(next); try { localStorage.setItem('pd-recent', JSON.stringify(next)); } catch { /* ignore */ }
   };
   const query = q.trim().toLowerCase();
-  const pool = all.filter((i) => isBrowse(i, type));
-  const hits = query ? pool.filter((i) => searchable(i).includes(query)) : [];
+  const pool = React.useMemo(() => all.filter((i) => isBrowse(i, type)), [all, type]);
+  // The results follow the typing a moment behind, so keys never wait on them.
+  const dq = React.useDeferredValue(query);
+  const hits = React.useMemo(() => (dq ? pool.filter((i) => searchable(i).includes(dq)) : []), [pool, dq]);
   const why = (i: Item) => {
-    if (shown(i, i.title).toLowerCase().includes(query)) return null;
-    const line = shown(i, i.text).split('\n').find((l) => l.toLowerCase().includes(query));
+    if (shown(i, i.title).toLowerCase().includes(dq)) return null;
+    const line = shown(i, i.text).split('\n').find((l) => l.toLowerCase().includes(dq));
     if (line) return { label: i.kind === 'note' ? 'in note' : 'in image', text: line };
-    const c = i.collections.find((x) => x.toLowerCase().includes(query)); if (c) return { label: 'collection', text: c };
-    const cm = i.comments.map((x) => shown(i, x.text)).find((x) => x.toLowerCase().includes(query)); if (cm) return { label: 'note', text: cm };
-    if ((i.site || '').toLowerCase().includes(query) || (i.url || '').toLowerCase().includes(query)) return { label: 'from', text: i.site || i.url || '' };
+    const c = i.collections.find((x) => x.toLowerCase().includes(dq)); if (c) return { label: 'collection', text: c };
+    const cm = i.comments.map((x) => shown(i, x.text)).find((x) => x.toLowerCase().includes(dq)); if (cm) return { label: 'note', text: cm };
+    if ((i.site || '').toLowerCase().includes(dq) || (i.url || '').toLowerCase().includes(dq)) return { label: 'from', text: i.site || i.url || '' };
     return null;
   };
   const collHits = query ? [...lib.collections, UNSORTED].filter((c) => c.toLowerCase().includes(query)) : [];
@@ -1374,8 +1430,8 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   const [secNow, setSec] = React.useState<Sec>('all');
   const sec: Sec = notes && !['all', 'colls'].includes(secNow) ? (secNow === 'kinds' ? 'kinds' : 'all') : !notes && secNow === 'kinds' ? 'all' : secNow;
   const [hover, setHover] = React.useState(0);
-  const sources = SOURCES.map((s) => ({ s, n: all.filter((i) => sourceOf(i) === s).length })).filter((x) => x.n);
-  const colours = COLOR_SWATCHES.map(([n, hex]) => ({ n, hex, c: all.filter((i) => i.color === n).length })).filter((x) => x.c);
+  const sources = React.useMemo(() => SOURCES.map((s) => ({ s, n: all.filter((i) => sourceOf(i) === s).length })).filter((x) => x.n), [all]);
+  const colours = React.useMemo(() => COLOR_SWATCHES.map(([n, hex]) => ({ n, hex, c: all.filter((i) => i.color === n).length })).filter((x) => x.c), [all]);
   const head = (t: string, extra?: React.ReactNode) => <div className='flex items-center gap-2 pb-3'><span className='flex-1 text-sm text-muted-foreground'>{t}</span>{extra}</div>;
   const kinds = notes ? NOTE_KINDS.map(([k, label, Icon]) => ({ k, label, Icon, n: pool.filter((i) => isNoteKind(i, k)).length })).filter((x) => x.n) : [];
   const navs: [Sec, string, React.ElementType][] = notes ? [['all', 'Suggested', TrendIcon], ['colls', 'Collections', StackIcon], ['kinds', 'Kinds', NoteIcon]] : [
@@ -1384,7 +1440,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   ];
   // List sections: rows with counts, and a preview of two saves on hover.
   type Row = { label: string; count: number; hex?: string; desc: string; pick: () => void; match: (i: Item) => boolean };
-  const rows: Row[] = sec === 'colls' ? [...lib.collections, UNSORTED].map((c) => ({ label: c, count: base.filter((i) => memberOf(i, c)).length, desc: `Everything in ${c}.`, pick: () => pick({ coll: c }), match: (i: Item) => memberOf(i, c) }))
+  const rows: Row[] = sec === 'colls' ? [...lib.collections, UNSORTED].map((c) => ({ label: c, count: collCount(base, c), desc: `Everything in ${c}.`, pick: () => pick({ coll: c }), match: (i: Item) => memberOf(i, c) }))
     : sec === 'kinds' ? kinds.map(({ k, label, n }) => ({ label, count: n, desc: '', pick: () => pick({ note: k }), match: (i: Item) => isNoteKind(i, k) }))
     : sec === 'sources' ? sources.map(({ s, n }) => ({ label: s, count: n, desc: `Saves that came from ${s}.`, pick: () => onFilter({ source: s }), match: (i: Item) => sourceOf(i) === s }))
     : sec === 'text' ? phrases.map((p) => ({ label: `“${p.label}”`, count: p.n, desc: 'Screenshots where these exact words appear.', pick: () => setQ(p.label), match: (i: Item) => shown(i, i.text).toLowerCase().includes(p.label.toLowerCase()) }))
@@ -1514,7 +1570,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                             </span>
                             <span className='flex min-w-0 flex-col px-0.5'>
                               <span className='truncate font-heading text-sm font-semibold'>{c}</span>
-                              <span className='text-xs text-muted-foreground'>{(() => { const n = base.filter((i) => memberOf(i, c)).length; return `${n} ${notes ? (n === 1 ? 'note' : 'notes') : n === 1 ? 'save' : 'saves'}`; })()}</span>
+                              <span className='text-xs text-muted-foreground'>{(() => { const n = collCount(base, c); return `${n} ${notes ? (n === 1 ? 'note' : 'notes') : n === 1 ? 'save' : 'saves'}`; })()}</span>
                             </span>
                           </button>
                         );

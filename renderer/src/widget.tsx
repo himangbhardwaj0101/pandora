@@ -112,7 +112,7 @@ function Widget() {
   const saveBtn = React.useRef<HTMLButtonElement>(null);
 
   React.useEffect(() => {
-    api.onLibrary((l) => setLib(takeLibrary(l)));
+    api.onLibrary((l) => { if (!('patch' in l)) setLib(takeLibrary(l)); }); // main always sends this window a whole (small) one
     api.getLibrary().then((l) => setLib(takeLibrary(l)));
     api.getOnTop().then(setOnTop);
     api.getSettings().then((st) => {
@@ -497,7 +497,7 @@ function Widget() {
         onContextMenu={(e) => { e.preventDefault(); drag.current = null; setStep('menu'); }}
       >
         {grabbing ? (
-          <span className='pd-heat-spinner flex size-10 items-center justify-center rounded-full'><HeatLogo size={24} /></span>
+          <span className='pd-heat-spinner flex size-10 items-center justify-center rounded-full'><HeatLogo size={24} busy /></span>
         ) : (
           <span className='flex transition-[transform,filter] duration-300 [transition-timing-function:var(--pd-spring)] group-hover:scale-110 group-hover:brightness-125'><HeatLogo size={32} /></span>
         )}
@@ -562,7 +562,7 @@ function Widget() {
 
   if (step === 'quick') {
     return pill('border-border', 'status', <>
-      <span className='pd-heat-spinner flex size-10 flex-none items-center justify-center rounded-full bg-muted'><HeatLogo size={24} /></span>
+      <span className='pd-heat-spinner flex size-10 flex-none items-center justify-center rounded-full bg-muted'><HeatLogo size={24} busy /></span>
       <span className='min-w-0 flex-1 truncate text-sm font-medium'>{quickNote.endsWith('…') ? <Shimmer className='text-muted-foreground'>{quickNote}</Shimmer> : quickNote}</span>
     </>);
   }

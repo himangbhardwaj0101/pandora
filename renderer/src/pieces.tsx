@@ -1,7 +1,7 @@
 // Small pieces the gallery, the page a save opens on, and the note page share.
 import * as React from 'react';
-import { imgSrc, infoOf, thumbSrc, UNSORTED, type Item } from './api';
-import { LinkIcon, PadlockIcon, ShowIcon } from './icons';
+import { collectionsRev, imgSrc, infoOf, thumbSrc, UNSORTED, type Item } from './api';
+import { ImageIcon, LinkIcon, PadlockIcon, ShowIcon } from './icons';
 import { NoteFace } from './NoteCard';
 import { shown } from './secrets';
 import { Badge } from '@/components/ui/badge';
@@ -18,6 +18,22 @@ export function isLight(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 150;
 }
 export function memberOf(i: Item, coll: string) { return coll === UNSORTED ? i.collections.length === 0 : i.collections.includes(coll); }
+
+// How many saves are in each collection, counted once per list of saves (the sidebar, search and
+// the collections page all ask, on every render).
+const countCache = new WeakMap<Item[], Map<string, number>>();
+export function collCount(all: Item[], coll: string) {
+  let m = countCache.get(all);
+  if (!m) {
+    m = new Map();
+    for (const i of all) {
+      if (!i.collections.length) m.set(UNSORTED, (m.get(UNSORTED) || 0) + 1);
+      for (const c of i.collections) m.set(c, (m.get(c) || 0) + 1);
+    }
+    countCache.set(all, m);
+  }
+  return m.get(coll) || 0;
+}
 
 export function TypePill({ it }: { it: Item }) {
   return it.kind === 'link'
@@ -38,7 +54,10 @@ export function MaskVeil({ onShow, video = false }: { onShow?: () => void; video
 }
 
 export function Thumb({ it, className = '', full = false, fit = 'cover', reveal = false }: { it: Item; className?: string; full?: boolean; fit?: 'cover' | 'contain'; reveal?: boolean }) {
-  const src = full ? imgSrc(it) : thumbSrc(it);
+  // A missing thumbnail falls back to the full picture; a picture whose file is gone gets a quiet placeholder.
+  const [noThumb, setNoThumb] = React.useState(false);
+  const [broken, setBroken] = React.useState(false);
+  const src = full || noThumb ? imgSrc(it) : thumbSrc(it);
   const [loaded, setLoaded] = React.useState(false);
   if (it.kind === 'note') return <NoteFace it={it} className={className} />;
   const veiled = !!it.masked && !reveal;
@@ -48,7 +67,8 @@ export function Thumb({ it, className = '', full = false, fit = 'cover', reveal 
       <MaskVeil video={it.isVideo} />
     </span>
   );
-  if (src) return <img src={src} alt='' loading='lazy' decoding='async' draggable={false} onLoad={() => setLoaded(true)} className={`pd-img-load block size-full ${fit === 'contain' ? 'object-contain' : 'object-cover'} transition-opacity duration-300 ${loaded ? 'pd-loaded' : ''} ${className}`} />;
+  if (src && broken) return <div className={`flex size-full flex-col items-center justify-center gap-1.5 bg-muted/40 px-3 text-center text-xs text-muted-foreground ${className}`}><ImageIcon className='size-6' />Picture missing</div>;
+  if (src) return <img src={src} alt='' loading='lazy' decoding='async' draggable={false} onLoad={() => setLoaded(true)} onError={() => (!full && !noThumb && it.thumb ? setNoThumb(true) : setBroken(true))} className={`pd-img-load block size-full ${fit === 'contain' ? 'object-contain' : 'object-cover'} transition-opacity duration-300 ${loaded ? 'pd-loaded' : ''} ${className}`} />;
   return (
     <div className={`flex size-full flex-col items-center justify-center gap-1.5 bg-primary/15 text-highlight ${className}`}>
       <LinkIcon className='size-6' /><span className='max-w-[80%] truncate text-xs'>{it.site || 'Link'}</span>
@@ -56,8 +76,15 @@ export function Thumb({ it, className = '', full = false, fit = 'cover', reveal 
   );
 }
 
+// Built once per save (a changed save arrives as a new object), and again when a collection changes (its tags
+// are searched too), so typing doesn't put 10,000 texts together for every letter.
+const searchCache = new WeakMap<Item, { rev: number; text: string }>();
 export function searchable(i: Item) {
+  const rev = collectionsRev(), had = searchCache.get(i);
+  if (had && had.rev === rev) return had.text;
   // Notes, note text and words read from pictures are all searchable; while a save is masked, its secrets aren't.
-  return [shown(i, i.title), i.site, shown(i, i.url), shown(i, i.text), ...i.collections, ...i.collections.flatMap((c) => infoOf(c).tags || []), ...i.comments.map((c) => shown(i, c.text))].join('\n').toLowerCase();
+  const text = [shown(i, i.title), i.site, shown(i, i.url), shown(i, i.text), ...i.collections, ...i.collections.flatMap((c) => infoOf(c).tags || []), ...i.comments.map((c) => shown(i, c.text))].join('\n').toLowerCase();
+  searchCache.set(i, { rev, text });
+  return text;
 }
 

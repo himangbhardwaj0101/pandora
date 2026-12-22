@@ -13,6 +13,29 @@ export type Trashed = Item & { deletedAt: string };
 export type CollInfo = { parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
 export type CollUndo = { index: number; info: CollInfo; kids: string[] };
 export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string };
+// What main sends after the first full library: only the saves that changed,
+// plus every id in order (see galleryUpdate in main.js).
+export type LibraryPatch = { patch: { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; lastCollection: string; items: string[]; trash: string[]; changed: (Item | Trashed)[] } };
+
+// Applies a patch to the library the window has. Saves that didn't change keep
+// the same object, so everything cached per save stays valid. Returns null if
+// the patch can't be applied (no library yet, or a save it doesn't know).
+export function applyLibraryUpdate(old: Library | null, m: Library | LibraryPatch): Library | null {
+  if (!('patch' in m)) return m;
+  if (!old) return null;
+  const p = m.patch;
+  const by = new Map<string, Item | Trashed>();
+  for (const i of old.items) by.set(i.id, i);
+  for (const i of old.trash || []) by.set(i.id, i);
+  for (const i of p.changed) by.set(i.id, i);
+  const items: Item[] = [], trash: Trashed[] = [];
+  for (const id of p.items) { const i = by.get(id); if (!i) return null; items.push(i as Item); }
+  for (const id of p.trash) { const i = by.get(id); if (!i) return null; trash.push(i as Trashed); }
+  return { ...old, info: p.info, collections: p.collections, widgetHidden: p.widgetHidden, lastCollection: p.lastCollection, items, trash };
+}
+
+/** backup / nothing: a damaged library file, and what Pandora could bring back; full / error: a change couldn't be written. */
+export type LibraryNotice = 'backup' | 'nothing' | 'full' | 'error' | null;
 export type Duplicate = { id: string; title: string; collections: string[]; createdAt: string };
 export type Pending = {
   token: string; kind: 'link' | 'image' | 'note'; url?: string; text?: string; sensitive?: SecretKind[]; site?: string; title?: string; width?: number; height?: number;
@@ -29,7 +52,7 @@ export type UpdateState = {
 
 type Api = {
   getLibrary(): Promise<Library>;
-  onLibrary(fn: (l: Library) => void): void;
+  onLibrary(fn: (l: Library | LibraryPatch) => void): void;
   onFocusItem(fn: (id: string) => void): void;
   onTopChanged(fn: (v: boolean) => void): void;
   onWidgetOpen(fn: () => void): void;
@@ -83,6 +106,8 @@ type Api = {
   win(action: 'min' | 'toggle-max' | 'close'): void;
   isMaximized(): Promise<boolean>;
   onMaximized(fn: (max: boolean) => void): void;
+  libraryNotice(): Promise<LibraryNotice>;
+  onLibraryNotice(fn: (n: LibraryNotice) => void): void;
   onNav(fn: (dir: 'back' | 'forward') => void): void;
   onTheme(fn: (t: string) => void): void;
   onContrast?(fn: (on: boolean) => void): void;
@@ -159,7 +184,15 @@ export function shortDate(iso: string) {
 // What a collection sits in, its tags, its cover and its colour. Kept here so a dot or a cover looks the
 // same wherever a collection's name is shown; each window hands over every new library as it arrives.
 let info: Record<string, CollInfo> = {};
-export function takeLibrary(l: Library) { info = l.info || {}; return l; }
+let infoKey = '{}';
+let infoRev = 0; // goes up when anything about a collection changes, for what is remembered per save
+export function takeLibrary(l: Library) {
+  info = l.info || {};
+  const key = JSON.stringify(info);
+  if (key !== infoKey) { infoKey = key; infoRev++; }
+  return l;
+}
+export const collectionsRev = () => infoRev;
 export const infoOf = (name: string): CollInfo => info[name] || {};
 
 export const HUES: [string, string][] = [['Slate', '#8a8fa8'], ['Sand', '#c2a37a'], ['Sage', '#7fa892'], ['Violet', '#9a86c9'], ['Clay', '#b98a8a'], ['Sky', '#7f9fc4'], ['Moss', '#9aa37a'], ['Rose', '#c48aa6']];

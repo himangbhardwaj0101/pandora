@@ -88,6 +88,8 @@ contextBridge.exposeInMainWorld('pandora', {
   win: (action) => ipcRenderer.send('win', action),
   isMaximized: () => ipcRenderer.invoke('win:isMax'),
   onMaximized: (fn) => ipcRenderer.on('win:max', (_e, v) => fn(v)),
+  libraryNotice: () => ipcRenderer.invoke('library:notice'),
+  onLibraryNotice: (fn) => ipcRenderer.on('library:notice', (_e, n) => fn(n)),
   onNav: (fn) => ipcRenderer.on('nav', (_e, dir) => fn(dir)),
   onTheme: (fn) => ipcRenderer.on('theme', (_e, t) => fn(t)),
   onContrast: (fn) => ipcRenderer.on('contrast', (_e, on) => fn(!!on)),

@@ -50,7 +50,7 @@ function MnemeWindow() {
 
   const load = () => { api.getSettings().then((s) => { setKeep(s.mnemeKeep); setKey(s.mnemeShortcut.replace(/\+/g, ' ')); }).catch(() => {}); api.mneme.get().then(setClips).catch(() => {}); };
   React.useEffect(() => {
-    api.onLibrary((l) => setLib(takeLibrary(l)));
+    api.onLibrary((l) => { if (!('patch' in l)) setLib(takeLibrary(l)); }); // main always sends this window a whole (small) one
     api.getLibrary().then((l) => setLib(takeLibrary(l)));
     api.mneme.onChange((l) => { setClips(l); api.getSettings().then((s) => setKeep(s.mnemeKeep)).catch(() => {}); });
     api.mneme.onToggle(() => (openRef.current ? shutNow.current() : openNow.current()));

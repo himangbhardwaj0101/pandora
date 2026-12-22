@@ -1,12 +1,15 @@
 // Pandora's animated "heat" logo, the square spiral P: the Form export (Paper
 // Shaders heat, Apache-2.0) drawn with WebGL2 from the bundled map, so nothing
 // loads from the network. Shows the static P until the first frame (and for good
-// if WebGL2 is missing), pauses when off screen, and holds still on the fully lit
-// frame for reduced motion.
+// if WebGL2 is missing or in Light mode), pauses when off screen, and holds still on the
+// fully lit frame for reduced motion. The heat runs through once when the logo appears and
+// when the pointer comes to it, then rests on that same frame: a logo that never stopped
+// kept the processor and the graphics card busy all day.
 import * as React from 'react';
 import mapUrl from './assets/heat-map.png';
 import { HEAT } from './heat.glsl';
 import { Mark } from './Mark';
+import { useLite } from './theme';
 import { LOGO_PALETTES, useLogoPalette } from './logoPalette';
 
 const VERT = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID<<1&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}';
@@ -23,7 +26,7 @@ function withMap(done: (i: HTMLImageElement) => void) {
 // One clock for every logo, so a logo that remounts (the star coming back after
 // the menu closes) carries on where it was instead of replaying the dim start.
 // It starts on the fully lit frame.
-const FULL = 53.0;
+const FULL = 53.0, ROUND = 10; // the heat is back on that frame every 10 (see u_time in heat.glsl.ts)
 let clock = FULL, clockAt = 0;
 function now(speed: number, calm: boolean) {
   const t = performance.now();
@@ -46,10 +49,12 @@ function fxAmount(key: string, calm: boolean) {
 if (typeof window !== 'undefined') window.addEventListener('pd-theme', () => { for (const k of Object.keys(fxStart)) if (k.startsWith('app:')) delete fxStart[k]; });
 const rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.slice(1).substr(i, 2), 16) / 255);
 
+// `busy` keeps the heat going for as long as the logo is there (it stands in for a spinner).
 // `theme` pins the logo to one theme's colours (theme pickers); otherwise it follows the app's theme.
-export function HeatLogo({ size = 28, className = '', theme, ...over }: { size?: number; speed?: number; glow?: number; edge?: number; className?: string; theme?: string }) {
+export function HeatLogo({ size = 28, className = '', theme, busy = false, ...over }: { busy?: boolean; size?: number; speed?: number; glow?: number; edge?: number; className?: string; theme?: string }) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const [live, setLive] = React.useState(false);
+  const lite = useLite();
   const appPalette = useLogoPalette();
   const palette = (theme && LOGO_PALETTES[theme]) || appPalette;
   const colors = palette.colors.join(',');
@@ -60,9 +65,9 @@ export function HeatLogo({ size = 28, className = '', theme, ...over }: { size?:
   const pinId = React.useId();
   const themeKey = theme ? 'pin:' + pinId : 'app:' + colors;
   React.useEffect(() => {
-    const view = ref.current; if (!view) return;
+    const view = ref.current; if (!view) { setLive(false); return; }
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    let gl: WebGL2RenderingContext | null = null, raf = 0, shown = true, last = 0, stopped = false;
+    let gl: WebGL2RenderingContext | null = null, raf = 0, shown = true, last = 0, stopped = false, restAt = 0;
     let uni: Record<string, WebGLUniformLocation | null> = {};
     const buf = document.createElement('canvas');
     const paint = view.getContext('2d');
@@ -103,13 +108,15 @@ export function HeatLogo({ size = 28, className = '', theme, ...over }: { size?:
       setLive(true);
     };
     const tick = (now: number) => {
+      if (!busy && clock >= restAt) { clock = restAt; try { draw(now); } catch { /* the last frame stays */ } raf = 0; return; }
       raf = gl && !gl.isContextLost() && !stopped ? requestAnimationFrame(tick) : 0;
       if (raf && now - last > 30) { try { draw(now); } catch { cancelAnimationFrame(raf); raf = 0; } }
     };
     const run = () => {
       if (stopped || raf || !shown || document.hidden) return;
       if (!wake()) { if (!mapImg) withMap(() => run()); return; } // no WebGL2: the static P stays
-      last = performance.now(); draw(last);
+      restAt = FULL + ROUND * Math.max(1, Math.ceil((clock + ROUND / 4 - FULL) / ROUND));
+      last = performance.now(); clockAt = 0; draw(last);
       if (!calm.matches) raf = requestAnimationFrame(tick);
     };
     const halt = () => { cancelAnimationFrame(raf); raf = 0; };
@@ -117,18 +124,21 @@ export function HeatLogo({ size = 28, className = '', theme, ...over }: { size?:
     seen.observe(view);
     const onVis = () => (document.hidden ? halt() : run());
     document.addEventListener('visibilitychange', onVis);
+    const near = view.closest<HTMLElement>('button, a, label') || view.parentElement;
+    const onNear = () => run();
+    near?.addEventListener('pointerenter', onNear);
     run();
     return () => {
-      stopped = true; halt(); seen.disconnect(); document.removeEventListener('visibilitychange', onVis);
+      stopped = true; halt(); seen.disconnect(); document.removeEventListener('visibilitychange', onVis); near?.removeEventListener('pointerenter', onNear);
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
     };
-  }, [size, speed, glow, edge, colors, mode, themeKey]);
+  }, [size, speed, glow, edge, colors, mode, themeKey, busy, lite]);
   return (
     <span className={`relative inline-block flex-none ${className}`} style={{ width: size, height: size }}>
       {/* Before the first frame (or without WebGL2): the full static P. Once live, a faint P stays
           underneath so the logo never disappears during the shader's dim phase. */}
       <span className={`absolute inset-0 grid place-items-center transition-opacity duration-500 ${live ? 'opacity-30' : ''}`}>{live ? <Mark size={size} color={palette.faint} pad /> : <Mark size={size} heat={palette.still} />}</span>
-      <canvas ref={ref} role='img' aria-label='Pandora' className='absolute inset-0 block size-full' />
+      {!lite && <canvas ref={ref} role='img' aria-label='Pandora' className='absolute inset-0 block size-full' />}
     </span>
   );
 }
