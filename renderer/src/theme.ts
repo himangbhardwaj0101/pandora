@@ -18,13 +18,33 @@ export function getTheme(): ThemeName {
   if (valid(p)) return p;
   try { const t = localStorage.getItem('pd-theme'); return valid(t) ? t : 'default'; } catch { return 'default'; }
 }
-function paint(t: ThemeName) {
-  document.documentElement.dataset.theme = t;
+// Every colour in the window changes in one step. Left to itself, each button, card and icon fades its own
+// colours, thousands of fades drawn one by one, and the window stops for most of a second. So the fades are
+// off for the change itself, and with `smooth` the window as it was fades out over the new one: one
+// picture, which the graphics card fades alone. The pull cord keeps swinging through it (styles.css).
+let swaps = 0;
+function swap(change: () => void, smooth = false) {
+  const h = document.documentElement, still = document.hidden || isLite() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const now = () => {
+    const mine = ++swaps;
+    h.dataset.swap = '';
+    change();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (mine === swaps) delete h.dataset.swap; }));
+  };
+  if (!smooth || still || !document.startViewTransition) { now(); return; }
+  const v = document.startViewTransition(now);
+  v.ready.catch(() => {}); v.finished.catch(() => {}); // another change came first
+}
+function paint(t: ThemeName, smooth = false) {
+  if (document.documentElement.dataset.theme === t) return;
   try { localStorage.setItem('pd-theme', t); } catch { /* ignore */ }
-  window.dispatchEvent(new CustomEvent('pd-theme', { detail: t }));
+  swap(() => {
+    document.documentElement.dataset.theme = t;
+    window.dispatchEvent(new CustomEvent('pd-theme', { detail: t }));
+  }, smooth);
 }
 export function applyTheme(t: ThemeName) {
-  paint(t);
+  paint(t, true);
   window.pandora?.setSetting?.('theme', t).catch(() => {});
 }
 // More contrast (Settings › Look): the theme's third input, see styles.css.
@@ -66,15 +86,18 @@ const isMode = (m: unknown): m is Mode => m === 'light' || m === 'dark' || m ===
 const windowsLight = matchMedia('(prefers-color-scheme: light)');
 export function getMode(): Mode { try { const m = localStorage.getItem('pd-mode'); return isMode(m) ? m : 'dark'; } catch { return 'dark'; } }
 export function isLight() { return document.documentElement.dataset.mode === 'light'; }
-function paintMode(m: Mode) {
-  const light = m === 'light' || (m === 'system' && windowsLight.matches);
-  const h = document.documentElement;
-  h.dataset.mode = light ? 'light' : 'dark'; h.classList.toggle('dark', !light);
+let chosen: Mode | null = null;
+function paintMode(m: Mode, smooth = false) {
+  const h = document.documentElement, now = m === 'light' || (m === 'system' && windowsLight.matches) ? 'light' : 'dark', same = h.dataset.mode === now;
+  if (same && chosen === m) return; // main tells every window, this one too
+  chosen = m;
   try { localStorage.setItem('pd-mode', m); } catch { /* ignore */ }
-  window.dispatchEvent(new CustomEvent('pd-theme', { detail: getTheme() })); // the P, the metal and the rest take their other colours
+  const tell = () => window.dispatchEvent(new CustomEvent('pd-theme', { detail: getTheme() })); // the P, the metal and the rest take their other colours
+  if (same) { tell(); return; }
+  swap(() => { h.dataset.mode = now; h.classList.toggle('dark', now === 'dark'); tell(); }, smooth);
 }
 export function applyMode(m: Mode) {
-  paintMode(m);
+  paintMode(m, true);
   window.pandora?.setSetting?.('mode', m).catch(() => {});
 }
 export function useMode() {
@@ -83,7 +106,7 @@ export function useMode() {
   React.useEffect(() => { const on = () => set(now()); window.addEventListener('pd-theme', on); on(); return () => window.removeEventListener('pd-theme', on); }, []);
   return { mode: v.split(' ')[0] as Mode, light: v.endsWith('true') };
 }
-windowsLight.addEventListener('change', () => { if (getMode() === 'system') paintMode('system'); });
+windowsLight.addEventListener('change', () => { if (getMode() === 'system') paintMode('system', true); });
 paint(getTheme());
 paintMode(getMode());
 paintContrast(getContrast());

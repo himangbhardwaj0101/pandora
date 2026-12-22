@@ -784,3 +784,18 @@ html[data-mode='light'] { --pd-guide: oklch(0.72 0.03 var(--pd-t-h)); }
 }
 .pcd-pull:focus-visible { outline: 3px solid color-mix(in oklch, var(--ring) 70%, transparent); outline-offset: 3px; }
 .pcd[data-held] :where(.pcd-pull, .pcd-hit) { cursor: grabbing; }
+
+/* ---- light, dark and themes change in one step (theme.ts, swap) ---- */
+[data-swap] :is(*, *::before, *::after), [data-swap] { transition: none !important; }
+::view-transition { pointer-events: none; }
+::view-transition-old(root) { animation: pd-swap-out 240ms ease-out both; }
+::view-transition-new(root) { animation: none; }
+::view-transition-image-pair(root) { isolation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+@keyframes pd-swap-out { to { opacity: 0; } }
+/* The cord is the thing being pulled: it goes on swinging, live, over the fade. */
+.pcd { view-transition-name: pd-cord; }
+::view-transition-old(pd-cord) { display: none; }
+::view-transition-new(pd-cord) { animation: none; }
+::view-transition-group(pd-cord) { animation: none; z-index: 2; }
