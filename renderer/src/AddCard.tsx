@@ -26,7 +26,7 @@ export function AddCard({ into, busy, news, onClose, onPaste, onLink }: Props) {
   React.useLayoutEffect(() => {
     glow.current = new Glow(under.current!, over.current!, edge.current!, [MID], (l) => { l.style.transform = `scale(${it.current!.offsetWidth / MID.w}, ${l.part === 'side' ? it.current!.offsetHeight / MID.h : 1})`; });
     // Another theme or mode: the same light in its colours.
-    const mo = new MutationObserver(() => glow.current!.dye(it.current!.dataset.tone === 'red' ? 'red' : 'theme'));
+    const mo = new MutationObserver(() => glow.current!.redye(() => (it.current?.dataset.tone === 'red' ? 'red' : 'theme')));
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode'] });
     return () => mo.disconnect();
   }, []);

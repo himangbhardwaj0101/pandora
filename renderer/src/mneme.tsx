@@ -363,7 +363,7 @@ function Shelf() {
     const ro = new ResizeObserver(() => { if (s.current.state === 'open') x.to([openWidth(), OPEN_H, 32]); else x.draw(); sized(); });
     ro.observe(desk.current!);
     // Another theme or mode: the same light in its colours.
-    const mo = new MutationObserver(() => x.glow.dye(it.current!.dataset.tone === 'red' ? 'red' : 'theme'));
+    const mo = new MutationObserver(() => x.glow.redye(() => (it.current?.dataset.tone === 'red' ? 'red' : 'theme')));
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode'] });
     return () => { ro.disconnect(); mo.disconnect(); };
   }, []);

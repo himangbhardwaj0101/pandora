@@ -66,7 +66,7 @@ const div = (cls: string) => { const d = document.createElement('div'); d.classN
 export class Glow {
   layers: Layer[] = [];
   private shade = div('pd-glow-fill'); private spill = div('pd-glow-fill pd-glow-fade'); private use = div('pd-glow-fill pd-glow-fade');
-  private adds: HTMLElement[]; private runs: Animation[] | null = null; private dyed = ''; private was = '';
+  private adds: HTMLElement[]; private runs: Animation[] | null = null; private dyed = ''; private was = ''; private later = 0;
 
   constructor(under: HTMLElement, over: HTMLElement, private edge: HTMLElement, private sizes: GlowSize[], private place: (l: Layer) => void) {
     this.adds = sizes.map(() => { const d = div('pd-glow-fill'); d.style.opacity = '0'; return d; });
@@ -92,6 +92,9 @@ export class Glow {
     old.forEach((g) => { g.style.opacity = '0'; });
     if (old.length) window.setTimeout(() => { old.forEach((g) => g.remove()); this.layers = this.layers.filter((l) => l.isConnected); }, 320);
   }
+
+  /** The theme or mode changed. After the window's own change, so the two never share a frame. */
+  redye(tone: () => Tone) { window.clearTimeout(this.later); this.later = window.setTimeout(() => this.dye(tone()), 320); }
 
   /** How lit it is: the face, the rim, and the light it throws on what is behind it. 0 to 1. */
   level(face: number, rim: number, around: number) {
@@ -132,5 +135,5 @@ export class Glow {
     if (!fail) run[0].onfinish = () => { if (this.runs === run) { run.forEach((a) => a.cancel()); this.runs = null; } };
     return duration;
   }
-  stop() { this.runs?.forEach((a) => a.cancel()); this.runs = null; }
+  stop() { window.clearTimeout(this.later); this.runs?.forEach((a) => a.cancel()); this.runs = null; }
 }

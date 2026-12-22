@@ -7,12 +7,11 @@
 // kept the processor and the graphics card busy all day.
 import * as React from 'react';
 import mapUrl from './assets/heat-map.png';
-import { HEAT } from './heat.glsl';
+import { drawHeat, useHeat, wakeHeat } from './heatGl';
 import { Mark } from './Mark';
 import { useLite } from './theme';
 import { palettesNow, useLogoPalette } from './logoPalette';
 
-const VERT = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID<<1&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}';
 let mapImg: HTMLImageElement | null = null;
 const waiters: ((i: HTMLImageElement) => void)[] = [];
 function withMap(done: (i: HTMLImageElement) => void) {
@@ -45,9 +44,13 @@ function fxAmount(key: string, calm: boolean) {
   const s = (t - fxStart[key]) / 1000;
   return s < FX_HOLD ? 1 : Math.max(0, 1 - (s - FX_HOLD) / FX_FADE);
 }
-// Picking a theme plays its motion again.
-if (typeof window !== 'undefined') window.addEventListener('pd-theme', () => { for (const k of Object.keys(fxStart)) if (k.startsWith('app:')) delete fxStart[k]; });
-const rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.slice(1).substr(i, 2), 16) / 255);
+// Picking a theme plays its motion again. Going light or dark only changes the colours.
+let played = '';
+if (typeof window !== 'undefined') window.addEventListener('pd-theme', (e) => {
+  const t = (e as CustomEvent).detail;
+  if (played && played !== t) for (const k of Object.keys(fxStart)) if (k.startsWith('app:')) delete fxStart[k];
+  played = t;
+});
 
 // `busy` keeps the heat going for as long as the logo is there (it stands in for a spinner).
 // `theme` pins the logo to one theme's colours (theme pickers); otherwise it follows the app's theme.
@@ -63,76 +66,58 @@ export function HeatLogo({ size = 28, className = '', theme, busy = false, ...ov
   const speed = over.speed ?? 1.5, glow = over.glow ?? 0.41, edge = over.edge ?? 0.46;
   // A logo pinned to one theme (theme cards) plays its motion each time it appears.
   const pinId = React.useId();
-  const themeKey = theme ? 'pin:' + pinId : 'app:' + colors;
+  const name = theme || document.documentElement.dataset.theme || 'default';
+  const themeKey = theme ? 'pin:' + pinId : 'app:' + name;
+  const drawn = React.useRef(''); // the theme it has played for, once it rests
   React.useEffect(() => {
-    const view = ref.current; if (!view) { setLive(false); return; }
+    const view = ref.current; if (!view) { setLive(false); drawn.current = ''; return; }
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    let gl: WebGL2RenderingContext | null = null, raf = 0, shown = true, last = 0, stopped = false, restAt = 0;
-    let uni: Record<string, WebGLUniformLocation | null> = {};
-    const buf = document.createElement('canvas');
-    const paint = view.getContext('2d');
-    const wake = () => {
-      if (gl && !gl.isContextLost()) return true;
-      if (!mapImg) return false;
-      gl = buf.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
-      if (!gl) return false;
-      const g = gl;
-      const part = (kind: number, src: string) => { const s = g.createShader(kind)!; g.shaderSource(s, src); g.compileShader(s); return s; };
-      const prog = g.createProgram()!;
-      g.attachShader(prog, part(g.VERTEX_SHADER, VERT)); g.attachShader(prog, part(g.FRAGMENT_SHADER, HEAT)); g.linkProgram(prog);
-      if (!g.getProgramParameter(prog, g.LINK_STATUS)) { gl = null; return false; }
-      g.useProgram(prog);
-      g.bindTexture(g.TEXTURE_2D, g.createTexture());
-      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, mapImg);
-      g.generateMipmap(g.TEXTURE_2D);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
-      uni = {};
-      ['u_image', 'u_res', 'u_time', 'u_colors', 'u_colorsCount', 'u_angle', 'u_innerGlow', 'u_contour', 'u_mode', 'u_fx'].forEach((n) => { uni[n] = g.getUniformLocation(prog, n); });
-      g.uniform1i(uni.u_image, 0); g.uniform1f(uni.u_angle, 306); g.uniform1f(uni.u_mode, mode);
-      const cs = colors.split(','); g.uniform1f(uni.u_colorsCount, cs.length);
-      g.uniform4fv(uni.u_colors, new Float32Array([0, 1, 2, 3, 4, 5].flatMap((i) => [...rgb(cs[Math.min(i, cs.length - 1)]), 1])));
-      return true;
-    };
-    const draw = (at: number) => {
-      const g = gl!; last = at; const time = now(speed, calm.matches);
+    const paint = view.getContext('2d'); if (!paint) return;
+    const release = useHeat();
+    let raf = 0, wait = 0, shown = true, stopped = false, restAt = 0, done = false, quiet = drawn.current === name && !busy;
+    const draw = () => {
+      const time = now(speed, calm.matches);
       const w = Math.max(2, Math.round((view.clientWidth || size) * Math.min(devicePixelRatio || 1, 2)));
       if (view.width !== w) { view.width = w; view.height = w; }
-      if (buf.width !== w) { buf.width = w; buf.height = w; }
-      g.viewport(0, 0, w, w); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
-      g.uniform2f(uni.u_res, w, w); g.uniform1f(uni.u_time, time); g.uniform1f(uni.u_innerGlow, glow); g.uniform1f(uni.u_contour, edge); g.uniform1f(uni.u_fx, fxAmount(themeKey, calm.matches));
-      g.drawArrays(g.TRIANGLES, 0, 3);
-      paint?.clearRect(0, 0, w, w); paint?.drawImage(buf, 0, 0);
+      drawHeat(paint, w, { colors, mode, glow, edge, time, fx: fxAmount(themeKey, calm.matches) });
       setLive(true);
     };
-    const tick = (now: number) => {
-      if (!busy && clock >= restAt) { clock = restAt; try { draw(now); } catch { /* the last frame stays */ } raf = 0; return; }
-      raf = gl && !gl.isContextLost() && !stopped ? requestAnimationFrame(tick) : 0;
-      if (raf && now - last > 30) { try { draw(now); } catch { cancelAnimationFrame(raf); raf = 0; } }
+    // Thirty times a second, whatever the screen can do: asking for every frame of a fast screen costs as much as drawing.
+    const next = () => { wait = window.setTimeout(() => { wait = 0; raf = requestAnimationFrame(tick); }, 24); };
+    const tick = () => {
+      raf = 0;
+      if (stopped || !mapImg || !wakeHeat(mapImg)) return;
+      const end = !busy && clock >= restAt;
+      if (end) clock = restAt;
+      try { draw(); } catch { return; /* the last frame stays */ }
+      if (end) { done = true; drawn.current = name; } else next();
     };
-    const run = () => {
-      if (stopped || raf || !shown || document.hidden) return;
-      if (!wake()) { if (!mapImg) withMap(() => run()); return; } // no WebGL2: the static P stays
+    // Once it has rested, only the pointer (`again`) starts it: not the window coming back.
+    const run = (again = false) => {
+      if (stopped || raf || wait || !shown || document.hidden || (done && !again)) return;
+      if (!mapImg) { withMap(() => run()); return; }
+      if (!wakeHeat(mapImg)) return; // no WebGL2: the static P stays
+      clockAt = 0;
+      // Only its colours changed, or it came back into view: the same resting frame, drawn once.
+      if (quiet) { quiet = false; done = true; draw(); return; }
       restAt = FULL + ROUND * Math.max(1, Math.ceil((clock + ROUND / 4 - FULL) / ROUND));
-      last = performance.now(); clockAt = 0; draw(last);
-      if (!calm.matches) raf = requestAnimationFrame(tick);
+      done = calm.matches; drawn.current = ''; draw();
+      if (!done) next();
     };
-    const halt = () => { cancelAnimationFrame(raf); raf = 0; };
+    const halt = () => { cancelAnimationFrame(raf); window.clearTimeout(wait); raf = wait = 0; };
     const seen = new IntersectionObserver((es) => { shown = es[es.length - 1].isIntersecting; if (shown) run(); else halt(); });
     seen.observe(view);
     const onVis = () => (document.hidden ? halt() : run());
     document.addEventListener('visibilitychange', onVis);
     const near = view.closest<HTMLElement>('button, a, label') || view.parentElement;
-    const onNear = () => run();
+    const onNear = () => run(true);
     near?.addEventListener('pointerenter', onNear);
     run();
     return () => {
       stopped = true; halt(); seen.disconnect(); document.removeEventListener('visibilitychange', onVis); near?.removeEventListener('pointerenter', onNear);
-      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+      release();
     };
-  }, [size, speed, glow, edge, colors, mode, themeKey, busy, lite]);
+  }, [size, speed, glow, edge, colors, mode, name, themeKey, busy, lite]);
   return (
     <span className={`relative inline-block flex-none ${className}`} style={{ width: size, height: size }}>
       {/* Before the first frame (or without WebGL2): the full static P. Once live, a faint P stays
