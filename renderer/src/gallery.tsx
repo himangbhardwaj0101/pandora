@@ -591,7 +591,6 @@ function Gallery() {
       onDragLeave={(e) => { if (!e.relatedTarget || !(e.currentTarget as Node).contains(e.relatedTarget as Node)) setFileOver(null); }}
       onDrop={(e) => { if (setup) { e.preventDefault(); return; } onWindowDrop(e); }}
     >
-      <WindowControls />
       <Strip place={page} sideOpen={side.open} onSearch={() => setSearchOpen(true)} onSettings={() => setSettingsOpen(true)} onSide={() => side.setOpen(!side.open)} onGo={goPage} />
 
       {/* ---------------- sidebar ---------------- */}
@@ -868,6 +867,8 @@ function Gallery() {
       </main>
       </div>
       </div>
+      {/* After the header: Windows adds up drag areas in page order, so a drag area that comes later covers these buttons. */}
+      <WindowControls />
 
       {openItem && (
         <Details

@@ -169,6 +169,8 @@
 
 .drag { -webkit-app-region: drag; }
 .no-drag { -webkit-app-region: no-drag; }
+/* A menu or dialog that reaches up over the page header can be clicked there too. */
+body.pd-gallery :is([role=menu], [role=listbox], [role=dialog], [role=alertdialog]) { -webkit-app-region: no-drag; }
 body.pd-widget { background: transparent; overflow: hidden; }
 .pd-dots { background-image: radial-gradient(color-mix(in oklch, var(--foreground) 12%, transparent) 1px, transparent 1px); background-size: 12px 12px; }
 .pd-thin { scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
