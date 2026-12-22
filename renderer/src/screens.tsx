@@ -5,12 +5,12 @@ import * as React from 'react';
 import { AnimatePresence, motion, type MotionStyle } from 'motion/react';
 import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
-  LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
+  LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, ChevronDownIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
   PinTopIcon, PaletteIcon, PowerOnIcon, ResetPositionIcon,
   PadlockIcon as MaskIcon, ShowIcon,
 } from './icons';
 import { shown } from './secrets';
-import { api, errText, relTime, UNSORTED, type Item, type Settings } from './api';
+import { api, errText, relTime, UNSORTED, type Item, type Settings, type ShortcutKey } from './api';
 import { CollTile } from './CollectionPicker';
 import { HeatLogo } from './HeatLogo';
 import { KeyBand } from './GreekKey';
@@ -37,41 +37,41 @@ type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; ac
 const keys = (s: string) => s.split(/[+ ]/).filter(Boolean).join(' ');
 
 // ---------------- settings ----------------
-// A wide window with the categories on the left and one category on the
-// right, sized to fit under the title bar (the dialog base keeps every
-// dialog clear of it).
+// A page like the others: its categories sit in the sidebar, one opens at a time.
 export type SettingsPage = 'library' | 'backup' | 'widget' | 'shortcuts' | 'look' | 'windows' | 'about';
-const PAGES: { id: SettingsPage; name: string; sub: string; icon: React.ReactNode }[] = [
+export const SETTINGS_PAGES: { id: SettingsPage; name: string; sub: string; icon: React.ReactNode }[] = [
   { id: 'library', name: 'Library', sub: 'Where the box lives on this PC.', icon: <FolderIcon /> },
   { id: 'backup', name: 'Backup & Trash', sub: 'Keep a spare box, and decide how long Trash waits.', icon: <ZipIcon /> },
-  { id: 'widget', name: 'Widget', sub: 'The P you drop and paste into.', icon: <PinTopIcon /> },
+  { id: 'widget', name: 'Quick save', sub: 'One helper on your desktop: Pyxis or Mneme.', icon: <PinTopIcon /> },
   { id: 'shortcuts', name: 'Shortcuts', sub: 'Keys that work in the box and from any app.', icon: <KeyboardIcon /> },
   { id: 'look', name: 'Look', sub: 'Changes the greys, the buttons and the P.', icon: <PaletteIcon /> },
   { id: 'windows', name: 'Windows', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },
   { id: 'about', name: 'About', sub: 'The box, what’s new, the tour and updates.', icon: <InfoIcon /> },
 ];
 
-export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChanged, page: startPage }: {
-  open: boolean; onOpenChange: (o: boolean) => void; showToast: ToastFn; onShortcuts?: () => void; onTour: () => void; onChanged?: (s: Settings) => void; page?: SettingsPage;
+export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
+  page: SettingsPage; onPage: (p: SettingsPage) => void; showToast: ToastFn; onTour: () => void; onChanged?: (s: Settings) => void;
 }) {
   const [s, setS0] = React.useState<Settings | null>(null);
   const setS = (v: Settings) => { setS0(v); onChanged?.(v); };
-  const [page, setPage] = React.useState<SettingsPage>(startPage || 'library');
-  const [recording, setRecording] = React.useState(false);
+  const [recording, setRecording] = React.useState<ShortcutKey | null>(null);
   const [keyErr, setKeyErr] = React.useState('');
-  React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); if (startPage) setPage(startPage); } }, [open, startPage]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { api.getSettings().then(setS); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const head = React.useRef<HTMLHeadingElement>(null);
+  React.useEffect(() => { setRecording(null); setKeyErr(''); }, [page]);
 
   const [count, setCount] = React.useState<{ saves: number; colls: number; trash: number } | null>(null);
   const [gfx, setGfx] = React.useState<{ hardware: boolean; webgl: string; compositing: string } | null>(null);
-  React.useEffect(() => { if (open) api.getGraphics?.().then(setGfx).catch(() => {}); }, [open]);
-  React.useEffect(() => { if (open) api.getLibrary().then((l) => setCount({ saves: l.items.length, colls: l.collections.length, trash: l.trash?.length || 0 })).catch(() => {}); }, [open]);
+  React.useEffect(() => { api.getGraphics?.().then(setGfx).catch(() => {}); }, []);
+  React.useEffect(() => { api.getLibrary().then((l) => setCount({ saves: l.items.length, colls: l.collections.length, trash: l.trash?.length || 0 })).catch(() => {}); }, []);
   const [busy, setBusy] = React.useState<'' | 'backup' | 'restore'>('');
   const [trashOpen, setTrashOpen] = React.useState(false);
+  const [keepOpen, setKeepOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<ThemeName>(getTheme());
   const [contrast, setContrast] = React.useState(getContrast());
   const [lite, setLite] = React.useState(getLite());
   React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
-  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
+  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'helper' | 'mnemeKeep' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
     try { setS(await api.setSetting(key, v)); setKeyErr(''); return true; }
     catch (e) { setKeyErr(errText(e)); return false; }
   };
@@ -80,31 +80,21 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
     if (!recording) return;
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault(); e.stopPropagation();
-      if (e.key === 'Escape') { setRecording(false); return; }
+      if (e.key === 'Escape') { setRecording(null); return; }
       if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
       const k = e.key.length === 1 ? e.key.toUpperCase() : '';
       if (!k || !/[A-Z0-9]/.test(k) || !(e.ctrlKey || e.altKey)) { setKeyErr('Use Ctrl or Alt, plus a letter or number'); return; }
       const acc = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+');
-      set('shortcut', acc).then((ok) => { if (ok) { setRecording(false); showToast({ kind: 'ok', text: `Widget shortcut is now ${keys(acc)}`, ms: 2600 }); } });
+      set(recording, acc).then((ok) => { if (ok) { setRecording(null); showToast({ kind: 'ok', text: `${KEY_NAME[recording]}: ${keys(acc)}`, ms: 2600 }); } });
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [recording]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Arrow keys move through the categories when the list has focus.
-  const navKey = (e: React.KeyboardEvent) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
-    const i = PAGES.findIndex((p) => p.id === page);
-    const next = PAGES[(i + (e.key === 'ArrowDown' ? 1 : PAGES.length - 1)) % PAGES.length];
-    setPage(next.id);
-    (e.currentTarget.querySelector(`[data-page="${next.id}"]`) as HTMLElement | null)?.focus();
-  };
-
   // One rhythm everywhere: rows sit in rounded groups, 16px inside, one line
   // of muted text under each label, the control on the right.
   const group = (children: React.ReactNode, title?: string) => (
     <section className='flex flex-col gap-2'>
-      {title && <h3 className='m-0 px-1 font-heading text-xs font-semibold uppercase leading-4 tracking-wider text-muted-foreground'>{title}</h3>}
+      {title && <h3 className='m-0 px-4 text-[13px] font-medium leading-5 text-muted-foreground'>{title}</h3>}
       <div className='flex flex-col divide-y divide-border/60 rounded-2xl bg-card border border-foreground/10'>{children}</div>
     </section>
   );
@@ -118,7 +108,21 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
     </div>
   );
   const path = (p: string) => <span className='truncate font-mono text-xs leading-5 text-muted-foreground' title={p}>{p}</span>;
-  const current = PAGES.find((p) => p.id === page)!;
+  const current = SETTINGS_PAGES.find((p) => p.id === page)!;
+  // A shortcut that works from any app: press the button, then the new keys.
+  const keyRow = (k: ShortcutKey, note: string) => {
+    const live = recording === k;
+    return row(KEY_NAME[k],
+      live && keyErr ? <span className='text-destructive'>{keyErr}</span> : live ? 'Press the new keys. Esc to cancel.' : s?.taken.includes(k) ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : note,
+      <span className='flex flex-none items-center gap-1'>
+        {live && k === 'saveShortcut' && s?.saveShortcut && <Button variant='ghost' className='rounded-full' onClick={() => { setRecording(null); set(k, ''); }}>Turn off</Button>}
+        <button type='button' aria-live='polite' aria-label={`${KEY_NAME[k]}, ${s?.[k] ? `now ${keys(s[k])}` : 'off'}. Change`} title='Click, then press the new keys'
+          onClick={() => { setRecording(live ? null : k); setKeyErr(''); }}
+          className={`flex h-9 flex-none items-center gap-1 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${live ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-muted'}`}>
+          {live ? <span className='pd-pulse'>Press keys…</span> : s?.[k] ? <>{keys(s[k]).split(' ').map((x) => <Kbd key={x} className='h-6 min-w-6 px-1.5'>{x}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></> : <span className='text-muted-foreground'>Off. Set keys</span>}
+        </button>
+      </span>);
+  };
 
   const body = (s: Settings): React.ReactNode => {
     switch (page) {
@@ -139,13 +143,13 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         </>)}
         {count && <div className='grid grid-cols-3 gap-3'>
           {([['Saves', count.saves, null], ['Collections', count.colls, null], ['In Trash', count.trash, 'backup']] as const).map(([t, n, go]) => (
-            <button key={t} type='button' disabled={!go} onClick={() => go && setPage(go)} className='flex flex-col gap-1 rounded-2xl bg-card px-4 py-3 text-left border border-foreground/10 outline-none transition-colors enabled:hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50'>
-              <span className='font-heading text-2xl font-semibold tabular-nums leading-8'>{n}</span>
+            <button key={t} type='button' disabled={!go} onClick={() => go && onPage(go)} className='flex flex-col gap-1 rounded-2xl bg-card px-4 py-3 text-left border border-foreground/10 outline-none transition-colors enabled:hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50'>
+              <span className='font-heading text-2xl font-semibold leading-8'>{n}</span>
               <span className='text-sm text-muted-foreground'>{t}</span>
             </button>
           ))}
         </div>}
-        <p className='m-0 px-1 text-sm leading-5 text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> and an <span className='text-foreground'>images</span> folder. Put it in OneDrive to sync it.</p>
+        <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> and an <span className='text-foreground'>images</span> folder. Put it in OneDrive to sync it.</p>
       </>;
       case 'backup': return <>
         {group(<>
@@ -170,57 +174,73 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
         {group(row('Empty Trash automatically', 'Deleted saves wait this long, then they’re gone.',
           <TimerPicker compact days={s.trashDays || 30} onPick={(d) => { setTrashOpen(false); set('trashDays', d).then((ok) => ok && showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 })); }} open={trashOpen} onOpenChange={setTrashOpen} />), 'Trash')}
       </>;
-      case 'widget': return <>
-        {group(<>
-          {row('Show the P in the corner', 'Off: drop or paste straight into this window.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
-          {row('Keep on top', 'The P stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
-          {row('Lock the P in place', 'Stops it being dragged by accident.', <Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} />, 'st-lock')}
-          {row('Lost the P?', 'Puts it back in the bottom-right corner.',
-            <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Widget is back in the corner', ms: 2400 }); }}><ResetPositionIcon data-icon='inline-start' />Reset position</Button>)}
+      case 'widget': { const mn = s.helper === 'mneme'; const keep = KEEPS.find(([h]) => h === s.mnemeKeep) || KEEPS[0]; return <>
+        <div role='radiogroup' aria-label='Quick save helper' className='grid grid-cols-2 gap-3 max-[760px]:grid-cols-1'>
+          {([['pyxis', 'Pyxis', 'A small P in the corner. Drop or paste, pick a collection, done.'], ['mneme', 'Mneme', 'A drawer at the screen edge that keeps your latest clips close.']] as const).map(([id, name, note]) => (
+            <Choice key={id} on={s.helper === id} name={name} note={note} onPick={() => set('helper', id)}>
+              <span className='relative block h-36 w-full overflow-hidden rounded-xl border border-foreground/10 bg-background'>
+                <span aria-hidden className='absolute left-5 top-5 h-20 w-[46%] rounded-lg bg-foreground/[.05]' />
+                {id === 'pyxis' ? <span className='absolute bottom-4 right-4 flex size-12 items-center justify-center rounded-full border border-foreground/10 bg-card shadow-lg'><HeatLogo size={26} /></span>
+                  : <span aria-hidden className='absolute inset-y-2 right-2 grid w-[34%] grid-cols-2 content-start gap-1.5 rounded-xl border border-foreground/10 bg-card p-2 pt-5 shadow-lg'>{[0, 1, 2, 3].map((n) => <i key={n} className={`aspect-square rounded-md ${n ? 'bg-foreground/10' : 'pd-heat'}`} />)}</span>}
+              </span>
+            </Choice>
+          ))}
+        </div>
+        {mn ? group(<>
+          {row('Show Mneme at the edge', 'Off: the shortcuts still work.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
+          {row('Keep on top', 'Mneme stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
+          {row('Keep clips for', 'After this they leave Mneme. They always stay in Pandora.',
+            <DropdownMenu open={keepOpen} onOpenChange={setKeepOpen}>
+              <DropdownMenuTrigger render={<Button variant='outline' className='rounded-full' aria-label={`Keep clips for: ${keep[1]}`} />}>{keep[1]}<ChevronDownIcon data-icon='inline-end' /></DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-44'><DropdownMenuGroup>
+                {KEEPS.map(([h, label]) => <DropdownMenuCheckboxItem key={h} checked={h === s.mnemeKeep} onCheckedChange={() => { setKeepOpen(false); set('mnemeKeep', h); }}>{label}</DropdownMenuCheckboxItem>)}
+              </DropdownMenuGroup></DropdownMenuContent>
+            </DropdownMenu>)}
+          {keyRow('mnemeShortcut', 'Works from any app.')}
+        </>) : group(<>
+          {row('Show Pyxis in the corner', 'Off: drop or paste straight into this window.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
+          {row('Keep on top', 'Pyxis stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
+          {row('Lock Pyxis in place', 'Stops it being dragged by accident.', <Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} />, 'st-lock')}
+          {row('Lost Pyxis?', 'Puts it back in the bottom-right corner.',
+            <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Pyxis is back in the corner', ms: 2400 }); }}><ResetPositionIcon data-icon='inline-start' />Reset position</Button>)}
         </>)}
-      </>;
+        <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Only one of them is on at a time. Nothing is saved until you click or press the shortcut.</p>
+      </>; }
       case 'shortcuts': return <>
-        {group(row('Show or hide the widget',
-          keyErr ? <span className='text-destructive'>{keyErr}</span> : s.shortcutTaken ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : recording ? 'Press the new keys. Esc to cancel.' : 'Works from any app. Click to change.',
-          <button type='button' aria-live='polite' title='Click, then press the new keys'
-            onClick={() => { setRecording(!recording); setKeyErr(''); }}
-            className={`flex h-9 flex-none items-center gap-1 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${recording ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-muted'}`}>
-            {recording ? <span className='pd-pulse'>Press keys…</span> : <>{keys(s.shortcut).split(' ').map((k) => <Kbd key={k} className='h-6 min-w-6 px-1.5'>{k}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></>}
-          </button>), 'Anywhere')}
-        {shortcutGroups(s.shortcut).slice(1).map(([g, rows]) => (
+        {group(<>
+          {keyRow('saveShortcut', s.helper === 'mneme' ? 'Goes straight into Mneme and Pandora, from any app.' : 'Goes straight into Pandora from any app. No card opens.')}
+          {s.helper === 'mneme' ? keyRow('mnemeShortcut', 'Works from any app.') : keyRow('shortcut', 'Works from any app.')}
+          <div className='flex h-12 items-center gap-3 px-4 text-sm font-medium'><span className='flex-1'>Snip a screenshot (Windows)</span><span className='flex gap-1'>{['Win', 'Shift', 'S'].map((k) => <Kbd key={k}>{k}</Kbd>)}</span></div>
+        </>, 'Anywhere')}
+        {shortcutGroups(s).slice(1).map(([g, rows]) => (
           <React.Fragment key={g}>{group(rows.map(([what, ks]) => (
-            <div key={what} className='flex h-11 items-center gap-3 px-4 text-sm'>
+            <div key={what} className='flex h-12 items-center gap-3 px-4 text-sm font-medium'>
               <span className='flex-1'>{what}</span>
-              <span className='flex gap-1'>{ks.map((k) => <Kbd key={k}>{k}</Kbd>)}</span>
+              <span className='flex gap-1'>{ks.map((k) => <Combo key={k} k={k} />)}</span>
             </div>
           )), g)}</React.Fragment>
         ))}
       </>;
       case 'look': return <>
-        <div role='radiogroup' aria-label='Theme' className='pd-fit-grid [--pd-col:200px]'>
+        <div role='radiogroup' aria-label='Theme' className='grid grid-cols-2 gap-3 max-[760px]:grid-cols-1'>
           {THEMES.map((t) => (
-            <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
-              className={`flex min-w-0 flex-col gap-2 rounded-2xl p-2 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${theme === t.id ? 'border border-transparent bg-accent ring-2 ring-foreground/70' : 'border border-foreground/10 hover:bg-accent/60'}`}>
-              {/* each theme shows its own P, as in first-run setup; highlight only, no tick */}
-              <span data-theme={t.id} className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-lg border border-foreground/10 bg-background'>
+            // each theme shows its own P, as in first-run setup; highlight only, no tick
+            <Choice key={t.id} on={theme === t.id} name={t.name} note={t.note} onPick={() => { setTheme(t.id); applyTheme(t.id); }}>
+              <span data-theme={t.id} className='relative flex h-36 w-full items-center justify-center self-stretch overflow-hidden rounded-xl border border-foreground/10 bg-background'>
                 <HeatLogo size={56} theme={t.id} />
-                <span className='absolute bottom-2.5 right-2.5 h-3 w-9 rounded-full bg-primary' />
+                <span className='absolute bottom-3 right-3 h-3 w-9 rounded-full bg-primary' />
               </span>
-              <span className='flex min-w-0 flex-col gap-0.5 px-1.5 pb-1'>
-                <span className='text-sm font-semibold'>{t.name}</span>
-                <span className='text-pretty text-xs leading-4 text-muted-foreground'>{t.note}</span>
-              </span>
-            </button>
+            </Choice>
           ))}
         </div>
-        <p className='m-0 px-1 text-sm leading-5 text-muted-foreground'>Your saves stay exactly the same.</p>
-        {group(row('More contrast', 'Brighter text, edges and lines. Easier in a bright room.',
-          <Switch id='st-contrast' checked={contrast} onCheckedChange={(v) => { setContrast(v); applyContrast(v); }} />, 'st-contrast'))}
-        {group(row('Light mode', 'Plain fades instead of the colour wave, metal buttons, glowing orb and heat text. Uses less memory and graphics power.',
-          <Switch id='st-lite' checked={lite} onCheckedChange={(v) => { setLite(v); applyLite(v); }} />, 'st-lite'))}
+        <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Your saves stay exactly the same.</p>
+        {group(<>{row('More contrast', 'Brighter text, edges and lines. Easier in a bright room.',
+          <Switch id='st-contrast' checked={contrast} onCheckedChange={(v) => { setContrast(v); applyContrast(v); }} />, 'st-contrast')}
+          {row('Fewer effects', 'Plain fades instead of the colour wave, metal buttons, glowing orb and heat text. Uses less memory and graphics power.',
+          <Switch id='st-lite' checked={lite} onCheckedChange={(v) => { setLite(v); applyLite(v); }} />, 'st-lite')}</>)}
       </>;
       case 'windows': return <>
-        {group(row('Start with Windows', 'The P comes back to its corner when you sign in.', <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
+        {group(row('Start with Windows', `${s.helper === 'mneme' ? 'Mneme comes back to its edge' : 'Pyxis comes back to its corner'} when you sign in.`, <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
       </>;
       case 'about': return <>
         {group(<div className='flex items-center gap-4 px-4 py-4'>
@@ -239,7 +259,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
           ))}
         </div>}
         {gfx && <div className='flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3'>
-          <div className='flex min-w-0 flex-col'><span className='text-sm font-medium'>Graphics</span><span className='text-xs text-muted-foreground'>{gfx.hardware ? 'Your graphics card draws Pandora.' : 'Drawn by the processor, so effects can feel heavy. Light mode helps.'}</span></div>
+          <div className='flex min-w-0 flex-col'><span className='text-sm font-medium'>Graphics</span><span className='text-xs text-muted-foreground'>{gfx.hardware ? 'Your graphics card draws Pandora.' : 'Drawn by the processor, so effects can feel heavy. Fewer effects, in Look, helps.'}</span></div>
           <span className='shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground'>{gfx.hardware ? 'Hardware' : 'Software'}</span>
         </div>}
         <WhatsNew version={s.version} />
@@ -249,7 +269,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
           <p className='m-0 text-sm leading-5.5 text-muted-foreground'>In the myth, Pandora was given a jar, a <span className='text-foreground'>pithos</span>, and told never to open it. Out came everything, and one thing stayed inside: <span className='text-foreground'>Elpis</span>, hope. The themes are named after the story: <span className='text-foreground'>Pithos</span> the jar, <span className='text-foreground'>Elpis</span> hope, <span className='text-foreground'>Aphrodite</span> who gave her grace, <span className='text-foreground'>Hephaestus</span> who made her.</p>
         </div>
         {group(<>
-          {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={() => { onOpenChange(false); onTour(); }}>Replay the tour<LearnChevron /></Button>)}
+          {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={onTour}>Replay the tour<LearnChevron /></Button>)}
           {row('First-run setup', 'The welcome and the three steps, once more. Your saves stay where they are.', <Button variant='outline' className='rounded-full' onClick={async () => { await api.setSetting('setupDone', false); location.reload(); }}>Replay setup<LearnChevron /></Button>)}
           {row('Nothing leaves the box', 'No accounts, no uploads. Plain files on this PC.', <span />)}
         </>)}
@@ -258,44 +278,46 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='flex h-[min(640px,calc(100vh-var(--pd-bar,0px)-48px))] w-[min(920px,calc(100vw-48px))] flex-row gap-0 overflow-hidden p-0 sm:max-w-none'>
-        <nav aria-label='Settings' onKeyDown={navKey} className='flex w-[220px] flex-none flex-col gap-0.5 border-r border-divider bg-sidebar/60 p-3'>
-          <DialogTitle className='px-3 pb-2 pt-3 text-xl font-semibold tracking-tight'>Settings</DialogTitle>
-          {PAGES.map((p) => (
-            <button key={p.id} type='button' data-page={p.id} aria-current={page === p.id ? 'page' : undefined} tabIndex={page === p.id ? 0 : -1} onClick={() => setPage(p.id)}
-              className={`flex h-9 items-center gap-2.5 rounded-xl px-3 text-left text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4 ${page === p.id ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}>
-              {p.icon}{p.name}
-            </button>
-          ))}
-          <span className='flex-1' />
-          <KeyBand unit={8} className='mb-3 px-3 text-foreground/10' />
-          <span className='px-3 pb-1 text-xs leading-4 text-muted-foreground'>Nothing leaves the box.</span>
-        </nav>
-        <div className='flex min-w-0 flex-1 flex-col'>
-          <header className='flex flex-col gap-0.5 px-8 pb-4 pr-16 pt-6'>
-            <h2 className='m-0 font-heading text-xl font-semibold tracking-tight'>{current.name}</h2>
-            <DialogDescription className='text-pretty'>{current.sub}</DialogDescription>
-          </header>
-          {s && (
-            <div key={page} className='pd-section-in pd-thin flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden px-8 pb-8 pt-1'>
-              {body(s)}
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <main className='pd-thin flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pb-14 pr-6 pt-10 [scrollbar-gutter:stable_both-edges]' aria-labelledby='st-title'>
+      <div key={page} data-fold='mid' className='pd-section-in mx-auto flex w-full max-w-[720px] flex-none flex-col gap-6'>
+        <header className='flex flex-col gap-0.5'>
+          <h1 ref={head} id='st-title' tabIndex={-1} className='m-0 font-heading text-xl font-semibold leading-7 tracking-[-.5px] outline-none'>{current.name}</h1>
+          <p className='m-0 text-pretty text-sm leading-5 text-muted-foreground'>{current.sub}</p>
+        </header>
+        {s && body(s)}
+      </div>
+    </main>
+  );
+}
+
+const KEEPS: [number, string][] = [[24, '24 hours'], [168, '7 days'], [720, '30 days'], [0, 'Forever']];
+const KEY_NAME: Record<ShortcutKey, string> = { saveShortcut: 'Save what I copied', shortcut: 'Show or hide Pyxis', mnemeShortcut: 'Open Mneme' };
+
+// A big pick with a picture: a theme, or Pyxis / Mneme.
+function Choice({ on, name, note, onPick, children }: { on: boolean; name: string; note: string; onPick: () => void; children: React.ReactNode }) {
+  return (
+    <button type='button' role='radio' aria-checked={on} onClick={onPick}
+      className={`flex min-w-0 flex-col gap-3 rounded-[20px] border p-2 pb-3.5 text-left outline-none transition-[border-color,background-color] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${on ? 'border-foreground/70 bg-accent' : 'border-foreground/10 hover:bg-accent/60'}`}>
+      {children}
+      <span className='flex min-w-0 flex-col gap-0.5 px-2'>
+        <span className='text-sm font-semibold leading-5'>{name}</span>
+        <span className='text-pretty text-[13px] leading-[18px] text-muted-foreground'>{note}</span>
+      </span>
+    </button>
   );
 }
 
 // Shared by Settings › Shortcuts and the ? sheet, so both always match.
-function shortcutGroups(widgetKey: string): [string, [string, string[]][]][] {
+// One cap per key; two ways to do the same thing sit a little apart.
+const Combo = ({ k }: { k: string }) => <span className='flex gap-1 [&+&]:ml-2'>{k.split(' ').map((x) => <Kbd key={x}>{x}</Kbd>)}</span>;
+export type ShortcutInfo = Pick<Settings, 'shortcut' | 'saveShortcut' | 'mnemeShortcut' | 'helper'>;
+function shortcutGroups(s: ShortcutInfo): [string, [string, string[]][]][] {
   return [
-    ['Anywhere', [['Show or hide the widget', [keys(widgetKey)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
-    ['Gallery', [['Search', ['/']], ['Save what you copied', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Hide or show the sidebar', ['Ctrl B']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
+    ['Anywhere', [...(s.saveShortcut ? [['Save what I copied', [keys(s.saveShortcut)]] as [string, string[]]] : []), s.helper === 'mneme' ? ['Open Mneme', [keys(s.mnemeShortcut)]] : ['Show or hide Pyxis', [keys(s.shortcut)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
+    ['Gallery', [['Search', ['/']], ['Paste into this window', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Hide or show the sidebar', ['Ctrl B']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
     ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
-    ['A save', [['Previous / next', ['←', '→']], ['Change collections', ['L']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
-    ['Widget', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
+    ['A save', [['Previous / next', ['←', '→']], ['Change collections', ['L']], ['Comment on a part', ['C']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
+    s.helper === 'mneme' ? ['Mneme', [['Save what you copied', ['Ctrl V']], ['Close', ['Esc']]]] : ['Pyxis', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
   ];
 }
 
@@ -342,8 +364,8 @@ export function LibraryMissing({ path, onResolved }: { path: string; onResolved:
 }
 
 // ---------------- keyboard shortcuts (press ?) ----------------
-export function ShortcutsSheet({ open, onOpenChange, widgetKey }: { open: boolean; onOpenChange: (o: boolean) => void; widgetKey: string }) {
-  const groups = shortcutGroups(widgetKey);
+export function ShortcutsSheet({ open, onOpenChange, keys: k }: { open: boolean; onOpenChange: (o: boolean) => void; keys: ShortcutInfo }) {
+  const groups = shortcutGroups(k);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='sm:max-w-[720px]'>
@@ -354,11 +376,11 @@ export function ShortcutsSheet({ open, onOpenChange, widgetKey }: { open: boolea
         <div className='pd-chips-in pd-fit-grid [--pd-col:280px] [--pd-gap:2rem] gap-y-5'>
           {groups.map(([g, rows]) => (
             <section key={g} className='flex flex-col'>
-              <h3 className='m-0 pb-1.5 font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground'>{g}</h3>
+              <h3 className='m-0 pb-1.5 text-[13px] font-medium leading-5 text-muted-foreground'>{g}</h3>
               {rows.map(([what, ks]) => (
                 <div key={what} className='flex min-h-9 items-center gap-3 border-b border-divider py-1.5 text-sm last:border-0'>
                   <span className='min-w-0 flex-1'>{what}</span>
-                  <span className='flex flex-none gap-1'>{ks.map((k) => <Kbd key={k}>{k}</Kbd>)}</span>
+                  <span className='flex flex-none gap-1'>{ks.map((k) => <Combo key={k} k={k} />)}</span>
                 </div>
               ))}
             </section>

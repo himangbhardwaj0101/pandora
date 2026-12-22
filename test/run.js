@@ -506,6 +506,17 @@ function mockFetch(routes) {
     assert.deepStrictEqual(N.toBlocks(code, { hide: true }).map((x) => x.kind), ['secret', 'text']); assert.strictEqual(N.toText(N.toBlocks(code, { hide: true })), code);
   });
 
+  await t('Mneme: newest on top, a repeat comes back up, and clips leave after their time', () => {
+    const { Mneme } = require('../lib/mneme');
+    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-mn-')), 'mneme.json'), h = 3600e3;
+    const m = new Mneme(f);
+    m.add('a', 0); m.add('b', 10 * h); m.add('a', 20 * h);
+    assert.deepStrictEqual(m.list(24, 21 * h).map((c) => c.id), ['a', 'b']);
+    assert.deepStrictEqual(new Mneme(f).list(24, 35 * h).map((c) => c.id), ['a']);
+    assert.deepStrictEqual(new Mneme(f).list(0, 9999 * h).map((c) => c.id), ['a'], 'a clip that left stays gone, forever keeps the rest');
+    fs.writeFileSync(f, 'not json'); assert.deepStrictEqual(new Mneme(f).list(24), []);
+  });
+
   await t('main.js parses (a broken main process means Pandora never starts)', () => {
     new (require('vm').Script)(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').replace(/^#!.*/, ''), { filename: 'main.js' });
   });

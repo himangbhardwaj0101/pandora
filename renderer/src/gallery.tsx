@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { warmUp } from './warm';
 import { kymaRing } from './kyma';
 import {
-  AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
+  KeyboardIcon,  AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, SettingsIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
 } from './icons';
 import { api, collArt, COLOR_SWATCHES, errText, fileExt, infoOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Item, type Library, type UpdateState } from './api';
 import { HeatLogo } from './HeatLogo';
@@ -18,7 +18,7 @@ import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './Hea
 import { SourceMark } from './SourceMark';
 import { MetalButton } from './components/metal-button';
 import {
-  SettingsDialog, type SettingsPage, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk, UnmaskAsk, RevealAsk, askUnmask,
+  SettingsView, SETTINGS_PAGES, type SettingsPage, type ShortcutInfo, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk, UnmaskAsk, RevealAsk, askUnmask,
 } from './screens';
 import { DropSave, tagOf, type DropRun } from './DropSave';
 import { memberOf, searchable, Thumb, type Toast } from './pieces';
@@ -127,17 +127,17 @@ function Gallery() {
   const [selected, setSelected] = React.useState<string[]>([]);
   const selAnchor = React.useRef<string | null>(null);
   const [ctx, setCtx] = React.useState<{ id: string; x: number; y: number } | null>(null);
-  const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [noteNew, setNoteNew] = React.useState(false); // the page for a note that isn't saved yet
   const [keysOpen, setKeysOpen] = React.useState(false);
   const [tourStep, setTourStep] = React.useState<number | null>(null);
   const [update, setUpdate] = React.useState<UpdateState | null>(null);
   const [updateLater, setUpdateLater] = React.useState(''); // "available 1.4.0" / "ready 1.4.0" once Later is pressed
-  const [settingsPage, setSettingsPage] = React.useState<SettingsPage | undefined>(undefined);
+  const [settingsAt, setSettingsAt] = React.useState<SettingsPage | null>(null); // the Settings page, when it's open
+  const showSettings = (p?: SettingsPage) => { setOpenId(null); setNoteNew(false); setSearchOpen(false); setSettingsAt(p || 'library'); if (!p && side.narrow) side.setOpen(true); /* the categories are in there */ };
   const [offline, setOffline] = React.useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [missing, setMissing] = React.useState<string | null>(null);
   const [setup, setSetup] = React.useState(false); // first-run setup, new installs only
-  const [widgetKey, setWidgetKey] = React.useState('Ctrl+Shift+P');
+  const [keyInfo, setKeyInfo] = React.useState<ShortcutInfo>({ shortcut: 'Ctrl+Shift+P', saveShortcut: '', mnemeShortcut: 'Ctrl+Shift+M', helper: 'pyxis' });
   const [trashDays, setTrashDays] = React.useState(30);
   const tourDone = React.useRef(true); // main says whether this person has used Pandora before
   // the drop-to-save pill (DropSave): what was dropped, how far it's got
@@ -157,14 +157,21 @@ function Gallery() {
   const searchRef = React.useRef<HTMLButtonElement>(null);
   const deleteTimers = React.useRef<Record<string, number>>({});
 
+  const pasteNow = React.useRef<() => void>(() => {});
   React.useEffect(() => {
     api.onLibrary((l) => setLib(takeLibrary(l)));
     api.getLibrary().then((l) => { setLib(takeLibrary(l)); setLoaded(true); });
-    api.onFocusItem((id) => { if (id === 'settings' || id === 'settings:about') { setSettingsPage(id === 'settings:about' ? 'about' : undefined); setSettingsOpen(true); return; } setView('gallery'); setOpenId(id); });
+    api.onFocusItem((id) => { if (id.startsWith('settings')) { showSettings((id.split(':')[1] as SettingsPage) || 'library'); return; } setView('gallery'); setOpenId(id); });
     api.getSettings?.().then((st) => {
-      setMissing(st.libraryMissing); setSetup(st.setupDone === false); setWidgetKey(st.shortcut); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
-      if (st.shortcutTaken) showToast({ kind: 'bad', text: `${st.shortcut.replace(/\+/g, ' ')} is taken by another app`, sub: 'Pick a new shortcut so the widget opens from anywhere.', action: 'Change', act: () => setSettingsOpen(true), ms: 12000 });
+      setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
+const plain = (k: string) => k.replace(/\+/g, ' ');
+      if (st.taken.length) showToast({ kind: 'bad', text: `${plain(st[st.taken[0]])} is taken by another app`, sub: st.taken[0] === 'saveShortcut' ? 'Pick other keys to save from any app.' : `Pick a new shortcut so ${st.helper === 'mneme' ? 'Mneme' : 'Pyxis'} opens from anywhere.`, action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
+      else if (st.saveKeyNew && st.setupDone && !st.libraryMissing) {
+        api.setSetting('saveKeyTold', true).catch(() => {});
+        showToast({ kind: 'info', icon: 'keys', text: `New: ${plain(st.saveShortcut)} saves what you copied`, sub: 'From any app, straight into Pandora.', action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
+      }
     }).catch(() => {});
+    api.onSaveCopied?.(() => pasteNow.current());
     api.onUpdate?.(setUpdate);
     api.getUpdate?.().then(setUpdate).catch(() => {});
     const on = () => setOffline(false), off = () => setOffline(true);
@@ -206,8 +213,9 @@ function Gallery() {
     // back to the card it was opened from, for the keyboard
     if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-save="${id}"]`)?.focus({ preventScroll: true }));
   };
-  // Going anywhere in the sidebar or the strip leaves the open save or note.
-  React.useEffect(() => { setOpenId(null); setNoteNew(false); }, [f, view]);
+  // Going anywhere in the sidebar or the strip leaves the open save or note, and Settings.
+  React.useEffect(() => { setOpenId(null); setNoteNew(false); setSettingsAt(null); }, [f, view]);
+  React.useEffect(() => { if (openId || noteNew) setSettingsAt(null); }, [openId, noteNew]);
   const closeSearch = () => { setSearchLeaving(true); window.setTimeout(() => { setSearchOpen(false); setSearchLeaving(false); }, 150); };
 
   // Back and forward, like a browser: mouse side buttons, Windows app commands and
@@ -223,6 +231,7 @@ function Gallery() {
   const goRef = React.useRef<(dir: 'back' | 'forward') => void>(() => {});
   goRef.current = (dir) => {
     const n = nav.current;
+    if (dir === 'back' && settingsAt) { setSettingsAt(null); return; }
     if (dir === 'back' && (openId || noteNew)) { closePage(); return; }
     if (dir === 'back' && searchOpen) { closeSearch(); return; }
     const to = dir === 'back' ? n.back.pop() : n.fwd.pop();
@@ -381,12 +390,13 @@ function Gallery() {
     const onKey = (e: KeyboardEvent) => {
       if (setup) return; // first-run setup has the keyboard
       const paged = !!openId || noteNew;
-      const busy = paged || searchOpen || settingsOpen || keysOpen || tourStep !== null || !!folderAsk;
-      if (e.key === '/' && !typing() && !(busy && !paged)) { e.preventDefault(); setView('gallery'); setSearchOpen(true); return; }
+      const busy = paged || searchOpen || !!settingsAt || keysOpen || tourStep !== null || !!folderAsk;
+      if (e.key === '/' && !typing() && !(busy && !paged && !(settingsAt && !searchOpen))) { e.preventDefault(); setView('gallery'); setSearchOpen(true); return; }
       if (e.key === '?' && !typing() && !busy) { e.preventDefault(); setKeysOpen(true); return; }
       if ((e.key === 'n' || e.key === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey && !typing() && !busy && !setup) { e.preventDefault(); setNoteNew(true); return; }
-      if ((e.key === 'b' || e.key === 'B') && e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); if (paged || !busy) side.setOpen(!side.open); return; }
-      if (e.key === ',' && e.ctrlKey) { e.preventDefault(); setSettingsOpen(true); return; }
+      if ((e.key === 'b' || e.key === 'B') && e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); if (paged || settingsAt || !busy) side.setOpen(!side.open); return; }
+      if (e.key === ',' && e.ctrlKey) { e.preventDefault(); if (settingsAt) setSettingsAt(null); else showSettings(); return; }
+      if (e.key === 'Escape' && settingsAt && !searchOpen && !keysOpen && !document.querySelector('[role=menu],[role=dialog],[role=listbox]')) { e.preventDefault(); setSettingsAt(null); return; }
       if (busy || typing()) return;
       if ((e.key === 'a' || e.key === 'A') && e.ctrlKey && view === 'gallery' && visible.length) { e.preventDefault(); setSelected(visible.map((i) => i.id)); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selected.length) { e.preventDefault(); deleteMany(selected); return; }
@@ -583,7 +593,8 @@ function Gallery() {
   const extraCount = [f.color, f.source, f.bg !== 'any', f.browse !== 'all' && !onNotes && f.coll].filter(Boolean).length;
   const here = all.filter((i) => (onNotes ? isBrowse(i, 'notes') && (!f.coll || memberOf(i, f.coll)) && (!f.note || isNoteKind(i, f.note)) : f.coll ? memberOf(i, f.coll) : isBrowse(i, f.browse))).length;
 
-  const paged = !!openItem || noteNew;
+  pasteNow.current = pasteCopied; // Ctrl Shift V while this window is in front
+  const paged = !!openItem || noteNew || !!settingsAt;
   const firstRun = loaded && lib.items.length === 0 && saving === 0 && !onNotes;
   const emptyColl = !onNotes && !!f.coll && !all.some((i) => memberOf(i, f.coll!)) && saving === 0;
   const kindName = NOTE_KINDS.find(([k]) => k === f.note);
@@ -592,7 +603,7 @@ function Gallery() {
   const heading = onNotes ? [kindName?.[1], f.coll].filter(Boolean).join(' in ') || 'Notes' : f.coll ? f.coll : f.browse === 'images' ? 'Screenshots' : f.browse === 'links' ? 'Links' : f.browse === 'notes' ? 'Notes' : 'All saves';
 
   const searchHint = onNotes ? 'Search notes…' : 'Search titles, notes, text in screenshots…';
-  const page: PageName = view === 'trash' ? 'trash' : onNotes ? 'notes' : view === 'collections' || f.coll ? 'collections' : 'gallery';
+  const page: PageName = settingsAt ? 'settings' : view === 'trash' ? 'trash' : onNotes ? 'notes' : view === 'collections' || f.coll ? 'collections' : 'gallery';
   const goPage = (p: PageName) => {
     if (p === 'collections') { setView('collections'); setF({ ...f, coll: null }); }
     else { setF({ ...NO_FILTERS, browse: p === 'notes' ? 'notes' : 'all' }); setQ(''); setView('gallery'); }
@@ -618,14 +629,21 @@ function Gallery() {
       onDragLeave={(e) => { if (!e.relatedTarget || !(e.currentTarget as Node).contains(e.relatedTarget as Node)) setFileOver(null); }}
       onDrop={(e) => { if (setup) { e.preventDefault(); return; } onWindowDrop(e); }}
     >
-      <Strip place={page} sideOpen={side.open} onSearch={() => setSearchOpen(true)} onSettings={() => setSettingsOpen(true)} onSide={() => side.setOpen(!side.open)} onGo={goPage} />
+      <Strip place={page} sideOpen={side.open} onSearch={() => setSearchOpen(true)} onSettings={() => (settingsAt ? setSettingsAt(null) : showSettings())} onSide={() => side.setOpen(!side.open)} onGo={goPage} />
 
       {/* ---------------- sidebar ---------------- */}
       <nav id='pd-sidebar' aria-label='Library' inert={!side.open} style={{ left: STRIP_W, width: SIDE_W }}
         className={`absolute inset-y-0 flex flex-col bg-sidebar text-sidebar-foreground transition-[opacity,translate,visibility] duration-[340ms] [transition-timing-function:var(--pd-fold)] ${side.narrow ? 'z-[9] border-r border-sidebar-border shadow-2xl' : ''} ${side.open ? '' : side.narrow ? 'invisible -translate-x-full' : 'invisible -translate-x-6 opacity-0'}`}>
         <div className='drag flex h-16 flex-none items-center px-5 pt-2 font-heading text-[15px] font-semibold tracking-tight'>Pandora</div>
         <div className='pd-side-list flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-6'>
-        {onNotes ? (
+        {settingsAt && (
+        <Section id='settings' title='Settings' collapsed={collapsed} setCollapsed={setCollapsed}>
+          {SETTINGS_PAGES.map((p) => (
+            <SideRow key={p.id} on={settingsAt === p.id} label={p.name} icon={<span className='text-muted-foreground [&_svg]:size-4'>{p.icon}</span>} onClick={() => { setSettingsAt(p.id); side.narrow && side.setOpen(false); }} />
+          ))}
+        </Section>
+        )}
+        {settingsAt ? null : onNotes ? (
         <Section id='kinds' title='Notes' collapsed={collapsed} setCollapsed={setCollapsed}>
           <SideRow on={!f.note && !f.coll} label='All notes' count={all.filter((i) => isBrowse(i, 'notes')).length} icon={<GridIcon className='size-4 text-muted-foreground' />} onClick={() => { setF({ ...NO_FILTERS, browse: 'notes' }); side.narrow && side.setOpen(false); }} />
           {NOTE_KINDS.map(([k, label, Icon]) => (
@@ -644,6 +662,7 @@ function Gallery() {
         </Section>
         )}
 
+        {!settingsAt && (
         <Section id='colls' title='Collections' collapsed={collapsed} setCollapsed={setCollapsed}
           extra={<span className='flex items-center gap-0.5 text-muted-foreground'>
             <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='Filter collections' title='Filter collections' aria-expanded={collFind !== null} onClick={() => { setCollapsed((c) => ({ ...c, colls: false })); setCollFind(collFind === null ? '' : null); }}><SearchIcon /></Button>
@@ -694,8 +713,9 @@ function Gallery() {
             );
           })}
         </Section>
+        )}
 
-        {!onNotes && (
+        {!onNotes && !settingsAt && (
         <Section id='bg' title='Background' collapsed={collapsed} setCollapsed={setCollapsed}>
           <ToggleGroup aria-label='Background' value={[f.bg]} onValueChange={(v: string[]) => { if (v[0]) { setF({ ...f, bg: v[0] as Filters['bg'] }); setView('gallery'); } }}
             spacing={0} pill='rounded-full bg-background shadow-sm' className='mx-2 mt-1 w-auto rounded-full bg-muted p-0.5'>
@@ -706,7 +726,7 @@ function Gallery() {
         </Section>
         )}
 
-        {!onNotes && (
+        {!onNotes && !settingsAt && (
         <Section id='colour' title='Colour' collapsed={collapsed} setCollapsed={setCollapsed}>
           <div className='grid grid-cols-7 gap-1.5 px-2 pt-1.5'>
             {COLOR_SWATCHES.map(([name, hex]) => (
@@ -729,7 +749,7 @@ function Gallery() {
         </Section>
         )}
 
-        {!onNotes && (
+        {!onNotes && !settingsAt && (
         <Section id='sources' title='Sources' collapsed={collapsed} setCollapsed={setCollapsed}>
           {SOURCES.map((s) => {
             const n = count((i) => sourceOf(i) === s, 'source');
@@ -760,7 +780,7 @@ function Gallery() {
           </section>
 
           <div data-tour='widget' className='flex items-center gap-1.5 pl-2 pr-1 text-xs text-muted-foreground'>
-            <span className='flex-1'>Pyxis</span><Kbd>{widgetKey.replace(/\+/g, ' ')}</Kbd>
+            <span className='flex-1'>{keyInfo.helper === 'mneme' ? 'Mneme' : 'Pyxis'}</span><Kbd>{(keyInfo.helper === 'mneme' ? keyInfo.mnemeShortcut : keyInfo.shortcut).replace(/\+/g, ' ')}</Kbd>
             <Button variant='secondary' size='icon-xs' className='size-5 text-muted-foreground' aria-label='Keyboard shortcuts' title='Keyboard shortcuts (?)' onClick={() => setKeysOpen(true)}>?</Button>
           </div>
         </div>
@@ -787,8 +807,8 @@ function Gallery() {
       </header>
       <main className='pd-thin flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden pb-10 pr-3.5 pt-5 [scrollbar-gutter:stable] [&>*]:shrink-0'>
         <AnimatePresence initial={false}>
-          {update && update.version && (update.phase === 'available' || update.phase === 'ready') && updateLater !== `${update.phase} ${update.version}` && !settingsOpen && (
-            <UpdateBanner key='update' u={update} onSee={() => { setSettingsPage('about'); setSettingsOpen(true); }} onRestart={() => api.restartToUpdate()} onLater={() => setUpdateLater(`${update.phase} ${update.version}`)} />
+          {update && update.version && (update.phase === 'available' || update.phase === 'ready') && updateLater !== `${update.phase} ${update.version}` && !settingsAt && (
+            <UpdateBanner key='update' u={update} onSee={() => showSettings('about')} onRestart={() => api.restartToUpdate()} onLater={() => setUpdateLater(`${update.phase} ${update.version}`)} />
           )}
           {offline && <OfflineBanner key='offline' onClose={() => setOffline(false)} />}
         </AnimatePresence>
@@ -916,7 +936,14 @@ function Gallery() {
         )}
       </main>
       </div>
-      {paged && (
+      {settingsAt ? (
+        <div key='settings' className='pd-page pd-section-in absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
+          <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
+            <Crumbs icon={<SettingsIcon />} page='Settings' onPage={() => setSettingsAt('library')} here={SETTINGS_PAGES.find((p) => p.id === settingsAt)!.name} />
+          </header>
+          <SettingsView page={settingsAt} onPage={setSettingsAt} showToast={showToast} onTour={() => { setSettingsAt(null); setView('gallery'); side.setOpen(true); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setKeyInfo(st); }} />
+        </div>
+      ) : paged && (
         <div key={openItem?.id && openItem.kind === 'note' ? openItem.id : noteNew ? 'new' : 'save'} className='pd-page pd-section-in absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
           {openItem && openItem.kind !== 'note' ? (
             <SavePage it={openItem} lib={lib} all={all} from={heading === 'All saves' ? 'Gallery' : view === 'collections' ? 'Collections' : view === 'trash' ? 'Trash' : heading}
@@ -991,8 +1018,7 @@ function Gallery() {
       {colls.dialogs}
       <UnmaskAsk showToast={showToast} />
       <RevealAsk />
-      <SettingsDialog open={settingsOpen} page={settingsPage} onOpenChange={(o) => { setSettingsOpen(o); if (!o) setSettingsPage(undefined); }} showToast={showToast} onTour={() => { setView('gallery'); side.setOpen(true); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setWidgetKey(st.shortcut); }} />
-      <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} widgetKey={widgetKey} />
+      <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} keys={keyInfo} />
       {tourStep !== null && !missing && <Tour step={tourStep} onStep={setTourStep} onDone={endTour} />}
 
       {fly && (
@@ -1047,12 +1073,12 @@ function Section({ id, title, extra, children, collapsed, setCollapsed }: {
   );
 }
 
-function SideRow({ on, label, count, icon, onClick, toggle = false }: { on: boolean; label: string; count: number; icon?: React.ReactNode; onClick: () => void; toggle?: boolean }) {
+function SideRow({ on, label, count, icon, onClick, toggle = false }: { on: boolean; label: string; count?: number; icon?: React.ReactNode; onClick: () => void; toggle?: boolean }) {
   // Places (Everything, Trash, a collection) say which one is open; filters (a source) say if they're on.
   return (
     <button type='button' aria-current={!toggle && on ? 'page' : undefined} aria-pressed={toggle ? on : undefined} onClick={onClick}
       className={`flex h-8 items-center gap-2.5 rounded-xl px-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}>
-      {icon}<span className='flex-1 truncate text-left'>{label}</span><span key={count} className='pd-tick text-xs tabular-nums text-muted-foreground'>{count}</span>
+      {icon}<span className='flex-1 truncate text-left'>{label}</span>{count !== undefined && <span key={count} className='pd-tick text-xs tabular-nums text-muted-foreground'>{count}</span>}
     </button>
   );
 }
@@ -1525,7 +1551,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
       className={`pointer-events-auto relative flex max-w-full items-center gap-3 overflow-hidden rounded-2xl bg-popover py-2.5 pl-3 pr-2.5 text-popover-foreground shadow-lg border ring-1 ring-black/50 ${t.kind === 'bad' ? 'border-destructive/45' : 'border-foreground/10'}`}>
       {t.action && <span aria-hidden className='pd-timer absolute inset-x-4 bottom-0 h-0.5 origin-left rounded-full bg-foreground/25' style={{ animationDuration: `${t.ms}ms` }} />}
       <span className={`flex size-7 flex-none items-center justify-center rounded-full ${t.kind === 'bad' ? 'bg-destructive/15' : 'bg-muted'}`}>
-        {t.icon === 'download' ? <HeatDownload size={16} /> : t.icon === 'lock' ? <PadlockIcon className='size-3.5' /> : t.kind === 'ok' ? <HeatTick size={14} on /> : t.kind === 'bad' ? <HeatCross size={14} /> : <DeleteIcon className='size-3.5' />}
+        {t.icon === 'download' ? <HeatDownload size={16} /> : t.icon === 'keys' ? <KeyboardIcon className='size-3.5' /> : t.icon === 'lock' ? <PadlockIcon className='size-3.5' /> : t.kind === 'ok' ? <HeatTick size={14} on /> : t.kind === 'bad' ? <HeatCross size={14} /> : <DeleteIcon className='size-3.5' />}
       </span>
       <span className='flex min-w-0 flex-col'>
         <span className='line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere]'>{t.text}</span>
@@ -1539,7 +1565,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
 
 function FirstRun() {
   const steps: [string, React.ReactNode][] = [
-    ['Open the widget', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click the P in the corner of your screen.</>],
+    ['Open Pyxis', <>Press <Kbd>Ctrl Shift P</Kbd> anywhere, or click the P in the corner of your screen.</>],
     ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
     ['Paste and save', <><Kbd>Ctrl V</Kbd>, pick a collection, then <Kbd>Enter</Kbd>. That's it.</>],
   ];

@@ -105,6 +105,7 @@ function Widget() {
     return () => window.clearTimeout(id);
   }, [step]);
   const resetRef = React.useRef<() => void>(() => {});
+  const quickRef = React.useRef<() => void>(() => {});
   const pendingRef = React.useRef(pending); pendingRef.current = pending;
   const timer = React.useRef<number | undefined>(undefined);
   const drag = React.useRef<{ x: number; y: number; moved: boolean } | null>(null);
@@ -124,6 +125,7 @@ function Widget() {
     window.addEventListener('focus', onFocus);
     api.info().then((i) => setShortcut(i.shortcut.replace(/\+/g, ' ')));
     api.onWidgetOpen(() => { if (['idle', 'mini', 'saved', 'savefail', 'dupe', 'empty'].includes(stepRef.current)) setStep('open'); });
+    api.onWidgetQuick(() => quickRef.current());
     api.onWidgetBlur(() => { if (['open', 'move', 'empty', 'menu'].includes(stepRef.current)) { setMenu(false); resetRef.current(); } });
   }, []);
 
@@ -181,6 +183,8 @@ function Widget() {
   };
 
   resetRef.current = reset;
+  // Ctrl Shift V from any app: the same as clicking Pyxis. With the card open, what was copied goes into the card.
+  quickRef.current = () => { if (['open', 'drag', 'preview', 'failed'].includes(stepRef.current)) fromClipboard(); else if (stepRef.current !== 'fetching' && stepRef.current !== 'dropping') { window.clearTimeout(timer.current); pasteFromStar(); } };
 
   // Every note pill shrinks back on its own (Already saved, Nothing to save, Couldn't save), like Saved does.
   // While the pointer is on Pyxis it waits, so Save again or Try again can still be pressed.
@@ -367,6 +371,7 @@ function Widget() {
     try {
       const r = await api.pasteClipboard();
       if (r.needsLink) return takeLink(r.needsLink);
+      if (r.needsText) return takeText(r.needsText);
       discard(); show(r);
     } catch (e) {
       if (/clipboard has no/i.test(errText(e))) { setClipEmpty(true); setStep('open'); return; }
@@ -440,7 +445,7 @@ function Widget() {
   // ---------- minimized: a slim tab in the corner; click brings the star back ----------
   if (step === 'mini') {
     return (
-      <button type='button' aria-label='Show the P' title='Show the P · right-click for options · drop images here to save'
+      <button type='button' aria-label='Bring Pyxis back' title='Bring Pyxis back · right-click for options · drop images here to save'
         className={`group flex h-14 w-[22px] items-center justify-center outline-none focus-visible:bg-foreground/10 ${hot ? 'bg-foreground/10' : ''}`}
         onClick={() => minimize(false)}
         onContextMenu={(e) => { e.preventDefault(); setStep('menu'); }}
@@ -531,17 +536,17 @@ function Widget() {
           <SwitchLook checked={onTop} />
         </button>
         <button type='button' role='menuitemcheckbox' aria-checked={locked} className={item} onClick={() => { const v = !locked; setLocked(v); api.setSetting('widgetLocked', v).catch(() => {}); }}>
-          <PadlockIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Lock the P in place</span>
+          <PadlockIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Lock in place</span>
           <SwitchLook checked={locked} />
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.resetWidgetPosition(); }}>
           <ResetPositionIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Reset position</span>
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => minimize(restRef.current !== 'mini')}>
-          <MinimizeIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{restRef.current === 'mini' ? 'Restore the P' : 'Shrink the P'}</span>
+          <MinimizeIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{restRef.current === 'mini' ? 'Bring Pyxis back' : 'Shrink Pyxis'}</span>
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => { reset(); api.hideWidget(); }}>
-          <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide widget</span>
+          <HideIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Hide Pyxis</span>
         </button>
         <Separator className='-mx-1.5 my-1 data-horizontal:w-auto' />
         <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={() => api.quit()}>
@@ -705,7 +710,7 @@ function Widget() {
           <div className='pd-fade-in pd-heat-field pd-heat-dash absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-xl'>
             <span className='pd-heat pd-ring flex size-11 items-center justify-center rounded-full'><DropIcon className='size-5' /></span>
             <span className='font-heading text-sm font-semibold'>Drop it in the box</span>
-            <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · drop several on the P to save them all</span>
+            <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · drop several on Pyxis to save them all</span>
           </div>
         )}
 

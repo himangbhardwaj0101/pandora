@@ -77,7 +77,7 @@ type Api = {
 
   getSettings(): Promise<Settings>;
   getGraphics?(): Promise<{ hardware: boolean; webgl: string; compositing: string } | null>;
-  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'theme' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone', value: boolean | string | number): Promise<Settings>;
+  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'saveKeyTold' | 'helper' | 'mnemeKeep' | 'autoBackup' | 'trashDays' | 'theme' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone', value: boolean | string | number): Promise<Settings>;
   restoreFromTrash(ids: string[]): Promise<number>;
   deleteForever(ids: string[]): Promise<number>;
   win(action: 'min' | 'toggle-max' | 'close'): void;
@@ -94,7 +94,10 @@ type Api = {
   startNewLibrary(): Promise<Settings>;
   changeLibrary(): Promise<Settings | null>;
   freshLibrary(): Promise<string>;
-  onShortcutPressed(fn: () => void): () => void;
+  onShortcutPressed(fn: (which: 'show' | 'save') => void): () => void;
+  onSaveCopied(fn: () => void): void;
+  onWidgetQuick(fn: () => void): void;
+  mneme: { get(): Promise<Clip[]>; add(id: string): Promise<Clip[]>; drop(id: string): Promise<Clip[]>; shape(s: 'rest' | 'pill' | 'drawer'): boolean; focus(): void; onChange(fn: (l: Clip[]) => void): void; onToggle(fn: () => void): void };
   backupLibrary(): Promise<{ path: string; count: number; bytes: number } | null>;
   restoreLibrary(): Promise<{ count: number; keptAt: string | null } | null>;
   downloadItems(ids: string[]): Promise<number>;
@@ -107,8 +110,12 @@ type Api = {
   onUpdate(fn: (st: UpdateState) => void): () => void;
   restartToUpdate(): void;
 };
-export type Settings = { libraryPath: string; shortcut: string; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
-  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; shortcutTaken: boolean; autoUpdate: boolean };
+/** The shortcuts that work from any app. An empty saveShortcut is switched off. */
+export type ShortcutKey = 'shortcut' | 'saveShortcut' | 'mnemeShortcut';
+/** A save Mneme keeps close, and since when. */
+export type Clip = { id: string; at: number };
+export type Settings = { libraryPath: string; shortcut: string; saveShortcut: string; mnemeShortcut: string; taken: ShortcutKey[]; saveKeyNew: boolean; helper: 'pyxis' | 'mneme'; mnemeKeep: number; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
+  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean };
 
 declare global { interface Window { pandora: Api } }
 export const api = window.pandora;

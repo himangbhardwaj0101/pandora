@@ -53,6 +53,20 @@ contextBridge.exposeInMainWorld('pandora', {
   openGallery: (focusId) => ipcRenderer.send('gallery:open', focusId),
   info: () => ipcRenderer.invoke('app:info'),
 
+  // Ctrl Shift V: main asks the window in front (or Pyxis, or Mneme) to save what was copied
+  onSaveCopied: (fn) => ipcRenderer.on('save:copied', () => fn()),
+  onWidgetQuick: (fn) => ipcRenderer.on('widget:quick', () => fn()),
+  mneme: {
+    get: () => ipcRenderer.invoke('mneme:get'),
+    add: (id) => ipcRenderer.invoke('mneme:add', id),
+    drop: (id) => ipcRenderer.invoke('mneme:drop', id),
+    // Waits for the window, like growWidget.
+    shape: (s) => ipcRenderer.sendSync('mneme:shape', s),
+    focus: () => ipcRenderer.send('mneme:focus'),
+    onChange: (fn) => ipcRenderer.on('mneme:changed', (_e, l) => fn(l)),
+    onToggle: (fn) => ipcRenderer.on('mneme:toggle', () => fn()),
+  },
+
   getSettings: () => ipcRenderer.invoke('settings:get'),
   getGraphics: () => ipcRenderer.invoke('app:graphics'),
   setSetting: (key, value) => ipcRenderer.invoke('settings:set', key, value),
@@ -62,7 +76,7 @@ contextBridge.exposeInMainWorld('pandora', {
   startNewLibrary: () => ipcRenderer.invoke('library:startNew'),
   changeLibrary: () => ipcRenderer.invoke('library:change'),
   freshLibrary: () => ipcRenderer.invoke('library:fresh'),
-  onShortcutPressed: (fn) => { const h = () => fn(); ipcRenderer.on('shortcut:pressed', h); return () => ipcRenderer.removeListener('shortcut:pressed', h); },
+  onShortcutPressed: (fn) => { const h = (_e, which) => fn(which); ipcRenderer.on('shortcut:pressed', h); return () => ipcRenderer.removeListener('shortcut:pressed', h); },
   backupLibrary: () => ipcRenderer.invoke('library:backup'),
   restoreLibrary: () => ipcRenderer.invoke('library:restore'),
   downloadItems: (ids) => ipcRenderer.invoke('items:download', ids),

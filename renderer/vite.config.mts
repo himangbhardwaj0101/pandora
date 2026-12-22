@@ -19,6 +19,6 @@ export default defineConfig({
     assetsInlineLimit: (file) => (file.endsWith('.woff2') ? true : undefined),
     // lib/sensitive.js and lib/notes.js are shared with main (CommonJS); let Rollup turn them into modules.
     commonjsOptions: { include: [/node_modules/, /lib[\\/](?:sensitive|notes)\.js$/] },
-    rollupOptions: { input: { widget: path.resolve(__dirname, 'widget.html'), gallery: path.resolve(__dirname, 'gallery.html'), preview: path.resolve(__dirname, 'preview.html'), startup: path.resolve(__dirname, 'startup.html'), splash: path.resolve(__dirname, 'splash.html') } }
+    rollupOptions: { input: { widget: path.resolve(__dirname, 'widget.html'), mneme: path.resolve(__dirname, 'mneme.html'), gallery: path.resolve(__dirname, 'gallery.html'), preview: path.resolve(__dirname, 'preview.html'), startup: path.resolve(__dirname, 'startup.html'), splash: path.resolve(__dirname, 'splash.html') } }
   }
 });

@@ -116,7 +116,7 @@ function useFold(panel: React.RefObject<HTMLElement | null>, left: number) {
   };
 }
 
-export type Place = 'gallery' | 'notes' | 'collections' | 'trash';
+export type Place = 'gallery' | 'notes' | 'collections' | 'trash' | 'settings';
 
 function StripButton({ title, on, onClick, children, ...rest }: { title: string; on?: boolean; onClick: () => void; children: React.ReactNode } & Omit<React.ComponentProps<typeof Button>, 'title' | 'onClick'>) {
   return (
@@ -139,7 +139,7 @@ export function Strip({ place, sideOpen, onSearch, onGo, onSettings, onSide }: {
       <StripButton title='Notes' on={place === 'notes'} onClick={() => onGo('notes')}><NoteIcon /></StripButton>
       <StripButton title='Collections' on={place === 'collections'} onClick={() => onGo('collections')}><FolderIcon /></StripButton>
       <span className='drag w-full flex-1' />
-      <StripButton title='Settings (Ctrl ,)' onClick={onSettings}><SettingsIcon /></StripButton>
+      <StripButton title='Settings (Ctrl ,)' on={place === 'settings'} onClick={onSettings}><SettingsIcon /></StripButton>
       <StripButton title={sideOpen ? 'Hide sidebar (Ctrl B)' : 'Show sidebar (Ctrl B)'} aria-expanded={sideOpen} aria-controls='pd-sidebar' className='size-10 text-sidebar-foreground/65 hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-sidebar-foreground/65 aria-expanded:hover:bg-muted/50 aria-expanded:hover:text-foreground' onClick={onSide}>
         {sideOpen ? <SidebarHideIcon /> : <SidebarShowIcon />}
       </StripButton>

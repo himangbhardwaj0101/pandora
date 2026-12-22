@@ -149,7 +149,7 @@ function Welcome({ onStart, onSkip }: { onStart: () => void; onSkip: () => void 
 function StepHead({ n, title, body }: { n: number; title: string; body?: React.ReactNode }) {
   return (
     <div className='flex flex-col items-center gap-2 text-center'>
-      <span className='text-xs font-semibold uppercase tracking-wider text-muted-foreground'>Step {n} of 3</span>
+      <span className='text-[13px] font-medium text-muted-foreground'>Step {n} of 3</span>
       <h2 className='m-0 max-w-full text-balance font-heading text-3xl font-semibold tracking-tight'>{title}</h2>
       {body && <p className='m-0 text-balance text-sm leading-[22px] text-muted-foreground'>{body}</p>}
     </div>

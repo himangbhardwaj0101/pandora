@@ -39,7 +39,7 @@ export function WhatsNew({ version }: { version: string }) {
       <div className='pd-thin flex max-h-[260px] flex-col gap-4 overflow-y-auto pr-2'>
         {NEW.map((g) => (
           <div key={g.title} className='flex flex-col gap-1.5'>
-            <span className='text-xs font-medium uppercase tracking-wide text-muted-foreground'>{g.title}</span>
+            <span className='text-[13px] font-medium text-muted-foreground'>{g.title}</span>
             <ul className='m-0 flex flex-col gap-1.5 pl-4 text-sm leading-5 text-foreground/90'>{g.lines.map((l) => <li key={l}>{l}</li>)}</ul>
           </div>
         ))}
