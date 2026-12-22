@@ -607,15 +607,14 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     onDeleted: (name) => { if (f.coll !== name) return; const up = infoOf(name).parent; setF({ ...f, coll: up ?? null }); if (!up && !onNotes) setView('collections'); } });
   const inColl = view === 'gallery' && !onNotes && f.coll && f.coll !== UNSORTED ? f.coll : null;
   const chips: { label: string; kind?: string; hex?: string; clear: () => void }[] = [];
-  if (nameQ) chips.push({ label: `“${q.trim()}”`, kind: 'search', clear: () => setQ('') });
+  if (nameQ) chips.push({ label: `“${q.trim()}”`, kind: 'Search', clear: () => setQ('') });
   // Where you are (a collection, or Screenshots / Links / Notes on its own) is in the title and the breadcrumbs, so it isn't a chip.
   if (f.color) chips.push({ label: f.color, hex: (COLOR_SWATCHES.find(([n]) => n === f.color) || [])[1], clear: () => setF({ ...f, color: null }) });
-  if (f.browse !== 'all' && f.coll && !onNotes) chips.push({ label: `${BROWSE_NAME[f.browse].toLowerCase()} only`, clear: () => setF({ ...f, browse: 'all' }) });
-  if (f.bg !== 'any') chips.push({ label: f.bg, kind: 'background', clear: () => setF({ ...f, bg: 'any' }) });
-  if (f.source) chips.push({ label: f.source, kind: 'from', clear: () => setF({ ...f, source: null }) });
+  if (f.browse !== 'all' && f.coll && !onNotes) chips.push({ label: BROWSE_NAME[f.browse], clear: () => setF({ ...f, browse: 'all' }) });
+  if (f.bg !== 'any') chips.push({ label: f.bg === 'dark' ? 'Dark backgrounds' : 'Light backgrounds', clear: () => setF({ ...f, bg: 'any' }) });
+  if (f.source) chips.push({ label: f.source, kind: 'From', clear: () => setF({ ...f, source: null }) });
   const clearAll = () => { setF({ ...NO_FILTERS, browse: onNotes ? 'notes' : 'all' }); setQ(''); };
   const clearFilters = () => { setF({ ...NO_FILTERS, coll: f.coll, note: f.note, browse: onNotes || !f.coll ? f.browse : 'all' }); setQ(''); }; // stays on this page
-  const activeCount = [f.color, f.source, f.bg !== 'any', f.browse !== 'all' && !onNotes, onNotes && f.note, f.coll].filter(Boolean).length;
   const extraCount = [f.color, f.source, f.bg !== 'any', f.browse !== 'all' && !onNotes && f.coll].filter(Boolean).length;
   const here = all.filter((i) => (onNotes ? isBrowse(i, 'notes') && (!f.coll || memberOf(i, f.coll)) && (!f.note || isNoteKind(i, f.note)) : f.coll ? memberOf(i, f.coll) : isBrowse(i, f.browse))).length;
 
@@ -845,9 +844,9 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
               {inColl && <CollectionTools name={inColl} lib={lib} colls={colls} />}
               {!firstRun && (
                 <>
-                  <Button variant={filtersOpen ? 'default' : 'outline'} size='icon-lg' onClick={() => { setFiltersOpen(!filtersOpen); setSortOpen(false); }} aria-label={extraCount ? `Filters, ${extraCount} on` : 'Filters'} title='Filters' aria-expanded={filtersOpen} className='relative rounded-full'>
-                    <FiltersIcon />
-                    {extraCount > 0 && <Badge aria-hidden className='absolute -right-1.5 -top-1.5 h-4.5 min-w-4.5 px-1 ring-2 ring-background'>{extraCount}</Badge>}
+                  <Button variant={filtersOpen ? 'default' : 'outline'} size={extraCount ? 'lg' : 'icon-lg'} onClick={() => { setFiltersOpen(!filtersOpen); setSortOpen(false); }} aria-label={extraCount ? `Filters, ${extraCount} on` : 'Filters'} title='Filters' aria-expanded={filtersOpen} className='rounded-full'>
+                    <FiltersIcon data-icon={extraCount ? 'inline-start' : undefined} />
+                    {extraCount > 0 && <span key={extraCount} aria-hidden className='pd-tick tabular-nums'>{extraCount}</span>}
                   </Button>
                   <DropdownMenu open={sortOpen} onOpenChange={(o) => { setSortOpen(o); if (o) setFiltersOpen(false); }}>
                     <DropdownMenuTrigger render={<Button variant='outline' size='lg' className='rounded-full' />}>
@@ -876,7 +875,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
                 {chips.length > 0 && (
                 <div data-fold='move' className='flex flex-wrap items-center gap-2'>
                   {chips.map((c) => (
-                    <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.kind ? `${c.kind} ` : ''}${c.label}`} className='pd-pop-in gap-1.5 rounded-full px-[18px] has-data-[icon=inline-end]:pr-3.5'>
+                    <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.kind ? `${c.kind} ` : ''}${c.label}`} className='pd-pop-in gap-1.5 rounded-full'>
                       {c.hex && <span className='size-3 rounded-full ring-1 ring-foreground/20' style={{ background: c.hex }} />}
                       {c.kind && <span className='text-muted-foreground'>{c.kind} </span>}{c.label}
                       <CloseIcon data-icon='inline-end' className='text-muted-foreground' />
@@ -889,7 +888,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
                 <AnimatePresence initial={false}>
                 {filtersOpen && (
                   <FiltersPanel key='filters' group={fGroup} setGroup={setFGroup} f={f} setF={setF} lib={lib} all={all} matches={matches}
-                    summary={activeCount ? `${activeCount} ${activeCount === 1 ? 'filter' : 'filters'} on` : 'No filters on'} onClear={clearAll} onDone={() => setFiltersOpen(false)} />
+                    summary={extraCount ? `${extraCount} ${extraCount === 1 ? 'filter' : 'filters'} on` : f.coll || f.note ? `Showing ${f.coll || NOTE_KINDS.find(([k]) => k === f.note)?.[1]}` : 'No filters on'} onClear={extraCount ? clearFilters : clearAll} onDone={() => setFiltersOpen(false)} />
                 )}
                 </AnimatePresence>
               </>
@@ -1619,16 +1618,15 @@ function FirstRun() {
   );
 }
 
-// A source as its icon, with how many saves came from it in a bubble on the corner.
+// A source as its icon, its name and how many saves came from it.
 function SourceChip({ source, n, on, onClick }: { source: string; n: number; on: boolean; onClick: () => void }) {
   return (
     <button type='button' aria-pressed={on} title={`${source} · ${n}`} onClick={onClick} disabled={!n && !on}
-      className={`group/src relative flex w-[76px] flex-col items-center gap-2 rounded-xl pt-2 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${n ? '' : 'cursor-default opacity-40'}`}>
+      className={`group/src relative flex w-[92px] flex-col items-center gap-2 rounded-xl pt-2 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${n ? '' : 'cursor-default opacity-40'}`}>
       <span className='relative'>
         <SourceMark source={source} size={52} className={`rounded-2xl! transition-transform duration-200 group-hover/src:scale-105 ${on ? 'ring-2! ring-foreground! ring-offset-2 ring-offset-card' : ''}`} />
       </span>
-      <span className='leading-4'>{source}</span>
-      <span className='sr-only'>, </span><span key={n} className={`pd-tick absolute right-1 top-0 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ring-[3px] ring-card ${n ? 'bg-secondary text-foreground border border-foreground/20' : 'bg-muted text-muted-foreground'}`}>{n > 99 ? '99+' : n}</span><span className='sr-only'>{n === 1 ? ' save' : ' saves'}</span>
+      <span className='flex items-baseline gap-1.5 whitespace-nowrap leading-4'>{source}<span className='sr-only'>, </span><span key={n} className='pd-tick text-xs tabular-nums text-muted-foreground'>{n}</span><span className='sr-only'>{n === 1 ? ' save' : ' saves'}</span></span>
     </button>
   );
 }
