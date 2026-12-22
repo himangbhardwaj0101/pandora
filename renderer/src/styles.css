@@ -328,7 +328,8 @@ path.pd-draw { stroke-dasharray: 26; animation: pd-draw 420ms 120ms var(--pd-eas
 .pd-shake { animation: pd-shake .42s ease-out; }
 @keyframes pd-stack-in { from { opacity: 0; transform: translateY(6px) rotate(calc((var(--k) - 1.5) * 10deg)); } to { opacity: 1; transform: rotate(calc((var(--k) - 1.5) * 6deg)); } }
 .pd-stack > span { animation: pd-stack-in .4s cubic-bezier(.22,1,.36,1) both; animation-delay: calc(var(--k) * 50ms); transform: rotate(calc((var(--k) - 1.5) * 6deg)); }
-@keyframes pd-pulse { 50% { opacity: .55; } }
+@keyframes pd-pulse { 50% { opacity: var(--pd-pulse-low, .55); } }
+html[data-mode='light'] { --pd-pulse-low: .8; } /* .55 is too faint to read on white */
 .pd-pulse { animation: pd-pulse 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .pd-shake, .pd-stack > span, .pd-pulse { animation: none; } }
 

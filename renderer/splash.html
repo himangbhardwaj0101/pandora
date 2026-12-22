@@ -7,7 +7,7 @@
 <style>
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
   /* The square: theme background, a hairline edge, no glow, no glass. */
-  #box { position: absolute; inset: 0; border-radius: 22px; background: var(--bg, #121416);
+  #box { position: absolute; inset: 0; border-radius: 22px; background: var(--bg, transparent); /* set by splash.ts; nothing shows before the theme is known */
          box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); display: flex; flex-direction: column;
          align-items: center; justify-content: center; gap: 10px;
          transition: opacity 180ms cubic-bezier(.4,0,.2,1); }
