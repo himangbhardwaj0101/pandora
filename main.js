@@ -122,15 +122,18 @@ function mnemeBounds() {
   return { x: wa.x + Math.round((wa.width - w) / 2), y: wa.y, width: w, height: h };
 }
 let solid = []; // [x, y, width, height] in the window; null = all of it
-let over = null, pointerTimer = null;
+let over = null, pointerTimer = null, told = 0;
 function lookAtPointer() {
   if (!widget || widget.isDestroyed()) { watchPointer(false); return; }
+  if (solid === undefined) return; // it has just grown, and the page hasn't said what is where yet
   const p = screen.getCursorScreenPoint(), b = widget.getBounds(), x = p.x - b.x, y = p.y - b.y;
   const inside = x >= 0 && y >= 0 && x < b.width && y < b.height;
   const now = inside && (!solid || solid.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h));
-  if (now === over) return;
+  // Said again twice a second: the page also has its own idea, from drags, and a missed "it left" would keep it out for good.
+  if (now === over && ++told < 10) return;
+  told = 0;
+  if (now !== over) widget.setIgnoreMouseEvents(!now);
   over = now;
-  widget.setIgnoreMouseEvents(!now);
   widget.webContents.send('mneme:over', now);
 }
 // Only while the Shelf shows more than its bar, so at rest there is no timer at all.
@@ -143,7 +146,7 @@ function watchPointer(on) {
 // otherwise, which looks like a second Shelf beside the first. The page says when it has drawn itself again.
 let resizing = 0;
 function shapeShelf(shape) {
-  mnemeShape = shape; solid = []; watchPointer(shape === 'full');
+  mnemeShape = shape; solid = undefined; watchPointer(shape === 'full'); keepOnTop();
   const n = ++resizing, w = widget, seen = () => { if (n !== resizing) return; resizing = 0; if (w === widget) seeWidget(); };
   shelfDrawn = seen; seeWidget(); w.setBounds(mnemeBounds());
   fitToBar();
@@ -156,6 +159,16 @@ function fitToBar() {
   const b = mnemeBounds(), padded = widget.getBounds().height > b.height;
   if (padded || cut) widget.setShape(padded ? [{ x: 0, y: 0, width: b.width, height: b.height }] : []);
   cut = padded;
+}
+// The Shelf is never behind anything (Himang, 2026-12-22), the taskbar and other apps' "always on top" windows included.
+// Windows keeps those among themselves in the order they came to the front, so the Shelf steps forward again as it opens
+// and every few seconds. It takes no focus and draws nothing new.
+const ON_TOP = 'pop-up-menu'; // the first level above the taskbar
+let topTimer = null;
+function keepOnTop() {
+  if (settings.helper !== 'mneme' || grab || !widget || widget.isDestroyed() || !widget.isVisible()) return;
+  if (!widget.isAlwaysOnTop()) widget.setAlwaysOnTop(true, ON_TOP);
+  widget.moveTop();
 }
 let shelfDrawn = () => {};
 function seeWidget() { if (widget && !widget.isDestroyed()) widget.setOpacity(resizing || (grab && !grab.shot) ? 0 : 1); }
@@ -210,11 +223,13 @@ function createWidget() {
     ...boundsFor(widgetSize.w, widgetSize.h),
     frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
     thickFrame: false, // with one, Windows makes it at least 136 x 39, and the clear part around the bar takes clicks meant for what's behind
-    skipTaskbar: true, alwaysOnTop: settings.alwaysOnTop, show: false, hasShadow: false,
+    skipTaskbar: true, alwaysOnTop: settings.alwaysOnTop || settings.helper === 'mneme', show: false, hasShadow: false,
     backgroundColor: '#00000000', icon: appIcon(), title: 'Pandora',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
-  if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
+  clearInterval(topTimer); topTimer = null;
+  if (settings.helper === 'mneme') { widget.setAlwaysOnTop(true, ON_TOP); topTimer = setInterval(keepOnTop, 2500); topTimer.unref(); widget.on('show', keepOnTop); widget.on('always-on-top-changed', (_e, on) => { if (!on) setImmediate(keepOnTop); }); }
+  else if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
   widget.loadFile(path.join(__dirname, 'dist-renderer', settings.helper === 'mneme' ? 'mneme.html' : 'widget.html'));
   // During first-run setup the P waits: it appears when setup finishes (or the shortcut is tried).
   widget.once('ready-to-show', () => { if (!process.argv.includes('--gallery')) finishSplash(); if (onScreen() && settings.setupDone) widget.showInactive(); /* at sign-in too, so Start with Windows visibly brings the P back */ refreshTray(); });
@@ -458,7 +473,7 @@ function updateTrayItem() {
 
 function setOnTop(on) {
   settings.alwaysOnTop = !!on; saveSettings();
-  if (widget && !widget.isDestroyed()) widget.setAlwaysOnTop(settings.alwaysOnTop, 'floating');
+  if (widget && !widget.isDestroyed() && settings.helper !== 'mneme') widget.setAlwaysOnTop(settings.alwaysOnTop, 'floating');
   if (widget && !widget.isDestroyed()) widget.webContents.send('widget:ontop', settings.alwaysOnTop);
   refreshTray();
 }
@@ -621,6 +636,31 @@ function dupInfo(url) {
   return d ? { id: d.id, title: d.title, collections: d.collections, createdAt: d.createdAt } : null;
 }
 
+// ---- several things at once
+const wordsOf = (it) => (it.kind === 'note' ? copyText(it.text || '', it.noteKind) : it.kind === 'link' ? it.url || '' : '');
+/** Onto the clipboard together: pictures as files, words and links as text, in the order given. Each app takes what it can. */
+async function copyTogether(ids) {
+  const its = (Array.isArray(ids) ? ids : []).map((id) => lib.data.items.find((i) => i.id === id)).filter(Boolean);
+  const pics = its.filter((i) => i.kind === 'image' && i.image && fs.existsSync(lib.imagePath(i.image))), words = its.map(wordsOf).filter(Boolean), text = words.join('\n\n');
+  if (!pics.length && !text) return null;
+  const owner = [widget, gallery].find((w) => w && !w.isDestroyed());
+  if (pics.length && winkeys.available && owner && await winkeys.put(owner.getNativeWindowHandle().readBigInt64LE(), pics.map((i) => lib.imagePath(i.image)), text)) return { pictures: pics.length, words: words.length };
+  if (text) { await clip.writeText(text); return { pictures: 0, words: words.length }; }
+  const img = nativeImage.createFromPath(lib.imagePath(pics[0].image)); if (img.isEmpty()) return null;
+  await clip.writeImage(img); return { pictures: 1, words: 0 };
+}
+/** Is this link or text on the Shelf already? Then it isn't offered again, wherever it was saved from. */
+function keptOnShelf(text) {
+  const url = normalizeUrl(text), it = url ? lib.findByUrl(url) : lib.data.items.find((i) => i.kind === 'note' && i.text === text.replace(/\r\n/g, '\n'));
+  return !!it && mneme.list(settings.mnemeKeep).some((c) => c.id === it.id || (c.parts || []).includes(it.id));
+}
+const PICTURE = /\.(png|jpe?g|gif|webp|bmp)$/i;
+async function copiedPictures() {
+  const all = (await winkeys.files().catch(() => [])).filter((f) => PICTURE.test(f)).slice(0, 40);
+  return all.filter((f) => { try { const s = fs.statSync(f); return s.isFile() && s.size <= 25 * 1024 * 1024; } catch { return false; } });
+}
+const dragDir = () => { const d = path.join(app.getPath('temp'), 'Pandora drag'); fs.mkdirSync(d, { recursive: true }); return d; };
+
 // ---------- IPC ----------
 function registerIpc() {
   ipcMain.handle('library:get', (e) => {
@@ -679,6 +719,9 @@ function registerIpc() {
   // The clipboard's picture as PNG bytes, or null. Ctrl V falls back to this when the paste
   // event carries no image file (some apps put only a bitmap on the clipboard).
   ipcMain.handle('clipboard:image', async () => { const img = await clip.readImage(); return img.isEmpty() ? null : img.toPNG(); });
+  // Pictures copied as files, several at once too (Explorer, or a Shelf's own). Only pictures: that's what Pandora keeps.
+  ipcMain.handle('clipboard:files', async () => (await copiedPictures()).map((f) => { const ext = path.extname(f).slice(1).toLowerCase(); return { name: path.basename(f), type: `image/${ext === 'jpg' ? 'jpeg' : ext}`, bytes: fs.readFileSync(f) }; }));
+  ipcMain.handle('items:copy', (_e, ids) => copyTogether(ids));
   // "Paste from clipboard" button — read clipboard in main (works even without keyboard focus)
   ipcMain.handle('paste:clipboard', async () => {
     const img = await clip.readImage();
@@ -818,18 +861,26 @@ function registerIpc() {
       const { width, height } = img.getSize(), small = img.resize(width > height ? { height: Math.min(108, height) } : { width: Math.min(108, width) });
       return { sig: `${width}x${height}-${sig(small.toBitmap())}`, kind: 'image', text: `${width} × ${height}`, thumb: small.toDataURL() };
     }
+    const files = await copiedPictures();
+    if (files.length) {
+      const one = nativeImage.createFromPath(files[0]);
+      return { sig: sig(files.join('\n')), kind: 'image', text: files.length > 1 ? `${files.length} pictures` : path.basename(files[0]), count: files.length, thumb: one.isEmpty() ? undefined : one.resize({ height: 108 }).toDataURL() };
+    }
     const text = (await clip.readText()).trim();
     if (!text) return null;
-    return { sig: sig(text), kind: normalizeUrl(text) ? 'link' : 'text', text: maskText(text).slice(0, 300), secret: kindsIn(text).length > 0 };
+    return { sig: sig(text), kind: normalizeUrl(text) ? 'link' : 'text', text: maskText(text).slice(0, 300), secret: kindsIn(text).length > 0, kept: keptOnShelf(text) };
   });
   ipcMain.handle('mneme:copy', (_e, text) => clip.writeText(String(text || '')));
-  // A picture dragged out of the Shelf leaves as its file. The little picture under the pointer is the save's own, unless it's masked.
+  // What is dragged out of the Shelf leaves as files: pictures as they are, and words that go with them as one text file.
+  // The little picture under the pointer is the save's own, unless it's masked. Masked words never go into a file.
   ipcMain.on('mneme:drag', (e, ids) => {
     const its = (Array.isArray(ids) ? ids : []).map((id) => lib.data.items.find((i) => i.id === id)).filter((i) => i && i.image && fs.existsSync(lib.imagePath(i.image)));
     if (!its.length) return;
     let icon = its[0].masked ? nativeImage.createEmpty() : nativeImage.createFromPath(lib.imagePath(its[0].image));
     icon = icon.isEmpty() ? nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png')).resize({ width: 48 }) : icon.resize({ width: 96 });
-    e.sender.startDrag({ file: lib.imagePath(its[0].image), files: its.map((i) => lib.imagePath(i.image)), icon });
+    const files = its.map((i) => lib.imagePath(i.image)), words = ids.map((id) => lib.data.items.find((i) => i.id === id)).filter((i) => i && !its.includes(i) && !i.masked).map(wordsOf).filter(Boolean).join('\n\n');
+    if (words) { const f = path.join(dragDir(), 'From Pandora.txt'); fs.writeFileSync(f, words); files.push(f); }
+    e.sender.startDrag({ file: files[0], files, icon });
   });
   ipcMain.handle('mneme:grab', () => grabText());
   ipcMain.handle('mneme:pick', () => pickColour());
@@ -1229,4 +1280,4 @@ app.on('second-instance', () => {
 });
 app.on('window-all-closed', (e) => e.preventDefault()); // live in the tray
 app.on('before-quit', () => { app.isQuitting = true; });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); ocr.stop(); try { if (lib) lib.flush(); } catch (e) { console.error('last save failed', e && e.message); } });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); try { fs.rmSync(dragDir(), { recursive: true, force: true }); } catch {} ocr.stop(); try { if (lib) lib.flush(); } catch (e) { console.error('last save failed', e && e.message); } });

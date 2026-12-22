@@ -304,7 +304,7 @@ function ShortcutStep({ helper, tried, keyName, recording, setRecording, keyErr,
       </div>
       <div className='flex flex-col px-1'>
         {!none && <><div className={row}>{label(`Show ${name} on screen`, 'Off? Drop things straight into Pandora. The shortcut still works.', 'su-show')}<Switch id='su-show' checked={o.showP} onCheckedChange={(v) => set({ ...o, showP: v })} /></div>
-        <div className={`${row} transition-opacity ${o.showP ? '' : 'opacity-50'}`}>{label(`Keep ${name} on top`, 'It stays above other windows, ready for a drop.', 'su-top')}<Switch id='su-top' disabled={!o.showP} checked={o.onTop && o.showP} onCheckedChange={(v) => set({ ...o, onTop: v })} /></div></>}
+        {name !== 'Shelf' && <div className={`${row} transition-opacity ${o.showP ? '' : 'opacity-50'}`}>{label(`Keep ${name} on top`, 'It stays above other windows, ready for a drop.', 'su-top')}<Switch id='su-top' disabled={!o.showP} checked={o.onTop && o.showP} onCheckedChange={(v) => set({ ...o, onTop: v })} /></div>}</>}
         <div className={row}>{label('Start with Windows', 'Pandora waits quietly in the tray when you sign in.', 'su-login')}<Switch id='su-login' checked={o.login} onCheckedChange={(v) => set({ ...o, login: v })} /></div>
       </div>
     </div>

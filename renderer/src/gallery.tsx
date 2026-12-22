@@ -321,6 +321,14 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     showToast({ kind: 'info', text: `Deleted “${it.title || 'Untitled'}”`, sub: `Moved to Trash. It stays there for ${trashDays} days.`, action: 'Undo',
       act: () => { window.clearTimeout(deleteTimers.current[it.id]); delete deleteTimers.current[it.id]; setHidden((h) => h.filter((x) => x !== it.id)); } });
   };
+  // Several at once: pictures go as files and words as text, so each app takes the kind it knows.
+  const copySaves = async (ids: string[]) => {
+    try {
+      const r = await api.copyTogether(visible.map((i) => i.id).filter((id) => ids.includes(id))); if (!r) return;
+      const n = (k: number, one: string) => (k ? `${k} ${one}${k === 1 ? '' : 's'}` : '');
+      showToast({ kind: 'ok', text: `Copied ${[n(r.pictures, 'picture'), n(r.words, 'text')].filter(Boolean).join(' and ')}`, sub: r.pictures && r.words ? 'Pictures paste as files, words as text' : 'Paste them anywhere', ms: 3000 });
+    } catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t copy those', sub: errText(e) }); }
+  };
   const deleteMany = (ids: string[]) => {
     if (ids.length === 1) { const it = all.find((i) => i.id === ids[0]); if (it) deleteItem(it); setSelected([]); return; }
     setHidden((h) => [...h, ...ids]); setSelected([]);
@@ -403,6 +411,9 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const offerMask = (it: Item) => showToast({ kind: 'info', icon: 'lock', text: `Looks like ${describe(it.sensitive)}`, sub: `In “${shown({ masked: true }, it.title)}”. Mask it so it stays hidden until you show it?`, action: 'Mask', act: () => { api.updateItem(it.id, { masked: true }); }, ms: 9000 });
   // Saves what's on the clipboard: a picture first, else a link, else text (a note).
   const pasteCopied = async () => {
+    const files = (await api.clipboardFiles().catch(() => [])).map((f) => new File([f.bytes], f.name, { type: f.type }));
+    if (files.length > 1) { saveFiles(files, intoColl); return; }
+    if (files.length) { quickFile(files[0]); return; }
     const b = await api.clipboardImage().catch(() => null);
     if (b) { quickFile(new File([b], 'image.png', { type: 'image/png' })); return; }
     const r = await api.pasteClipboard().catch(() => null);
@@ -440,12 +451,15 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       if (e.key === 'Escape' && settingsAt && !searchOpen && !keysOpen && !document.querySelector('[role=menu],[role=dialog],[role=listbox]')) { e.preventDefault(); setSettingsAt(null); return; }
       if (busy || typing()) return;
       if ((e.key === 'a' || e.key === 'A') && e.ctrlKey && view === 'gallery' && visible.length) { e.preventDefault(); setSelected(visible.map((i) => i.id)); return; }
+      if ((e.key === 'c' || e.key === 'C') && e.ctrlKey && selected.length && !String(getSelection())) { e.preventDefault(); copySaves(selected); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selected.length) { e.preventDefault(); deleteMany(selected); return; }
       if (e.key === 'Escape') { if (ctx) setCtx(null); else if (side.narrow && side.open) side.setOpen(false); else if (selected.length) setSelected([]); else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); }
     };
     const onPaste = (e: ClipboardEvent) => {
       if (openId || noteNew || setup) return;
       // A picture is saved wherever focus is (search box included); text only when not typing.
+      const pics = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+      if (pics.length > 1) { e.preventDefault(); saveFiles(pics, intoColl); return; }
       const img = [...(e.clipboardData?.items || [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
       if (img) { e.preventDefault(); const file = img.getAsFile(); if (file) quickFile(file); return; }
       const text = e.clipboardData?.getData('text/plain')?.trim();
@@ -1048,6 +1062,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
             onPin={() => { const its = selected.map((id) => all.find((i) => i.id === id)).filter((i): i is Item => !!i); pinSaves(its, its.some((i) => !i.pinned), showToast); setSelected([]); }}
             onAll={() => setSelected(visible.map((i) => i.id))} onClear={() => setSelected([])}
             onMove={async (c) => { for (const id of selected) { if (c === UNSORTED) await api.updateItem(id, { collections: [] }); else await api.setInCollection(id, c, true); } showToast({ kind: 'ok', text: `Added ${selected.length} to ${c}`, ms: 3000 }); setSelected([]); }}
+            onCopy={() => copySaves(selected)}
             onDownload={async () => { const n = await api.downloadItems(selected); if (n) showToast({ kind: 'ok', text: `Downloaded ${n} ${n === 1 ? 'image' : 'images'}`, ms: 3000, icon: 'download' }); }}
             onDelete={() => deleteMany(selected)} />
         )}

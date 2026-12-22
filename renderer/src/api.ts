@@ -64,6 +64,10 @@ type Api = {
   pasteText(text: string): Promise<Pending>;
   save(token: string, collections: string[], title: string, masked?: boolean): Promise<{ item: Item; total: number }>;
   discard(token: string): Promise<void>;
+  /** Pictures copied as files, for example several in Explorer. */
+  clipboardFiles(): Promise<{ name: string; type: string; bytes: Uint8Array<ArrayBuffer> }[]>;
+  /** Several saves onto the clipboard at once: pictures as files, words as text. */
+  copyTogether(ids: string[]): Promise<{ pictures: number; words: number } | null>;
   clipboardImage(): Promise<Uint8Array<ArrayBuffer> | null>;
   quickSaveImage(bytes: Uint8Array, ext: string, collection: string | null): Promise<Item>;
   quickSaveLink(text: string, collection: string | null): Promise<{ item: Item; warning: string | null }>;
@@ -147,7 +151,7 @@ export type ShortcutKey = 'copyShortcut' | 'shortcut' | 'saveShortcut' | 'mnemeS
 /** A save Mneme keeps close, and since when. */
 export type Clip = { id: string; at: number; /** several saves kept together as one card */ parts?: string[] };
 /** What is on the clipboard, for the Shelf to offer. Private parts are already dots. */
-export type Peek = { sig: string; kind: 'image' | 'link' | 'text'; text: string; thumb?: string; secret?: boolean };
+export type Peek = { sig: string; kind: 'image' | 'link' | 'text'; text: string; thumb?: string; secret?: boolean; count?: number; /** already on the Shelf */ kept?: boolean };
 /** What rests on the screen: Bubble, Shelf, or nothing. */
 export type Helper = 'pyxis' | 'mneme' | 'none';
 export type Settings = { libraryPath: string; shortcut: string; canCopy: boolean; copyShortcut: string; saveShortcut: string; mnemeShortcut: string; taken: ShortcutKey[]; saveKeyNew: boolean; helper: Helper; mnemeKeep: number; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;

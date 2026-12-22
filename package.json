@@ -1,7 +1,7 @@
 {
   "name": "pandora",
   "productName": "Pandora",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "A private box for what catches your eye: paste a link or screenshot, it’s saved.",
   "main": "main.js",
   "author": "Himang",

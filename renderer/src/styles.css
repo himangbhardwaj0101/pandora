@@ -592,6 +592,17 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-shelf .pd-lit-over, .pd-shelf-words { position: absolute; inset: 60px 0 0; }
 .pd-shelf button.pd-plain { background: none; }
 .pd-shelf-hair { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 1px var(--shelf-hair, transparent); }
+/* The tab to pull it by. It slides out from under the edge when the Shelf is there to be opened or shut. */
+.pd-pull { position: absolute; top: 100%; left: 50%; display: flex; width: 84px; height: 18px; margin-left: -42px; align-items: center; justify-content: center; border-radius: 0 0 14px 14px; background: var(--lit-face, var(--background)); box-shadow: 0 0 0 1px var(--shelf-hair, transparent);
+  cursor: grab; touch-action: none; outline: none; translate: 0 -100%; visibility: hidden; transition: translate 260ms cubic-bezier(.22, 1, .36, 1), height 200ms cubic-bezier(.22, 1, .36, 1), visibility 0s 260ms; }
+.pd-pull[data-out] { translate: 0 -2px; visibility: visible; transition-delay: 120ms, 0s, 0s; }
+.pd-pull::before { content: ''; position: absolute; inset: 0 -14px -10px; } /* easy to catch */
+.pd-pull i { position: relative; width: 32px; height: 4px; border-radius: 2px; background: color-mix(in oklch, var(--foreground) 45%, transparent); transition: width 200ms cubic-bezier(.22, 1, .36, 1), background-color 200ms; }
+.pd-pull:is(:hover, :active) { height: 22px; }
+.pd-pull:is(:hover, :active, :focus-visible) i { width: 44px; background: var(--foreground); }
+.pd-pull:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.pd-pull:active { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) { .pd-pull, .pd-pull i { transition: none; } }
 /* One view per state. They cross-fade in place along the bottom edge, and a new one can take over halfway. */
 .pd-view { position: absolute; bottom: 0; left: calc(50% - var(--wide) / 2); width: var(--wide); height: var(--vh); --wide: clamp(var(--vw) - 36px, 100%, var(--vw) + 36px);
   opacity: 0; visibility: hidden; transition: opacity 130ms ease-out, visibility 0s 130ms; }

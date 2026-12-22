@@ -133,6 +133,32 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await until('the picker to go', async () => (await seen()) === 0); await wait(700);
     assert.strictEqual(await clip(), '#800080'); assert.strictEqual(await state(), 'copied');
   });
+  await t('nothing stays in front of the Shelf', async () => {
+    await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000);
+    const hwnd = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme/.test(w.webContents.getURL())).getNativeWindowHandle().readBigUInt64LE().toString());
+    const b = await box(), at = () => String(koffi.address(top(under((BigInt(b.y + 3) << 32n) | BigInt(b.x + 80)), 2)));
+    await app.evaluate(({ BrowserWindow }, b) => { const w = global.cover = new BrowserWindow({ x: b.x - 100, y: 0, width: 500, height: 200, frame: false, alwaysOnTop: true, title: 'cover' }); w.setAlwaysOnTop(true, 'screen-saver'); w.moveTop(); }, b);
+    await wait(500); console.log('     ', at() === hwnd ? 'never covered' : 'covered, waiting'); await until('the Shelf in front again', () => at() === hwnd, 4000);
+    await app.evaluate(() => { global.cover.destroy(); });
+  });
+  await t('several at once: pictures as files and words as text, and several files save in one press', async () => {
+    const winkeys = require('../lib/winkeys');
+    await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
+    await tap([VK.LCTRL], 0x41); await wait(300); const n = await shelf.locator('[data-clip][data-picked]').count(); await tap([VK.LCTRL], VK.C); await wait(800);
+    const f = await winkeys.files(), words = await clip(); console.log('     ', n, f.length, JSON.stringify(words).slice(0, 160));
+    assert.ok(n > 2 && f.length >= 1 && f.every((x) => fs.existsSync(x)), 'the pictures are not there as files'); assert.match(words, /Copied by hand/);
+    await click([320, 432]); await wait(1500);
+    const more = [1, 2, 3].map((k) => { const to = path.join(home, `more-${k}.png`); fs.copyFileSync(pics[0], to); fs.appendFileSync(to, String(k)); return to; }), was = saves().length;
+    const own = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getNativeWindowHandle().readBigInt64LE().toString());
+    await app.evaluate(async (_, x) => { await process.mainModule.require('./lib/winkeys').put(BigInt(x.own), x.more, ''); }, { own, more });
+    await tap([VK.LALT], 0x56); await until('three saves', () => saves().length === was + 3, 15000);
+  });
+  await t('pulling the tab opens the Shelf, pushing it shuts it', async () => {
+    await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000); await wait(600);
+    const b = await box(); setPos(b.x + 80, b.y + 2); nudge(); await until('the tab', async () => /tab|copied/.test(await state())); await wait(900);
+    const pull = shelf.locator('.pd-pull'); let p = await place(pull); setPos(...p); nudge(); await wait(200); button(false); await move(p, [p[0], p[1] + 170], 500); button(true); await wait(900); assert.strictEqual(await state(), 'open');
+    p = await place(pull); setPos(...p); nudge(); await wait(200); button(false); await move(p, [p[0], p[1] - 190], 500); button(true); await wait(900); assert.notStrictEqual(await state(), 'open');
+  });
   await t('one helper window, however often it is switched, opened and shut', async () => {
     const all = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL().split('/').pop().split('.')[0]).filter((n) => n !== 'gallery').sort());
     for (let i = 0; i < 6; i++) { await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await wait(i % 2 ? 90 : 260); }

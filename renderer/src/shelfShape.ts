@@ -13,7 +13,7 @@ export type ShelfParts = { it: HTMLElement; under: HTMLElement; over: HTMLElemen
 export class ShelfShape {
   glow: Glow;
   private at: Size = [0, 0, 0]; private speed: Size = [0, 0, 0]; private goal: Size = [0, 0, 0];
-  private frame = 0; private last = 0; private waiting: (() => void)[] = [];
+  private frame = 0; private last = 0; private waiting: (() => void)[] = []; private held = false;
 
   constructor(private el: ShelfParts) {
     this.glow = new Glow(el.under, el.over, el.edge, [SMALL, BIG], (l) => this.light(l));
@@ -21,13 +21,18 @@ export class ShelfShape {
 
   to(size: Size) {
     this.goal = size;
+    if (this.held) return;
     if (noMotion() || !this.at[0]) { this.at = [...size]; this.speed = [0, 0, 0]; this.draw(); this.arrive(); return; }
     if (this.frame) return;
     this.last = performance.now();
     this.frame = requestAnimationFrame(this.tick);
   }
   /** Once it has stopped (now, if it has). */
-  then(fn: () => void) { if (this.frame) this.waiting.push(fn); else fn(); }
+  /** In the hand: it is where the pointer has it. */
+  hold(size: Size) { this.held = true; cancelAnimationFrame(this.frame); this.frame = 0; this.at = [...size]; this.speed = [0, 0, 0]; this.draw(); }
+  /** Let go, at the speed it had: it carries on to where it belongs. */
+  free(speed = 0) { if (!this.held) return; this.held = false; this.speed = [0, speed, 0]; this.to(this.goal); }
+  then(fn: () => void) { if (this.frame || this.held) this.waiting.push(fn); else fn(); }
   forget() { this.waiting = []; }
   get height() { return this.at[1]; }
 

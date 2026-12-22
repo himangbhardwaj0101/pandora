@@ -183,7 +183,6 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
         <HelperCards value={s.helper} onPick={(h) => set('helper', h)} />
         {mn ? group(<>
           {row('Show Shelf at the top', 'Off: the shortcuts still work.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
-          {row('Keep on top', 'Shelf stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
           {row('Keep clips for', 'After this they leave the Shelf. They always stay in Pandora.',
             <DropdownMenu open={keepOpen} onOpenChange={setKeepOpen}>
               <DropdownMenuTrigger render={<Button variant='outline' className='rounded-full' aria-label={`Keep clips for: ${keep[1]}`} />}>{keep[1]}<ChevronDownIcon data-icon='inline-end' /></DropdownMenuTrigger>
@@ -629,8 +628,8 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
 
 // ---------------- several selected ----------------
 // In the middle of the whole window, like dialogs and toasts; the width keeps it off the icon strip.
-export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onDownload, onDelete, onAll, onClear, allPinned, onPin }: {
-  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void; allPinned: boolean; onPin: () => void;
+export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onCopy, onDownload, onDelete, onAll, onClear, allPinned, onPin }: {
+  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onCopy: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void; allPinned: boolean; onPin: () => void;
 }) {
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
@@ -655,6 +654,7 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
       </DropdownMenu>
       <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title={allPinned ? 'Unpin' : 'Pin to the top'} onClick={onPin}>{allPinned ? <UnpinIcon data-icon='inline-start' /> : <PinIcon data-icon='inline-start' />}<span className='max-[860px]:sr-only'>{allPinned ? 'Unpin' : 'Pin'}</span></Button>
       <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title={allMasked ? 'Stop masking' : 'Mask'} onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}<span className='max-[860px]:sr-only'>{allMasked ? 'Stop masking' : 'Mask'}</span></Button>
+      <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title='Copy together (Ctrl C): pictures paste as files, words as text' onClick={onCopy}><CopyIcon data-icon='inline-start' /><span className='max-[860px]:sr-only'>Copy</span></Button>
       <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title='Download' onClick={onDownload}><DownloadIcon data-icon='inline-start' /><span className='max-[860px]:sr-only'>Download</span></Button>
       <Button className='rounded-full bg-destructive text-background hover:bg-destructive/85' onClick={onDelete}><DeleteIcon data-icon='inline-start' />Delete</Button>
     </motion.div>

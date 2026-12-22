@@ -68,7 +68,7 @@ export function Face({ card, small = false }: { card: Card; small?: boolean }) {
 const dark = 'bg-black/90 text-white hover:bg-black hover:text-white';
 type Props = {
   card: Card; n: number; fav: boolean; picked: boolean; picking: boolean; hit: boolean; done: string; looked: boolean;
-  onCopy: () => void; onPick: () => void; onLook: () => void; onStar: () => void; onDrop: () => void; onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
+  onCopy: () => void; onPick: (range?: boolean) => void; onLook: () => void; onStar: () => void; onDrop: () => void; onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
 };
 export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onCopy, onPick, onLook, onStar, onDrop, onDragStart, onDragEnd }: Props) {
   const k = kindOf(card), it = card.its[0], pic = k === 'picture' || (k === 'link' && !!it.image), cols = k === 'colour' ? coloursIn(it) : [];
@@ -86,8 +86,8 @@ export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onC
         </span>
       </span>
       <button type='button' data-go='' aria-label={picking ? `${picked ? 'Unselect' : 'Select'} ${name}` : `Copy ${name}`} aria-pressed={picking ? picked : undefined}
-        onClick={(e) => (picking || e.ctrlKey || e.metaKey || e.shiftKey ? onPick() : onCopy())} className='absolute! inset-0 z-[2] cursor-pointer rounded-[16px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' />
-      {picked && <span aria-hidden className='absolute left-2.5 top-2.5 z-[2] flex size-5 items-center justify-center rounded-full bg-foreground text-background'><CheckIcon className='size-3.5' /></span>}
+        onClick={(e) => (picking || e.ctrlKey || e.metaKey || e.shiftKey ? onPick(e.shiftKey) : onCopy())} className='absolute! inset-0 z-[2] cursor-pointer rounded-[16px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' />
+      {picking && <span aria-hidden className={`pointer-events-none absolute right-2.5 top-2.5 z-[2] flex size-5 items-center justify-center rounded-full ${picked ? 'bg-foreground text-background' : 'bg-black/55 ring-[1.5px] ring-inset ring-white/85'}`}>{picked && <CheckIcon className='size-3.5' />}</span>}
       {hit && !picked && <span className='absolute left-2.5 top-2.5 z-[2] flex h-7 items-center gap-1.5 rounded-full bg-black/90 pl-2 pr-3 text-xs font-semibold text-white transition-opacity group-hover/clip:opacity-0'><CopyIcon className='size-3.5 text-[var(--glow-bright)]' />Already here</span>}
       {!picking && !pic && !cols.length && <span aria-hidden className='pointer-events-none absolute inset-x-0 top-0 z-[1] h-14 opacity-0 transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100' style={{ background: 'radial-gradient(150px 44px at calc(100% - 52px) 24px, var(--shelf-card, var(--card)) 62%, transparent)' }} />}
       {!picking && <span className='absolute right-2 top-2 z-[4] flex gap-1 opacity-0 transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100'>

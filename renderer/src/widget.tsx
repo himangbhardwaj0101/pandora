@@ -260,6 +260,8 @@ function Widget() {
     setGrabbing(true);
     viaPaste.current = true;
     try {
+      const many = await copiedFiles();
+      if (many.length) { await takeFiles(many); return; }
       let r: Pending & { needsLink?: string; needsText?: string };
       try { r = await api.pasteClipboard(); } catch { setStep('empty'); return; }
       discard();
@@ -319,6 +321,14 @@ function Widget() {
         if (r.duplicate) { setStep('dupe'); return; }
         await commit(r, to, (where) => landDrop(1, where)); return;
       }
+      await takeFiles(files);
+    } catch (err) { setSaveError(errText(err)); finish('savefail'); }
+    finally { setGrabbing(false); window.setTimeout(freeDropUrls, 1500); }
+  };
+  // Pictures copied as files, several at once too.
+  const copiedFiles = async () => (await api.clipboardFiles().catch(() => [])).map((f) => new File([f.bytes], f.name, { type: f.type }));
+  const takeFiles = async (files: File[]) => {
+    try {
       startDrop(files);
       let first: { id: string; preview: string | null } | null = null; const ids: string[] = []; let n = 0; let skipped = 0; let to: string | null = null;
       for (const f of files) {
@@ -344,7 +354,7 @@ function Widget() {
         note: n > 1 ? `${n} images${skipped ? ` · ${skipped} already saved, skipped` : ''}` : skipped ? `${skipped} already saved, skipped` : 'Screenshot' });
       finish('saved', () => armSaved(3200));
     } catch (err) { setSaveError(errText(err)); finish('savefail'); }
-    finally { setGrabbing(false); window.setTimeout(freeDropUrls, 1500); }
+    finally { window.setTimeout(freeDropUrls, 1500); }
   };
   const moveTo = async (c: string) => {
     if (!saved) return;
@@ -371,6 +381,9 @@ function Widget() {
   const fromClipboard = async () => {
     setClipEmpty(false);
     try {
+      const many = await copiedFiles();
+      if (many.length > 1) { await takeFiles(many); return; }
+      if (many.length) { await takeFile(many[0]); return; }
       const r = await api.pasteClipboard();
       if (r.needsLink) return takeLink(r.needsLink);
       if (r.needsText) return takeText(r.needsText);
@@ -412,6 +425,8 @@ function Widget() {
       const el = document.activeElement as HTMLElement | null;
       const inField = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
       const items = [...(e.clipboardData?.items || [])];
+      const pics = items.filter((i) => i.kind === 'file' && i.type.startsWith('image/')).flatMap((i) => i.getAsFile() || []);
+      if (pics.length > 1) { e.preventDefault(); void takeFiles(pics); return; }
       const img = items.find((i) => i.kind === 'file' && i.type.startsWith('image/'));
       if (img) { e.preventDefault(); takeFile(img.getAsFile()); return; }
       const text = e.clipboardData?.getData('text/plain')?.trim();

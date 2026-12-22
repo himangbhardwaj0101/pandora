@@ -5,26 +5,36 @@ import * as React from 'react';
 import { Mark } from './Mark';
 
 const NEW: { title: string; lines: string[] }[] = [
-  { title: 'Look', lines: [
-    'A new way to build themes: every colour is worked out from a few numbers, so each theme feels the same.',
-    'More contrast, a switch in Look, for when you want crisper edges.',
-    'A quieter sidebar, softer dividers and roomier chips, all on one spacing rule.',
-    'Tooltips come after a moment, then instantly as you move from button to button.',
+  { title: 'A new Gallery', lines: [
+    'Your saves come first now: bigger pictures, calmer cards, and a sidebar that folds down to its icons.',
+    'Pin what matters and it stays at the top.',
+    'Search looks through titles, notes and the words inside pictures, with filters for type, colour, app and date.',
+    'Select several saves and copy them together. Pictures paste as files, words as text.',
   ] },
-  { title: 'Words in the box', lines: [
-    'Write a note (press N) or paste any text. Notes are searchable and sit beside your pictures.',
-    'Pandora spots passwords, keys and card numbers, and offers to mask them. Unmasking always asks first.',
-    'Mask or unmask a whole selection at once.',
+  { title: 'The Shelf', lines: [
+    'A drawer at the top of your screen with your latest copies. Pull its tab, drop things on it, or drag them out into any app.',
+    'It picks a colour from anywhere, grabs the words out of a picture, and collects several copies into one card.',
+    'Pyxis is now called Bubble, and it’s still here. Pick Bubble, Shelf or neither in Settings, Quick save.',
   ] },
-  { title: 'Saving', lines: [
-    'Click the Add to Pandora card to save what you copied, no buttons needed.',
-    'Kyma, a colour wave, crosses Bubble when something is saved. Its pills now shrink back on their own.',
-    'Collections open as a picker: search, tick, or make a new one without leaving the save.',
+  { title: 'Two keys to know', lines: [
+    'Alt C takes what you’ve selected in any app and saves it, in one press.',
+    'Alt V saves what you’ve already copied. Both go to your Shelf or Bubble, or straight into Pandora. Change them in Settings, Shortcuts.',
   ] },
-  { title: 'Feel', lines: [
-    'Metal buttons for the big moments, a smoother menu and tab motion, a counter that spins in About.',
-    'Every section of the sidebar starts folded away, so the box stays calm.',
-    'Keyboard and screen reader care: every list is reachable, with clear names and focus.',
+  { title: 'Notes', lines: [
+    'Notes have a page of their own. Press / to add a list, a colour, code, a link or a picture, and drag the pieces into order.',
+    'Start from a template, or from a blank page.',
+  ] },
+  { title: 'Collections and Settings', lines: [
+    'Collections have their own page, and you can make a new one wherever you pick one.',
+    'Settings is a full page now, sorted by what you came to change.',
+  ] },
+  { title: 'Light mode', lines: [
+    'All four themes have a light side. Pull the cord in Settings, Look, or let Pandora match Windows.',
+  ] },
+  { title: 'Safe and quick', lines: [
+    'If your library file is ever damaged, Pandora puts it aside, opens the last good copy and tells you.',
+    'Things that look private stay dots on the Shelf too, until you ask to see them.',
+    'Big boxes open quickly, even with 10,000 saves, and Pandora rests when you do.',
   ] },
 ];
 
