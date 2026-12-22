@@ -97,7 +97,7 @@ function MnemeWindow() {
     const news = r.filter((x) => !x.had);
     setFresh(r.map((x) => x.id)); window.setTimeout(() => setFresh([]), 2400);
     tell(!news.length ? { good: true, title: 'Back on top', sub: r.length > 1 ? 'You saved these before.' : 'You saved this one before.' }
-      : { good: true, title: r.length > 1 ? `${r.length} in Mneme` : 'In Mneme', sub: 'Also saved in Pandora.', ids: news.map((x) => x.id) });
+      : { good: true, title: r.length > 1 ? `${r.length} on your Shelf` : 'On your Shelf', sub: 'Also saved in Pandora.', ids: news.map((x) => x.id) });
   };
   const run = async (fn: () => Promise<void>) => {
     if (busy.current) return;
@@ -105,7 +105,7 @@ function MnemeWindow() {
     try { await fn(); } catch (e) { tell({ good: false, title: 'Couldn’t save', sub: errText(e) }); } finally { busy.current = false; }
   };
   const link = async (url: string) => {
-    tell({ good: true, busy: true, title: 'Into Mneme…', sub: `Getting the picture from ${hostOf(url)}` });
+    tell({ good: true, busy: true, title: 'Onto your Shelf…', sub: `Getting the picture from ${hostOf(url)}` });
     done([await put(await api.pasteLink(url))]);
   };
   const quick = () => run(async () => {
@@ -126,7 +126,7 @@ function MnemeWindow() {
         const out: { id: string; had: boolean }[] = [];
         for (const f of files) out.push(await put(await api.pasteImage(new Uint8Array(await f.arrayBuffer()), fileExt(f.type), f.name && !/^image\.\w+$/.test(f.name) ? f.name : null)));
         done(out);
-      } else if (all.length) tell({ good: false, title: 'Couldn’t save', sub: 'Mneme takes pictures, links and text.' });
+      } else if (all.length) tell({ good: false, title: 'Couldn’t save', sub: 'The Shelf takes pictures, links and text.' });
       else if (url) await link(url);
       else if (text) done([await put(await api.pasteText(text))]);
     });
@@ -150,25 +150,25 @@ function MnemeWindow() {
     : <span className={`flex size-10 flex-none items-center justify-center rounded-full ${t.good ? 'pd-heat text-white' : 'bg-foreground/[.08]'}`}>{t.good ? <CheckIcon className='size-[18px]' /> : <ClipboardIcon className='size-[18px]' />}</span>;
 
   if (shape !== 'drawer') return told ? (
-    <section key='pill' {...over} aria-label='Mneme' className={`pd-fade-in flex h-14 w-full items-center gap-2.5 rounded-full px-[7px] ${face} ${told.good && !told.busy ? 'pd-mn-flash' : ''}`}>
+    <section key='pill' {...over} aria-label='Shelf' className={`pd-fade-in flex h-14 w-full items-center gap-2.5 rounded-full px-[7px] ${face} ${told.good && !told.busy ? 'pd-mn-flash' : ''}`}>
       {mark(told)}
       <span className='flex min-w-0 flex-1 flex-col'><b className='truncate text-sm font-semibold leading-5'>{told.title}</b><span className='truncate text-xs leading-4 text-muted-foreground'>{told.sub}</span></span>
       {told.good && !told.busy && <span className='flex flex-none'>{told.ids && <Button variant='ghost' className='rounded-full' onClick={undo}>Undo</Button>}<Button variant='ghost' className='rounded-full' onClick={openDrawer}>Open</Button></span>}
     </section>
   ) : (
-    <section key='rest' {...over} aria-label='Mneme' className={`pd-fade-in flex h-[104px] w-14 flex-col items-center justify-center gap-1 rounded-full ${face} ${hot ? 'pd-heat-field border-[color:var(--heat-2)]' : ''}`}>
+    <section key='rest' {...over} aria-label='Shelf' className={`pd-fade-in flex h-[104px] w-14 flex-col items-center justify-center gap-1 rounded-full ${face} ${hot ? 'pd-heat-field border-[color:var(--heat-2)]' : ''}`}>
       <Button size='icon' className='pd-heat size-[42px] rounded-full text-white hover:brightness-110' aria-label='Save what you copied' title='Save what you copied' onClick={quick}><ClipboardIcon className='size-5' /></Button>
-      <Button variant='ghost' size='icon' className='size-[42px] rounded-full' aria-label='Open Mneme' title={`Open Mneme (${key})`} onClick={openDrawer}><ChevronLeftIcon className='size-[18px]' /></Button>
+      <Button variant='ghost' size='icon' className='size-[42px] rounded-full' aria-label='Open Shelf' title={`Open Shelf (${key})`} onClick={openDrawer}><ChevronLeftIcon className='size-[18px]' /></Button>
     </section>
   );
 
   return (
-    <aside {...over} aria-label='Mneme, your latest clips' data-open={open || undefined}
+    <aside {...over} aria-label='Shelf, your latest clips' data-open={open || undefined}
       onKeyDown={(e) => { if (e.key === 'Escape') { if (q) setQ(''); else shut(); } }}
       onPaste={(e) => { const el = e.target as HTMLElement; if (el.tagName === 'INPUT' && e.clipboardData.getData('text/plain') && ![...e.clipboardData.items].some((i) => i.kind === 'file')) return; e.preventDefault(); quick(); }}
       className={`pd-mn-drawer absolute inset-y-2 right-2 flex flex-col overflow-hidden rounded-3xl ${face} ${hot ? 'pd-heat-field border-[color:var(--heat-2)]' : ''}`}>
       <header className='flex flex-none items-center gap-1.5 py-3 pl-5 pr-3'>
-        <h1 className='m-0 flex-1 font-heading text-xl font-semibold tracking-[-.5px]'>Mneme</h1>
+        <h1 className='m-0 flex-1 font-heading text-xl font-semibold tracking-[-.5px]'>Shelf</h1>
         <Button className='rounded-full' title='Save what you copied' onClick={quick}><ClipboardIcon data-icon='inline-start' />Save</Button>
         <Button variant='ghost' size='icon' className='rounded-full' aria-label='Close' title='Close (Esc)' onClick={shut}><CloseIcon /></Button>
       </header>
@@ -183,7 +183,7 @@ function MnemeWindow() {
         {!list.length && (
           <div className='col-span-2 flex flex-col items-center gap-1 px-5 py-16 text-center text-sm'>
             <b className='font-semibold'>{all.length ? 'Nothing here' : 'No clips yet'}</b>
-            <p className='m-0 text-pretty text-muted-foreground'>{all.length ? (words ? `Nothing in Mneme matches “${q.trim()}”.` : `No ${tab.toLowerCase()} in Mneme right now.`) : 'Copy something, then press Save. It stays here and in Pandora.'}</p>
+            <p className='m-0 text-pretty text-muted-foreground'>{all.length ? (words ? `Nothing on your Shelf matches “${q.trim()}”.` : `No ${tab.toLowerCase()} on your Shelf right now.`) : 'Copy something, then press Save. It stays here and in Pandora.'}</p>
           </div>
         )}
       </div>
@@ -216,7 +216,7 @@ function ClipCard({ it, at, fresh, copied, onCopy, onDrop }: { it: Item; at: num
       </span>
       <span className='absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100'>
         <Button variant='ghost' size='icon' className={small} aria-label={`Show ${title} in Pandora`} title='Show in Pandora' onClick={() => api.openGallery(it.id)}><ArrowUpRightIcon /></Button>
-        <Button variant='ghost' size='icon' className={small} aria-label={`Remove ${title} from Mneme`} title='Remove from Mneme. It stays in Pandora.' onClick={onDrop}><CloseIcon /></Button>
+        <Button variant='ghost' size='icon' className={small} aria-label={`Remove ${title} from Shelf`} title='Remove from Shelf. It stays in Pandora.' onClick={onDrop}><CloseIcon /></Button>
       </span>
     </article>
   );

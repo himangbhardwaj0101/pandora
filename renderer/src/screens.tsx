@@ -42,7 +42,7 @@ export type SettingsPage = 'library' | 'backup' | 'widget' | 'shortcuts' | 'look
 export const SETTINGS_PAGES: { id: SettingsPage; name: string; sub: string; icon: React.ReactNode }[] = [
   { id: 'library', name: 'Library', sub: 'Where the box lives on this PC.', icon: <FolderIcon /> },
   { id: 'backup', name: 'Backup & Trash', sub: 'Keep a spare box, and decide how long Trash waits.', icon: <ZipIcon /> },
-  { id: 'widget', name: 'Quick save', sub: 'One helper on your desktop: Pyxis or Mneme.', icon: <PinTopIcon /> },
+  { id: 'widget', name: 'Quick save', sub: 'One helper on your desktop: Bubble or Shelf.', icon: <PinTopIcon /> },
   { id: 'shortcuts', name: 'Shortcuts', sub: 'Keys that work in the box and from any app.', icon: <KeyboardIcon /> },
   { id: 'look', name: 'Look', sub: 'Changes the greys, the buttons and the P.', icon: <PaletteIcon /> },
   { id: 'windows', name: 'Windows', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },
@@ -176,7 +176,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
       </>;
       case 'widget': { const mn = s.helper === 'mneme'; const keep = KEEPS.find(([h]) => h === s.mnemeKeep) || KEEPS[0]; return <>
         <div role='radiogroup' aria-label='Quick save helper' className='grid grid-cols-2 gap-3 max-[760px]:grid-cols-1'>
-          {([['pyxis', 'Pyxis', 'A small P in the corner. Drop or paste, pick a collection, done.'], ['mneme', 'Mneme', 'A drawer at the screen edge that keeps your latest clips close.']] as const).map(([id, name, note]) => (
+          {([['pyxis', 'Bubble', 'A small round button in the corner. Drop or paste, pick a collection, done.'], ['mneme', 'Shelf', 'A drawer at the screen edge that keeps your latest clips close.']] as const).map(([id, name, note]) => (
             <Choice key={id} on={s.helper === id} name={name} note={note} onPick={() => set('helper', id)}>
               <span className='relative block h-36 w-full overflow-hidden rounded-xl border border-foreground/10 bg-background'>
                 <span aria-hidden className='absolute left-5 top-5 h-20 w-[46%] rounded-lg bg-foreground/[.05]' />
@@ -187,9 +187,9 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
           ))}
         </div>
         {mn ? group(<>
-          {row('Show Mneme at the edge', 'Off: the shortcuts still work.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
-          {row('Keep on top', 'Mneme stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
-          {row('Keep clips for', 'After this they leave Mneme. They always stay in Pandora.',
+          {row('Show Shelf at the edge', 'Off: the shortcuts still work.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
+          {row('Keep on top', 'Shelf stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
+          {row('Keep clips for', 'After this they leave the Shelf. They always stay in Pandora.',
             <DropdownMenu open={keepOpen} onOpenChange={setKeepOpen}>
               <DropdownMenuTrigger render={<Button variant='outline' className='rounded-full' aria-label={`Keep clips for: ${keep[1]}`} />}>{keep[1]}<ChevronDownIcon data-icon='inline-end' /></DropdownMenuTrigger>
               <DropdownMenuContent align='end' className='w-44'><DropdownMenuGroup>
@@ -198,17 +198,17 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
             </DropdownMenu>)}
           {keyRow('mnemeShortcut', 'Works from any app.')}
         </>) : group(<>
-          {row('Show Pyxis in the corner', 'Off: drop or paste straight into this window.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
-          {row('Keep on top', 'Pyxis stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
-          {row('Lock Pyxis in place', 'Stops it being dragged by accident.', <Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} />, 'st-lock')}
-          {row('Lost Pyxis?', 'Puts it back in the bottom-right corner.',
-            <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Pyxis is back in the corner', ms: 2400 }); }}><ResetPositionIcon data-icon='inline-start' />Reset position</Button>)}
+          {row('Show Bubble in the corner', 'Off: drop or paste straight into this window.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
+          {row('Keep on top', 'Bubble stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
+          {row('Lock Bubble in place', 'Stops it being dragged by accident.', <Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} />, 'st-lock')}
+          {row('Lost Bubble?', 'Puts it back in the bottom-right corner.',
+            <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Bubble is back in the corner', ms: 2400 }); }}><ResetPositionIcon data-icon='inline-start' />Reset position</Button>)}
         </>)}
         <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Only one of them is on at a time. Nothing is saved until you click or press the shortcut.</p>
       </>; }
       case 'shortcuts': return <>
         {group(<>
-          {keyRow('saveShortcut', s.helper === 'mneme' ? 'Goes straight into Mneme and Pandora, from any app.' : 'Goes straight into Pandora from any app. No card opens.')}
+          {keyRow('saveShortcut', s.helper === 'mneme' ? 'Goes straight onto your Shelf and into Pandora, from any app.' : 'Goes straight into Pandora from any app. No card opens.')}
           {s.helper === 'mneme' ? keyRow('mnemeShortcut', 'Works from any app.') : keyRow('shortcut', 'Works from any app.')}
           <div className='flex h-12 items-center gap-3 px-4 text-sm font-medium'><span className='flex-1'>Snip a screenshot (Windows)</span><span className='flex gap-1'>{['Win', 'Shift', 'S'].map((k) => <Kbd key={k}>{k}</Kbd>)}</span></div>
         </>, 'Anywhere')}
@@ -240,7 +240,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
           <Switch id='st-lite' checked={lite} onCheckedChange={(v) => { setLite(v); applyLite(v); }} />, 'st-lite')}</>)}
       </>;
       case 'windows': return <>
-        {group(row('Start with Windows', `${s.helper === 'mneme' ? 'Mneme comes back to its edge' : 'Pyxis comes back to its corner'} when you sign in.`, <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
+        {group(row('Start with Windows', `${s.helper === 'mneme' ? 'Shelf comes back to its edge' : 'Bubble comes back to its corner'} when you sign in.`, <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
       </>;
       case 'about': return <>
         {group(<div className='flex items-center gap-4 px-4 py-4'>
@@ -291,7 +291,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
 }
 
 const KEEPS: [number, string][] = [[24, '24 hours'], [168, '7 days'], [720, '30 days'], [0, 'Forever']];
-const KEY_NAME: Record<ShortcutKey, string> = { saveShortcut: 'Save what I copied', shortcut: 'Show or hide Pyxis', mnemeShortcut: 'Open Mneme' };
+const KEY_NAME: Record<ShortcutKey, string> = { saveShortcut: 'Save what I copied', shortcut: 'Show or hide Bubble', mnemeShortcut: 'Open Shelf' };
 
 // A big pick with a picture: a theme, or Pyxis / Mneme.
 function Choice({ on, name, note, onPick, children }: { on: boolean; name: string; note: string; onPick: () => void; children: React.ReactNode }) {
@@ -313,11 +313,11 @@ const Combo = ({ k }: { k: string }) => <span className='flex gap-1 [&+&]:ml-2'>
 export type ShortcutInfo = Pick<Settings, 'shortcut' | 'saveShortcut' | 'mnemeShortcut' | 'helper'>;
 function shortcutGroups(s: ShortcutInfo): [string, [string, string[]][]][] {
   return [
-    ['Anywhere', [...(s.saveShortcut ? [['Save what I copied', [keys(s.saveShortcut)]] as [string, string[]]] : []), s.helper === 'mneme' ? ['Open Mneme', [keys(s.mnemeShortcut)]] : ['Show or hide Pyxis', [keys(s.shortcut)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
+    ['Anywhere', [...(s.saveShortcut ? [['Save what I copied', [keys(s.saveShortcut)]] as [string, string[]]] : []), s.helper === 'mneme' ? ['Open Shelf', [keys(s.mnemeShortcut)]] : ['Show or hide Bubble', [keys(s.shortcut)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
     ['Gallery', [['Search', ['/']], ['Paste into this window', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Hide or show the sidebar', ['Ctrl B']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
     ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
     ['A save', [['Previous / next', ['←', '→']], ['Change collections', ['L']], ['Comment on a part', ['C']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
-    s.helper === 'mneme' ? ['Mneme', [['Save what you copied', ['Ctrl V']], ['Close', ['Esc']]]] : ['Pyxis', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
+    s.helper === 'mneme' ? ['Shelf', [['Save what you copied', ['Ctrl V']], ['Close', ['Esc']]]] : ['Bubble', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
   ];
 }
 

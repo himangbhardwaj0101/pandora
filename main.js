@@ -92,7 +92,7 @@ function mnemeBounds() {
   const [w, h] = MNEME[mnemeShape];
   return { x: wa.x + wa.width - 12 - w, y: wa.y + wa.height - 24 - h, width: w, height: h };
 }
-const helperName = () => (settings.helper === 'mneme' ? 'Mneme' : 'Pyxis');
+const helperName = () => (settings.helper === 'mneme' ? 'Shelf' : 'Bubble');
 
 // ---- launch splash ----
 // A small square that draws the blueprint P while Pandora starts, every time
@@ -240,8 +240,8 @@ function toggleMneme() { withWidget((w) => { if (!w.isVisible()) hideAfter = set
 
 // The shortcuts that work from any app. Only the chosen helper's own one is held, so the other stays free.
 const KEYS = {
-  shortcut: { name: 'Show or hide Pyxis', run: () => toggleWidget(), on: () => settings.helper !== 'mneme' },
-  mnemeShortcut: { name: 'Open Mneme', run: () => toggleMneme(), on: () => settings.helper === 'mneme' },
+  shortcut: { name: 'Show or hide Bubble', run: () => toggleWidget(), on: () => settings.helper !== 'mneme' },
+  mnemeShortcut: { name: 'Open Shelf', run: () => toggleMneme(), on: () => settings.helper === 'mneme' },
   saveShortcut: { name: 'Save what I copied', run: () => saveCopied(), on: () => true },
 };
 const taken = {}; // held by another app
@@ -266,8 +266,8 @@ function refreshTray() {
   const login = startup.get();
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open gallery', click: () => openGallery() },
-    settings.helper === 'mneme' ? { label: 'Open Mneme', accelerator: settings.mnemeShortcut, click: toggleMneme }
-      : { label: widget && widget.isVisible() ? 'Hide Pyxis' : 'Show Pyxis', accelerator: settings.shortcut, click: toggleWidget },
+    settings.helper === 'mneme' ? { label: 'Open Shelf', accelerator: settings.mnemeShortcut, click: toggleMneme }
+      : { label: widget && widget.isVisible() ? 'Hide Bubble' : 'Show Bubble', accelerator: settings.shortcut, click: toggleWidget },
     { label: 'Save what I copied', ...(settings.saveShortcut ? { accelerator: settings.saveShortcut } : {}), click: saveCopied },
     { type: 'separator' },
     { label: `Keep ${helperName()} on top`, type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
@@ -601,7 +601,7 @@ function registerIpc() {
       { label: 'Keep on top', type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
       { type: 'separator' },
       ...(['available', 'ready'].includes(updates.get().phase) ? [updateTrayItem(), { type: 'separator' }] : []),
-      { label: 'Hide Pyxis', accelerator: settings.shortcut, click: () => { widget.hide(); refreshTray(); } }
+      { label: 'Hide Bubble', accelerator: settings.shortcut, click: () => { widget.hide(); refreshTray(); } }
     ]).popup({ window: widget });
   });
   // Dragging the resting icon moves the widget; the new spot is remembered.
@@ -658,7 +658,7 @@ function registerIpc() {
     else if (key === 'mnemeKeep') { if (!KEEPS.includes(value)) throw new Error('Pick 24 hours, 7 days, 30 days or forever'); settings.mnemeKeep = value; saveSettings(); mnemeSend(); }
     else if (key === 'helper') {
       // Pyxis or Mneme, never both: they share the one small window.
-      if (value !== 'pyxis' && value !== 'mneme') throw new Error('Pick Pyxis or Mneme');
+      if (value !== 'pyxis' && value !== 'mneme') throw new Error('Pick Bubble or Shelf');
       if (value !== settings.helper) {
         settings.helper = value; widgetSize = { w: 56, h: 56 }; saveSettings();
         if (widget && !widget.isDestroyed()) widget.destroy();

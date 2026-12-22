@@ -104,7 +104,7 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted }: {
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         )}
-        <DropdownMenuItem onClick={() => api.setCollectionInWidget(name, !inPyxis(lib, name))}><Mark size={16} />{inPyxis(lib, name) ? 'Remove from Pyxis' : 'Show in Pyxis'}</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => api.setCollectionInWidget(name, !inPyxis(lib, name))}><Mark size={16} />{inPyxis(lib, name) ? 'Remove from Bubble' : 'Show in Bubble'}</DropdownMenuItem>
         <DropdownMenuItem disabled={!images} onClick={() => exportAs(name, 'folder')}><FolderOpenIcon2 />Export as folder…</DropdownMenuItem>
         <DropdownMenuItem disabled={!images} onClick={() => exportAs(name, 'zip')}><ZipIcon />Export as .zip…</DropdownMenuItem>
         <DropdownMenuItem variant='destructive' onClick={() => open({ mode: 'delete', name })}><DeleteIcon />Delete collection…</DropdownMenuItem>
@@ -154,7 +154,7 @@ function DeleteAsk({ name, lib, all, onNo, onYes }: { name: string; lib: Library
         <Line>{n === 0 ? 'Nothing to move: it has no saves.' : only ? `${saves(only)} that ${only === 1 ? 'is' : 'are'} only here ${only === 1 ? 'moves' : 'move'} to Unsorted.` : 'Its saves are all in other collections too, so nothing moves.'}</Line>
         <Line>No images are deleted.</Line>
         {kids.length > 0 && <Line>{kids.length === 1 ? <>“{kids[0]}” becomes a main collection.</> : `Its ${kids.length} sub-collections become main collections.`}</Line>}
-        {pyxis && <Line icon={<span className='mt-0.5 flex-none text-highlight'><Mark size={16} /></span>}>It's removed from Pyxis' list.</Line>}
+        {pyxis && <Line icon={<span className='mt-0.5 flex-none text-highlight'><Mark size={16} /></span>}>It’s removed from Bubble’s list.</Line>}
       </div>
       <DialogFooter>
         <Button variant='outline' size='lg' onClick={onNo}>Cancel</Button>
@@ -302,7 +302,7 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
           )}
 
           <div className='flex items-center gap-4'>
-            <label htmlFor='c-pyxis' className='flex flex-1 flex-col gap-0.5'><span className={label}>Show in Pyxis</span><span className='text-sm leading-5 text-muted-foreground'>So you can save straight into it.</span></label>
+            <label htmlFor='c-pyxis' className='flex flex-1 flex-col gap-0.5'><span className={label}>Show in Bubble</span><span className='text-sm leading-5 text-muted-foreground'>So you can save straight into it.</span></label>
             <Switch id='c-pyxis' checked={pyxis} onCheckedChange={setPyxis} />
           </div>
         </div>
@@ -315,7 +315,7 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
   );
 }
 
-const PyxisBadge = () => <Badge variant='secondary' title='Shows in Pyxis, so you can save straight into it' className='absolute right-2 top-2 h-6 gap-1.5 bg-background/85 pl-2 pr-2.5 text-foreground'><span className='text-highlight'><Mark size={12} /></span>In Pyxis</Badge>;
+const PyxisBadge = () => <Badge variant='secondary' title='Shows in Bubble, so you can save straight into it' className='absolute right-2 top-2 h-6 gap-1.5 bg-background/85 pl-2 pr-2.5 text-foreground'><span className='text-highlight'><Mark size={12} /></span>In Bubble</Badge>;
 
 function Caption({ name, color, line, tags = [] }: { name: string; color: string; line: string; tags?: string[] }) {
   return (

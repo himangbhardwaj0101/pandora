@@ -275,7 +275,7 @@ function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
               <motion.span key='err' role='alert' className='text-sm text-destructive' initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0, transition: base }} exit={{ opacity: 0, transition: quick }}>{keyErr}</motion.span>
             ) : tried ? (
               <motion.span key='ok' className='flex items-center gap-2 text-sm' initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0, transition: base }} exit={{ opacity: 0, transition: quick }}>
-                <HeatTick size={20} />That’s it. Pyxis opens in the corner.
+                <HeatTick size={20} />That’s it. Bubble opens in the corner.
               </motion.span>
             ) : (
               <motion.span key='try' className='pd-pulse text-sm text-muted-foreground' exit={{ opacity: 0, transition: quick }}>Try it now: press the keys.</motion.span>
@@ -284,8 +284,8 @@ function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
         </div>
       </div>
       <div className='flex flex-col px-1'>
-        <div className={row}>{label('Show Pyxis on screen', 'Off? Drop things straight into Pandora. The shortcut still works.', 'su-show')}<Switch id='su-show' checked={o.showP} onCheckedChange={(v) => set({ ...o, showP: v })} /></div>
-        <div className={`${row} transition-opacity ${o.showP ? '' : 'opacity-50'}`}>{label('Keep Pyxis on top', 'It stays above other windows, ready for a drop.', 'su-top')}<Switch id='su-top' disabled={!o.showP} checked={o.onTop && o.showP} onCheckedChange={(v) => set({ ...o, onTop: v })} /></div>
+        <div className={row}>{label('Show Bubble on screen', 'Off? Drop things straight into Pandora. The shortcut still works.', 'su-show')}<Switch id='su-show' checked={o.showP} onCheckedChange={(v) => set({ ...o, showP: v })} /></div>
+        <div className={`${row} transition-opacity ${o.showP ? '' : 'opacity-50'}`}>{label('Keep Bubble on top', 'It stays above other windows, ready for a drop.', 'su-top')}<Switch id='su-top' disabled={!o.showP} checked={o.onTop && o.showP} onCheckedChange={(v) => set({ ...o, onTop: v })} /></div>
         <div className={row}>{label('Start with Windows', 'Pandora waits quietly in the tray when you sign in.', 'su-login')}<Switch id='su-login' checked={o.login} onCheckedChange={(v) => set({ ...o, login: v })} /></div>
       </div>
     </div>
@@ -360,7 +360,7 @@ function Bar({ win }: { win: SetupBackend['win'] }) {
   );
 }
 
-const OPENS_PYXIS = 'Those already open Pyxis.';
+const OPENS_PYXIS = 'Those already open Bubble.';
 const why = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : 'Another app already uses that shortcut');
 
 // Preview-only knobs (design canvas recordings): start step, a found library, autoplay.

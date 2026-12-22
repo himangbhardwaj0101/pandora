@@ -18,7 +18,7 @@ const NEW: { title: string; lines: string[] }[] = [
   ] },
   { title: 'Saving', lines: [
     'Click the Add to Pandora card to save what you copied, no buttons needed.',
-    'Kyma, a colour wave, crosses Pyxis when something is saved. Pyxis pills now shrink back on their own.',
+    'Kyma, a colour wave, crosses Bubble when something is saved. Its pills now shrink back on their own.',
     'Collections open as a picker: search, tick, or make a new one without leaving the save.',
   ] },
   { title: 'Feel', lines: [
