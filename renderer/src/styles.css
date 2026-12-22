@@ -486,8 +486,9 @@ html[data-idle] *, html[data-idle] *::before, html[data-idle] *::after { animati
 /* While the sidebar opens, the page may draw this far past the panel's left edge (see useFold).
    Not inherited: an inherited one makes the browser work out every save's style again on each fold. */
 @property --pd-bleed { syntax: '<length>'; inherits: false; initial-value: 0px; }
-.pd-page { left: calc(var(--pd-bleed) * -1); }
+.pd-page { --pd-page: oklch(calc(var(--pd-l-bg) + .02) calc(var(--pd-base-c) * .7) var(--pd-base-h)); left: calc(var(--pd-bleed) * -1); }
 .pd-page > header, .pd-page > main { padding-left: calc(24px + var(--pd-bleed)); }
+.pd-page-body { padding-left: var(--pd-bleed); }
 /* The sidebar's list fades out at its end instead of being cut. */
 .pd-side-list { scrollbar-width: none; mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
 /* Add to Pandora: the theme's heat, blurred, behind the card. */
@@ -499,3 +500,25 @@ html[data-idle] *, html[data-idle] *::before, html[data-idle] *::after { animati
 .pd-picked::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 2px; pointer-events: none;
   background: linear-gradient(color-mix(in oklch, var(--heat-2) 60%, transparent), color-mix(in oklch, var(--heat-2) 25%, transparent) 50%, transparent);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+
+/* ---- notes ---- */
+.pd-bit { display: inline-flex; max-width: 100%; align-items: center; gap: 5px; height: 20px; padding: 0 8px 0 6px; border-radius: 99px; background: color-mix(in oklch, var(--foreground) 9%, transparent); font-size: 12px; line-height: 20px; white-space: nowrap; vertical-align: 1px; }
+.pd-bit > i { width: 10px; height: 10px; flex: none; border-radius: 99px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
+.pd-bit-link { color: var(--highlight); }
+a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, transparent); }
+.pd-c-note { color: color-mix(in oklch, var(--muted-foreground) 78%, transparent); }
+.pd-c-str { color: oklch(.83 .1 155); } .pd-c-key { color: oklch(.8 .12 312); } .pd-c-num { color: oklch(.84 .1 75); } .pd-c-fn { color: oklch(.83 .09 235); }
+/* the page: every field in it is bare text that grows with its words */
+.pd-note :is(textarea, input) { display: block; width: 100%; min-width: 0; padding-inline: 0; border: 0; outline: 0; resize: none; background: none; color: inherit; caret-color: var(--highlight); }
+.pd-note textarea { field-sizing: content; overflow: hidden; }
+.pd-note :is(textarea, input)::placeholder { opacity: 1; }
+.pd-note :is(textarea, input):not([aria-label=Title])::placeholder { color: var(--muted-foreground); }
+.pd-code .inline-grid > * { grid-area: 1 / 1; margin: 0; font: inherit; white-space: pre; overflow-wrap: normal; tab-size: 2; }
+.pd-code pre { color: color-mix(in oklch, var(--foreground) 80%, transparent); pointer-events: none; }
+.pd-note .pd-code textarea { min-width: 240px; color: transparent; }
+.pd-code textarea::selection { background: color-mix(in oklch, var(--heat-1) 40%, transparent); }
+/* the six dots: there when you point at a piece, or tab to them */
+.pd-grip { opacity: 0; transition: opacity 120ms ease, background-color 120ms ease; }
+.pd-row > .pd-grip { opacity: .45; }
+.pd-piece:is(:hover, :focus-within) > .pd-grip { opacity: .6; }
+.pd-row:is(:hover, :focus-within) > .pd-grip, .pd-grip:is(:hover, :focus-visible, [data-lit]) { opacity: 1 !important; }

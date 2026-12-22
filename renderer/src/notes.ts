@@ -1,0 +1,110 @@
+// Notes, for the windows: the shared rules in lib/notes.js with types, plus
+// what only the screens need (colour formats, code colours, a small cache).
+// @ts-expect-error plain CommonJS file, bundled by Vite (see commonjsOptions in vite.config.mts)
+import N from '../../lib/notes.js';
+import type { Item } from './api';
+
+export type ListItem = { t: string; done: boolean };
+export type Block =
+  | { kind: 'text'; text: string } | { kind: 'link'; text: string } | { kind: 'code'; text: string; lang: string }
+  | { kind: 'list'; items: ListItem[] } | { kind: 'colour'; cols: string[] } | { kind: 'secret'; lines: string[] };
+export type BlockKind = Block['kind'];
+export type NoteHas = 'plain' | 'list' | 'code' | 'colour' | 'link' | 'masked';
+export type NoteSum = { label: NoteHas | 'mixed'; has: NoteHas[]; done: number; items: number };
+export type Rgba = [number, number, number, number];
+
+export const toBlocks: (text: string, o?: { kind?: string | null; hide?: boolean }) => Block[] = N.toBlocks;
+export const toText: (blocks: Block[]) => string = N.toText;
+export const blockText: (b: Block, alone?: boolean) => string = N.blockText;
+export const isFull: (b: Block) => boolean = N.isFull;
+export const kindsOf: (blocks: Block[]) => NoteSum = N.kindsOf;
+export const secretRows: (line: string) => { label: string; value: string }[] = N.secretRows;
+export const parseColour: (s: string) => Rgba | null = N.parseColour;
+export const lineColours: (s: string) => string[] | null = N.lineColours;
+export const linkOf: (s: string) => string | null = N.linkOf;
+export const noteTitle: (body: string) => string = N.noteTitle;
+export const isAutoTitle: (title: string, body: string) => boolean = N.isAutoTitle;
+export const langOf: (text: string, named?: string) => string = N.langOf;
+export const LANGS: [string, string][] = N.LANGS;
+
+/** A note's pieces and what it holds. Worked out once per version of a save, so a long list of notes stays quick. */
+const cache = new WeakMap<Item, { blocks: Block[]; sum: NoteSum }>();
+export function noteOf(it: Item) {
+  let n = cache.get(it);
+  if (!n) { const blocks = toBlocks(it.text || '', { kind: it.noteKind, hide: !!it.masked }); n = { blocks, sum: kindsOf(blocks) }; cache.set(it, n); }
+  return n;
+}
+
+export const KIND_NAME: Record<NoteSum['label'], string> = { plain: 'Note', list: 'List', code: 'Code', colour: 'Colour', link: 'Link', masked: 'Masked', mixed: 'Note' };
+
+const hex2 = (n: number) => Math.round(n).toString(16).padStart(2, '0').toUpperCase();
+export const cssOf = ([r, g, b, a]: Rgba) => `rgb(${r} ${g} ${b} / ${a})`;
+export const inkOn = ([r, g, b]: Rgba) => (0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#0F0F0F' : '#FFFFFF');
+/** One colour written four ways, to copy. */
+export function colourRows([r, g, b, a]: Rgba): [string, string][] {
+  const alpha = a < 1 ? ` / ${+a.toFixed(2)}` : '';
+  const R = r / 255, G = g / 255, B = b / 255, mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn, l = (mx + mn) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d) h = mx === R ? ((G - B) / d) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4;
+  h = Math.round(((h * 60) + 360) % 360);
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const lr = lin(R), lg = lin(G), lb = lin(B);
+  const l_ = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+  const m_ = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+  const s_ = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  const L = 0.2104542553 * l_ + 0.793617785 * m_ - 0.0040720468 * s_;
+  const A = 1.9779984951 * l_ - 2.428592205 * m_ + 0.4505937099 * s_;
+  const Bk = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.808675766 * s_;
+  const C = Math.hypot(A, Bk), H = C < 0.0004 ? 0 : ((Math.atan2(Bk, A) * 180) / Math.PI + 360) % 360;
+  return [
+    ['HEX', `#${hex2(r)}${hex2(g)}${hex2(b)}${a < 1 ? hex2(a * 255) : ''}`],
+    ['RGB', `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)}${alpha})`],
+    ['HSL', `hsl(${h} ${Math.round(s * 100)}% ${Math.round(l * 100)}%${alpha})`],
+    ['OKLCH', `oklch(${+L.toFixed(3)} ${+C.toFixed(3)} ${Math.round(H)}${alpha})`],
+  ];
+}
+
+// ---------- code colours: comment, string, keyword, number, function ----------
+const STR = '"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'';
+const NUM = '\\b\\d[\\d.]*(?:px|ms|s|em|rem|%|deg|fr|vh|vw)?|(?<![\\w)])\\.\\d+';
+const HEX = '#[0-9a-fA-F]{3,8}\\b';
+const RULES: Record<string, string[]> = {
+  js: ['//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|$)', `${STR}|\`(?:\\\\.|[^\`\\\\])*\``, '\\b(?:const|let|var|function|return|if|else|for|while|of|in|new|class|extends|import|from|export|default|async|await|try|catch|throw|null|undefined|true|false|this|typeof|switch|case|break|type|interface)\\b', NUM, '[\\w$]+(?=\\()'],
+  css: ['/\\*[\\s\\S]*?(?:\\*/|$)', STR, '@[\\w-]+|--[\\w-]+|[\\w-]+(?=\\s*:[^:{}]*[;}])', `${HEX}|${NUM}`, '[\\w-]+(?=\\()'],
+  html: ['<!--[\\s\\S]*?(?:-->|$)', STR, '</?[\\w-]+|/?>|<!\\w+', '(?!)', '[\\w:@-]+(?==)'],
+  py: ['#[^\\n]*', `"""[\\s\\S]*?(?:"""|$)|${STR}`, '\\b(?:def|return|if|elif|else|for|while|in|not|and|or|is|import|from|as|class|with|try|except|raise|lambda|None|True|False|pass|yield|async|await)\\b', NUM, '\\w+(?=\\()'],
+};
+const COMPILED: Record<string, RegExp> = Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, new RegExp(r.map((x) => `(${x})`).join('|'), 'g')]));
+const TOKEN = ['pd-c-note', 'pd-c-str', 'pd-c-key', 'pd-c-num', 'pd-c-fn'];
+export function paint(t: string, lang: string): { t: string; c?: string }[] {
+  const re = COMPILED[lang];
+  if (!re || t.length > 40000) return [{ t }]; // a huge paste stays plain, so typing in it never lags
+  const out: { t: string; c?: string }[] = []; let at = 0;
+  for (const m of t.matchAll(re)) {
+    if (!m[0]) continue;
+    if (m.index! > at) out.push({ t: t.slice(at, m.index) });
+    out.push({ t: m[0], c: TOKEN[m.slice(1).findIndex((x) => x !== undefined)] });
+    at = m.index! + m[0].length;
+  }
+  if (at < t.length) out.push({ t: t.slice(at) });
+  return out;
+}
+
+/** Words with the colour codes and links in them picked out, to show as small chips. */
+export type Bit = { t: string; hex?: Rgba; url?: string };
+const BITS = /(#[0-9a-f]{6}\b|https?:\/\/[^\s<>"')\]]+|www\.[^\s<>"')\]]+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:dev|com|app|org|io|net|co|in)(?:\/[^\s,)<>"'\]]*)?(?![\w@-]))/gi;
+export function bitsOf(text: string): Bit[] {
+  const out: Bit[] = []; let at = 0;
+  const put = (t: string) => { const l = out[out.length - 1]; if (l && !l.hex && !l.url) l.t += t; else if (t) out.push({ t }); };
+  for (const m of text.matchAll(BITS)) {
+    let t = m[0]; const end = /[.,;:!?]+$/.exec(t); if (end) t = t.slice(0, -end[0].length);
+    if (!t || text[m.index! - 1] === '@') continue; // an e-mail address isn't a link
+    put(text.slice(at, m.index));
+    const c = t[0] === '#' ? parseColour(t) : null;
+    out.push(c ? { t, hex: c } : { t, url: /^https?:/i.test(t) ? t : `https://${t}` });
+    at = m.index! + t.length;
+  }
+  put(text.slice(at));
+  return out;
+}

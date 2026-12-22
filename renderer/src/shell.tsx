@@ -61,7 +61,7 @@ function useFold(panel: React.RefObject<HTMLElement | null>, left: number) {
   const from = React.useRef<Map<HTMLElement, DOMRect> | null>(null);
   const running = React.useRef<Animation[]>([]);
   const pieces = () => [...document.querySelectorAll<HTMLElement>('[data-fold]')]; // messages and the selection bar float outside the panel
-  const bleed = (on: boolean) => panel.current?.querySelectorAll<HTMLElement>('.pd-page, .pd-page > header, .pd-page > main')
+  const bleed = (on: boolean) => panel.current?.querySelectorAll<HTMLElement>('.pd-page, .pd-page > header, .pd-page > main, .pd-page-body')
     .forEach((n) => { if (on) n.style.setProperty('--pd-bleed', `${SIDE_W}px`); else n.style.removeProperty('--pd-bleed'); });
 
   React.useLayoutEffect(() => {

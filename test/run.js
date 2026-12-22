@@ -416,6 +416,47 @@ function mockFetch(routes) {
     assert.strictEqual(makeStartup({ name: 'com.himang.pandora', exe: 'D:\\Other\\Pandora.exe', run }).get(), false);
   });
 
+  await t('notes: text turns into pieces and back without losing anything', () => {
+    const N = require('../lib/notes');
+    const mixed = 'Slide it, never animate its width.\n\nSecond thought.\n\n- [ ] Slide the cards\n- [x] Lay out once\n\n```js\nconst a = 1;\n\n  a();\n```\n\nStrip colours:\n\n#0E1214 #7735FF\n\nThe end';
+    const b = N.toBlocks(mixed);
+    assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'list', 'code', 'text', 'colour', 'text']);
+    assert.deepStrictEqual(b[1].items, [{ t: 'Slide the cards', done: false }, { t: 'Lay out once', done: true }]);
+    assert.strictEqual(b[2].text, 'const a = 1;\n\n  a();');
+    assert.strictEqual(N.toText(b), mixed);
+    assert.deepStrictEqual(N.kindsOf(b), { label: 'mixed', has: ['plain', 'list', 'code', 'colour'], done: 1, items: 2 });
+    // code that holds ``` itself survives, an opening ``` that never closes stays text
+    const odd = [{ kind: 'text', text: 'a' }, { kind: 'code', lang: 'txt', text: 'x\n```\ny' }];
+    assert.deepStrictEqual(N.toBlocks(N.toText(odd)), odd);
+    assert.deepStrictEqual(N.toBlocks('hello\n```\nworld').map((x) => x.kind), ['text']);
+  });
+  await t('notes: ones written before mixed notes open as they did', () => {
+    const N = require('../lib/notes'); const k = (s, o) => N.toBlocks(s, o).map((x) => x.kind).join();
+    assert.strictEqual(k('Pick up the frames on Thursday and ask about the matte finish.'), 'text');
+    assert.strictEqual(k('https://transitions.dev/x'), 'link');
+    assert.strictEqual(k('#2B1B3D, #5A2A6B\n#A13D7A'), 'colour');
+    assert.strictEqual(k('119 53 255\n12 3 4'), 'colour'); assert.strictEqual(N.toText(N.toBlocks('119 53 255\n12 3 4')), '119 53 255\n12 3 4');
+    assert.strictEqual(k('Redo the icon set\n- [x] Redraw\n- [ ] Export'), 'text,list');
+    assert.strictEqual(k('- milk\n- eggs'), 'list'); assert.strictEqual(k('- milk\n- eggs', { kind: 'plain' }), 'text');
+    assert.strictEqual(k('milk\neggs', { kind: 'list' }), 'list');
+    assert.strictEqual(k('Fixed in\n\n#123'), 'text');
+    assert.strictEqual(k("import x from 'y';\nconst a = () => {\n  x();\n};"), 'code');
+    assert.strictEqual(k('Dear Anya;\nthanks for the photos.\nSee you soon'), 'text');
+    assert.deepStrictEqual(N.parseColour('oklch(0.72 0.17 163)').slice(0, 3).map((n) => Math.round(n / 8)), [0, 25, 17]);
+    assert.ok(N.isAutoTitle('Redo the icon set', 'Redo the icon set\n- [x] a')); assert.ok(!N.isAutoTitle('Icons', 'Redo the icon set'));
+    assert.strictEqual(N.noteTitle('```js\nlet a;\n```'), 'let a;'); assert.strictEqual(N.noteTitle('- [ ] Milk'), 'Milk');
+  });
+  await t('notes: a masked note hides only the private lines, and saving keeps them exact', () => {
+    const N = require('../lib/notes');
+    const s = 'Staging login\n\npassword: hunter2024\ntoken = abcdef1234567890\n\nAsk Anya for access';
+    const b = N.toBlocks(s, { hide: true });
+    assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'secret', 'text']);
+    assert.deepStrictEqual(b[1].lines.map((l) => N.secretRows(l)[0].label), ['password', 'token']);
+    assert.strictEqual(N.toText(b), s);
+    const code = '```js\nconst password = "hunter2024";\n```\n\nok';
+    assert.deepStrictEqual(N.toBlocks(code, { hide: true }).map((x) => x.kind), ['secret', 'text']); assert.strictEqual(N.toText(N.toBlocks(code, { hide: true })), code);
+  });
+
   await t('main.js parses (a broken main process means Pandora never starts)', () => {
     new (require('vm').Script)(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').replace(/^#!.*/, ''), { filename: 'main.js' });
   });

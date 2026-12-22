@@ -7,6 +7,7 @@ import {
   ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon, TextIcon, ChartIncreaseIcon, Globe02Icon, Layers01Icon, Settings02Icon, PowerIcon, LockIcon, ArrowShrink02Icon,
   KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon, DeletePutBackIcon, Clock01Icon, Delete04Icon, PlayIcon as PlayI, Undo02Icon, ArrowMoveDownRightIcon,
   Note01Icon, ViewIcon, PanelLeftCloseIcon, PanelLeftOpenIcon,
+  ArrowLeft02Icon, ArrowUp02Icon, ArrowDown02Icon, SourceCodeIcon, CircleIcon as RoundIcon, DragDropVerticalIcon, PanelRightIcon, CopyPlusIcon,
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -75,3 +76,13 @@ export const ShowIcon = make(ViewIcon);
 export const SidebarHideIcon = make(PanelLeftCloseIcon);
 export const SidebarShowIcon = make(PanelLeftOpenIcon);
 // masked saves use PadlockIcon (closed) and HideIcon
+
+// notes: what a note holds, and the page it opens on
+export const BackIcon = make(ArrowLeft02Icon);
+export const UpIcon = make(ArrowUp02Icon);
+export const DownIcon = make(ArrowDown02Icon);
+export const CodeIcon = make(SourceCodeIcon);
+export const OpenTicksIcon = make(RoundIcon);
+export const GripIcon = make(DragDropVerticalIcon);
+export const DetailsIcon = make(PanelRightIcon);
+export const DuplicateIcon = make(CopyPlusIcon);

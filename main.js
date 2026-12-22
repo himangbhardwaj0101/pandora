@@ -13,6 +13,7 @@ if (TEST_HOME) { app.setPath('documents', path.join(TEST_HOME, 'Documents')); ap
 if (TEST_HOME && process.env.PANDORA_TEST_NOW) require('./lib/test-clock').freezeClock(Date.parse(process.env.PANDORA_TEST_NOW));
 const { Library, suggestCollection } = require('./lib/library');
 const { kindsIn } = require('./lib/sensitive');
+const { noteTitle, copyText } = require('./lib/notes');
 const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
 const { resolveLink, normalizeUrl } = require('./lib/fetcher');
@@ -343,14 +344,6 @@ async function pumpText() {
   reading = false;
 }
 
-// A note's title: its first line, cut at a word near 80 characters.
-function noteTitle(body) {
-  const line = (String(body).split('\n').find((l) => l.trim()) || 'Note').trim();
-  if (line.length <= 80) return line;
-  const cut = line.slice(0, 80); const sp = cut.lastIndexOf(' ');
-  return `${(sp > 40 ? cut.slice(0, sp) : cut).trim()}…`;
-}
-
 function afterSave(item) { makeThumb(item); queueText(item.id); broadcast(); }
 
 function previewFromImage(buffer, ext, title) {
@@ -496,7 +489,7 @@ function registerIpc() {
   ipcMain.handle('item:copy', (_e, id) => {
     const it = lib.data.items.find((i) => i.id === id);
     if (it && it.image) { const img = nativeImage.createFromPath(lib.imagePath(it.image)); if (!img.isEmpty()) { clipboard.writeImage(img); return 'image'; } }
-    if (it && it.kind === 'note' && it.text) { clipboard.writeText(it.text); return 'text'; }
+    if (it && it.kind === 'note' && it.text) { clipboard.writeText(copyText(it.text, it.noteKind)); return 'text'; }
     if (it && it.url) { clipboard.writeText(it.url); return 'link'; }
     return null;
   });
