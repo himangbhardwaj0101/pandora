@@ -114,7 +114,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
           </span>
         )}
         {done && !run.dupe && !reduce && EMBERS.map(([x, y, s], k) => (
-          <motion.span key={`${run.key}-${k}`} aria-hidden
+          <motion.span key={`${run.key}-${k}`} aria-hidden data-dw-skip=''
             className='pd-heat pointer-events-none absolute left-1/2 top-1/2 size-1.5 rounded-full'
             initial={{ opacity: 0, x: 0, y: 0, scale: s }}
             animate={{ opacity: [0, 1, 0], x, y, scale: s * 0.4 }}
@@ -145,7 +145,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
       // the gallery's pill: Kyma crosses it once the drop is in (the widget's
       // bare pill hands over to its own "In the box" pill, which has Kyma too)
       return bare ? body : (
-        <Kyma play={done} outcome={run.dupe ? 'dupe' : 'saved'} className='size-full rounded-[inherit] bg-popover' row='relative flex h-full items-center gap-2.5 pl-2 pr-2'>{body}</Kyma>
+        <Kyma play={done} outcome={run.dupe ? 'dupe' : 'saved'} className='size-full rounded-[inherit] bg-popover' row='relative flex h-full items-center gap-2.5 rounded-full pl-2 pr-2'>{body}</Kyma>
       ); })()}
     </Root>
   );

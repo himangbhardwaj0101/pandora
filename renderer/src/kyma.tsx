@@ -9,7 +9,7 @@
 //
 // <Kyma> wraps a pill's row (`row` keeps the pill's own layout; `className`
 // gives the wave an opaque, rounded face) and, when it mounts with `play`, sends one wave across them from the
-// thumbnail at the left. Reduced motion: the library crossfades (nothing to
+// thumbnail at the left, once it has finished opening. Reduced motion: the library crossfades (nothing to
 // see for a wave into itself) and the glyphs stay off.
 import * as React from 'react';
 import { DistortionWave, hexToRgb, type DistortionWaveHandle, type Palette } from 'distortion-waves';
@@ -17,6 +17,7 @@ import { LOGO_PALETTES } from './logoPalettes';
 import { useLite } from './theme';
 import { GLYPH, GlyphLayer, type Glyph } from './grammata';
 import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
 
 export type KymaOutcome = 'saved' | 'dupe' | 'fail';
 
@@ -49,23 +50,63 @@ export function kymaColours(outcome: KymaOutcome, theme = document.documentEleme
 // (In the box), the top edge (Pyxis paste), or a button anywhere on the page (Tour, empty Trash), given as `sourceEl`.
 export type KymaFrom = 'thumb' | 'left' | 'top' | 'button';
 
-export function Kyma({ play, outcome = 'saved', from = 'thumb', sourceEl, className, row, children }: { play: boolean; outcome?: KymaOutcome; from?: KymaFrom; sourceEl?: () => Element | null; className: string; row: string; children: React.ReactNode }) {
+// KYMA_STYLE's lengths are written for a phone-sized view (393 × 852) and scaled to the element. The
+// package stops shrinking at 0.6, which on a 56 px pill still bends the words by half its height, so
+// they doubled and smeared. This is the package's own sum without that stop: bigger elements are unchanged.
+const scaleFor = (el: HTMLElement) => Math.min(2.2, Math.sqrt((el.offsetWidth * el.offsetHeight) / (393 * 852))) || 0.6;
+
+// Resolves once `el` has stopped growing, gliding and fading in, with its pictures loaded, so the wave
+// bends what is really there. Gives up waiting after `max` ms. Anything marked data-dw-skip is ignored.
+function settled(el: HTMLElement, gone: () => boolean, max = 900): Promise<void> {
+  // Everything that can still move or clip it, up to the page.
+  const chain: HTMLElement[] = [];
+  for (let n: HTMLElement | null = el; n && n !== document.body; n = n.parentElement) chain.push(n);
+  const look = () => chain.map((n) => { const b = n.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 2)).join() + getComputedStyle(n).opacity; }).join('|');
+  return new Promise((done) => {
+    const t0 = performance.now();
+    let last = '', still = 0;
+    const step = () => {
+      if (gone()) return done();
+      const now = look();
+      still = now === last && [...el.querySelectorAll('img')].every((i) => i.complete) ? still + 1 : 0;
+      last = now;
+      if (still >= 4 || performance.now() - t0 > max) done(); else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+type KymaProps = { play: boolean; outcome?: KymaOutcome; from?: KymaFrom; sourceEl?: () => Element | null; className: string; row: string; children: React.ReactNode };
+
+export function Kyma(props: KymaProps) {
+  const { play, outcome = 'saved', className, row, children } = props;
   // Light mode: no wave, no canvas. The pill just fades in.
   if (useLite()) return <div className={`${className} pd-lite-in`} data-kyma={play ? outcome : undefined}><div className={row}>{children}</div></div>;
+  return <KymaWave {...props} />;
+}
+
+function KymaWave({ play, outcome = 'saved', from = 'thumb', sourceEl, className, row, children }: KymaProps) {
   const wave = React.useRef<DistortionWaveHandle>(null);
+  const [scale, setScale] = React.useState<number>();
   const c = React.useMemo(() => kymaColours(outcome), [outcome]);
   React.useEffect(() => {
     if (!play) return;
     let gone = false;
-    // picture the pill first, so the wave starts with its lens
-    const t = window.setTimeout(async () => {
+    (async () => {
+      const el = wave.current?.element;
+      if (el) {
+        await settled(el, () => gone);
+        if (gone) return;
+        flushSync(() => setScale(scaleFor(el)));
+      }
+      // picture it first, so the wave starts with its lens
       try { await wave.current?.prepare(); } catch { /* falls back to colour alone */ }
       if (gone) return;
       if (from === 'thumb') wave.current?.play({ source: { x: 8, y: 8, w: 40, h: 40 } });
       else if (from === 'button') { const el = sourceEl?.(); wave.current?.play(el ? { source: el } : undefined); }
       else wave.current?.play(); // the type's own start: the left edge (horizontal), the top edge (vertical)
-    }, 60);
-    return () => { gone = true; window.clearTimeout(t); };
+    })();
+    return () => { gone = true; };
   }, [play]);
   return (
     <DistortionWave
@@ -73,6 +114,7 @@ export function Kyma({ play, outcome = 'saved', from = 'thumb', sourceEl, classN
       type={from === 'top' ? 'vertical' : from === 'button' ? 'center' : 'horizontal'}
       palette={c.palette}
       waveStyle={KYMA_STYLE}
+      scale={scale}
       live
       reducedMotion='system'
       prewarm={false}

@@ -611,7 +611,7 @@ function Widget() {
       <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground hover:text-foreground' aria-label={saved.ids.length > 1 ? 'Undo, take these out' : 'Undo, take it out'} title='Undo' onClick={undoSave}><UndoIcon /></Button>
       <Button variant='secondary' size='icon-lg' className='rounded-full' aria-label='View in Pandora' onClick={() => { api.openGallery(saved.id); reset(); }}><ArrowUpRightIcon /></Button>
       {bar.ms > 0 && (
-        <motion.span key={bar.at} aria-hidden className='pd-heat absolute bottom-0 left-7 right-7 h-0.5 origin-left rounded-full'
+        <motion.span key={bar.at} aria-hidden data-dw-skip='' className='pd-heat absolute bottom-0 left-7 right-7 h-0.5 origin-left rounded-full'
           // Reduced motion: a still line, like the gallery's toast timer.
           initial={calm() ? false : { scaleX: 1, opacity: 0.9 }} animate={calm() ? { scaleX: 1, opacity: 0.5 } : { scaleX: 0, opacity: 0.5 }} transition={calm() ? { duration: 0 } : { duration: bar.ms / 1000, ease: 'linear' }} />
       )}
