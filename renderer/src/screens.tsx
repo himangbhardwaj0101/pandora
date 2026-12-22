@@ -2,7 +2,7 @@
 // recovery screen, keyboard shortcuts, update and offline banners, the
 // first-save tour, the card right-click menu and the multi-select bar.
 import * as React from 'react';
-import { AnimatePresence, motion, type MotionStyle } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
   LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, ChevronDownIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
@@ -368,7 +368,7 @@ export function ShortcutsSheet({ open, onOpenChange, keys: k }: { open: boolean;
   const groups = shortcutGroups(k);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='sm:max-w-[720px]'>
+      <DialogContent className='sm:max-w-[min(720px,calc(100%-2rem))]'>
         <DialogHeader>
           <DialogTitle className='flex items-center gap-2.5 text-xl font-semibold'><KeyboardIcon className='size-5' />Keyboard shortcuts</DialogTitle>
           <DialogDescription>Press <Kbd>?</Kbd> any time to bring this back.</DialogDescription>
@@ -612,13 +612,14 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
 }
 
 // ---------------- several selected ----------------
-export function SelectionBar({ left, count, total, collections, allMasked, onMove, onMask, onDownload, onDelete, onAll, onClear }: {
-  left: number; count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void;
+// In the middle of the whole window, like dialogs and toasts; the width keeps it off the icon strip.
+export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onDownload, onDelete, onAll, onClear }: {
+  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void;
 }) {
   return (
-    <motion.div role='toolbar' aria-label={`${count} selected`} data-fold='mid' style={{ '--pd-left': `${left}px` } as MotionStyle}
+    <motion.div role='toolbar' aria-label={`${count} selected`}
       initial={{ opacity: 0, y: 32, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 24, scale: 0.97, transition: quick }}
-      className='fixed bottom-7 left-[var(--pd-left)] right-0 z-[78] mx-auto flex w-fit max-w-[calc(100%-var(--pd-left)-24px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
+      className='fixed inset-x-0 bottom-7 z-[39] mx-auto flex w-fit max-w-[calc(100%-136px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Clear selection' onClick={onClear}><CloseIcon /></Button>
       <span className='pr-2 text-sm font-semibold tabular-nums'><span key={count} className='pd-tick'>{count}</span> selected</span>
       {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}>Select all {total}</Button>}
@@ -636,8 +637,8 @@ export function SelectionBar({ left, count, total, collections, allMasked, onMov
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button variant='secondary' className='rounded-full' onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}{allMasked ? 'Stop masking' : 'Mask'}</Button>
-      <Button variant='secondary' className='rounded-full' onClick={onDownload}><DownloadIcon data-icon='inline-start' />Download</Button>
+      <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title={allMasked ? 'Stop masking' : 'Mask'} onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}<span className='max-[860px]:sr-only'>{allMasked ? 'Stop masking' : 'Mask'}</span></Button>
+      <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title='Download' onClick={onDownload}><DownloadIcon data-icon='inline-start' /><span className='max-[860px]:sr-only'>Download</span></Button>
       <Button className='rounded-full bg-destructive text-background hover:bg-destructive/85' onClick={onDelete}><DeleteIcon data-icon='inline-start' />Delete</Button>
     </motion.div>
   );

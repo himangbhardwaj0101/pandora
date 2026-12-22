@@ -1010,7 +1010,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
 
       <AnimatePresence>
         {selected.length > 0 && !paged && (
-          <SelectionBar key='sel' left={side.left} count={selected.length} total={visible.length} collections={lib.collections}
+          <SelectionBar key='sel' count={selected.length} total={visible.length} collections={lib.collections}
             allMasked={selected.every((id) => all.find((i) => i.id === id)?.masked)}
             onMask={async () => {
               if (selected.every((id) => all.find((i) => i.id === id)?.masked)) { askUnmask(selected); return; }
@@ -1043,7 +1043,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         </motion.div>
       )}
 
-      <ol aria-label='Notifications' data-fold='mid' style={{ '--pd-left': `${side.left}px` } as React.CSSProperties} className='pointer-events-none fixed bottom-7 left-[var(--pd-left)] right-0 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-var(--pd-left)-48px)] list-none flex-col items-center gap-2 p-0'>
+      <ol aria-label='Notifications' className={`pointer-events-none fixed inset-x-0 bottom-7 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-136px)] list-none flex-col items-center gap-2 p-0 transition-transform duration-300 ease-out ${selected.length ? '-translate-y-16' : ''}`}>
         <AnimatePresence initial={false}>
           {toasts.map((t, k) => <ToastView key={t.id} t={t} depth={toasts.length - 1 - k} onClose={() => dismiss(t.id)} />)}
         </AnimatePresence>
