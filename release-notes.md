@@ -14,7 +14,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **Several at once.** Select a few saves or clips and copy them together. Pictures paste as files, words as text. Copy several pictures in Explorer, and one press saves them all.
 
 ## Better
-- **Search** has filters for type, colour, app and date.
+- **Search and filters** sit side by side: app, collection, colour, light or dark.
 - **Private things stay private** on the Shelf too: passwords and keys show as dots until you ask.
 - **Your library is safer.** If its file is ever damaged, Pandora puts it aside, opens the last good copy and tells you.
 - **Quicker and lighter.** Big boxes open fast, even with 10,000 saves, and Pandora rests when you do.

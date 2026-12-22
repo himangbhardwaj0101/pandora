@@ -5,8 +5,8 @@ import { useLite, useMode } from './theme';
 import type { Helper } from './api';
 
 export const HELPERS: { id: Helper; name: string; note: string; film: string }[] = [
-  { id: 'pyxis', name: 'Bubble', note: 'A small round button in the corner. Drop or paste, pick a collection, done.', film: 'A copied picture is saved into Bubble, in the corner of the screen.' },
-  { id: 'mneme', name: 'Shelf', note: 'A small shelf at the top of your screen that keeps your latest clips close.', film: 'Shelf comes down from the top of the screen and takes a copied picture.' },
+  { id: 'pyxis', name: 'Bubble', note: 'A small round button in the corner. Drop or paste, pick a collection, done.', film: 'A picture is dragged onto Bubble, in the corner of the screen, and saved.' },
+  { id: 'mneme', name: 'Shelf', note: 'A drawer at the top of your screen that keeps your latest clips close. Pull it down when you need it.', film: 'Shelf is pulled down from the top of the screen by its tab, and a picture is dropped on it.' },
   { id: 'none', name: 'None', note: 'Nothing on your screen. Select something, press Alt C, and it’s in the box.', film: 'Words are selected in another app and saved with one press.' },
 ];
 

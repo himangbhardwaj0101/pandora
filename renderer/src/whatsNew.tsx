@@ -8,7 +8,7 @@ const NEW: { title: string; lines: string[] }[] = [
   { title: 'A new Gallery', lines: [
     'Your saves come first now: bigger pictures, calmer cards, and a sidebar that folds down to its icons.',
     'Pin what matters and it stays at the top.',
-    'Search looks through titles, notes and the words inside pictures, with filters for type, colour, app and date.',
+    'Search looks through titles, notes and the words inside pictures, and the filters sit right beside it: app, collection, colour, light or dark.',
     'Select several saves and copy them together. Pictures paste as files, words as text.',
   ] },
   { title: 'The Shelf', lines: [
