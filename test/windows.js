@@ -10,7 +10,7 @@ const user = koffi.load('user32.dll');
 const send = user.func('uint32_t __stdcall SendInput(uint32_t n, void *inputs, int size)');
 const down = user.func('int16_t __stdcall GetAsyncKeyState(int vk)');
 const setPos = user.func('bool __stdcall SetCursorPos(int x, int y)');
-const under = user.func('void *__stdcall WindowFromPoint(int64_t pt)');
+const under = user.func('void *__stdcall WindowFromPoint(int64_t pt)'), top = user.func('void *__stdcall GetAncestor(void *h, uint32_t how)');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const key = async (vk, up) => { send(1, record(vk, up), 40); await wait(25); };
 const tap = async (mods, vk) => { for (const m of mods) await key(m, false); await key(vk, false); await key(vk, true); for (const m of [...mods].reverse()) await key(m, true); };
@@ -53,7 +53,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   await click([320, 432]);
   await t('at rest it covers only its own bar', async () => { await until('rest', async () => (await state()) === 'bar', 12000); await wait(500);
     const b = await box(), hwnd = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme/.test(w.webContents.getURL())).getNativeWindowHandle().readBigUInt64LE().toString());
-    const at = (y) => String(koffi.address(under((BigInt(y) << 32n) | BigInt(b.x + 80)))); console.log('     ', JSON.stringify(b));
+    const at = (y) => String(koffi.address(top(under((BigInt(y) << 32n) | BigInt(b.x + 80)), 2))); console.log('     ', JSON.stringify(b));
     assert.strictEqual(at(b.y + 3), hwnd, 'the bar is not there for the mouse'); assert.notStrictEqual(at(b.y + 20), hwnd, 'it takes clicks below its bar'); });
 
   await t('Alt C: copied and saved in one press, nothing typed, no menu, even with V right behind it', async () => {
