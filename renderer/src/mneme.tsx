@@ -320,7 +320,10 @@ function Shelf() {
       if (t) { await api.mneme.copy(t); setMode('tab'); await reveal(); tuck(6000); } else if (t === '') tell({ kind: 'none', title: 'No words there', sub: 'Try a little more around them' }, 2600);
     } catch (e) { tell({ kind: 'fail', title: 'Couldn’t read the screen', sub: errText(e), retry: () => { setNews(null); void grab(); } }); } finally { away.current = false; }
   };
-  const lookAt = (id: string | null) => setLook({ id, open: true });
+  const lookAt = (id: string | null) => {
+    setLook({ id, open: true });
+    if (id) row.current?.querySelector(`[data-clip="${id}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+  };
   const unlook = () => { setLook((l) => (l ? { ...l, open: false } : l)); search.current?.focus({ preventScroll: true }); };
   const menu = (on: boolean) => setMenus((n) => Math.max(0, n + (on ? 1 : -1)));
 
@@ -398,7 +401,8 @@ function Shelf() {
   React.useEffect(() => { document.documentElement.dataset.shelf = state; }, [state]);
 
   const measure = () => { const r = row.current; if (r) { setMore(r.scrollWidth - r.scrollLeft - r.clientWidth > 24); if (r.scrollLeft + r.clientWidth * 2 > r.scrollWidth && many < list.length) setMany((n) => n + 24); } };
-  React.useLayoutEffect(measure, [list.length, open, many, innerWidth]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Now, and once more when the window has its full size: the row's width isn't final while the Shelf opens.
+  React.useLayoutEffect(() => { measure(); const t = window.setTimeout(measure, 500); return () => window.clearTimeout(t); }, [list.length, open, many, innerWidth]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => { row.current?.scrollTo({ left: 0 }); }, [q, view, kinds, news?.n]);
   React.useEffect(() => { if (hit && open) row.current?.querySelector('[data-hit]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [hit, open, list.length]);
 
@@ -484,7 +488,7 @@ function Shelf() {
             : news && news.kind !== 'saving' && news.kind !== 'fail' ? <span className='flex-none pr-2 text-xs text-muted-foreground'>{news.title}</span>
             : <Button variant='ghost' size='sm' className='flex-none rounded-full text-xs font-normal text-muted-foreground' title='Change in Settings' onClick={() => { api.openGallery('settings:widget'); shut(); }}>Kept {KEPT[keep] || 'for a while'}</Button>}
         </div>
-        <div ref={row} onScroll={measure} onWheel={(e) => { if (!e.deltaX && row.current) row.current.scrollLeft += e.deltaY; }} data-more={more || undefined} className='pd-shelf-row flex gap-2.5 overflow-x-auto pr-4'>
+        <div ref={row} data-kyma-still='' onScroll={measure} onWheel={(e) => { if (!e.deltaX && row.current) row.current.scrollLeft += e.deltaY; }} data-more={more || undefined} className='pd-shelf-row flex gap-2.5 overflow-x-auto pr-4'>
           {slot && <Spot key={`slot-${slot.n}`} slot={slot.kind === 'saving'
             ? <span className='pd-slot pd-slot-up flex size-full flex-col items-center justify-center gap-1.5'><Sign icon={UploadIcon} on={false} /><b className='text-sm font-semibold'>Saving…</b></span>
             : <span data-tone='red' className='pd-slot flex size-full flex-col items-center justify-center gap-1 px-3 text-center'><b className='text-sm font-semibold leading-5'>{slot.title}</b><span className='line-clamp-2 text-xs leading-4 text-muted-foreground'>{slot.sub}</span><span className='mt-1.5 flex gap-1.5'><Button className='rounded-full' onClick={slot.retry}>Try again</Button><Button variant='ghost' size='icon' className={x} aria-label='Close' onClick={dismiss}><CloseIcon /></Button></span></span>} />}
