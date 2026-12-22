@@ -139,6 +139,17 @@ function watchPointer(on) {
   if (on) { pointerTimer = setInterval(lookAtPointer, 50); return; }
   if (widget && !widget.isDestroyed()) widget.setIgnoreMouseEvents(false);
 }
+// The Shelf's window changes size only out of sight. Windows shows the old picture in the new place for a moment
+// otherwise, which looks like a second Shelf beside the first. The page says when it has drawn itself again.
+let resizing = 0;
+function shapeShelf(shape) {
+  mnemeShape = shape; solid = []; watchPointer(shape === 'full');
+  const n = ++resizing, w = widget, seen = () => { if (n !== resizing) return; resizing = 0; if (w === widget) seeWidget(); };
+  shelfDrawn = seen; seeWidget(); w.setBounds(mnemeBounds());
+  setTimeout(seen, 200);
+}
+let shelfDrawn = () => {};
+function seeWidget() { if (widget && !widget.isDestroyed()) widget.setOpacity(resizing || (grab && !grab.shot) ? 0 : 1); }
 const helperName = () => (settings.helper === 'mneme' ? 'Shelf' : 'Bubble');
 
 // ---- launch splash ----
@@ -183,7 +194,7 @@ function finishSplash() {
 }
 
 function createWidget() {
-  mnemeShape = 'rest'; hideAfter = false; solid = []; watchPointer(false);
+  mnemeShape = 'rest'; resizing = 0; hideAfter = false; solid = []; watchPointer(false);
   widget = new BrowserWindow({
     ...boundsFor(widgetSize.w, widgetSize.h),
     frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
@@ -314,6 +325,7 @@ async function copySelected() {
   if (held || copying) return;
   copying = winkeys.copy().catch((e) => { console.error('copy', e && e.message); return false; });
   const ok = await copying; copying = null;
+  if (ok) savedAt = 0; // something new to save, however soon Alt V follows
   if (!settings.setupDone) return;
   withWidget((w) => {
     if (ok && settings.helper !== 'mneme') return; // Bubble has nothing to show until something is saved
@@ -324,34 +336,44 @@ async function copySelected() {
 // Ctrl+Shift+M: Mneme's drawer, open or shut.
 function toggleMneme() { withWidget((w) => { if (!w.isVisible()) hideAfter = settings.widgetCorner === false || pyxisAside; w.webContents.send('mneme:toggle'); }); }
 
-// "Grab text": the screen as it is now, held still under a cross, and the words in the part you drag over.
-// Read on this PC (lib/ocr.js); the picture is never saved. Resolves to the text, '' for none, null if cancelled.
+// The screen as it is now, held still in a window of its own, to take something from: a colour under a magnifier, or the
+// words in the part you drag over. The Shelf folds meanwhile and can't disturb it. The picture is never saved.
 let grab = null;
-async function grabText() {
+async function takeFromScreen(kind) {
   if (grab) return null;
-  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  if (widget && !widget.isDestroyed()) widget.setOpacity(0); // not in its own picture
-  let shot;
+  grab = { kind, shot: null, done: () => {} };
   try {
+    const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    seeWidget(); // not in its own picture
     await new Promise((r) => setTimeout(r, 120));
     const size = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
     const all = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
-    shot = (all.find((s) => s.display_id === String(d.id)) || all[0] || {}).thumbnail;
-  } finally { if (widget && !widget.isDestroyed()) widget.setOpacity(1); }
-  if (!shot || shot.isEmpty()) throw new Error('Pandora can’t see the screen');
-  const win = new BrowserWindow({ ...d.bounds, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false, skipTaskbar: true, show: false, hasShadow: false,
-    enableLargerThanScreen: true, backgroundColor: '#000000', title: 'Pandora', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
-  win.setAlwaysOnTop(true, 'screen-saver');
-  const box = await new Promise((done) => {
-    grab = { shot, done };
-    win.once('ready-to-show', () => { win.setBounds(d.bounds); win.show(); win.focus(); });
-    win.on('blur', () => done(null)); win.on('closed', () => done(null));
-    win.loadFile(path.join(__dirname, 'dist-renderer', 'grab.html'));
-  });
-  grab = null;
-  if (!win.isDestroyed()) win.destroy();
-  if (!Array.isArray(box) || !box.every(Number.isFinite)) return null;
-  const s = shot.getSize(), k = s.width / d.bounds.width, [x, y, w, h] = box.map((v) => Math.round(v * k));
+    const shot = (all.find((s) => s.display_id === String(d.id)) || all[0] || {}).thumbnail;
+    if (!shot || shot.isEmpty()) throw new Error('Pandora can’t see the screen');
+    grab.shot = shot;
+    const win = new BrowserWindow({ ...d.bounds, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false, skipTaskbar: true, show: false, hasShadow: false,
+      enableLargerThanScreen: true, backgroundColor: '#000000', title: 'Pandora', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
+    win.setAlwaysOnTop(true, 'screen-saver');
+    const got = await new Promise((done) => {
+      grab.done = done;
+      grab.ready = () => { if (win.isDestroyed()) return; win.setBounds(d.bounds); win.show(); win.focus(); win.once('blur', () => done(null)); }; // once the picture is painted, so nothing flashes
+      win.on('closed', () => done(null));
+      win.loadFile(path.join(__dirname, 'dist-renderer', 'grab.html'));
+      setTimeout(() => grab && grab.ready && !win.isDestroyed() && !win.isVisible() && grab.ready(), 2500);
+    });
+    if (!win.isDestroyed()) win.destroy();
+    return got === null || got === undefined ? null : { got, shot, d };
+  } finally { grab = null; seeWidget(); }
+}
+async function pickColour() {
+  const t = await takeFromScreen('colour');
+  return t && /^#[0-9A-F]{6}$/.test(t.got) ? t.got : null;
+}
+// Read on this PC (lib/ocr.js). Resolves to the text, '' for none, null if cancelled.
+async function grabText() {
+  const t = await takeFromScreen('text');
+  if (!t || !Array.isArray(t.got) || t.got.length !== 4 || !t.got.every(Number.isFinite)) return null;
+  const { shot } = t, s = shot.getSize(), k = s.width / t.d.bounds.width, [x, y, w, h] = t.got.map((v) => Math.round(v * k));
   const left = Math.max(0, x), top = Math.max(0, y), width = Math.min(s.width - left, w), height = Math.min(s.height - top, h);
   if (width < 4 || height < 4) return null;
   let img = shot.crop({ x: left, y: top, width, height });
@@ -748,9 +770,10 @@ function registerIpc() {
   ipcMain.on('mneme:shape', (e, shape) => {
     e.returnValue = true;
     if (!SHELF[shape] || settings.helper !== 'mneme' || !widget || widget.isDestroyed()) return;
-    if (shape !== mnemeShape) { mnemeShape = shape; solid = []; watchPointer(shape === 'full'); widget.setBounds(mnemeBounds()); }
+    if (shape !== mnemeShape) shapeShelf(shape);
     if (shape === 'rest' && (hideAfter || settings.widgetCorner === false)) { hideAfter = false; widget.hide(); }
   });
+  ipcMain.on('mneme:drawn', () => shelfDrawn());
   ipcMain.on('mneme:solid', (_e, rects) => { solid = Array.isArray(rects) ? rects.filter((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)) : null; if (pointerTimer) lookAtPointer(); });
   ipcMain.on('mneme:focus', () => { if (widget && !widget.isDestroyed()) { widget.show(); widget.focus(); } });
   const mnemeSend = () => {
@@ -786,7 +809,9 @@ function registerIpc() {
     e.sender.startDrag({ file: lib.imagePath(its[0].image), files: its.map((i) => lib.imagePath(i.image)), icon });
   });
   ipcMain.handle('mneme:grab', () => grabText());
-  ipcMain.handle('grab:screen', () => grab && grab.shot.toDataURL());
+  ipcMain.handle('mneme:pick', () => pickColour());
+  ipcMain.handle('grab:screen', () => grab && grab.shot && { src: grab.shot.toDataURL(), kind: grab.kind });
+  ipcMain.on('grab:ready', () => { if (grab && grab.ready) grab.ready(); });
   ipcMain.on('grab:done', (_e, box) => { if (grab) grab.done(box); });
   ipcMain.on('widget:grow', (e, w, h) => { sizeWidget(Number(w) || 56, Number(h) || 56); e.returnValue = true; });
   ipcMain.on('widget:show', () => showWidget(true));

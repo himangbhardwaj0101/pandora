@@ -68,6 +68,9 @@ contextBridge.exposeInMainWorld('pandora', {
     copy: (text) => ipcRenderer.invoke('mneme:copy', text),
     drag: (ids) => ipcRenderer.send('mneme:drag', ids),
     grab: () => ipcRenderer.invoke('mneme:grab'),
+    pick: () => ipcRenderer.invoke('mneme:pick'),
+    drawn: () => ipcRenderer.send('mneme:drawn'),
+    shown: () => ipcRenderer.send('grab:ready'),
     screen: () => ipcRenderer.invoke('grab:screen'),
     grabbed: (box) => ipcRenderer.send('grab:done', box),
     // Which parts of the window are there for the mouse (null = all of it), and whether the pointer is on one.

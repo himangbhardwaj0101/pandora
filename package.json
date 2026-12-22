@@ -75,7 +75,7 @@
       "!node_modules/tesseract.js/dist/**",
       "!node_modules/{react,react-dom,scheduler,motion,motion-dom,motion-utils,framer-motion,metal-fx,distortion-waves}/**/*.{js,mjs,cjs,ts,mts,cts,map,css}",
       "!node_modules/koffi/{doc,vendor,lib}/**",
-      "!node_modules/koffi/**/*.{cc,hh,inc,S,asm,md,txt}",
+      "!node_modules/koffi/**/*.{cc,hh,inc,S,asm,md}",
       "!test/**"
     ],
     "win": {

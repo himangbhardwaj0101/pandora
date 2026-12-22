@@ -128,7 +128,7 @@ type Api = {
   onWidgetQuick(fn: () => void): void;
   mneme: { get(): Promise<Clip[]>; add(id: string): Promise<Clip[]>; drop(id: string): Promise<Clip[]>; shape(s: 'rest' | 'full'): boolean; focus(): void;
     join(ids: string[]): Promise<string | null>; star(id: string, on: boolean): Promise<Clip[]>; cats(list: string[]): Promise<Clip[]>; peek(): Promise<Peek | null>; copy(text: string): Promise<void>; drag(ids: string[]): void;
-    grab(): Promise<string | null>; screen(): Promise<string | null>; grabbed(box: [number, number, number, number] | null): void; solid(rects: [number, number, number, number][] | null): void; onOver(fn: (on: boolean) => void): void;
+    grab(): Promise<string | null>; pick(): Promise<string | null>; screen(): Promise<{ src: string; kind: 'text' | 'colour' } | null>; shown(): void; drawn(): void; grabbed(got: [number, number, number, number] | string | null): void; solid(rects: [number, number, number, number][] | null): void; onOver(fn: (on: boolean) => void): void;
     onChange(fn: (l: Clip[]) => void): void; onToggle(fn: () => void): void };
   backupLibrary(): Promise<{ path: string; count: number; bytes: number } | null>;
   restoreLibrary(): Promise<{ count: number; keptAt: string | null } | null>;

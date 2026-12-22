@@ -312,11 +312,11 @@ function Shelf() {
 
   // ---- the quick buttons
   const colour = async () => {
-    const E = (window as unknown as { EyeDropper?: new () => { open(): Promise<{ sRGBHex: string }> } }).EyeDropper;
-    if (!E) return;
-    away.current = true;
-    const got = new E().open(); shut();
-    try { const hex = (await got).sRGBHex.toUpperCase(); await api.mneme.copy(hex); away.current = false; s.current.mode = 'tab'; setMode('tab'); await reveal(); tuck(6000); } catch { away.current = false; }
+    away.current = true; shut();
+    try {
+      const hex = await api.mneme.pick();
+      if (hex) { await api.mneme.copy(hex); setMode('tab'); await reveal(); tuck(6000); }
+    } catch (e) { tell({ kind: 'fail', title: 'Couldn’t read the screen', sub: errText(e), retry: () => { setNews(null); void colour(); } }); } finally { away.current = false; }
   };
   const grab = async () => {
     away.current = true; shut();
@@ -365,7 +365,7 @@ function Shelf() {
   React.useLayoutEffect(() => {
     const x = shape.current = new ShelfShape({ it: it.current!, under: under.current!, over: over.current!, edge: edge.current!, desk: desk.current! });
     x.to(SIZE.bar);
-    const ro = new ResizeObserver(() => { if (s.current.state === 'open') x.to([openWidth(), OPEN_H, 32]); else x.draw(); sized(); });
+    const ro = new ResizeObserver(() => { if (s.current.state === 'open') x.to([openWidth(), OPEN_H, 32]); else x.draw(); sized(); requestAnimationFrame(() => requestAnimationFrame(() => api.mneme.drawn())); });
     ro.observe(desk.current!);
     // Another theme or mode: the same light in its colours.
     const mo = new MutationObserver(() => x.glow.dye(it.current!.dataset.tone === 'red' ? 'red' : 'theme'));

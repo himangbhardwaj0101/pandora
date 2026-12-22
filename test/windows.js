@@ -16,7 +16,7 @@ const tap = async (mods, vk) => { for (const m of mods) await key(m, false); awa
 const button = (up) => { const b = Buffer.alloc(40); b.writeUInt32LE(up ? 4 : 2, 20); send(1, b, 40); };
 const nudge = () => { const b = Buffer.alloc(40); b.writeUInt32LE(1, 20); send(1, b, 40); }; // a move of nothing, so the app sees the new place
 const move = async (from, to, ms) => { const n = Math.max(1, Math.round(ms / 20)); for (let i = 1; i <= n; i++) { setPos(Math.round(from[0] + (to[0] - from[0]) * i / n), Math.round(from[1] + (to[1] - from[1]) * i / n)); nudge(); await wait(20); } };
-const click = async (at) => { setPos(...at); nudge(); await wait(60); button(false); await wait(50); button(true); await wait(150); };
+const click = async (at) => { setPos(...at); nudge(); await wait(140); button(false); await wait(50); button(true); await wait(150); };
 const until = async (what, f, ms = 8000) => { for (let t = Date.now(); ;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw new Error(`waited for ${what}`); await wait(60); } };
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-win-')), log = path.join(home, 'target.log'), REPO = path.join(__dirname, '..');
@@ -33,7 +33,8 @@ const target = async (pic) => {
 };
 
 let failed = 0;
-const t = async (name, f) => { try { await f(); console.log('  ✓', name); } catch (e) { failed++; console.log('  ✗', name, '\n     ', e.message); } };
+const t = async (name, f) => { try { await f(); console.log('  ✓', name); } catch (e) { failed++; console.log('  ✗', name, '\n     ', e.message, '\n     ', await trail().catch(() => '')); } };
+let trail = async () => ''; // what the Shelf went through and what the other app saw, for a test that failed
 
 (async () => {
   let other = await target(pics[0]);
@@ -45,6 +46,9 @@ const t = async (name, f) => { try { await f(); console.log('  ✓', name); } ca
   const clip = (x) => app.evaluate(({ clipboard }, v) => (v === undefined ? clipboard.readText() : clipboard.writeText(v)), x);
   const box = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme/.test(w.webContents.getURL())).getBounds());
   const place = async (l) => { const b = await box(), r = await l.boundingBox(); return [Math.round(b.x + r.x + r.width / 2), Math.round(b.y + r.y + r.height / 2)]; };
+  await shelf.evaluate(() => { const h = document.documentElement, l = window.trail = []; new MutationObserver(() => l.push(`${Math.round(performance.now())} ${h.dataset.shelf}`)).observe(h, { attributes: true, attributeFilter: ['data-shelf'] });
+    for (const k of ['dragenter', 'drop', 'pointerdown', 'click', 'blur', 'visibilitychange']) window.addEventListener(k, (e) => l.push(`${Math.round(performance.now())} ${k} ${e.target && e.target.closest ? (e.target.closest('button') || e.target).getAttribute('aria-label') || '' : document.visibilityState}`), true); });
+  trail = async () => JSON.stringify([await shelf.evaluate(() => [Math.round(performance.now()), ...window.trail.slice(-18)]), said().trim().split('\n').slice(-4), await box(), saves().map((x) => x.title)]);
   await click([320, 432]);
 
   await t('Alt C, then V with Alt still down: copied and saved, nothing typed, no menu', async () => {

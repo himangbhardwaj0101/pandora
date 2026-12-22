@@ -660,6 +660,8 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
 
   const searchHint = onNotes ? 'Search notes…' : 'Search titles, notes, text in screenshots…';
   const page: PageName = settingsAt ? 'settings' : view === 'trash' ? 'trash' : onNotes ? 'notes' : view === 'collections' || f.coll ? 'collections' : 'gallery';
+  // The logo: the Gallery with everything in it, whatever was open, searched or filtered.
+  const goHome = () => { setOpenId(null); setNoteNew(false); setSettingsAt(null); setSearchOpen(false); setQ(''); setF({ ...NO_FILTERS }); setView('gallery'); };
   const goPage = (p: PageName) => {
     if (p === 'collections') { setView('collections'); setF({ ...f, coll: null }); }
     else { setF({ ...NO_FILTERS, browse: p === 'notes' ? 'notes' : 'all' }); setQ(''); setView('gallery'); }
@@ -685,7 +687,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       onDragLeave={(e) => { if (!e.relatedTarget || !(e.currentTarget as Node).contains(e.relatedTarget as Node)) setFileOver(null); }}
       onDrop={(e) => { if (setup) { e.preventDefault(); return; } onWindowDrop(e); }}
     >
-      <Strip place={page} sideOpen={side.open} onSearch={() => setSearchOpen(true)} onCustomize={() => setCustomOpen(true)} onSettings={() => (settingsAt ? setSettingsAt(null) : showSettings())} onSide={() => side.setOpen(!side.open)} onGo={goPage} />
+      <Strip onHome={goHome} place={page} sideOpen={side.open} onSearch={() => setSearchOpen(true)} onCustomize={() => setCustomOpen(true)} onSettings={() => (settingsAt ? setSettingsAt(null) : showSettings())} onSide={() => side.setOpen(!side.open)} onGo={goPage} />
 
       {/* ---------------- sidebar ---------------- */}
       <nav id='pd-sidebar' aria-label='Library' inert={!side.open} style={{ left: STRIP_W, width: SIDE_W }}
