@@ -151,6 +151,8 @@ function shapeShelf(shape) {
 let shelfDrawn = () => {};
 function seeWidget() { if (widget && !widget.isDestroyed()) widget.setOpacity(resizing || (grab && !grab.shot) ? 0 : 1); }
 const helperName = () => (settings.helper === 'mneme' ? 'Shelf' : 'Bubble');
+// Nothing rests on the screen with None (Settings, Quick save). Bubble's window still says what a shortcut saved, then goes.
+const onScreen = () => settings.helper !== 'none' && settings.widgetCorner !== false;
 
 // ---- launch splash ----
 // A small square that draws the blueprint P while Pandora starts, every time
@@ -205,8 +207,10 @@ function createWidget() {
   if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
   widget.loadFile(path.join(__dirname, 'dist-renderer', settings.helper === 'mneme' ? 'mneme.html' : 'widget.html'));
   // During first-run setup the P waits: it appears when setup finishes (or the shortcut is tried).
-  widget.once('ready-to-show', () => { if (!process.argv.includes('--gallery')) finishSplash(); if (settings.widgetCorner !== false && settings.setupDone) widget.showInactive(); /* at sign-in too, so Start with Windows visibly brings the P back */ refreshTray(); });
+  widget.once('ready-to-show', () => { if (!process.argv.includes('--gallery')) finishSplash(); if (onScreen() && settings.setupDone) widget.showInactive(); /* at sign-in too, so Start with Windows visibly brings the P back */ refreshTray(); });
   widget.on('blur', () => leftHelper());
+  const w = widget;
+  w.on('hide', () => { if (settings.helper === 'none') setTimeout(() => { if (settings.helper === 'none' && !w.isDestroyed() && !w.isVisible()) w.destroy(); }, 120 * 1000).unref(); }); // gives its memory back
   widget.on('close', (e) => { if (!app.isQuitting) { e.preventDefault(); widget.hide(); } });
 }
 
@@ -290,6 +294,7 @@ function syncPyxisWithGallery() {
 }
 
 function showWidget(open = true) {
+  if (settings.helper === 'none') { openGallery(); return; }
   if (!widget || widget.isDestroyed()) createWidget();
   widget.show(); widget.focus();
   if (open) widget.webContents.send('widget:open');
@@ -310,16 +315,20 @@ async function saveCopied() {
   const held = Date.now() - savedAt < 700; savedAt = Date.now();
   if (held) return; // the keys are held down: Windows sends them again and again, and once is enough
   if (copying) await copying;
+  if (Date.now() - tookAt < 1500) return; // Alt C has just saved it
   if (!settings.setupDone) { if (gallery && !gallery.isDestroyed()) gallery.webContents.send('shortcut:pressed', 'save'); return; }
   if (gallery && !gallery.isDestroyed() && gallery.isFocused() && settings.helper !== 'mneme') { gallery.webContents.send('save:copied'); return; }
+  quickSave();
+}
+function quickSave() {
   withWidget((w) => {
     if (!w.isVisible()) { hideAfter = true; w.showInactive(); }
     w.webContents.send('widget:quick');
   });
 }
-// Alt+C: copies what is selected in whichever app is in front, so Alt C, Alt V saves it. Copies only. The Shelf comes down
-// to offer it, and both helpers say so when nothing came.
-let copiedAt = 0;
+// Alt+C: copies what is selected in whichever app is in front, so Alt C, Alt V saves it. It only copies: the Shelf comes
+// down to offer it, and both helpers say so when nothing came. With None there is nothing to offer it, so it is saved too.
+let copiedAt = 0, tookAt = 0;
 async function copySelected() {
   const held = Date.now() - copiedAt < 500; copiedAt = Date.now();
   if (held || copying) return;
@@ -327,6 +336,7 @@ async function copySelected() {
   const ok = await copying; copying = null;
   if (ok) savedAt = 0; // something new to save, however soon Alt V follows
   if (!settings.setupDone) return;
+  if (ok && settings.helper === 'none') { tookAt = Date.now(); quickSave(); return; }
   withWidget((w) => {
     if (ok && settings.helper !== 'mneme') return; // Bubble has nothing to show until something is saved
     if (!w.isVisible()) { hideAfter = true; w.showInactive(); }
@@ -334,7 +344,7 @@ async function copySelected() {
   });
 }
 // Ctrl+Shift+M: Mneme's drawer, open or shut.
-function toggleMneme() { withWidget((w) => { if (!w.isVisible()) hideAfter = settings.widgetCorner === false || pyxisAside; w.webContents.send('mneme:toggle'); }); }
+function toggleMneme() { tryingIt(); withWidget((w) => { if (!w.isVisible()) hideAfter = settings.widgetCorner === false || pyxisAside; w.webContents.send('mneme:toggle'); }); }
 
 // The screen as it is now, held still in a window of its own, to take something from: a colour under a magnifier, or the
 // words in the part you drag over. The Shelf folds meanwhile and can't disturb it. The picture is never saved.
@@ -384,9 +394,9 @@ async function grabText() {
 
 // The shortcuts that work from any app. Only the chosen helper's own one is held, so the other stays free.
 const KEYS = {
-  shortcut: { name: 'Show or hide Bubble', run: () => toggleWidget(), on: () => settings.helper !== 'mneme' },
+  shortcut: { get name() { return settings.helper === 'none' ? 'Open Pandora' : 'Show or hide Bubble'; }, run: () => toggleWidget(), on: () => settings.helper !== 'mneme' },
   mnemeShortcut: { name: 'Open Shelf', run: () => toggleMneme(), on: () => settings.helper === 'mneme' },
-  copyShortcut: { name: 'Copy what’s selected', run: () => copySelected(), on: () => winkeys.available },
+  copyShortcut: { get name() { return settings.helper === 'none' ? 'Copy and save what’s selected' : 'Copy what’s selected'; }, run: () => copySelected(), on: () => winkeys.available },
   saveShortcut: { name: 'Save what I copied', run: () => saveCopied(), on: () => true },
 };
 const taken = {}; // held by another app
@@ -398,10 +408,14 @@ const sayKeys = (acc) => String(acc || '').replace('CommandOrControl', 'Ctrl');
 
 // Ctrl+Shift+P: opens the card if the widget is hidden or resting as the star;
 // pressed again while the card has focus, it hides the widget.
+// First-run setup's "try it now" listens for the real shortcut.
+function tryingIt() {
+  if (settings.setupDone || !gallery || gallery.isDestroyed()) return false;
+  gallery.webContents.send('shortcut:pressed', 'show'); return true;
+}
 function toggleWidget() {
   if (settings.helper === 'mneme') { toggleMneme(); return; }
-  // first-run setup's "try it now" listens for the real shortcut
-  if (!settings.setupDone && gallery && !gallery.isDestroyed()) gallery.webContents.send('shortcut:pressed', 'show');
+  if (tryingIt() || settings.helper === 'none') { if (settings.helper === 'none') openGallery(); else showWidget(true); return; }
   if (widget && !widget.isDestroyed() && widget.isVisible() && widget.isFocused()) { widget.hide(); refreshTray(); return; }
   showWidget(true);
 }
@@ -412,16 +426,16 @@ function refreshTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open gallery', click: () => openGallery() },
     settings.helper === 'mneme' ? { label: 'Open Shelf', accelerator: settings.mnemeShortcut, click: toggleMneme }
-      : { label: widget && widget.isVisible() ? 'Hide Bubble' : 'Show Bubble', accelerator: settings.shortcut, click: toggleWidget },
+      : settings.helper === 'none' ? null : { label: widget && widget.isVisible() ? 'Hide Bubble' : 'Show Bubble', accelerator: settings.shortcut, click: toggleWidget },
     { label: 'Save what I copied', ...(settings.saveShortcut ? { accelerator: settings.saveShortcut } : {}), click: saveCopied },
     { type: 'separator' },
-    { label: `Keep ${helperName()} on top`, type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
+    settings.helper === 'none' ? null : { label: `Keep ${helperName()} on top`, type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
     { label: 'Start with Windows', type: 'checkbox', checked: login, click: (m) => { startup.set(m.checked); refreshTray(); } },
     { label: 'Open library folder', click: () => shell.openPath(lib.root) },
     { type: 'separator' },
     updateTrayItem(),
     { label: 'Quit Pandora', click: () => { app.isQuitting = true; app.quit(); } }
-  ]));
+  ].filter(Boolean)));
 }
 
 // The tray follows the update: ready to restart, a new version to look at, or a plain check.
@@ -764,7 +778,7 @@ function registerIpc() {
   ipcMain.on('app:quit', () => { app.isQuitting = true; app.quit(); });
   ipcMain.on('widget:size', (_e, w, h) => {
     sizeWidget(Number(w) || 56, Number(h) || 56);
-    if (hideAfter && w <= 56) { hideAfter = false; if (widget && !widget.isFocused()) widget.hide(); }
+    if (hideAfter && w <= 56) { hideAfter = false; if (onScreen() && widget && !widget.isDestroyed() && !widget.isFocused()) widget.hide(); } // with nothing resting on the screen the page hides itself
   });
   // ---- Mneme ----
   ipcMain.on('mneme:shape', (e, shape) => {
@@ -865,7 +879,7 @@ function registerIpc() {
     else if (key === 'setupDone') {
       // First-run setup finished: the P takes its place in the corner (unless it was switched off).
       settings.setupDone = !!value; saveSettings();
-      if (value && settings.widgetCorner !== false) { if (!widget || widget.isDestroyed()) createWidget(); else widget.showInactive(); }
+      if (value && onScreen()) { if (!widget || widget.isDestroyed()) createWidget(); else widget.showInactive(); }
       refreshTray();
     }
     else if (key === 'widgetLocked') { settings.widgetLocked = !!value; saveSettings(); }
@@ -879,12 +893,13 @@ function registerIpc() {
     else if (key === 'saveKeyTold') { settings.saveKeyTold = !!value; saveSettings(); }
     else if (key === 'mnemeKeep') { if (!KEEPS.includes(value)) throw new Error('Pick 24 hours, 7 days, 30 days or forever'); settings.mnemeKeep = value; saveSettings(); mnemeSend(); }
     else if (key === 'helper') {
-      // Pyxis or Mneme, never both: they share the one small window.
-      if (value !== 'pyxis' && value !== 'mneme') throw new Error('Pick Bubble or Shelf');
+      // Pyxis, Mneme or neither, never both: they share the one small window.
+      if (!['pyxis', 'mneme', 'none'].includes(value)) throw new Error('Pick Bubble, Shelf or None');
       if (value !== settings.helper) {
         settings.helper = value; widgetSize = { w: 56, h: 56 }; saveSettings();
         if (widget && !widget.isDestroyed()) widget.destroy();
-        createWidget(); bindKeys(); refreshTray();
+        widget = null; pyxisAside = false; if (value !== 'none') createWidget();
+        bindKeys(); refreshTray();
       }
     }
     else if (key === 'openAtLogin') { startup.set(!!value); refreshTray(); }
@@ -901,7 +916,7 @@ function registerIpc() {
     }
     return settingsSnap();
   });
-  ipcMain.handle('widget:resetPosition', () => { settings.widgetAnchor = null; saveSettings(); sizeWidget(widgetSize.w, widgetSize.h); if (settings.widgetCorner !== false) showWidget(false); });
+  ipcMain.handle('widget:resetPosition', () => { settings.widgetAnchor = null; saveSettings(); sizeWidget(widgetSize.w, widgetSize.h); if (onScreen()) showWidget(false); });
   ipcMain.handle('library:open', () => shell.openPath(lib.root));
 
   // ---- library folder: change, locate a moved one, or start fresh ----
@@ -1047,7 +1062,7 @@ function registerIpc() {
 
 app.whenReady().then(() => {
   loadSettings();
-  createSplash();
+  createSplash(settings.helper === 'none' ? () => {} : undefined); // nothing else will say when it may go
   const libRoot = settings.libraryPath || path.join(app.getPath('documents'), 'Pandora');
   // A library that used to exist but is gone (deleted or moved) gets a
   // recovery screen in the gallery instead of silently starting empty.
@@ -1084,7 +1099,7 @@ app.whenReady().then(() => {
   if (settings.copyShortcut === undefined) { settings.copyShortcut = Object.values(settings).includes('Alt+C') ? '' : 'Alt+C'; saveSettings(); } // Alt C, unless its keys are in use here already
   mneme = new Mneme(path.join(app.getPath('userData'), 'mneme.json'));
   registerIpc();
-  createWidget();
+  if (settings.helper !== 'none') createWidget();
   purgeTrash();
   backfillSizes();
   setInterval(purgeTrash, 6 * 3600 * 1000);
@@ -1199,7 +1214,7 @@ async function analyzeOldSaves() {
 // plays, then the P rests in its corner, closed. The shortcut is still how the card opens.
 app.on('second-instance', () => {
   let done = false;
-  const rest = () => { if (done) return; done = true; if (settings.widgetCorner !== false) showWidget(false); else openGallery(); };
+  const rest = () => { if (done) return; done = true; if (onScreen()) showWidget(false); else openGallery(); };
   createSplash(rest);
   setTimeout(rest, splash ? 4000 : 0); // never waits on a splash that didn't paint
 });

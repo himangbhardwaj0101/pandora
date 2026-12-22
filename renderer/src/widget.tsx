@@ -117,12 +117,12 @@ function Widget() {
     api.getLibrary().then((l) => setLib(takeLibrary(l)));
     api.getOnTop().then(setOnTop);
     api.getSettings().then((st) => {
-      setLocked(!!st.widgetLocked); cornerRef.current = st.widgetCorner !== false;
+      setLocked(!!st.widgetLocked); cornerRef.current = st.helper !== 'none' && st.widgetCorner !== false;
       if (st.widgetMini) { restRef.current = 'mini'; if (stepRef.current === 'idle') setStep('mini'); }
     }).catch(() => {});
     api.onCorner((on) => { cornerRef.current = on; });
     // Settings in the gallery can switch the lock while the star is up.
-    const onFocus = () => api.getSettings().then((st) => { setLocked(!!st.widgetLocked); cornerRef.current = st.widgetCorner !== false; }).catch(() => {});
+    const onFocus = () => api.getSettings().then((st) => { setLocked(!!st.widgetLocked); cornerRef.current = st.helper !== 'none' && st.widgetCorner !== false; }).catch(() => {});
     window.addEventListener('focus', onFocus);
     api.info().then((i) => setShortcut(i.shortcut.replace(/\+/g, ' ')));
     api.onWidgetOpen(() => { if (['idle', 'mini', 'saved', 'savefail', 'dupe', 'empty'].includes(stepRef.current)) setStep('open'); });

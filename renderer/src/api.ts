@@ -148,7 +148,9 @@ export type ShortcutKey = 'copyShortcut' | 'shortcut' | 'saveShortcut' | 'mnemeS
 export type Clip = { id: string; at: number; /** several saves kept together as one card */ parts?: string[] };
 /** What is on the clipboard, for the Shelf to offer. Private parts are already dots. */
 export type Peek = { sig: string; kind: 'image' | 'link' | 'text'; text: string; thumb?: string; secret?: boolean };
-export type Settings = { libraryPath: string; shortcut: string; canCopy: boolean; copyShortcut: string; saveShortcut: string; mnemeShortcut: string; taken: ShortcutKey[]; saveKeyNew: boolean; helper: 'pyxis' | 'mneme'; mnemeKeep: number; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
+/** What rests on the screen: Bubble, Shelf, or nothing. */
+export type Helper = 'pyxis' | 'mneme' | 'none';
+export type Settings = { libraryPath: string; shortcut: string; canCopy: boolean; copyShortcut: string; saveShortcut: string; mnemeShortcut: string; taken: ShortcutKey[]; saveKeyNew: boolean; helper: Helper; mnemeKeep: number; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
   trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; mode?: 'light' | 'dark' | 'system'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean };
 
 declare global { interface Window { pandora: Api } }

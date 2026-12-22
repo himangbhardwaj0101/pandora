@@ -20,6 +20,8 @@ import construct from './assets/p-construct.svg?raw';
 import { playHeatText, heatTextCan } from './heatText';
 import { palettesNow } from './logoPalette';
 import { LearnChevron } from './kit';
+import { HelperCards } from './HelperClip';
+import type { Helper } from './api';
 
 // What setup needs from the app. The real app passes window.pandora through
 // realBackend(); the design preview passes a pretend one.
@@ -29,7 +31,9 @@ export type SetupBackend = {
   existing(): Promise<SetupBox | null>;             // a library that already has saves
   changeFolder(): Promise<string | null>;           // pick another folder; returns its path
   freshBox(): Promise<string>;                      // a new, empty library next to the old one
-  shortcut(): Promise<string>;                      // e.g. "Ctrl+Shift+P"
+  shortcut(): Promise<string>;                      // the chosen helper's own keys, e.g. "Ctrl+Shift+P"
+  helper?(): Promise<Helper>;                       // Bubble, Shelf or nothing
+  setHelper?(h: Helper): Promise<void>;
   setShortcut(acc: string): Promise<void>;          // throws with a message when taken
   setCopyShortcut?(acc: string): Promise<void>;     // Alt C, Windows only
   setSaveShortcut(acc: string): Promise<void>;      // the keys that save what you copied, '' for none; throws when taken
@@ -38,8 +42,8 @@ export type SetupBackend = {
   win(a: 'min' | 'toggle-max' | 'close'): void;
 };
 
-export type Step = 'intro' | 'welcome' | 'library' | 'theme' | 'shortcut' | 'paste' | 'ready';
-const ORDER: Step[] = ['library', 'theme', 'shortcut', 'paste'];
+export type Step = 'intro' | 'welcome' | 'library' | 'theme' | 'helper' | 'shortcut' | 'paste' | 'ready';
+const ORDER: Step[] = ['library', 'theme', 'helper', 'shortcut', 'paste'];
 const LAST = ORDER.length - 1;
 
 // The construction runs 3692 ms in the export; the P is solid ink at 81.04 %.
@@ -93,6 +97,7 @@ function Hero({ step, solid, still }: { step: Step; solid: boolean; still?: bool
     welcome: { scale: 128 / HERO, y: BIG_P(h) - h / 2 },
     library: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
     theme: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
+    helper: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
     shortcut: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
     paste: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
     ready: { scale: 128 / HERO, y: BIG_P(h) - h / 2 },
@@ -246,10 +251,10 @@ const PressKeys = () => <span className='pd-pulse flex h-8 items-center rounded-
 const Keys = ({ acc, className = '' }: { acc: string; className?: string }) => <>{acc.split('+').map((k) => <Kbd key={k} className={`h-8 min-w-8 rounded-xl px-2.5 text-sm text-foreground ${className}`}>{k}</Kbd>)}</>;
 
 type Toggles = { showP: boolean; onTop: boolean; login: boolean };
-function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
-  tried: boolean; keyName: string; recording: boolean; setRecording: (v: boolean) => void; keyErr: string; o: Toggles; set: (o: Toggles) => void;
+function ShortcutStep({ helper, tried, keyName, recording, setRecording, keyErr, o, set }: {
+  helper: Helper; tried: boolean; keyName: string; recording: boolean; setRecording: (v: boolean) => void; keyErr: string; o: Toggles; set: (o: Toggles) => void;
 }) {
-  const row = 'flex items-center gap-4 py-3';
+  const row = 'flex items-center gap-4 py-3', shelf = helper === 'mneme', none = helper === 'none', name = shelf ? 'Shelf' : 'Bubble';
   const label = (t: string, d: string, id: string) => (
     <label htmlFor={id} className='flex min-w-0 flex-1 flex-col gap-1'>
       <span className='text-sm font-medium leading-5'>{t}</span>
@@ -258,14 +263,20 @@ function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
   );
   return (
     <div className='flex w-full flex-col gap-5'>
-      <StepHead n={3} title='Open it from anywhere' body='Snip or copy, press the shortcut in any app, paste. Saved.' />
+      <StepHead n={4} title='Open it from anywhere' body={none ? 'Press the keys in any app and your box is there.' : shelf ? 'Press the keys in any app and your latest clips come down.' : 'Snip or copy, press the shortcut in any app, paste. Saved.'} />
       <div className='flex items-center gap-5 rounded-3xl bg-card p-5 ring-1 ring-foreground/10'>
-        {/* a tiny screen: the P pops up in its corner when the shortcut is pressed */}
+        {/* a tiny screen: Bubble pops up in its corner, Shelf comes down, or Pandora opens, when the shortcut is pressed */}
         <span className='relative h-[92px] w-[148px] flex-none overflow-hidden rounded-xl bg-background ring-1 ring-foreground/10'>
           <span className='absolute inset-x-3 top-3 h-2 w-16 rounded-full bg-muted' />
           <span className='absolute inset-x-3 top-7 h-2 w-24 rounded-full bg-muted/70' />
           <AnimatePresence>
-            {tried && (
+            {tried && shelf ? (
+              <motion.span key='s' className='absolute inset-x-6 top-0 flex h-9 justify-center gap-1.5 rounded-b-xl bg-card p-1.5 ring-1 ring-foreground/15' initial={{ y: -36 }} animate={{ y: 0 }} transition={{ type: 'spring', bounce: 0.2, visualDuration: 0.4 }}>
+                {[0, 1, 2].map((n) => <span key={n} className={`h-full flex-1 rounded-md ${n ? 'bg-foreground/10' : 'pd-heat'}`} />)}
+              </motion.span>
+            ) : tried && none ? (
+              <motion.span key='g' className='absolute inset-3 flex items-center justify-center rounded-lg bg-card ring-1 ring-foreground/15' initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', bounce: 0.2, visualDuration: 0.4 }}><HeatLogo size={26} /></motion.span>
+            ) : tried && (
               <motion.span key='w' className='absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-full bg-card py-1 pl-1 pr-2.5 ring-1 ring-foreground/15'
                 initial={{ opacity: 0, scale: 0.6, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: 'spring', bounce: 0.3, visualDuration: 0.4 }}>
                 <HeatLogo size={18} /><span className='text-[10px] font-medium'>Paste</span>
@@ -283,7 +294,7 @@ function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
               <motion.span key='err' role='alert' className='text-sm text-destructive' initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0, transition: base }} exit={{ opacity: 0, transition: quick }}>{keyErr}</motion.span>
             ) : tried ? (
               <motion.span key='ok' className='flex items-center gap-2 text-sm' initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0, transition: base }} exit={{ opacity: 0, transition: quick }}>
-                <HeatTick size={20} />That’s it. Bubble opens in the corner.
+                <HeatTick size={20} />That’s it. {none ? 'Pandora opens in front.' : shelf ? 'Shelf opens at the top.' : 'Bubble opens in the corner.'}
               </motion.span>
             ) : (
               <motion.span key='try' className='pd-pulse text-sm text-muted-foreground' exit={{ opacity: 0, transition: quick }}>Try it now: press the keys.</motion.span>
@@ -292,8 +303,8 @@ function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
         </div>
       </div>
       <div className='flex flex-col px-1'>
-        <div className={row}>{label('Show Bubble on screen', 'Off? Drop things straight into Pandora. The shortcut still works.', 'su-show')}<Switch id='su-show' checked={o.showP} onCheckedChange={(v) => set({ ...o, showP: v })} /></div>
-        <div className={`${row} transition-opacity ${o.showP ? '' : 'opacity-50'}`}>{label('Keep Bubble on top', 'It stays above other windows, ready for a drop.', 'su-top')}<Switch id='su-top' disabled={!o.showP} checked={o.onTop && o.showP} onCheckedChange={(v) => set({ ...o, onTop: v })} /></div>
+        {!none && <><div className={row}>{label(`Show ${name} on screen`, 'Off? Drop things straight into Pandora. The shortcut still works.', 'su-show')}<Switch id='su-show' checked={o.showP} onCheckedChange={(v) => set({ ...o, showP: v })} /></div>
+        <div className={`${row} transition-opacity ${o.showP ? '' : 'opacity-50'}`}>{label(`Keep ${name} on top`, 'It stays above other windows, ready for a drop.', 'su-top')}<Switch id='su-top' disabled={!o.showP} checked={o.onTop && o.showP} onCheckedChange={(v) => set({ ...o, onTop: v })} /></div></>}
         <div className={row}>{label('Start with Windows', 'Pandora waits quietly in the tray when you sign in.', 'su-login')}<Switch id='su-login' checked={o.login} onCheckedChange={(v) => set({ ...o, login: v })} /></div>
       </div>
     </div>
@@ -302,18 +313,18 @@ function Shortcut({ tried, keyName, recording, setRecording, keyErr, o, set }: {
 
 type SaveKeys = 'keep' | 'other' | 'off';
 const SAVE_KEYS = 'Alt+V';
-function Paste({ pick, setPick, acc, recording, err }: { pick: SaveKeys; setPick: (p: SaveKeys) => void; acc: string; recording: boolean; err: string }) {
-  const bad = err && <span role='alert' className='text-destructive'>{err}</span>;
+function Paste({ helper, pick, setPick, acc, recording, err }: { helper: Helper; pick: SaveKeys; setPick: (p: SaveKeys) => void; acc: string; recording: boolean; err: string }) {
+  const none = helper === 'none', bad = err && <span role='alert' className='text-destructive'>{err}</span>;
   return (
     <div className='flex w-full flex-col gap-5'>
-      <StepHead n={4} title='Save without opening anything' body='Select something in any app. Alt C copies it, Alt V puts it in your box.' />
+      <StepHead n={5} title='Save without opening anything' body={none ? 'Select something in any app and press Alt C. It’s copied and saved in one go.' : 'Select something in any app. Alt C copies it, Alt V puts it in your box.'} />
       <div role='radiogroup' aria-label='Shortcut for saving what you copied' className='flex flex-col gap-3'>
-        <Opt on={pick === 'keep'} onPick={() => setPick('keep')} title='Use Alt V'>{(pick === 'keep' && bad) || <span>It goes straight into Bubble or Shelf. Some apps open their View menu with it, and Pandora takes over while it runs.</span>}</Opt>
+        <Opt on={pick === 'keep'} onPick={() => setPick('keep')} title='Use Alt V'>{(pick === 'keep' && bad) || <span>{none ? 'It saves what you already copied.' : `It goes straight into ${helper === 'mneme' ? 'Shelf' : 'Bubble'}.`} Some apps open their View menu with it, and Pandora takes over while it runs.</span>}</Opt>
         <Opt on={pick === 'other'} onPick={() => setPick('other')} title='Pick other keys'>
           {pick === 'other' && (recording || acc) && <span className='flex items-center gap-1.5 py-1' aria-live='polite'>{recording ? <PressKeys /> : <Keys acc={acc} className='bg-background/70' />}</span>}
           {(pick === 'other' && bad) || <span>{pick === 'other' && acc && !recording ? 'Click to change them.' : 'Ctrl or Alt, plus a letter or number.'}</span>}
         </Opt>
-        <Opt on={pick === 'off'} onPick={() => setPick('off')} title='Leave it off'><span>You can turn it on later in Settings, under Shortcuts.</span></Opt>
+        <Opt on={pick === 'off'} onPick={() => setPick('off')} title='Leave it off'><span>{none ? 'Alt C goes off too. ' : ''}You can turn it on later in Settings, under Shortcuts.</span></Opt>
       </div>
     </div>
   );
@@ -368,7 +379,7 @@ function Bar({ win }: { win: SetupBackend['win'] }) {
   );
 }
 
-const OPENS_PYXIS = 'Those already open Bubble.';
+const OPENS = (h: Helper) => `Those already open ${h === 'mneme' ? 'Shelf' : h === 'none' ? 'Pandora' : 'Bubble'}.`;
 const why = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : 'Another app already uses that shortcut');
 
 // Preview-only knobs (design canvas recordings): start step, a found library, autoplay.
@@ -385,6 +396,10 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
   const [libErr, setLibErr] = React.useState('');
   const [choice, setChoice] = React.useState<'use' | 'fresh'>('use');
   const [tried, setTried] = React.useState(!!preview?.tried);
+  const [helper, setHelper0] = React.useState<Helper>('pyxis');
+  const helperRef = React.useRef(helper); helperRef.current = helper;
+  // Picked at once, so its own keys are the ones to try in the next step.
+  const setHelper = async (h: Helper) => { setHelper0(h); setTried(false); await backend.setHelper?.(h).catch(() => {}); backend.shortcut().then(setKeyName).catch(() => {}); };
   const [keyName, setKeyName] = React.useState('Ctrl+Shift+P');
   const [recording, setRecording] = React.useState(false);
   const [keyErr, setKeyErr] = React.useState('');
@@ -396,11 +411,12 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
   React.useEffect(() => {
     backend.libraryPath().then(setPath).catch(() => {});
     backend.existing().then(setBox).catch(() => {});
+    backend.helper?.().then(setHelper0).catch(() => {});
     backend.shortcut().then(setKeyName).catch(() => {});
-    return backend.onShortcutPressed((which) => { if (which !== 'show') return; setTried(true); if (saving.current) setKeyErr(OPENS_PYXIS); });
+    return backend.onShortcutPressed((which) => { if (which !== 'show') return; setTried(true); if (saving.current) setKeyErr(OPENS(helperRef.current)); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Step 4, waiting for keys: Windows gives Pyxis's own to the app, so they arrive as a press.
+  // The last step, waiting for keys: Windows gives Pyxis's own to the app, so they arrive as a press.
   const saving = React.useRef(false); saving.current = step === 'paste' && recording;
   const setPick = (p: SaveKeys) => { setPick0(p); setKeyErr(''); setRecording(p === 'other'); };
 
@@ -450,13 +466,13 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
       const k = e.key.length === 1 ? e.key.toUpperCase() : '';
       if (!k || !/[A-Z0-9]/.test(k) || !(e.ctrlKey || e.altKey)) { setKeyErr('Use Ctrl or Alt, plus a letter or number'); return; }
       const acc = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+');
-      if (step === 'paste' && acc === keyName) { setKeyErr(OPENS_PYXIS); return; }
+      if (step === 'paste' && acc === keyName) { setKeyErr(OPENS(helper)); return; }
       (step === 'paste' ? backend.setSaveShortcut(acc).then(() => setSaveAcc(acc)) : backend.setShortcut(acc).then(() => { setKeyName(acc); setTried(false); }))
         .then(() => { setKeyErr(''); setRecording(false); }, (err) => setKeyErr(why(err)));
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [recording, step, keyName, saveAcc]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [recording, step, keyName, saveAcc, helper]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Autoplay for the design canvas recordings.
   React.useEffect(() => {
@@ -470,7 +486,8 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
     add(1300, () => setTheme('jade'));
     add(1300, () => setTheme('pink'));
     add(1300, () => setTheme('default'));
-    add(1600, () => setStep('shortcut'));
+    add(1600, () => setStep('helper'));
+    add(3200, () => setStep('shortcut'));
     add(1800, () => setTried(true));
     add(2400, () => setStep('paste'));
     add(2400, () => setStep('ready'));
@@ -491,11 +508,12 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
         {inSteps && (
           <motion.div key={step} custom={dir} className='pd-thin absolute inset-x-0 flex justify-center overflow-y-auto overflow-x-hidden px-6' style={{ top: STEP_P(h) + 40, bottom: FOOT(h) + 8 }}
             initial={{ opacity: 0, x: dir * 48 }} animate={{ opacity: 1, x: 0, transition: { ...soft, delay: 0.08 } }} exit={{ opacity: 0, x: dir * -48, transition: quick }}>
-            <div className='flex h-fit w-full max-w-[560px] justify-center pb-2' style={{ paddingTop: Math.max(8, Math.min(76, (h - 720) * 0.5 + 8)) }}>
+            <div className={`flex h-fit w-full ${step === 'helper' ? 'max-w-[880px]' : 'max-w-[560px]'} justify-center pb-2`} style={{ paddingTop: Math.max(8, Math.min(76, (h - 720) * 0.5 + 8)) }}>
             {step === 'library' && <Library box={box} path={path} choice={choice} setChoice={setChoice} onChange={changeFolder} err={libErr} />}
             {step === 'theme' && <Theme theme={theme} setTheme={setTheme} />}
-            {step === 'shortcut' && <Shortcut tried={tried} keyName={keyName} recording={recording} setRecording={(v) => { setRecording(v); setKeyErr(''); }} keyErr={keyErr} o={o} set={setO} />}
-            {step === 'paste' && <Paste pick={pick} setPick={setPick} acc={saveAcc} recording={recording} err={keyErr} />}
+            {step === 'helper' && <div className='flex w-full flex-col gap-5'><StepHead n={3} title='How do you want to save?' body='Pick what waits on your screen. You can change it any time in Settings.' /><HelperCards value={helper} onPick={setHelper} /></div>}
+            {step === 'shortcut' && <ShortcutStep helper={helper} tried={tried} keyName={keyName} recording={recording} setRecording={(v) => { setRecording(v); setKeyErr(''); }} keyErr={keyErr} o={o} set={setO} />}
+            {step === 'paste' && <Paste helper={helper} pick={pick} setPick={setPick} acc={saveAcc} recording={recording} err={keyErr} />}
             </div>
           </motion.div>
         )}

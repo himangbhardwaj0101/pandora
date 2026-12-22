@@ -11,13 +11,14 @@ import {
   PullCordIcon,
 } from './icons';
 import { shown } from './secrets';
-import { api, errText, relTime, UNSORTED, type Item, type Settings, type ShortcutKey } from './api';
+import { api, errText, relTime, UNSORTED, type Item, type Settings, type ShortcutKey, type Helper } from './api';
 import { CollTile } from './CollectionPicker';
 import { HeatLogo } from './HeatLogo';
 import { KeyBand } from './GreekKey';
 import { TimerPicker } from './trash';
 import { UpdatePanel } from './updates';
 import { WhatsNew } from './whatsNew';
+import { HelperCards } from './HelperClip';
 import { Kyma } from './kyma';
 export { UpdateBanner } from './updates';
 import { Mark } from './Mark';
@@ -45,7 +46,7 @@ export type SettingsPage = 'library' | 'backup' | 'widget' | 'shortcuts' | 'look
 export const SETTINGS_PAGES: { id: SettingsPage; name: string; sub: string; icon: React.ReactNode }[] = [
   { id: 'library', name: 'Library', sub: 'Where the box lives on this PC.', icon: <FolderIcon /> },
   { id: 'backup', name: 'Backup & Trash', sub: 'Keep a spare box, and decide how long Trash waits.', icon: <ZipIcon /> },
-  { id: 'widget', name: 'Quick save', sub: 'One helper on your desktop: Bubble or Shelf.', icon: <BubbleIcon /> },
+  { id: 'widget', name: 'Quick save', sub: 'How things get into the box: Bubble, Shelf, or only the keys.', icon: <BubbleIcon /> },
   { id: 'shortcuts', name: 'Shortcuts', sub: 'Keys that work in the box and from any app.', icon: <KeyboardIcon /> },
   { id: 'look', name: 'Look', sub: 'Changes the greys, the buttons and the P.', icon: <PaletteIcon /> },
   { id: 'windows', name: 'Windows', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },
@@ -89,7 +90,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
       const k = e.key.length === 1 ? e.key.toUpperCase() : '';
       if (!k || !/[A-Z0-9]/.test(k) || !(e.ctrlKey || e.altKey)) { setKeyErr('Use Ctrl or Alt, plus a letter or number'); return; }
       const acc = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+');
-      set(recording, acc).then((ok) => { if (ok) { setRecording(null); showToast({ kind: 'ok', text: `${KEY_NAME[recording]}: ${keys(acc)}`, ms: 2600 }); } });
+      set(recording, acc).then((ok) => { if (ok) { setRecording(null); showToast({ kind: 'ok', text: `${keyName(recording, s?.helper)}: ${keys(acc)}`, ms: 2600 }); } });
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -116,11 +117,11 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
   // A shortcut that works from any app: press the button, then the new keys.
   const keyRow = (k: ShortcutKey, note: string) => {
     const live = recording === k;
-    return row(KEY_NAME[k],
+    return row(keyName(k, s?.helper),
       live && keyErr ? <span className='text-destructive'>{keyErr}</span> : live ? 'Press the new keys. Esc to cancel.' : s?.taken.includes(k) ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : note,
       <span className='flex flex-none items-center gap-1'>
         {live && (k === 'saveShortcut' || k === 'copyShortcut') && s?.[k] && <Button variant='ghost' className='rounded-full' onClick={() => { setRecording(null); set(k, ''); }}>Turn off</Button>}
-        <button type='button' aria-live='polite' aria-label={`${KEY_NAME[k]}, ${s?.[k] ? `now ${keys(s[k])}` : 'off'}. Change`} title='Click, then press the new keys'
+        <button type='button' aria-live='polite' aria-label={`${keyName(k, s?.helper)}, ${s?.[k] ? `now ${keys(s[k])}` : 'off'}. Change`} title='Click, then press the new keys'
           onClick={() => { setRecording(live ? null : k); setKeyErr(''); }}
           className={`flex h-9 flex-none items-center gap-1 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${live ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-muted'}`}>
           {live ? <span className='pd-pulse'>Press keys…</span> : s?.[k] ? <>{keys(s[k]).split(' ').map((x) => <Kbd key={x} className='h-6 min-w-6 px-1.5'>{x}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></> : <span className='text-muted-foreground'>Off. Set keys</span>}
@@ -179,17 +180,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
           <TimerPicker compact days={s.trashDays || 30} onPick={(d) => { setTrashOpen(false); set('trashDays', d).then((ok) => ok && showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 })); }} open={trashOpen} onOpenChange={setTrashOpen} />), 'Trash')}
       </>;
       case 'widget': { const mn = s.helper === 'mneme'; const keep = KEEPS.find(([h]) => h === s.mnemeKeep) || KEEPS[0]; return <>
-        <div role='radiogroup' aria-label='Quick save helper' className='grid grid-cols-2 gap-3 max-[760px]:grid-cols-1'>
-          {([['pyxis', 'Bubble', 'A small round button in the corner. Drop or paste, pick a collection, done.'], ['mneme', 'Shelf', 'A small shelf at the top of your screen that keeps your latest clips close.']] as const).map(([id, name, note]) => (
-            <Choice key={id} on={s.helper === id} name={name} note={note} onPick={() => set('helper', id)}>
-              <span className='relative block h-36 w-full overflow-hidden rounded-xl border border-foreground/10 bg-background'>
-                <span aria-hidden className='absolute left-5 top-5 h-20 w-[46%] rounded-lg bg-foreground/[.05]' />
-                {id === 'pyxis' ? <span className='absolute bottom-4 right-4 flex size-12 items-center justify-center rounded-full border border-foreground/10 bg-card shadow-lg'><HeatLogo size={26} /></span>
-                  : <span aria-hidden className='absolute inset-y-2 right-2 grid w-[34%] grid-cols-2 content-start gap-1.5 rounded-xl border border-foreground/10 bg-card p-2 pt-5 shadow-lg'>{[0, 1, 2, 3].map((n) => <i key={n} className={`aspect-square rounded-md ${n ? 'bg-foreground/10' : 'pd-heat'}`} />)}</span>}
-              </span>
-            </Choice>
-          ))}
-        </div>
+        <HelperCards value={s.helper} onPick={(h) => set('helper', h)} />
         {mn ? group(<>
           {row('Show Shelf at the top', 'Off: the shortcuts still work.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
           {row('Keep on top', 'Shelf stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
@@ -201,6 +192,10 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
               </DropdownMenuGroup></DropdownMenuContent>
             </DropdownMenu>)}
           {keyRow('mnemeShortcut', 'Works from any app.')}
+        </>) : s.helper === 'none' ? group(<>
+          {s.canCopy && keyRow('copyShortcut', 'Saves what you selected in any app, in one press.')}
+          {keyRow('saveShortcut', 'Saves what you already copied.')}
+          {keyRow('shortcut', 'Works from any app.')}
         </>) : group(<>
           {row('Show Bubble in the corner', 'Off: drop or paste straight into this window.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
           {row('Keep on top', 'Bubble stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
@@ -208,11 +203,11 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
           {row('Lost Bubble?', 'Puts it back in the bottom-right corner.',
             <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Bubble is back in the corner', ms: 2400 }); }}><ResetPositionIcon data-icon='inline-start' />Reset position</Button>)}
         </>)}
-        <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Only one of them is on at a time. Nothing is saved until you click or press the shortcut.</p>
+        <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Nothing is saved until you click, drop or press the shortcut.</p>
       </>; }
       case 'shortcuts': return <>
         {group(<>
-          {s.canCopy && keyRow('copyShortcut', 'Copies what you selected in any app, except ones run as administrator. It only copies.')}
+          {s.canCopy && keyRow('copyShortcut', s.helper === 'none' ? 'Copies what you selected in any app and saves it, except in apps run as administrator.' : 'Copies what you selected in any app, except ones run as administrator. It only copies.')}
           {keyRow('saveShortcut', s.helper === 'mneme' ? 'Goes straight onto your Shelf and into Pandora, from any app.' : 'Goes straight into Pandora from any app. No card opens.')}
           {s.helper === 'mneme' ? keyRow('mnemeShortcut', 'Works from any app.') : keyRow('shortcut', 'Works from any app.')}
           <div className='flex h-12 items-center gap-3 px-4 text-sm font-medium'><span className='flex-1'>Snip a screenshot (Windows)</span><span className='flex gap-1'>{['Win', 'Shift', 'S'].map((k) => <Kbd key={k}>{k}</Kbd>)}</span></div>
@@ -255,7 +250,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
           <Switch id='st-lite' checked={lite} onCheckedChange={(v) => { setLite(v); applyLite(v); }} />, 'st-lite')}</>)}
       </>;
       case 'windows': return <>
-        {group(row('Start with Windows', `${s.helper === 'mneme' ? 'Shelf comes back to the top of your screen' : 'Bubble comes back to its corner'} when you sign in.`, <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
+        {group(row('Start with Windows', s.helper === 'none' ? 'Pandora waits in the tray and your shortcuts work as soon as you sign in.' : `${s.helper === 'mneme' ? 'Shelf comes back to the top of your screen' : 'Bubble comes back to its corner'} when you sign in.`, <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
       </>;
       case 'about': return <>
         {group(<div className='flex items-center gap-4 px-4 py-4'>
@@ -306,7 +301,8 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
 }
 
 const KEEPS: [number, string][] = [[24, '24 hours'], [168, '7 days'], [720, '30 days'], [0, 'Forever']];
-const KEY_NAME: Record<ShortcutKey, string> = { copyShortcut: 'Copy what’s selected', saveShortcut: 'Save what I copied', shortcut: 'Show or hide Bubble', mnemeShortcut: 'Open Shelf' };
+const KEY_NAMES: Record<ShortcutKey, string> = { copyShortcut: 'Copy what’s selected', saveShortcut: 'Save what I copied', shortcut: 'Show or hide Bubble', mnemeShortcut: 'Open Shelf' };
+const keyName = (k: ShortcutKey, h?: Helper) => (h === 'none' && k === 'shortcut' ? 'Open Pandora' : h === 'none' && k === 'copyShortcut' ? 'Copy and save what’s selected' : KEY_NAMES[k]);
 
 // A big pick with a picture: a theme, or Pyxis / Mneme.
 function Choice({ on, name, note, onPick, children }: { on: boolean; name: string; note: string; onPick: () => void; children: React.ReactNode }) {
@@ -328,11 +324,11 @@ const Combo = ({ k }: { k: string }) => <span className='flex gap-1 [&+&]:ml-2'>
 export type ShortcutInfo = Pick<Settings, 'shortcut' | 'copyShortcut' | 'saveShortcut' | 'mnemeShortcut' | 'helper'>;
 function shortcutGroups(s: ShortcutInfo): [string, [string, string[]][]][] {
   return [
-    ['Anywhere', [...(s.copyShortcut ? [['Copy what’s selected', [keys(s.copyShortcut)]] as [string, string[]]] : []), ...(s.saveShortcut ? [['Save what I copied', [keys(s.saveShortcut)]] as [string, string[]]] : []), s.helper === 'mneme' ? ['Open Shelf', [keys(s.mnemeShortcut)]] : ['Show or hide Bubble', [keys(s.shortcut)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
+    ['Anywhere', [...(s.copyShortcut ? [[keyName('copyShortcut', s.helper), [keys(s.copyShortcut)]] as [string, string[]]] : []), ...(s.saveShortcut ? [['Save what I copied', [keys(s.saveShortcut)]] as [string, string[]]] : []), s.helper === 'mneme' ? ['Open Shelf', [keys(s.mnemeShortcut)]] : [keyName('shortcut', s.helper), [keys(s.shortcut)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
     ['Gallery', [['Search', ['/']], ['Paste into this window', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Hide or show the sidebar', ['Ctrl B']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
     ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
     ['A save', [['Previous / next', ['←', '→']], ['Change collections', ['L']], ['Comment on a part', ['C']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
-    s.helper === 'mneme' ? ['Shelf', [['Save what you copied', ['Ctrl V']], ['Copy one of the first nine clips', ['Ctrl 1–9']], ['Preview a clip', ['Space']], ['Select several', ['Ctrl Click']], ['Close', ['Esc']]]] : ['Bubble', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
+    ...(s.helper === 'none' ? [] : [s.helper === 'mneme' ? ['Shelf', [['Save what you copied', ['Ctrl V']], ['Copy one of the first nine clips', ['Ctrl 1–9']], ['Preview a clip', ['Space']], ['Select several', ['Ctrl Click']], ['Close', ['Esc']]]] : ['Bubble', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]]] as [string, [string, string[]][]][]),
   ];
 }
 
@@ -425,8 +421,11 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
 // ---------------- three-step tour ----------------
 // sel finds the thing to point at; box (optional) picks the outline around it
 // that people actually see, e.g. the whole search bar rather than its button.
-const TOUR: { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] }[] = [
-  { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. Copy something and press <Kbd>Alt V</Kbd> to save it straight away. Click the P to pick where it goes.</>, action: ['Show me the P', () => api.showWidget()] },
+type TourStep = { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] };
+const tourFor = (k: ShortcutInfo): TourStep[] => [
+  k.helper === 'mneme' ? { sel: '[data-tour="widget"]', title: 'Shelf is your quick save', body: <>It waits at the top edge of your screen. {k.saveShortcut ? <>Copy something and press <Kbd>{keys(k.saveShortcut)}</Kbd> to save it straight away. </> : 'Copy something, then click it to save. '}Your latest clips stay on it, ready to use again.</>, action: ['Show me Shelf', () => api.showWidget()] }
+    : k.helper === 'none' ? { sel: '[data-tour="widget"]', title: 'Your keys are your quick save', body: <>{k.copyShortcut ? <>Select something in any app and press <Kbd>{keys(k.copyShortcut)}</Kbd>. It’s copied and saved in one go. </> : null}{k.saveShortcut ? <><Kbd>{keys(k.saveShortcut)}</Kbd> saves what you already copied.</> : null}{!k.copyShortcut && !k.saveShortcut ? 'Pick them in Settings, Shortcuts.' : null}</> }
+    : { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. {k.saveShortcut ? <>Copy something and press <Kbd>{keys(k.saveShortcut)}</Kbd> to save it straight away. </> : null}Click the P to pick where it goes.</>, action: ['Show me the P', () => api.showWidget()] },
   { sel: '[aria-label="Add to Pandora"]', title: 'Or paste right here', body: <>Press <Kbd>Ctrl V</Kbd> anywhere in the gallery, paste a link below, or drop images in. With a collection open, saves go straight into it.</> },
   { sel: '[data-pd="search"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
 ];
@@ -434,10 +433,11 @@ const TOUR: { sel: string; box?: string; title: string; body: React.ReactNode; a
 const EDGE = 12; // nothing in the tour gets closer than this to the window edge
 const PAD = 6;   // gap between the highlighted thing and the ring
 
-export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: number) => void; onDone: () => void }) {
+export function Tour({ step, keys: k, onStep, onDone }: { step: number; keys: ShortcutInfo; onStep: (n: number) => void; onDone: () => void }) {
   // Last step: Kyma crosses the card from the button, then the tour closes.
   const [finishing, setFinishing] = React.useState(false);
   const gotItRef = React.useRef<HTMLButtonElement>(null);
+  const TOUR = tourFor(k);
   const last = step >= TOUR.length - 1;
   const finish = () => {
     if (finishing) return;
