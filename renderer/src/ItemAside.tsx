@@ -1,15 +1,14 @@
 // The Details panel at the right of a save's page and a note's page. It can be
 // hidden; a narrow window opens it over the page instead of beside it.
 import * as React from 'react';
-import { api, errText, relTime, shortDate, sourceOf, type Item, type Library } from './api';
-import { AddIcon, CheckIcon, CopyIcon, EditIcon, HideIcon, LinkIcon, MoreIcon, PadlockIcon, SendIcon, ShowIcon } from './icons';
+import { api, errText, shortDate, sourceOf, type Item, type Library } from './api';
+import { AddIcon, ArrowUpIcon, CheckIcon, CopyIcon, EditIcon, HideIcon, LinkIcon, MoreIcon, PadlockIcon, ShowIcon } from './icons';
+import { CommentList, useComments, type Comments } from './Comments';
 import { CollectionPicker, CollDot } from './CollectionPicker';
-import { Mark } from './Mark';
 import { Orb, Shimmer } from './kit';
 import { copyText, isLight, Thumb, TypePill, type Toast } from './pieces';
 import { askUnmask } from './screens';
 import { describe, shown } from './secrets';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -39,16 +38,18 @@ export function setMasked(it: Item, v: boolean, showToast: (t: Toast) => void) {
   showToast({ kind: 'ok', icon: 'lock', text: 'Masked', sub: 'It stays hidden until you choose Show', ms: 2400 });
 }
 
-export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, words, contains, pickRef, showToast, onOpen }: {
+export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, words, contains, pickRef, comments, showToast, onOpen }: {
   it: Item; lib: Library; all: Item[]; narrow: boolean; reveal?: boolean; onReveal?: () => void;
   /** a note's text as it is being written, and what it holds in words */
   words?: string; contains?: string;
   /** L opens the collection picker from the page */
   pickRef?: React.RefObject<(() => void) | null>;
+  comments?: Comments;
   showToast: (t: Toast) => void; onOpen?: (id: string) => void;
 }) {
   const masked = !!it.masked && !reveal;
   const mask = (v: boolean) => setMasked(it, v, showToast);
+  const plain = useComments(it, { can: false, reveal, showToast }); // a note has no picture to mark
   const [editing, setEditing] = React.useState(false);
   const [titleDraft, setTitleDraft] = React.useState(it.title);
   const [pop, setPop] = React.useState(false);
@@ -162,7 +163,7 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
         {it.image && (
           <div className='flex flex-col gap-2.5'>
             <div className='flex items-center gap-1.5'>
-              <span className='text-highlight'><Mark size={12} /></span><span className='flex-1 text-xs text-muted-foreground'>Text in image</span>
+              <span className='flex-1 text-xs text-muted-foreground'>Text in image</span>
               {!!it.text && !masked && <Button variant='ghost' size='xs' className='-mr-2 text-highlight' onClick={() => { copyText(it.text || ''); showToast({ kind: 'ok', text: 'Text copied', ms: 2000 }); }}>Copy all</Button>}
             </div>
             {it.text === null && !!it.image ? (
@@ -214,7 +215,7 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
 
         {it.kind !== 'note' && similar.length > 0 && (
           <div className='flex flex-col gap-3'>
-            <div className='flex items-center gap-1.5'><span className='text-highlight'><Mark size={12} /></span><span className='flex-1 font-heading text-sm font-semibold'>Similar saves</span><span className='text-xs text-muted-foreground'>by colour &amp; collection</span></div>
+            <div className='flex items-center'><span className='flex-1 text-xs text-muted-foreground'>Similar saves</span><span className='text-xs text-muted-foreground'>by colour and collection</span></div>
             <div className='grid grid-cols-3 gap-2'>
               {similar.map((v) => (
                 <button key={v.id} type='button' onClick={() => onOpen?.(v.id)} title={v.title} aria-label={`Open ${v.title}`} className='aspect-square overflow-hidden rounded-xl bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><Thumb it={v} /></button>
@@ -223,38 +224,15 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
           </div>
         )}
 
-        {(it.kind !== 'note' || it.comments.length > 0) && (
-        <div className='flex flex-col gap-3'>
-          <div className='flex items-center gap-2'><span className='font-heading text-sm font-semibold'>Notes</span><Badge variant='secondary'>{it.comments.length}</Badge></div>
-          {it.comments.length ? (
-            <div className='flex flex-col gap-2.5'>
-              {it.comments.map((c, k) => (
-                <div key={k} className='flex gap-2.5'>
-                  <span aria-hidden className='flex size-7 flex-none items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground'>Y</span>
-                  <div className='flex min-w-0 flex-1 flex-col gap-1 rounded-[6px_16px_16px_16px] bg-muted px-3 py-2.5'>
-                    <div className='flex items-baseline gap-1.5'><span className='text-sm font-semibold'>You</span><span className='text-xs text-muted-foreground'>{relTime(c.at)}</span></div>
-                    <p className='m-0 whitespace-pre-wrap break-words text-sm leading-5 text-foreground/85'>{shown(it, c.text, reveal)}</p>
-                  </div>
-                </div>
-              ))}
-              <div ref={listEnd} />
-            </div>
-          ) : (
-            <div className='flex flex-col items-center gap-1 px-2 py-4 text-center'>
-              <span className='text-sm font-semibold'>No notes yet</span>
-              <span className='text-xs text-muted-foreground'>Leave yourself a note about why you saved this.</span>
-            </div>
-          )}
-        </div>
-        )}
+        {(it.kind !== 'note' || it.comments.length > 0) && <><CommentList cm={comments ?? plain} /><div ref={listEnd} className='-mt-6' /></>}
 
         {it.kind !== 'note' && (
         <div className='sticky bottom-0 z-[1] -mx-5 mt-auto border-t border-divider bg-[var(--pd-page)] px-5 py-4'>
-          <label htmlFor='note-input' className='sr-only'>Add a note</label>
+          <label htmlFor='note-input' className='sr-only'>Add a comment</label>
           <InputGroup className='h-11 rounded-full'>
-            <InputGroupInput id='note-input' value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') post(); }} placeholder='Add a note…' className='pl-3.5' />
+            <InputGroupInput id='note-input' value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') post(); }} placeholder='Add a comment…' className='pl-3.5' />
             <InputGroupAddon align='inline-end'>
-              <InputGroupButton size='icon-sm' variant={note.trim() ? 'default' : 'ghost'} className='rounded-full' onClick={post} aria-label='Add note'><SendIcon /></InputGroupButton>
+              <InputGroupButton size='icon-sm' variant={note.trim() ? 'default' : 'ghost'} className='rounded-full' onClick={post} aria-label='Add comment' title='Add comment'><ArrowUpIcon /></InputGroupButton>
             </InputGroupAddon>
           </InputGroup>
         </div>

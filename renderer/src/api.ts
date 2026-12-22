@@ -1,4 +1,5 @@
-export type Comment = { text: string; at: string };
+/** box: the part of the picture it is about, as [left, top, width, height] out of 1 */
+export type Comment = { text: string; at: string; box?: [number, number, number, number] };
 export type Item = {
   id: string; kind: 'link' | 'image' | 'note'; url: string | null; site: string | null; title: string;
   comments: Comment[]; collections: string[]; image: string | null; thumb: string | null; text: string | null; width: number | null; height: number | null;
@@ -45,7 +46,9 @@ type Api = {
   quickSaveText(text: string, collection: string | null, title?: string, masked?: boolean): Promise<Item>;
   updateItem(id: string, patch: { title?: string; url?: string; collections?: string[]; text?: string; masked?: boolean; noteKind?: 'plain' | 'link' | 'colour' | 'list' | null }): Promise<Item>;
   setInCollection(id: string, name: string, on: boolean): Promise<Item>;
-  addComment(id: string, text: string): Promise<Item>;
+  addComment(id: string, text: string, box?: Comment['box'], at?: string): Promise<Item>;
+  updateComment(id: string, at: string, patch: { text?: string; box?: Comment['box'] }): Promise<Item | null>;
+  deleteComment(id: string, at: string): Promise<Item | null>;
   deleteItem(id: string): Promise<void>;
   copyItem(id: string): Promise<'image' | 'link' | null>;
   downloadItem(id: string): Promise<boolean>;

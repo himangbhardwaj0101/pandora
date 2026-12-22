@@ -494,7 +494,9 @@ function registerIpc() {
     return null;
   });
   ipcMain.handle('item:collection', (_e, id, name, on) => { const r = lib.setInCollection(id, name, on); broadcast(); return r; });
-  ipcMain.handle('item:comment', (_e, id, text) => { const r = lib.addComment(id, text); broadcast(); return r; });
+  ipcMain.handle('item:comment', (_e, id, text, box, at) => { const r = lib.addComment(id, text, box, at); broadcast(); return r; });
+  ipcMain.handle('item:comment-edit', (_e, id, at, patch) => { const r = lib.updateComment(id, at, patch); broadcast(); return r; });
+  ipcMain.handle('item:comment-delete', (_e, id, at) => { const r = lib.deleteComment(id, at); broadcast(); return r; });
   ipcMain.handle('item:download', async (_e, id) => {
     const it = lib.data.items.find((i) => i.id === id);
     if (!it || !it.image) return false;

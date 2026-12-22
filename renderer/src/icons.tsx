@@ -7,7 +7,7 @@ import {
   ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon, TextIcon, ChartIncreaseIcon, Globe02Icon, Layers01Icon, Settings02Icon, PowerIcon, LockIcon, ArrowShrink02Icon,
   KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon, DeletePutBackIcon, Clock01Icon, Delete04Icon, PlayIcon as PlayI, Undo02Icon, ArrowMoveDownRightIcon,
   Note01Icon, ViewIcon, PanelLeftCloseIcon, PanelLeftOpenIcon,
-  ArrowLeft02Icon, ArrowUp02Icon, ArrowDown02Icon, SourceCodeIcon, CircleIcon as RoundIcon, DragDropVerticalIcon, PanelRightIcon, CopyPlusIcon,
+  ArrowLeft02Icon, ArrowUp02Icon, ArrowDown02Icon, SourceCodeIcon, CircleIcon as RoundIcon, DragDropVerticalIcon, PanelRightIcon, CopyPlusIcon, CommentAdd01Icon,
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -79,6 +79,8 @@ export const SidebarShowIcon = make(PanelLeftOpenIcon);
 
 // notes: what a note holds, and the page it opens on
 export const BackIcon = make(ArrowLeft02Icon);
+export const ArrowUpIcon = make(ArrowUp02Icon);
+export const CommentIcon = make(CommentAdd01Icon);
 export const UpIcon = make(ArrowUp02Icon);
 export const DownIcon = make(ArrowDown02Icon);
 export const CodeIcon = make(SourceCodeIcon);

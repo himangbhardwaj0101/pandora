@@ -121,6 +121,21 @@ function mockFetch(routes) {
     const it = lib.data.items[0];
     lib.addComment(it.id, 'first'); lib.addComment(it.id, '  ');
     lib.addComment(it.id, 'second');
+    // a comment can be about a part of the picture, be changed, deleted and put back where it was
+    const at = it.comments[0].at;
+    lib.addComment(it.id, 'here', [0.25, 0.5, 0.9, 0.25]);
+    const part = it.comments[2];
+    assert.deepStrictEqual(part.box, [0.25, 0.5, 0.75, 0.25]);
+    assert.strictEqual(new Set(it.comments.map((c) => c.at)).size, 3);
+    lib.updateComment(it.id, part.at, { text: 'there', box: [0, 0, 0.5, 0.5] });
+    assert.deepStrictEqual([part.text, part.box], ['there', [0, 0, 0.5, 0.5]]);
+    lib.updateComment(it.id, part.at, { box: ['x', 0, 1, 1] });
+    assert.deepStrictEqual(part.box, [0, 0, 0.5, 0.5]);
+    lib.deleteComment(it.id, at);
+    assert.deepStrictEqual(it.comments.map((c) => c.text), ['second', 'there']);
+    lib.addComment(it.id, 'first', null, at);
+    assert.strictEqual(it.comments[0].text, 'first');
+    lib.deleteComment(it.id, part.at);
     assert.deepStrictEqual(new Library(dir).data.items[0].comments.map((c) => c.text), ['first', 'second']);
   });
   await t('finds an existing save by link, ignoring www, query and trailing slash', () => {

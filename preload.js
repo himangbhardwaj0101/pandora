@@ -21,7 +21,9 @@ contextBridge.exposeInMainWorld('pandora', {
 
   updateItem: (id, patch) => ipcRenderer.invoke('item:update', id, patch),
   setInCollection: (id, name, on) => ipcRenderer.invoke('item:collection', id, name, on),
-  addComment: (id, text) => ipcRenderer.invoke('item:comment', id, text),
+  addComment: (id, text, box, at) => ipcRenderer.invoke('item:comment', id, text, box, at),
+  updateComment: (id, at, patch) => ipcRenderer.invoke('item:comment-edit', id, at, patch),
+  deleteComment: (id, at) => ipcRenderer.invoke('item:comment-delete', id, at),
   deleteItem: (id) => ipcRenderer.invoke('item:delete', id),
   copyItem: (id) => ipcRenderer.invoke('item:copy', id),
   downloadItem: (id) => ipcRenderer.invoke('item:download', id),

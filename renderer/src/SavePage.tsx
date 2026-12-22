@@ -3,7 +3,8 @@
 import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { api, imgSrc, sourceOf, thumbSrc, videoSrc, type Item, type Library } from './api';
-import { BackIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DeleteIcon, DetailsIcon, DownloadIcon, ExternalIcon, HideIcon, PadlockIcon, PlayIcon } from './icons';
+import { CommentLayer, useComments } from './Comments';
+import { BackIcon, ChevronLeftIcon, ChevronRightIcon, CommentIcon, CopyIcon, DeleteIcon, DetailsIcon, DownloadIcon, ExternalIcon, HideIcon, PadlockIcon, PlayIcon } from './icons';
 import { ItemAside, setMasked, useDetails } from './ItemAside';
 import { slide } from './motion';
 import { MaskVeil, Thumb, type Toast } from './pieces';
@@ -27,6 +28,7 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
   const [seen, setSeen] = React.useState<string | null>(null);
   const reveal = seen === it.id, masked = !!it.masked && !reveal;
   const show = () => (reveal ? setSeen(null) : askReveal(() => setSeen(it.id)));
+  const cm = useComments(it, { can: !!it.image && !it.video && !masked, reveal, showToast });
   const step = (d: number) => { if (pos) onStep(d); };
   const link = it.url || '';
   const root = React.useRef<HTMLDivElement>(null);
@@ -37,9 +39,10 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[role=dialog],[role=alertdialog],[role=menu],[data-slot=popover-content]')) return;
       const el = document.activeElement as HTMLElement | null;
       if (el && /^(INPUT|TEXTAREA|VIDEO)$/.test(el.tagName) && e.key !== 'Escape') return;
-      if (e.key === 'Escape') { if (el && /^(INPUT|TEXTAREA)$/.test(el.tagName)) el.blur(); else if (details.narrow && details.open) details.setOpen(false); else onBack(); }
+      if (e.key === 'Escape') { if (el && /^(INPUT|TEXTAREA)$/.test(el.tagName)) el.blur(); else if (cm.back()) return; else if (details.narrow && details.open) details.setOpen(false); else onBack(); }
       if (e.key === 'ArrowLeft') step(-1);
       if (e.key === 'ArrowRight') step(1);
+      if (e.key === 'c' || e.key === 'C') { e.preventDefault(); cm.toggle(); }
       // L: change this save's collections
       if (e.key === 'l' || e.key === 'L') { e.preventDefault(); if (!details.open) details.setOpen(true); window.setTimeout(() => pick.current?.()); }
     };
@@ -54,6 +57,7 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
       <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
         <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown(it, it.title, reveal) || 'Untitled'}</span>} />
         <div className='no-drag flex flex-none items-center gap-1'>
+          {cm.can && <Button variant='ghost' size='icon-lg' className={`rounded-full ${cm.mode ? 'bg-foreground/10 text-highlight' : ''}`} aria-pressed={cm.mode} aria-label='Comment on a part' title='Comment on a part (C)' onClick={cm.toggle}><CommentIcon /></Button>}
           <Button variant='ghost' size='icon-lg' className={`rounded-full ${it.masked ? 'text-highlight' : ''}`} aria-pressed={!!it.masked} aria-label={it.masked ? 'Stop masking' : 'Mask this save'} title={it.masked ? 'Stop masking' : 'Mask this save (hide it until you choose Show)'} onClick={() => { setSeen(null); setMasked(it, !it.masked, showToast); }}>{it.masked ? <PadlockIcon /> : <HideIcon />}</Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label={it.image ? 'Copy image' : 'Copy link'} title={it.image ? 'Copy image (Ctrl C)' : 'Copy link (Ctrl C)'} onClick={onCopy}><CopyIcon /></Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label='Delete save' title='Move to Trash' onClick={onDelete}><DeleteIcon /></Button>
@@ -63,7 +67,7 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
       <div ref={details.ref} className='pd-page-body relative flex min-h-0 flex-1'>
         <div ref={root} tabIndex={-1} className='flex min-w-0 flex-1 flex-col outline-none'>
           <div className='relative flex min-h-0 flex-1 items-center justify-center px-20 pb-4 pt-8 max-[760px]:px-6'>
-            {pos && <>
+            {pos && !pos.endsWith(' of 1') && <>
               <Button variant='secondary' size='icon-lg' onClick={() => step(-1)} aria-label='Previous save' title='Previous save (←)' className={`${arrow} left-5`}><ChevronLeftIcon className='size-5' /></Button>
               <Button variant='secondary' size='icon-lg' onClick={() => step(1)} aria-label='Next save' title='Next save (→)' className={`${arrow} right-5`}><ChevronRightIcon className='size-5' /></Button>
             </>}
@@ -71,7 +75,8 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
             <div className='relative size-full [container-type:size]'>
               <AnimatePresence initial={false} mode='popLayout'>
                 <motion.div key={it.id} variants={slide} initial='initial' animate='animate' exit='exit' className='absolute inset-0 flex items-center justify-center'>
-                  <div className='relative overflow-hidden rounded-2xl border border-foreground/10 bg-background' style={{ width: `min(100cqw, 100cqh * ${w / h}, ${it.width ? it.width * 2 : 640}px)`, aspectRatio: `${w} / ${h}` }}>
+                  <div className='relative' style={{ width: `min(100cqw, 100cqh * ${w / h}, ${it.width ? it.width * 2 : 640}px)`, aspectRatio: `${w} / ${h}` }}>
+                  <div className='relative size-full overflow-hidden rounded-2xl border border-foreground/10 bg-background'>
                     {masked && (it.image || it.thumb) ? (
                       <div className='relative size-full overflow-hidden'><img src={imgSrc(it) || thumbSrc(it)!} alt='' className='size-full scale-110 object-cover blur-3xl' /><MaskVeil onShow={show} /></div>
                     ) : it.video ? <video src={videoSrc(it)!} poster={imgSrc(it) || undefined} controls autoPlay loop playsInline className='size-full bg-black object-contain' />
@@ -82,6 +87,8 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
                         <span className='rounded-full bg-background/92 px-3 py-1.5 text-sm font-medium text-foreground'>Play on {sourceOf(it) === 'Web' ? (it.site || 'the site') : sourceOf(it)}</span>
                       </button>
                     )}
+                  </div>
+                  <CommentLayer cm={cm} />
                   </div>
                 </motion.div>
               </AnimatePresence>
@@ -94,7 +101,7 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
           </div>
         </div>
         {details.narrow && details.open && <button type='button' aria-label='Hide details' onClick={() => details.setOpen(false)} className='pd-fade-in absolute inset-0 z-[5] cursor-default bg-black/45' />}
-        {details.open && <ItemAside key={it.id} it={it} lib={lib} all={all} narrow={details.narrow} reveal={reveal} onReveal={show} pickRef={pick} showToast={showToast} onOpen={onOpen} />}
+        {details.open && <ItemAside key={it.id} it={it} lib={lib} all={all} narrow={details.narrow} reveal={reveal} onReveal={show} pickRef={pick} comments={cm} showToast={showToast} onOpen={onOpen} />}
       </div>
     </>
   );
