@@ -102,7 +102,7 @@ async function galleryStates(g, size) {
   await run(g, `(() => { const bs=[...document.querySelectorAll('article > button')]; [0,2].forEach(i => bs[i] && bs[i].dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }))); return 1 })()`); await wait(800);
   await S('g07-selection');
   log(await click(g, 'Clear selection')); await wait(500);
-  log(await click(g, 'All collections')); await wait(900); await S('g08-collections');
+  log(await click(g, 'Collections')); await wait(900); await S('g08-collections');
   log(await click(g, LONG)); await wait(900); await S('g08b-long-collection');
   log(await click(g, 'Trash')); await wait(900); await S('g09-trash');
   log(await click(g, 'Empty states')); await wait(900); await S('g10-empty-coll');

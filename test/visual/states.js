@@ -17,6 +17,8 @@ const rightClick = async (p, title) => { const a = article(p, title); await a.sc
 const openSave = async (p, title) => { await p.getByRole('button', { name: openName(title) }).first().click(); await settle(p, 1200); };
 const openSections = (p) => p.evaluate(() => document.querySelectorAll('nav[aria-label="Library"] button[aria-expanded="false"]').forEach((b) => b.click()));
 const sidebar = async (p, label) => { await openSections(p); await settle(p, 500); await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: label }).first().click(); await settle(p, 900); };
+// a page on the icon strip: Gallery, Notes, Collections
+const strip = async (p, label) => { await p.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: label, exact: true }).click(); await settle(p, 900); };
 const settingsPage = async (p, page) => { await btn(p, 'Settings', true).click(); await settle(p, 900); if (page) { await p.locator(`[data-page="${page}"]`).click(); await settle(p, 700); } };
 const T0 = '2026-12-01T10:00:00.000Z';
 const RELEASES = [
@@ -51,7 +53,7 @@ const GALLERY = [
   { name: 'details-collections-new', sizes: 'half', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('l'); await settle(p, 600); await p.keyboard.type('Moodboard for spring'); await settle(p, 700); } },
   { name: 'card-collections', sizes: 'half', go: async (p) => { const a = article(p, 'Saved everywhere'); await a.scrollIntoViewIfNeeded(); await a.hover(); await settle(p, 400); await a.locator('[data-slot=popover-trigger]').first().click(); await settle(p, 900); } },
   // notes and masking: the Notes view, a note open, a masked note (hidden, then shown), a picture whose text holds a key, writing a note
-  { name: 'notes', sizes: 'all', go: (p) => sidebar(p, 'Notes') },
+  { name: 'notes', sizes: 'all', go: (p) => strip(p, 'Notes') },
   { name: 'details-note', sizes: 'all', go: (p) => openSave(p, 'Prompt for hero illustrations') },
   { name: 'details-note-colour', sizes: 'half', go: async (p) => { await newNote(p, '#7735FF', '#7735FF'); await openSave(p, '#7735FF'); } },
   { name: 'details-note-link', sizes: 'half', go: async (p) => { await newNote(p, 'https://transitions.dev/components/to-do-reorder', 'transitions.dev'); await openSave(p, 'transitions.dev'); } },
@@ -72,9 +74,9 @@ const GALLERY = [
   { name: 'collection-empty', sizes: 'all', go: (p) => sidebar(p, 'Empty states') },
   { name: 'unsorted', sizes: 'half', go: (p) => sidebar(p, 'Unsorted') },
   { name: 'links', sizes: 'half', go: (p) => sidebar(p, 'Links') },
-  { name: 'collections', sizes: 'all', go: (p) => sidebar(p, 'All collections') },
-  { name: 'collections-new', sizes: 'all', go: async (p) => { await sidebar(p, 'All collections'); await btn(p, /^New collection/).click(); await settle(p, 900); } },
-  { name: 'collections-menu', sizes: 'half', go: async (p) => { await sidebar(p, 'All collections'); await p.getByRole('button', { name: /^More/ }).first().click(); await settle(p); } },
+  { name: 'collections', sizes: 'all', go: (p) => strip(p, 'Collections') },
+  { name: 'collections-new', sizes: 'all', go: async (p) => { await strip(p, 'Collections'); await btn(p, /^New collection/).click(); await settle(p, 900); } },
+  { name: 'collections-menu', sizes: 'half', go: async (p) => { await strip(p, 'Collections'); await p.getByRole('button', { name: /^More/ }).first().click(); await settle(p); } },
   { name: 'trash', sizes: 'all', go: (p) => sidebar(p, 'Trash') },
   { name: 'trash-scrolled-end', sizes: 'half', go: async (p) => { await sidebar(p, 'Trash'); await p.evaluate(() => { for (const e of document.querySelectorAll('*')) if (e.scrollHeight > e.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) e.scrollTop = e.scrollHeight; }); await settle(p, 900); } },
   { name: 'settings-library', sizes: 'all', go: (p) => settingsPage(p, 'library') },

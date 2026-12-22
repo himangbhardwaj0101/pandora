@@ -291,7 +291,7 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
 function shortcutGroups(widgetKey: string): [string, [string, string[]][]][] {
   return [
     ['Anywhere', [['Show or hide the widget', [keys(widgetKey)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
-    ['Gallery', [['Search', ['/']], ['Save what you copied', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
+    ['Gallery', [['Search', ['/']], ['Save what you copied', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Hide or show the sidebar', ['Ctrl B']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
     ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
     ['A save', [['Previous / next', ['←', '→']], ['Change collections', ['L']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
     ['Widget', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
@@ -595,7 +595,7 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
       initial={{ opacity: 0, y: 32, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 24, scale: 0.97, transition: quick }}
-      className='fixed bottom-7 left-[240px] right-0 z-[78] mx-auto flex w-fit max-w-[calc(100%-240px-24px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
+      className='fixed bottom-7 left-[var(--pd-left,0px)] right-0 z-[78] mx-auto flex w-fit max-w-[calc(100%-var(--pd-left,0px)-24px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Clear selection' onClick={onClear}><CloseIcon /></Button>
       <span className='pr-2 text-sm font-semibold tabular-nums'><span key={count} className='pd-tick'>{count}</span> selected</span>
       {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}>Select all {total}</Button>}

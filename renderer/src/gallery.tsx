@@ -20,7 +20,8 @@ import {
 } from './api';
 import { Mark } from './Mark';
 import { HeatLogo } from './HeatLogo';
-import { WindowBar } from './titlebar';
+import { WindowControls } from './titlebar';
+import { Crumbs, SIDE_W, STRIP_W, Strip, useFold, useSidebar, type Place as PageName } from './shell';
 import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { MetalButton } from './components/metal-button';
@@ -114,8 +115,11 @@ function Gallery() {
   const [sortOpen, setSortOpen] = React.useState(false);
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [fGroup, setFGroup] = React.useState<'source' | 'color' | 'bg' | 'coll'>('source');
-  // Only Collections starts folded away; Browse, Background, Colour and Sources stay open.
-  const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({ colls: true });
+  const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
+  const [collFind, setCollFind] = React.useState<string | null>(null); // the sidebar's own "Filter collections" field, once opened
+  const side = useSidebar();
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  useFold(panelRef, side.left);
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [hidden, setHidden] = React.useState<string[]>([]); // deleted, waiting out the undo window
   const [saving, setSaving] = React.useState(0);
@@ -181,9 +185,10 @@ function Gallery() {
   React.useEffect(() => {
     if (!loaded) return;
     const has = lib.items.length > 0;
-    if (hadItems.current === false && has && !tourDone.current) window.setTimeout(() => setTourStep(0), 900);
+    if (hadItems.current === false && has && !tourDone.current) window.setTimeout(() => { sideRef.current.setOpen(true); setTourStep(0); }, 900);
     hadItems.current = has;
   }, [loaded, lib.items.length]);
+  const sideRef = React.useRef(side); sideRef.current = side; // the tour points at the sidebar, so it opens it first
   const endTour = () => { setTourStep(null); tourDone.current = true; api.setSetting('tourDone', true).catch(() => {}); };
 
   // Toasts stack (newest at the bottom, at most three). Each one runs its
@@ -250,13 +255,13 @@ function Gallery() {
   const trash = lib.trash || [];
   const nameQ = q.trim().toLowerCase();
 
-  const matches = (i: Item, skip?: keyof Filters | 'q') =>
-    (skip === 'browse' || isBrowse(i, f.browse)) &&
-    (skip === 'coll' || !f.coll || memberOf(i, f.coll)) &&
-    (skip === 'bg' || f.bg === 'any' || i.tone === f.bg) &&
-    (skip === 'color' || !f.color || i.color === f.color) &&
-    (skip === 'source' || !f.source || sourceOf(i) === f.source) &&
-    (skip === 'q' || !nameQ || searchable(i).includes(nameQ));
+  const matches = (i: Item, ...skip: (keyof Filters | 'q' | undefined)[]) =>
+    (skip.includes('browse') || isBrowse(i, f.browse)) &&
+    (skip.includes('coll') || !f.coll || memberOf(i, f.coll)) &&
+    (skip.includes('bg') || f.bg === 'any' || i.tone === f.bg) &&
+    (skip.includes('color') || !f.color || i.color === f.color) &&
+    (skip.includes('source') || !f.source || sourceOf(i) === f.source) &&
+    (skip.includes('q') || !nameQ || searchable(i).includes(nameQ));
 
   const filtered = all.filter((i) => matches(i));
   const visible = sort === 'oldest' ? [...filtered].reverse()
@@ -380,11 +385,12 @@ function Gallery() {
       if (e.key === '/' && !typing() && !openId) { e.preventDefault(); setView('gallery'); setSearchOpen(true); return; }
       if (e.key === '?' && !typing() && !busy) { e.preventDefault(); setKeysOpen(true); return; }
       if ((e.key === 'n' || e.key === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey && !typing() && !busy && !setup) { e.preventDefault(); setNoteOpen(true); return; }
+      if ((e.key === 'b' || e.key === 'B') && e.ctrlKey && !e.shiftKey && !e.altKey && !typing()) { e.preventDefault(); if (!busy) side.setOpen(!side.open); return; }
       if (e.key === ',' && e.ctrlKey) { e.preventDefault(); setSettingsOpen(true); return; }
       if (busy || typing()) return;
       if ((e.key === 'a' || e.key === 'A') && e.ctrlKey && view === 'gallery' && visible.length) { e.preventDefault(); setSelected(visible.map((i) => i.id)); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selected.length) { e.preventDefault(); deleteMany(selected); return; }
-      if (e.key === 'Escape') { if (ctx) setCtx(null); else if (selected.length) setSelected([]); else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); }
+      if (e.key === 'Escape') { if (ctx) setCtx(null); else if (side.narrow && side.open) side.setOpen(false); else if (selected.length) setSelected([]); else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); }
     };
     const onPaste = (e: ClipboardEvent) => {
       if (openId || setup) return;
@@ -539,16 +545,19 @@ function Gallery() {
   // ---------- derived ----------
   const countColl = (c: string) => all.filter((i) => i.collections.includes(c)).length;
   const count = (fn: (i: Item) => boolean, skip: keyof Filters) => all.filter((i) => matches(i, skip) && fn(i)).length;
-  const collRows = [...lib.collections, UNSORTED];
+  const collRows = [...lib.collections, UNSORTED].filter((c) => !collFind?.trim() || c.toLowerCase().includes(collFind.trim().toLowerCase()));
   const chips: { label: string; kind?: string; hex?: string; clear: () => void }[] = [];
   if (nameQ) chips.push({ label: `“${q.trim()}”`, kind: 'search', clear: () => setQ('') });
-  if (f.coll) chips.push({ label: f.coll, kind: 'in', clear: () => setF({ ...f, coll: null }) });
+  // Where you are (a collection, or Screenshots / Links / Notes on its own) is in the title and the breadcrumbs, so it isn't a chip.
   if (f.color) chips.push({ label: f.color, hex: (COLOR_SWATCHES.find(([n]) => n === f.color) || [])[1], clear: () => setF({ ...f, color: null }) });
-  if (f.browse !== 'all') chips.push({ label: f.browse === 'images' ? 'screenshots only' : f.browse === 'notes' ? 'notes only' : 'links only', clear: () => setF({ ...f, browse: 'all' }) });
+  if (f.browse !== 'all' && f.coll) chips.push({ label: f.browse === 'images' ? 'screenshots only' : f.browse === 'notes' ? 'notes only' : 'links only', clear: () => setF({ ...f, browse: 'all' }) });
   if (f.bg !== 'any') chips.push({ label: f.bg, kind: 'background', clear: () => setF({ ...f, bg: 'any' }) });
   if (f.source) chips.push({ label: f.source, kind: 'from', clear: () => setF({ ...f, source: null }) });
   const clearAll = () => { setF(NO_FILTERS); setQ(''); };
+  const clearFilters = () => { setF({ ...NO_FILTERS, coll: f.coll, browse: f.coll ? 'all' : f.browse }); setQ(''); }; // stays on this page
   const activeCount = [f.color, f.source, f.bg !== 'any', f.browse !== 'all', f.coll].filter(Boolean).length;
+  const extraCount = [f.color, f.source, f.bg !== 'any', f.browse !== 'all' && f.coll].filter(Boolean).length;
+  const here = all.filter((i) => (f.coll ? memberOf(i, f.coll) : isBrowse(i, f.browse))).length;
 
   const firstRun = loaded && lib.items.length === 0 && saving === 0;
   const emptyColl = !!f.coll && !all.some((i) => memberOf(i, f.coll!)) && saving === 0;
@@ -556,12 +565,24 @@ function Gallery() {
 
   const heading = f.coll ? f.coll : f.browse === 'images' ? 'Screenshots' : f.browse === 'links' ? 'Links' : f.browse === 'notes' ? 'Notes' : 'All saves';
 
+  const page: PageName = view === 'trash' ? 'trash' : view === 'collections' || f.coll ? 'collections' : f.browse === 'notes' ? 'notes' : 'gallery';
+  const goPage = (p: PageName) => {
+    if (p === 'collections') { setView('collections'); setF({ ...f, coll: null }); }
+    else { setF({ ...NO_FILTERS, browse: p === 'notes' ? 'notes' : 'all' }); setQ(''); setView('gallery'); }
+    if (side.narrow) side.setOpen(false);
+  };
+  const crumbs = page === 'trash' ? { icon: <DeleteIcon />, page: 'Trash' }
+    : page === 'notes' ? { icon: <NoteIcon />, page: 'Notes' }
+    : page === 'collections' ? { icon: <FolderIcon />, page: 'Collections', onPage: () => goPage('collections'),
+      here: view === 'gallery' && f.coll ? <><span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(f.coll) }} /><span className='truncate'>{f.coll}</span></> : undefined }
+    : { icon: <ImageIcon />, page: 'Gallery', onPage: () => goPage('gallery'), here: f.browse === 'images' ? 'Screenshots' : f.browse === 'links' ? 'Links' : undefined };
 
   return (
     <>
     <div
       inert={setup || undefined}
-      className='pd-window-in relative flex min-h-screen bg-background pt-11 text-foreground'
+      className='pd-window-in relative flex h-screen overflow-hidden bg-sidebar text-foreground'
+      style={{ '--pd-left': `${side.left}px` } as React.CSSProperties}
       onDragOver={(e) => {
         if (dragId) return;
         const types = [...e.dataTransfer.types];
@@ -570,28 +591,42 @@ function Gallery() {
       onDragLeave={(e) => { if (!e.relatedTarget || !(e.currentTarget as Node).contains(e.relatedTarget as Node)) setFileOver(null); }}
       onDrop={(e) => { if (setup) { e.preventDefault(); return; } onWindowDrop(e); }}
     >
+      <WindowControls />
+      <Strip place={page} sideOpen={side.open} onSearch={() => setSearchOpen(true)} onSettings={() => setSettingsOpen(true)} onSide={() => side.setOpen(!side.open)} onGo={goPage} />
+
       {/* ---------------- sidebar ---------------- */}
-      <WindowBar onSettings={() => setSettingsOpen(true)} />
-      <nav aria-label='Library' className='sticky top-11 flex h-[calc(100vh-2.75rem)] w-[240px] [scrollbar-width:none] max-w-full flex-none flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar px-3 pb-4 pt-3 text-sidebar-foreground'>
-        <Section id='browse' title='Browse' collapsed={collapsed} setCollapsed={setCollapsed}>
-          {([['all', 'Everything', GridIcon], ['images', 'Screenshots', ImageIcon], ['links', 'Links', LinkIcon], ['notes', 'Notes', NoteIcon]] as [Browse, string, React.ElementType][]).map(([k, label, Icon]) => (
-            <SideRow key={k} on={view === 'gallery' && f.browse === k} label={label} icon={<Icon className='size-4 text-muted-foreground' />}
-              count={count((i) => isBrowse(i, k), 'browse')}
-              onClick={() => { setF({ ...f, browse: k }); setView('gallery'); }} />
+      <nav id='pd-sidebar' aria-label='Library' inert={!side.open} style={{ left: STRIP_W, width: SIDE_W }}
+        className={`absolute inset-y-0 flex flex-col bg-sidebar text-sidebar-foreground transition-[opacity,translate,visibility] duration-[220ms] [transition-timing-function:var(--pd-out)] ${side.narrow ? 'z-[9] border-r border-sidebar-border shadow-2xl' : ''} ${side.open ? '' : 'invisible -translate-x-6 opacity-0'}`}>
+        <div className='drag flex h-16 flex-none items-center px-5 pt-2 font-heading text-[15px] font-semibold tracking-tight'>Pandora</div>
+        <div className='pd-side-list flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-6'>
+        <Section id='browse' title='Library' collapsed={collapsed} setCollapsed={setCollapsed}>
+          {([['all', 'Everything', GridIcon], ['images', 'Screenshots', ImageIcon], ['links', 'Links', LinkIcon]] as [Browse, string, React.ElementType][]).map(([k, label, Icon]) => (
+            <SideRow key={k} on={view === 'gallery' && f.browse === k && !(k === 'all' && f.coll)} label={label} icon={<Icon className='size-4 text-muted-foreground' />}
+              count={k === 'all' ? all.filter((i) => matches(i, 'browse', 'coll')).length : count((i) => isBrowse(i, k), 'browse')}
+              onClick={() => { setF({ ...f, browse: k, coll: k === 'all' ? null : f.coll }); setView('gallery'); side.narrow && side.setOpen(false); }} />
           ))}
-          <SideRow on={view === 'trash'} label='Trash' count={trash.length} icon={<DeleteIcon className='size-4 text-muted-foreground' />} onClick={() => setView('trash')} />
+          <SideRow on={view === 'trash'} label='Trash' count={trash.length} icon={<DeleteIcon className='size-4 text-muted-foreground' />} onClick={() => { setView('trash'); side.narrow && side.setOpen(false); }} />
         </Section>
 
         <Section id='colls' title='Collections' collapsed={collapsed} setCollapsed={setCollapsed}
-          extra={<Button variant='ghost' size='icon-xs' aria-label='New collection' title='New collection' className='mr-0.5 text-muted-foreground' onClick={() => { setView('collections'); window.dispatchEvent(new Event('pd:new-collection')); }}><AddIcon /></Button>}>
-          <SideRow on={view === 'collections'} label='All collections' count={lib.collections.length} icon={<GridIcon className='size-4 text-muted-foreground' />} onClick={() => { setView('collections'); setF({ ...f, coll: null }); }} />
+          extra={<span className='flex items-center gap-0.5 text-muted-foreground'>
+            <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='Filter collections' title='Filter collections' aria-expanded={collFind !== null} onClick={() => { setCollapsed((c) => ({ ...c, colls: false })); setCollFind(collFind === null ? '' : null); }}><SearchIcon /></Button>
+            <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='New collection' title='New collection' onClick={() => { setView('collections'); window.setTimeout(() => window.dispatchEvent(new Event('pd:new-collection'))); side.narrow && side.setOpen(false); }}><AddIcon /></Button>
+          </span>}>
+          {collFind !== null && (
+            <InputGroup className='pd-section-in mb-1 h-8'>
+              <InputGroupAddon><SearchIcon className='size-3.5' /></InputGroupAddon>
+              <InputGroupInput autoFocus value={collFind} aria-label='Filter collections' placeholder='Filter collections' onChange={(e) => setCollFind(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setCollFind(null); } }} />
+            </InputGroup>
+          )}
           {collRows.map((name) => {
             const tgt = dropTarget === name;
             const on = view === 'gallery' && f.coll === name;
             return (
               <button
                 key={name} type='button' title={name} aria-current={on ? 'page' : undefined}
-                onClick={() => { setF({ ...f, coll: f.coll === name ? null : name }); setView('gallery'); }}
+                onClick={() => { setF({ ...f, coll: f.coll === name ? null : name }); setView('gallery'); side.narrow && side.setOpen(false); }}
                 onDragOver={(e) => { if (!dragId && !e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('text/uri-list')) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; if (dropTarget !== name) setDropTarget(name); }}
                 onDragLeave={() => { if (dropTarget === name) setDropTarget(null); }}
                 onDrop={(e) => {
@@ -658,30 +693,50 @@ function Gallery() {
         </Section>
         )}
 
-        <section aria-label='Add to Pandora' className='mt-auto flex flex-col gap-3 rounded-2xl bg-card p-3 border border-foreground/10'>
-          {/* Click the card (or Ctrl V anywhere, this field included) to save what you copied; with a link typed in, the click saves that link. */}
-          <button type='button' onClick={() => { if (draft.trim()) { quickLink(draft.trim()); setDraft(''); } else pasteCopied(); }} className='flex flex-col items-center gap-1.5 rounded-xl px-1 pb-1 pt-1.5 text-center outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50'>
-            <span className='flex size-9 items-center justify-center rounded-full bg-muted'><UploadIcon className='size-4.5' /></span>
-            <span className='font-heading text-sm font-semibold'>{saving ? 'Saving…' : intoColl ? `Add to ${intoColl}` : 'Add to Pandora'}</span>
-            <span className='flex flex-wrap items-center justify-center gap-1 text-xs leading-4 text-muted-foreground'><Kbd>Ctrl V</Kbd> a picture, link or text, or drop images here</span>
-          </button>
-          <InputGroup className='h-9'>
-            <InputGroupAddon><LinkIcon className='size-3.5' /></InputGroupAddon>
-            <label htmlFor='add-link' className='sr-only'>Link to save</label>
-            <InputGroupInput id='add-link' value={draft} onChange={(e) => setDraft(e.target.value)} placeholder='https://pin.it/…'
-              onKeyDown={(e) => { if (e.key === 'Enter' && draft.trim()) { quickLink(draft.trim()); setDraft(''); } }} />
-          </InputGroup>
-        </section>
+        </div>
 
-        <div data-tour='widget' className='flex flex-col gap-2 px-2 text-xs text-muted-foreground'>
-          <div>{all.length} saves</div>
-          <div className='flex flex-wrap items-center gap-1.5'><Kbd>/</Kbd> search <Kbd className='ml-1.5'>Ctrl V</Kbd> save</div>
-          <div className='flex items-center gap-1.5'><Kbd>{widgetKey.replace(/\+/g, ' ')}</Kbd> widget <Kbd className='ml-1.5'>?</Kbd> keys</div>
+        <div className='flex flex-none flex-col gap-2 px-3 pb-3'>
+          <section aria-label='Add to Pandora' className='pd-add flex flex-col gap-2 rounded-3xl border border-foreground/10 p-2'>
+            {/* Click the card (or Ctrl V anywhere, this field included) to save what you copied; with a link typed in, the click saves that link. */}
+            <button type='button' onClick={() => { if (draft.trim()) { quickLink(draft.trim()); setDraft(''); } else pasteCopied(); }} className='flex items-center gap-2.5 rounded-2xl p-1 text-left outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50'>
+              <span className='flex size-9 flex-none items-center justify-center rounded-full bg-foreground/10'><UploadIcon className='size-4' /></span>
+              <span className='flex min-w-0 flex-col'>
+                <span className='truncate text-sm font-medium leading-5'>{saving ? 'Saving…' : intoColl ? `Add to ${intoColl}` : 'Add to Pandora'}</span>
+                <span className='text-xs leading-4 text-foreground/70'>Drop images or Ctrl V</span>
+              </span>
+            </button>
+            <InputGroup className='h-8 bg-background/60'>
+              <InputGroupAddon><LinkIcon className='size-3.5' /></InputGroupAddon>
+              <label htmlFor='add-link' className='sr-only'>Link to save</label>
+              <InputGroupInput id='add-link' value={draft} onChange={(e) => setDraft(e.target.value)} placeholder='Paste a link'
+                onKeyDown={(e) => { if (e.key === 'Enter' && draft.trim()) { quickLink(draft.trim()); setDraft(''); } }} />
+            </InputGroup>
+          </section>
+
+          <div data-tour='widget' className='flex items-center gap-1.5 pl-2 pr-1 text-xs text-muted-foreground'>
+            <span className='flex-1'>Pyxis</span><Kbd>{widgetKey.replace(/\+/g, ' ')}</Kbd>
+            <Button variant='secondary' size='icon-xs' className='size-5 text-muted-foreground' aria-label='Keyboard shortcuts' title='Keyboard shortcuts (?)' onClick={() => setKeysOpen(true)}>?</Button>
+          </div>
         </div>
       </nav>
+      {side.narrow && side.open && <button type='button' aria-label='Close the sidebar' onClick={() => side.setOpen(false)} className='pd-fade-in absolute inset-y-0 right-0 z-[8] cursor-default bg-black/45' style={{ left: STRIP_W }} />}
 
       {/* ---------------- main ---------------- */}
-      <main className='flex min-w-0 flex-1 flex-col gap-4 px-6 pb-10 pt-5'>
+      <div ref={panelRef} className='relative my-2 mr-2 min-w-0 flex-1' style={{ marginLeft: side.left - STRIP_W }}>
+      <div aria-hidden data-fold='plate' className='pd-plate absolute inset-0 rounded-[20px]' />
+      <div className='absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
+      <header className='drag flex h-14 flex-none items-center gap-3 border-b border-divider pl-6 pr-[136px]'>
+        <Crumbs {...crumbs} />
+        <InputGroup className='no-drag h-9 w-[420px] min-w-[120px] shrink-[99] has-[[data-pd=search]:focus-visible]:border-ring has-[[data-pd=search]:focus-visible]:ring-3 has-[[data-pd=search]:focus-visible]:ring-ring/50'>
+          <InputGroupAddon><SearchIcon /></InputGroupAddon>
+          <button type='button' ref={searchRef} onClick={() => setSearchOpen(true)} data-pd='search' aria-label={`Search saves: ${q || 'Search titles, notes, text in screenshots…'}`}
+            className={`h-full min-w-0 flex-1 truncate px-1.5 text-left text-sm outline-none ${q ? 'text-foreground' : 'text-muted-foreground'}`}>{q || 'Search titles, notes, text in screenshots…'}</button>
+          <InputGroupAddon align='inline-end'>
+            {q ? <InputGroupButton size='icon-xs' aria-label='Clear search' onClick={() => setQ('')}><CloseIcon /></InputGroupButton> : <Kbd>/</Kbd>}
+          </InputGroupAddon>
+        </InputGroup>
+      </header>
+      <main className='pd-thin flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden pb-10 pl-6 pr-3.5 pt-5 [scrollbar-gutter:stable] [&>*]:shrink-0'>
         <AnimatePresence initial={false}>
           {update && update.version && (update.phase === 'available' || update.phase === 'ready') && updateLater !== `${update.phase} ${update.version}` && !settingsOpen && (
             <UpdateBanner key='update' u={update} onSee={() => { setSettingsPage('about'); setSettingsOpen(true); }} onRestart={() => api.restartToUpdate()} onLater={() => setUpdateLater(`${update.phase} ${update.version}`)} />
@@ -696,39 +751,20 @@ function Gallery() {
           <CollectionsView lib={lib} all={all} onOpen={(name) => { setF({ ...NO_FILTERS, coll: name }); setView('gallery'); }} showToast={showToast} />
         ) : (
           <>
-            <div className='flex flex-wrap items-center gap-3'>
-              <div className='mr-auto flex min-w-0 items-baseline gap-3'>
-                <h1 className='m-0 text-xl font-semibold tracking-tight'>{heading}</h1>
-                <span className='text-sm text-muted-foreground'>{f.coll ? `${all.filter((i) => memberOf(i, f.coll!)).length} saves` : f.browse === 'notes' ? 'Text you kept' : f.browse === 'images' ? 'Pictures you kept' : f.browse === 'links' ? 'Pages you kept' : 'Everything in your box'}</span>
-              </div>
-              <InputGroup className='h-10 w-[420px] max-w-full has-[[data-pd=search]:focus-visible]:border-ring has-[[data-pd=search]:focus-visible]:ring-3 has-[[data-pd=search]:focus-visible]:ring-ring/50'>
-                <InputGroupAddon><SearchIcon /></InputGroupAddon>
-                <button type='button' ref={searchRef} onClick={() => setSearchOpen(true)} data-pd='search' aria-label={`Search saves: ${q || 'Search titles, notes, text in screenshots…'}`}
-                  className={`h-full min-w-0 flex-1 truncate px-1.5 text-left text-sm outline-none ${q ? 'text-foreground' : 'text-muted-foreground'}`}>{q || 'Search titles, notes, text in screenshots…'}</button>
-                <InputGroupAddon align='inline-end'>
-                  {q ? <InputGroupButton size='icon-xs' aria-label='Clear search' onClick={() => setQ('')}><CloseIcon /></InputGroupButton> : <Kbd>/</Kbd>}
-                </InputGroupAddon>
-              </InputGroup>
-            </div>
-
-            {!firstRun && (
-              <>
-                <div className='flex flex-wrap items-center gap-2'>
-                  <span className='mr-1 text-sm text-muted-foreground'>
-                    <span key={visible.length} className='pd-tick inline-block font-semibold tabular-nums text-foreground'>{visible.length}</span> {chips.length ? `of ${all.length} saves match` : visible.length === 1 ? 'save' : 'saves'}
+            <div className='flex min-h-9 items-center gap-2'>
+              <div data-fold='move' className='mr-auto flex min-w-0 items-baseline gap-3'>
+                <h1 className='m-0 truncate text-xl font-semibold tracking-tight'>{heading}</h1>
+                {!firstRun && (
+                  <span className='flex-none text-sm text-muted-foreground'>
+                    <span key={visible.length} className='pd-tick tabular-nums'>{visible.length}</span> {chips.length ? `of ${here} saves match` : visible.length === 1 ? 'save' : 'saves'}
                   </span>
-                  {chips.map((c) => (
-                    <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.kind ? `${c.kind} ` : ''}${c.label}`} className='pd-pop-in gap-1.5 rounded-full px-[18px] has-data-[icon=inline-end]:pr-3.5'>
-                      {c.hex && <span className='size-3 rounded-full ring-1 ring-foreground/20' style={{ background: c.hex }} />}
-                      {c.kind && <span className='text-muted-foreground'>{c.kind} </span>}{c.label}
-                      <CloseIcon data-icon='inline-end' className='text-muted-foreground' />
-                    </Button>
-                  ))}
-                  {chips.length > 0 && <Button variant='ghost' size='sm' className='rounded-full' onClick={clearAll}>Clear all</Button>}
-                  <span className='flex-1' />
-                  <Button variant={filtersOpen ? 'default' : 'outline'} size='icon-lg' onClick={() => { setFiltersOpen(!filtersOpen); setSortOpen(false); }} aria-label={activeCount ? `Filters, ${activeCount} on` : 'Filters'} title='Filters' aria-expanded={filtersOpen} className='relative rounded-full'>
+                )}
+              </div>
+              {!firstRun && (
+                <>
+                  <Button variant={filtersOpen ? 'default' : 'outline'} size='icon-lg' onClick={() => { setFiltersOpen(!filtersOpen); setSortOpen(false); }} aria-label={extraCount ? `Filters, ${extraCount} on` : 'Filters'} title='Filters' aria-expanded={filtersOpen} className='relative rounded-full'>
                     <FiltersIcon />
-                    {activeCount > 0 && <Badge aria-hidden className='absolute -right-1.5 -top-1.5 h-4.5 min-w-4.5 px-1 ring-2 ring-background'>{activeCount}</Badge>}
+                    {extraCount > 0 && <Badge aria-hidden className='absolute -right-1.5 -top-1.5 h-4.5 min-w-4.5 px-1 ring-2 ring-background'>{extraCount}</Badge>}
                   </Button>
                   <DropdownMenu open={sortOpen} onOpenChange={(o) => { setSortOpen(o); if (o) setFiltersOpen(false); }}>
                     <DropdownMenuTrigger render={<Button variant='outline' size='lg' className='rounded-full' />}>
@@ -748,7 +784,24 @@ function Gallery() {
                       </DropdownMenuGroup>
                     </DropdownMenuContent>
                   </DropdownMenu>
+                </>
+              )}
+            </div>
+
+            {!firstRun && (
+              <>
+                {chips.length > 0 && (
+                <div className='flex flex-wrap items-center gap-2'>
+                  {chips.map((c) => (
+                    <Button key={c.label + (c.kind || '')} variant='secondary' size='sm' onClick={c.clear} aria-label={`Remove filter ${c.kind ? `${c.kind} ` : ''}${c.label}`} className='pd-pop-in gap-1.5 rounded-full px-[18px] has-data-[icon=inline-end]:pr-3.5'>
+                      {c.hex && <span className='size-3 rounded-full ring-1 ring-foreground/20' style={{ background: c.hex }} />}
+                      {c.kind && <span className='text-muted-foreground'>{c.kind} </span>}{c.label}
+                      <CloseIcon data-icon='inline-end' className='text-muted-foreground' />
+                    </Button>
+                  ))}
+                  {chips.length > 0 && <Button variant='ghost' size='sm' className='rounded-full' onClick={clearFilters}>Clear all</Button>}
                 </div>
+                )}
 
                 <AnimatePresence initial={false}>
                 {filtersOpen && (
@@ -760,6 +813,7 @@ function Gallery() {
             )}
 
             {(visible.length > 0 || saving > 0) && (
+              <div data-fold='scale' className='origin-top-right'>
               <Masonry
                 lead={Array.from({ length: saving }).map((_, k) => (
                   <article key={`s${k}`} className='pd-card pd-heat-ring overflow-hidden rounded-2xl bg-card' style={{ height: LEAD_H }}>
@@ -783,6 +837,7 @@ function Gallery() {
                     onDragEnd={() => { setDragId(null); setDropTarget(null); }} />
                 )}
               />
+              </div>
             )}
 
             {firstRun && <FirstRun />}
@@ -811,6 +866,8 @@ function Gallery() {
           </>
         )}
       </main>
+      </div>
+      </div>
 
       {openItem && (
         <Details
@@ -880,7 +937,7 @@ function Gallery() {
       <UnmaskAsk showToast={showToast} />
       <RevealAsk />
       <NoteDialog open={noteOpen} onOpenChange={setNoteOpen} into={intoColl} onSave={(text, title, masked) => { quickNote(text, title || undefined, masked); }} />
-      <SettingsDialog open={settingsOpen} page={settingsPage} onOpenChange={(o) => { setSettingsOpen(o); if (!o) setSettingsPage(undefined); }} showToast={showToast} onTour={() => { setView('gallery'); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setWidgetKey(st.shortcut); }} />
+      <SettingsDialog open={settingsOpen} page={settingsPage} onOpenChange={(o) => { setSettingsOpen(o); if (!o) setSettingsPage(undefined); }} showToast={showToast} onTour={() => { setView('gallery'); side.setOpen(true); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setWidgetKey(st.shortcut); }} />
       <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} widgetKey={widgetKey} />
       {tourStep !== null && !missing && <Tour step={tourStep} onStep={setTourStep} onDone={endTour} />}
 
@@ -894,7 +951,7 @@ function Gallery() {
         </motion.div>
       )}
 
-      <ol aria-label='Notifications' className='pointer-events-none fixed bottom-7 left-[240px] right-0 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-288px)] list-none flex-col items-center gap-2 p-0'>
+      <ol aria-label='Notifications' className='pointer-events-none fixed bottom-7 left-[var(--pd-left)] right-0 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-var(--pd-left)-48px)] list-none flex-col items-center gap-2 p-0'>
         <AnimatePresence initial={false}>
           {toasts.map((t, k) => <ToastView key={t.id} t={t} depth={toasts.length - 1 - k} onClose={() => dismiss(t.id)} />)}
         </AnimatePresence>
@@ -924,10 +981,11 @@ function Section({ id, title, extra, children, collapsed, setCollapsed }: {
     <div className='flex flex-col gap-0.5'>
       <div className='flex items-center'>
         <button type='button' aria-expanded={open} onClick={() => setCollapsed((c) => ({ ...c, [id]: !c[id] }))}
-          className='flex h-7 min-w-0 flex-1 items-center gap-2 rounded-full px-2 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>
-          <span className='flex-1 text-left'>{title}</span>
+          className='flex h-7 min-w-0 items-center gap-1.5 rounded-full px-2 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>
+          <span>{title}</span>
           <ChevronDownIcon className={`size-3.5 transition-transform ${open ? '' : '-rotate-90'}`} />
         </button>
+        <span className='flex-1' />
         {extra}
       </div>
       <div className={`pd-collapse ${open ? '' : 'pd-closed'}`} inert={!open}><div className='flex flex-col gap-0.5'>{children}</div></div>
@@ -1029,7 +1087,7 @@ function Card({ it, height, index, fresh, dragging, collections, countColl, sele
   return (
     <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onContextMenu={onMenu}
       style={{ '--d': `${Math.min(index, 14) * 28}ms`, height } as React.CSSProperties}
-      className={`pd-card pd-card-img block w-full min-w-0 ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-heat-ring' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
+      className={`pd-card pd-card-img block w-full min-w-0 ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-picked' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
       <button type='button' data-grid-cell onClick={onOpen} aria-pressed={selecting ? selected : undefined} aria-label={`${selecting ? 'Select' : 'Open'} ${title || 'save'}${it.kind === 'note' ? `, ${noteWords(it)}` : thumbSrc(it) ? '' : `, ${it.site || 'Link'}`}`} title={named ? title : undefined}
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
         <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
@@ -1100,8 +1158,11 @@ function searchable(i: Item) {
 // Masonry that fills left-to-right, newest first, by always adding to the
 // shortest column (estimated from each image's shape).
 const cardOut = (id: string): Variants => ({
+  here: { opacity: 1, transition: { duration: 0 } },
   gone: (ids: Set<string> | undefined) => ids?.has(id)
-    ? { opacity: 0, transition: { duration: 0 } }
+    // Only changing column: gone at once, still at full opacity. At 0, a card that came straight back
+    // (a save landing while the grid moved) could stay invisible and leave a hole.
+    ? { opacity: 1, transition: { duration: 0 } }
     : { opacity: 0, transition: { duration: 0.12 } },
 });
 
@@ -1154,7 +1215,7 @@ function Masonry<T extends Item>({ items, render, lead }: { items: T[]; render: 
   (lead || []).forEach((node) => put(node, LEAD_H));
   items.forEach((it, k) => {
     const ch = Math.round(cardHeight(it, colW));
-    put(<Place key={it.id} still={shownIds.current.has(it.id)} variants={cardOut(it.id)} exit='gone'>{render(it, k, ch)}</Place>, ch);
+    put(<Place key={it.id} still={shownIds.current.has(it.id)} variants={cardOut(it.id)} animate='here' exit='gone'>{render(it, k, ch)}</Place>, ch);
   });
   // A card that only moved to another column just hands over to its twin;
   // a card that left the list (deleted, filtered out) shrinks away.
@@ -1637,7 +1698,7 @@ function Details({ it, lib, all, pos, leaving, onClose, onStep, onOpen, onDelete
 
   return (
     <div className='fixed inset-x-0 bottom-0 top-[var(--pd-bar,0px)] z-20 flex items-center justify-center p-6'>
-      <button type='button' aria-label='Close preview' onClick={onClose} className={`${leaving ? 'pd-fade-out' : 'pd-fade-in'} absolute inset-0 cursor-default bg-black/50 backdrop-blur-sm`} />
+      <button type='button' aria-label='Close preview' onClick={onClose} className={`${leaving ? 'pd-fade-out' : 'pd-fade-in'} absolute inset-0 -top-[var(--pd-bar,0px)] cursor-default bg-black/50 backdrop-blur-sm`} />
       <div className={`${leaving ? 'pd-fade-out' : 'pd-fade-in'} relative flex max-h-full w-full max-w-[1280px] items-stretch justify-center gap-2`}>
         {/* viewer */}
         <div role='dialog' aria-modal='true' aria-label={it.title || 'Save'} className='relative flex min-w-0 max-w-[900px] flex-1 flex-col rounded-3xl bg-popover text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10'>

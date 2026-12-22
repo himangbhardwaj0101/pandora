@@ -6,7 +6,7 @@ import {
   Link01Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, SentIcon, Upload04Icon, PaintBoardIcon,
   ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon, TextIcon, ChartIncreaseIcon, Globe02Icon, Layers01Icon, Settings02Icon, PowerIcon, LockIcon, ArrowShrink02Icon,
   KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon, DeletePutBackIcon, Clock01Icon, Delete04Icon, PlayIcon as PlayI, Undo02Icon, ArrowMoveDownRightIcon,
-  Note01Icon, ViewIcon,
+  Note01Icon, ViewIcon, PanelLeftCloseIcon, PanelLeftOpenIcon,
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -70,4 +70,8 @@ export const PlayIcon = make(PlayI);
 // notes and masking
 export const NoteIcon = make(Note01Icon);
 export const ShowIcon = make(ViewIcon);
+
+// the sidebar's fold button
+export const SidebarHideIcon = make(PanelLeftCloseIcon);
+export const SidebarShowIcon = make(PanelLeftOpenIcon);
 // masked saves use PadlockIcon (closed) and HideIcon
