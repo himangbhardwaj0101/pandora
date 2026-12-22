@@ -9,7 +9,9 @@ export type Item = {
 };
 export type SecretKind = 'password' | 'key' | 'card';
 export type Trashed = Item & { deletedAt: string };
-export type Library = { collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string };
+export type CollInfo = { parent?: string; tags?: string[]; cover?: string; color?: string };
+export type CollUndo = { index: number; info: CollInfo; kids: string[] };
+export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string };
 export type Duplicate = { id: string; title: string; collections: string[]; createdAt: string };
 export type Pending = {
   token: string; kind: 'link' | 'image' | 'note'; url?: string; text?: string; sensitive?: SecretKind[]; site?: string; title?: string; width?: number; height?: number;
@@ -51,8 +53,10 @@ type Api = {
   openExternal(url: string): Promise<void>;
   addCollection(name: string, inWidget?: boolean): Promise<string>;
   renameCollection(from: string, to: string): Promise<void>;
-  deleteCollection(name: string): Promise<{ moved: number }>;
-  restoreCollection(name: string, ids: string[], index: number, inWidget: boolean): Promise<void>;
+  deleteCollection(name: string): Promise<{ moved: number; undo?: CollUndo }>;
+  setCollectionInfo(name: string, patch: { [K in keyof CollInfo]: CollInfo[K] | null }): Promise<CollInfo | null>;
+  addCover(bytes: Uint8Array, ext: string): Promise<string>;
+  restoreCollection(name: string, ids: string[], index: number, inWidget: boolean, undo?: CollUndo): Promise<void>;
   setCollectionInWidget(name: string, show: boolean): Promise<void>;
   hideWidget(): void;
   showWidget(): void;
@@ -142,25 +146,22 @@ export function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-// Deterministic abstract cover art for a collection, so every collection gets
-// its own look without needing a picture.
-const ARTS = [
-  'radial-gradient(circle at 28% 32%, #97BAFF 0 18%, transparent 18.5%), radial-gradient(circle at 70% 72%, #335CFF 0 34%, transparent 34.5%), linear-gradient(160deg, #1C2433, #0E1422)',
-  'radial-gradient(circle at 75% 25%, #335CFF 0 20%, transparent 20.5%), repeating-linear-gradient(90deg, rgba(51,92,255,0.18) 0 18px, transparent 18px 36px), linear-gradient(180deg, #EBF1FF, #FFFFFF)',
-  'conic-gradient(from 90deg at 50% 60%, #171717 0 25%, #F2E14C 0 50%, #FF6B2C 0 75%, #F2E14C 0)',
-  'radial-gradient(circle at 50% 110%, #2F4A3A 0 45%, transparent 45.5%), radial-gradient(circle at 20% 20%, #E8C9A0 0 22%, transparent 22.5%), linear-gradient(135deg, #C9D6C2, #A9BFA0)',
-  'radial-gradient(ellipse at 30% 80%, #FFFFFF 0 16%, transparent 16.5%), radial-gradient(circle at 80% 30%, #FFB38A 0 26%, transparent 26.5%), linear-gradient(200deg, #FF6B2C, #FB3748)',
-  'radial-gradient(circle at 65% 65%, #97BAFF 0 6%, transparent 6.5%), radial-gradient(circle at 40% 40%, #3B5B8F 0 14%, #1E2B45 30%, transparent 31%), linear-gradient(180deg, #1E2B45, #0B1120)',
-  'repeating-radial-gradient(circle at 30% 70%, #FF4FA3 0 6px, #120B1F 6px 18px)',
-  'radial-gradient(circle at 25% 75%, #1FC16B 0 22%, transparent 22.5%), radial-gradient(circle at 72% 30%, #F2E14C 0 16%, transparent 16.5%), linear-gradient(135deg, #F7F7F7, #E3EBDF)',
-  'radial-gradient(circle at 30% 30%, #7D52F4 0 20%, transparent 20.5%), radial-gradient(circle at 70% 70%, #22D3BB 0 28%, transparent 28.5%), linear-gradient(135deg, #1C1C1C, #262626)',
-  'radial-gradient(circle at 50% 50%, #F2E14C 0 24%, transparent 24.5%), linear-gradient(135deg, #335CFF, #1E2B6E)'
-];
-export function collArt(name: string) {
-  if (name === UNSORTED) return 'linear-gradient(135deg, #4A4A4A, #333333)';
+// What a collection sits in, its tags, its cover and its colour. Kept here so a dot or a cover looks the
+// same wherever a collection's name is shown; each window hands over every new library as it arrives.
+let info: Record<string, CollInfo> = {};
+export function takeLibrary(l: Library) { info = l.info || {}; return l; }
+export const infoOf = (name: string): CollInfo => info[name] || {};
+
+export const HUES: [string, string][] = [['Slate', '#8a8fa8'], ['Sand', '#c2a37a'], ['Sage', '#7fa892'], ['Violet', '#9a86c9'], ['Clay', '#b98a8a'], ['Sky', '#7f9fc4'], ['Moss', '#9aa37a'], ['Rose', '#c48aa6']];
+// A collection's colour. Without one picked, its name decides, so it stays the same; a sub-collection wears its parent's.
+export function collArt(name: string): string {
+  if (name === UNSORTED) return '#5c6066';
+  const { color, parent } = infoOf(name);
+  if (parent) return collArt(parent);
+  if (color) return color;
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return ARTS[h % ARTS.length];
+  return HUES[h % HUES.length][1];
 }
 
 export const COLOR_SWATCHES: [string, string][] = [

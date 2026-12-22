@@ -14,7 +14,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch, SwitchLook } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import { api, collArt, errText, fileExt, shortDate, UNSORTED, type Library, type Pending } from './api';
+import { api, errText, fileExt, infoOf, shortDate, takeLibrary, UNSORTED, type Library, type Pending } from './api';
+import { CollTile } from './CollectionPicker';
 import { Mark } from './Mark';
 import { maskText, describe } from './secrets';
 import { HeatLogo } from './HeatLogo';
@@ -110,8 +111,8 @@ function Widget() {
   const saveBtn = React.useRef<HTMLButtonElement>(null);
 
   React.useEffect(() => {
-    api.onLibrary(setLib);
-    api.getLibrary().then(setLib);
+    api.onLibrary((l) => setLib(takeLibrary(l)));
+    api.getLibrary().then((l) => setLib(takeLibrary(l)));
     api.getOnTop().then(setOnTop);
     api.getSettings().then((st) => {
       setLocked(!!st.widgetLocked); cornerRef.current = st.widgetCorner !== false;
@@ -903,8 +904,8 @@ function Row({ name, on, hint, onPick, round = 'rounded-xl' }: { name: string; o
   return (
     <button type='button' role='option' aria-selected={on} onClick={onPick}
       className={`flex h-9 w-full items-center gap-2.5 ${round} px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10 ${on ? 'bg-foreground/10 font-medium' : ''}`}>
-      <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(name) }} />
-      <span className='min-w-0 flex-1 truncate text-left'>{name}</span>
+      <CollTile name={name} />
+      <span className='min-w-0 flex-1 truncate text-left'>{name}{infoOf(name).parent && <span className='font-normal text-muted-foreground'> in {infoOf(name).parent}</span>}</span>
       {hint && <span className='flex-none text-xs text-muted-foreground'>{hint}</span>}
       {on && <CheckIcon className='size-4 flex-none' />}
     </button>

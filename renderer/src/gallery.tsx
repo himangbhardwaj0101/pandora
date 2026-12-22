@@ -8,10 +8,9 @@ import { createRoot } from 'react-dom/client';
 import { warmUp } from './warm';
 import { kymaRing } from './kyma';
 import {
-  AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, MoreIcon, EditIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
+  AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
 } from './icons';
-import { api, collArt, COLOR_SWATCHES, errText, fileExt, relTime, sourceOf, thumbSrc, UNSORTED, type Item, type Library, type UpdateState } from './api';
-import { Mark } from './Mark';
+import { api, collArt, COLOR_SWATCHES, errText, fileExt, infoOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Item, type Library, type UpdateState } from './api';
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
 import { Crumbs, GRID_GAP, SIDE_W, STRIP_W, Strip, useSidebar, type Place as PageName } from './shell';
@@ -27,24 +26,22 @@ import { NoteFace, noteHeight, noteWords, KIND_ICON } from './NoteCard';
 import { noteOf } from './notes';
 import { NotePage } from './NotePage';
 import { SavePage } from './SavePage';
-import { CollectionPicker, CollDot } from './CollectionPicker';
+import { CollectionPicker, CollDot, CollTile } from './CollectionPicker';
+import { CollectionCover, CollectionsPage, CollectionTools, SubCollections, useCollections } from './Collections';
 import { describe, shown } from './secrets';
-import { ZipIcon, FolderOpenIcon2, PlayIcon } from './icons';
+import { PlayIcon } from './icons';
 import { KeyBand } from './GreekKey';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Badge } from '@/components/ui/badge';
 import { Kbd } from '@/components/ui/kbd';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { TrashView } from './trash';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, type Variants } from 'motion/react';
 import { spring, soft, quick, slide } from './motion';
@@ -119,6 +116,9 @@ function Gallery() {
   const [fresh, setFresh] = React.useState<string[]>([]);
   const [dragId, setDragId] = React.useState<string | null>(null);
   const [dropTarget, setDropTarget] = React.useState<string | null>(null);
+  // main collections folded shut in the sidebar
+  const [twigs, setTwigs] = React.useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('pd-twigs') || '{}'); } catch { return {}; } });
+  React.useEffect(() => { try { localStorage.setItem('pd-twigs', JSON.stringify(twigs)); } catch { /* ignore */ } }, [twigs]);
   // a card dropped on a collection flies into the row, then the row bumps
   const dragFrom = React.useRef<{ rect: DOMRect; src: string | null } | null>(null);
   const [fly, setFly] = React.useState<{ key: number; from: DOMRect; to: DOMRect; src: string | null; name: string } | null>(null);
@@ -158,8 +158,8 @@ function Gallery() {
   const deleteTimers = React.useRef<Record<string, number>>({});
 
   React.useEffect(() => {
-    api.onLibrary(setLib);
-    api.getLibrary().then((l) => { setLib(l); setLoaded(true); });
+    api.onLibrary((l) => setLib(takeLibrary(l)));
+    api.getLibrary().then((l) => { setLib(takeLibrary(l)); setLoaded(true); });
     api.onFocusItem((id) => { if (id === 'settings' || id === 'settings:about') { setSettingsPage(id === 'settings:about' ? 'about' : undefined); setSettingsOpen(true); return; } setView('gallery'); setOpenId(id); });
     api.getSettings?.().then((st) => {
       setMissing(st.libraryMissing); setSetup(st.setupDone === false); setWidgetKey(st.shortcut); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
@@ -565,6 +565,11 @@ function Gallery() {
   const collN = (c: string) => all.filter((i) => memberOf(i, c) && (!onNotes || i.kind === 'note')).length;
   const collRows = [...lib.collections, UNSORTED].filter((c) => !collFind?.trim() || c.toLowerCase().includes(collFind.trim().toLowerCase()));
   const onNotes = view === 'gallery' && f.browse === 'notes';
+  const openColl = (name: string) => { setF({ ...NO_FILTERS, coll: name }); setView('gallery'); };
+  const colls = useCollections({ lib, all, showToast,
+    onRenamed: (from, to) => setF((p) => (p.coll === from ? { ...p, coll: to } : p)),
+    onDeleted: (name) => { if (f.coll !== name) return; const up = infoOf(name).parent; setF({ ...f, coll: up ?? null }); if (!up && !onNotes) setView('collections'); } });
+  const inColl = view === 'gallery' && !onNotes && f.coll && f.coll !== UNSORTED ? f.coll : null;
   const chips: { label: string; kind?: string; hex?: string; clear: () => void }[] = [];
   if (nameQ) chips.push({ label: `“${q.trim()}”`, kind: 'search', clear: () => setQ('') });
   // Where you are (a collection, or Screenshots / Links / Notes on its own) is in the title and the breadcrumbs, so it isn't a chip.
@@ -596,7 +601,7 @@ function Gallery() {
   const crumbs = page === 'trash' ? { icon: <DeleteIcon />, page: 'Trash' }
     : page === 'notes' ? { icon: <NoteIcon />, page: 'Notes', onPage: () => goPage('notes'), here: heading === 'Notes' ? undefined : heading }
     : page === 'collections' ? { icon: <FolderIcon />, page: 'Collections', onPage: () => goPage('collections'),
-      here: view === 'gallery' && f.coll ? <><span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(f.coll) }} /><span className='truncate'>{f.coll}</span></> : undefined }
+      here: view === 'gallery' && f.coll ? <>{infoOf(f.coll).parent && <><button type='button' onClick={() => openColl(infoOf(f.coll!).parent!)} className='no-drag max-w-40 truncate rounded-full font-normal text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>{infoOf(f.coll).parent}</button><span aria-hidden className='text-muted-foreground/50'>/</span></>}<CollTile name={f.coll} /><span className='truncate'>{f.coll}</span></> : undefined }
     : { icon: <ImageIcon />, page: 'Gallery', onPage: () => goPage('gallery'), here: f.browse === 'images' ? 'Screenshots' : f.browse === 'links' ? 'Links' : undefined };
 
   return (
@@ -642,7 +647,7 @@ function Gallery() {
         <Section id='colls' title='Collections' collapsed={collapsed} setCollapsed={setCollapsed}
           extra={<span className='flex items-center gap-0.5 text-muted-foreground'>
             <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='Filter collections' title='Filter collections' aria-expanded={collFind !== null} onClick={() => { setCollapsed((c) => ({ ...c, colls: false })); setCollFind(collFind === null ? '' : null); }}><SearchIcon /></Button>
-            <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='New collection' title='New collection' onClick={() => { setView('collections'); window.setTimeout(() => window.dispatchEvent(new Event('pd:new-collection'))); side.narrow && side.setOpen(false); }}><AddIcon /></Button>
+            <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='New collection' title='New collection' onClick={() => colls.make()}><AddIcon /></Button>
           </span>}>
           {collFind !== null && (
             <InputGroup className='pd-section-in mb-1 h-8'>
@@ -654,9 +659,14 @@ function Gallery() {
           {collRows.map((name) => {
             const tgt = dropTarget === name;
             const on = view === 'gallery' && f.coll === name;
+            const { parent } = infoOf(name);
+            const kids = lib.collections.some((c) => infoOf(c).parent === name);
+            const shut = !!twigs[name];
+            if (parent && twigs[parent] && !collFind?.trim() && f.coll !== name) return null;
             return (
+              <div key={name} className='pd-crow group/row relative flex-none'>
               <button
-                key={name} type='button' title={name} aria-current={on ? 'page' : undefined}
+                type='button' title={name} aria-current={on ? 'page' : undefined}
                 onClick={() => { setF({ ...f, note: null, coll: f.coll === name ? null : name }); setView('gallery'); side.narrow && side.setOpen(false); }}
                 onDragOver={(e) => { if (!dragId && !e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('text/uri-list')) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; if (dropTarget !== name) setDropTarget(name); }}
                 onDragLeave={() => { if (dropTarget === name) setDropTarget(null); }}
@@ -669,13 +679,18 @@ function Gallery() {
                   dragFrom.current = null;
                   addToColl(id, name);
                 }}
-                className={`flex h-8 items-center gap-2.5 rounded-xl px-2 text-sm outline-none transition-[background-color,color,transform,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${landed === name ? 'pd-land' : ''} ${tgt ? 'pd-row-lit scale-[1.03] bg-primary/20 font-medium ring-2 ring-sidebar-primary' : on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}
+                className={`flex h-8 w-full items-center gap-2.5 rounded-xl px-2 text-sm outline-none transition-[background-color,color,transform,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${landed === name ? 'pd-land' : ''} ${tgt ? 'pd-row-lit scale-[1.03] bg-primary/20 font-medium ring-2 ring-sidebar-primary' : on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`}
               >
-                <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(name) }} />
-                <span className='min-w-0 flex-1 truncate text-left'>{name}</span>
+                {parent ? <span aria-hidden className='ml-2 h-8 w-3.5 flex-none'><span className='block h-4 w-2.5 rounded-bl-[7px] border-b border-l border-foreground/20' /></span> : <CollTile name={name} />}
+                <span className={`min-w-0 flex-1 truncate text-left ${kids ? 'pr-5' : ''}`}>{name}</span>
                 {tgt ? <Badge className='pd-pop-in'>+ Add</Badge>
-                  : <span key={collN(name)} className='pd-tick text-xs tabular-nums text-muted-foreground'>{collN(name)}</span>}
+                  : <span key={collN(name)} className={`pd-tick text-xs tabular-nums text-muted-foreground ${parent || name === UNSORTED ? '' : 'transition-opacity group-has-focus-visible/row:opacity-0 group-hover/row:opacity-0'}`}>{collN(name)}</span>}
               </button>
+              {kids && !tgt && <Button variant='ghost' size='icon-xs' className='absolute right-7 top-1 text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-muted' aria-label={shut ? `Show what’s in ${name}` : `Hide what’s in ${name}`} title={shut ? 'Show sub-collections' : 'Hide sub-collections'} aria-expanded={!shut}
+                onClick={() => setTwigs({ ...twigs, [name]: !shut })}><ChevronDownIcon className={`transition-transform ${shut ? '-rotate-90' : ''}`} /></Button>}
+              {!parent && name !== UNSORTED && !tgt && <Button variant='ghost' size='icon-xs' className='absolute right-1 top-1 text-muted-foreground opacity-0 focus-visible:opacity-100 group-has-focus-visible/row:opacity-100 group-hover/row:opacity-100' aria-label={`New sub-collection in ${name}`} title='New sub-collection'
+                onClick={() => colls.make(name)}><AddIcon /></Button>}
+              </div>
             );
           })}
         </Section>
@@ -778,13 +793,14 @@ function Gallery() {
           {offline && <OfflineBanner key='offline' onClose={() => setOffline(false)} />}
         </AnimatePresence>
         {missing ? (
-          <LibraryMissing path={missing} onResolved={() => { setMissing(null); api.getLibrary().then(setLib); }} />
+          <LibraryMissing path={missing} onResolved={() => { setMissing(null); api.getLibrary().then((l) => setLib(takeLibrary(l))); }} />
         ) : view === 'trash' ? (
           <TrashView items={trash} days={trashDays} onDays={(d) => { setTrashDays(d); api.setSetting('trashDays', d).catch(() => {}); }} showToast={showToast} />
         ) : view === 'collections' ? (
-          <CollectionsView lib={lib} all={all} onOpen={(name) => { setF({ ...NO_FILTERS, coll: name }); setView('gallery'); }} showToast={showToast} />
+          <CollectionsPage lib={lib} all={all} colls={colls} onOpen={openColl} />
         ) : (
           <>
+            {inColl && <CollectionCover name={inColl} all={all} />}
             <div className='flex min-h-9 items-center gap-2'>
               <div data-fold='move' className='mr-auto flex min-w-0 items-baseline gap-3'>
                 <h1 className='m-0 truncate text-xl font-semibold tracking-tight'>{heading}</h1>
@@ -794,6 +810,7 @@ function Gallery() {
                   </span>
                 )}
               </div>
+              {inColl && <CollectionTools name={inColl} lib={lib} colls={colls} />}
               {!firstRun && (
                 <>
                   <Button variant={filtersOpen ? 'default' : 'outline'} size='icon-lg' onClick={() => { setFiltersOpen(!filtersOpen); setSortOpen(false); }} aria-label={extraCount ? `Filters, ${extraCount} on` : 'Filters'} title='Filters' aria-expanded={filtersOpen} className='relative rounded-full'>
@@ -846,6 +863,8 @@ function Gallery() {
               </>
             )}
 
+            {inColl && <SubCollections name={inColl} lib={lib} all={all} colls={colls} onOpen={openColl} />}
+
             {(visible.length > 0 || saving > 0 || (onNotes && !chips.length)) && (
               <Masonry cols={side.cols} left={side.left}
                 lead={[...(onNotes && !chips.length ? [{ h: 150, node: (
@@ -875,7 +894,7 @@ function Gallery() {
             {emptyColl && (
               <Empty data-fold='mid' className='pd-rise border border-border py-20'>
                 <EmptyHeader>
-                  <EmptyMedia><span aria-hidden className='block size-14 rounded-2xl border border-foreground/10' style={{ background: collArt(f.coll!) }} /></EmptyMedia>
+                  <EmptyMedia><CollTile name={f.coll!} className='size-12 !rounded-2xl [&_svg]:size-6' /></EmptyMedia>
                   <EmptyTitle>Nothing in {f.coll} yet</EmptyTitle>
                   <EmptyDescription>Drag saves onto it in the sidebar, or press <Kbd>Ctrl V</Kbd> while it's open to save straight in.</EmptyDescription>
                 </EmptyHeader>
@@ -969,6 +988,7 @@ function Gallery() {
 
       {folderAsk && <FolderAsk name={folderAsk.name} count={folderAsk.files.length} into={folderAsk.into && folderAsk.into !== UNSORTED ? folderAsk.into : intoColl}
         onNo={() => setFolderAsk(null)} onYes={() => { const a = folderAsk; setFolderAsk(null); saveFiles(a.files, a.into); }} />}
+      {colls.dialogs}
       <UnmaskAsk showToast={showToast} />
       <RevealAsk />
       <SettingsDialog open={settingsOpen} page={settingsPage} onOpenChange={(o) => { setSettingsOpen(o); if (!o) setSettingsPage(undefined); }} showToast={showToast} onTour={() => { setView('gallery'); side.setOpen(true); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setWidgetKey(st.shortcut); }} />
@@ -1605,7 +1625,7 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
               const on = f.coll === c;
               const n = all.filter((i) => matches(i, 'coll') && memberOf(i, c)).length;
               return <Button key={c} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} disabled={!on && !n} className='max-w-full rounded-full' onClick={() => setF({ ...f, coll: on ? null : c })}>
-                <span className='size-4 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='truncate'>{c}</span><span className={cnt(on)}>{n}</span></Button>;
+                <CollTile name={c} /><span className='truncate'>{c}</span><span className={cnt(on)}>{n}</span></Button>;
             })}
             {group === 'color' && COLOR_SWATCHES.map(([n, hex]) => {
               const on = f.color === n;
@@ -1628,186 +1648,6 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
         <Button size='lg' className='rounded-full' onClick={onDone}>Show <span key={all.filter((i) => matches(i)).length} className='pd-tick inline-block tabular-nums'>{all.filter((i) => matches(i)).length}</span> {notes ? 'notes' : 'saves'}</Button>
       </div>
     </motion.section>
-  );
-}
-
-// ---------------- collections ----------------
-function CollectionsView({ lib, all, onOpen, showToast }: { lib: Library; all: Item[]; onOpen: (name: string) => void; showToast: (t: Toast) => void }) {
-  const [q, setQ] = React.useState('');
-  const [menuFor, setMenuFor] = React.useState<string | null>(null);
-  const [modal, setModal] = React.useState<{ mode: 'create' | 'edit'; from?: string } | null>(null);
-  const [name, setName] = React.useState('');
-  const [inWidget, setInWidget] = React.useState(true);
-  const [confirm, setConfirm] = React.useState<string | null>(null);
-  const [err, setErr] = React.useState('');
-
-  React.useEffect(() => {
-    const open = () => { setModal({ mode: 'create' }); setName(''); setInWidget(true); setErr(''); };
-    window.addEventListener('pd:new-collection', open);
-    return () => window.removeEventListener('pd:new-collection', open);
-  }, []);
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMenuFor(null); setModal(null); setConfirm(null); } };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
-
-  const countOf = (c: string) => all.filter((i) => memberOf(i, c)).length;
-  const saves = (n: number) => (n === 1 ? '1 save' : `${n} saves`);
-  const shown = [...lib.collections, UNSORTED].filter((c) => !q.trim() || c.toLowerCase().includes(q.trim().toLowerCase()));
-
-  const submit = async () => {
-    const n = name.trim(); if (!n) return;
-    try {
-      if (modal?.mode === 'edit' && modal.from) {
-        if (n !== modal.from) await api.renameCollection(modal.from, n);
-        await api.setCollectionInWidget(n, inWidget);
-      } else {
-        await api.addCollection(n, inWidget);
-      }
-      setModal(null);
-    } catch (e) { setErr(errText(e)); }
-  };
-
-  const doDelete = async (c: string) => {
-    const ids = all.filter((i) => i.collections.includes(c)).map((i) => i.id);
-    const index = lib.collections.indexOf(c);
-    const wasInWidget = !lib.widgetHidden.includes(c);
-    setConfirm(null);
-    const { moved } = await api.deleteCollection(c);
-    showToast({ kind: 'info', text: `Deleted “${c}”`, sub: moved ? `${saves(moved)} moved to Unsorted` : ids.length ? 'Its saves are still in your other collections' : 'It was empty', action: 'Undo',
-      act: () => { api.restoreCollection(c, ids, index, wasInWidget); }, ms: 6000 });
-  };
-
-
-  const exportAs = async (c: string, as: 'folder' | 'zip') => {
-    try {
-      const r = await api.exportCollection(c, as);
-      if (r.count) showToast({ kind: 'ok', text: `Exported ${r.count} ${r.count === 1 ? 'image' : 'images'} from ${c}`, sub: as === 'zip' ? 'As one .zip file' : 'As a folder of images', icon: 'download', action: 'Show', act: () => r.path && api.revealPath(r.path), ms: 6000 });
-    } catch (e) { showToast({ kind: 'bad', text: `Couldn't export ${c}`, sub: errText(e) }); }
-  };
-  const confirmInfo = confirm ? (() => {
-    const n = countOf(confirm); const widget = !lib.widgetHidden.includes(confirm);
-    const only = all.filter((i) => i.collections.length === 1 && i.collections[0] === confirm).length;
-    return { n, widget, only };
-  })() : null;
-
-  return (
-    <>
-      <div className='flex flex-wrap items-center gap-3'>
-        <div data-fold='move' className='mr-auto flex min-w-0 items-baseline gap-3'>
-          <h1 className='m-0 text-xl font-semibold tracking-tight'>Collections</h1>
-          <span className='text-sm text-muted-foreground'>{lib.collections.length} collections</span>
-        </div>
-        <label htmlFor='cq' className='sr-only'>Search collections</label>
-        <InputGroup className='h-10 w-[320px] max-w-full'>
-          <InputGroupAddon><SearchIcon /></InputGroupAddon>
-          <InputGroupInput id='cq' value={q} onChange={(e) => setQ(e.target.value)} placeholder='Search collections…' />
-        </InputGroup>
-        <Button size='lg' className='h-10 rounded-full px-4' onClick={() => { setModal({ mode: 'create' }); setName(''); setInWidget(true); setErr(''); }}>
-          <AddIcon data-icon='inline-start' />New collection
-        </Button>
-      </div>
-
-      <div className='mt-2 grid grid-cols-[repeat(var(--pd-grid),minmax(0,1fr))] gap-x-4 gap-y-6'>
-        <AnimatePresence mode='popLayout' initial={false}>
-        {shown.map((c) => {
-          const n = countOf(c); const virtual = c === UNSORTED; const widget = !virtual && !lib.widgetHidden.includes(c);
-          const covers = all.filter((i) => memberOf(i, c) && i.image).slice(0, 4);
-          return (
-            <motion.div key={c} data-fold='tile'
-              initial={{ opacity: 0, scale: 0.92, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.88, filter: 'blur(6px)', transition: { duration: 0.22 } }}
-              className='group relative flex min-w-0 flex-col gap-3 pd-rise' style={{ animationDelay: `${Math.min(shown.indexOf(c), 12) * 30}ms` }}>
-              <button type='button' data-grid-cell onClick={() => onOpen(c)} aria-label={[`Open ${c}`, [widget && 'In widget', n === 0 && 'Empty — drag saves here'].filter(Boolean).join(' ')].filter(Boolean).join(', ')} className='relative h-[240px] overflow-hidden rounded-2xl bg-card border border-foreground/10 outline-none transition-transform duration-300 [transition-timing-function:var(--pd-ease)] hover:-translate-y-1 focus-visible:ring-3 focus-visible:ring-ring/50'>
-                <span aria-hidden className='absolute inset-0' style={{ background: collArt(c) }} />
-                {covers.length > 0 && (
-                  <span aria-hidden className='pd-fan absolute bottom-3 left-3 flex'>
-                    {covers.map((v, k) => <span key={v.id} className='-ml-2 size-11 overflow-hidden rounded-xl ring-2 ring-card first:ml-0' style={{ zIndex: 4 - k, '--k': k } as React.CSSProperties}><Thumb it={v} /></span>)}
-                  </span>
-                )}
-                {widget && <Badge variant='secondary' title={'Shows in the widget’s collection list'} className='absolute right-2.5 top-2.5 h-6 gap-1.5 bg-background/92 px-4'><span className='text-highlight'><Mark size={12} /></span>In widget</Badge>}{' '}
-                {n === 0 && <Badge variant='secondary' className='absolute left-1/2 top-1/2 h-7 -translate-x-1/2 -translate-y-1/2 bg-background/92 px-[18px]'>Empty — drag saves here</Badge>}
-              </button>
-              <div className='flex items-start gap-2 px-0.5'>
-                <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                  <span title={c} className='truncate font-heading text-base font-semibold'>{c}</span>
-                  <span className='text-sm text-muted-foreground'>{n === 0 ? 'No saves yet' : saves(n)}{virtual ? ' · not in any collection' : ''}</span>
-                </div>
-                {!virtual && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button variant='ghost' size='icon' className='-mt-0.5 rounded-full opacity-60 group-hover:opacity-100 aria-expanded:opacity-100' aria-label={`More for ${c}`} />}>
-                      <MoreIcon />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align='end' className='w-56'>
-                      <DropdownMenuItem onClick={() => { setModal({ mode: 'edit', from: c }); setName(c); setInWidget(widget); setErr(''); }}><EditIcon />Edit collection</DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => api.setCollectionInWidget(c, !widget)}><Mark size={16} />{widget ? 'Remove from widget' : 'Show in widget'}</DropdownMenuItem>
-                      <DropdownMenuItem disabled={n === 0} onClick={() => exportAs(c, 'folder')}><FolderOpenIcon2 />Export as folder…</DropdownMenuItem>
-                      <DropdownMenuItem disabled={n === 0} onClick={() => exportAs(c, 'zip')}><ZipIcon />Export as .zip…</DropdownMenuItem>
-                      <DropdownMenuItem variant='destructive' onClick={() => setConfirm(c)}><DeleteIcon />Delete collection…</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </div>
-            </motion.div>
-          );
-        })}
-        </AnimatePresence>
-      </div>
-      {shown.length === 0 && <div className='py-16 text-center text-sm text-muted-foreground'>No collections match “{q}”.</div>}
-
-      <Dialog open={!!modal} onOpenChange={(o) => { if (!o) setModal(null); }}>
-        <DialogContent className='sm:max-w-[480px]'>
-          <DialogHeader>
-            <DialogTitle className='text-xl font-semibold'>{modal?.mode === 'edit' ? 'Edit collection' : 'New collection'}</DialogTitle>
-            <DialogDescription>Collections group your saves. A save can sit in several.</DialogDescription>
-          </DialogHeader>
-          <div className='flex flex-col gap-4'>
-            <div className='flex flex-col gap-2'>
-              <label htmlFor='c-name' className='text-sm font-medium'>Name</label>
-              <Input id='c-name' autoFocus value={name} maxLength={40} onChange={(e) => { setName(e.target.value); setErr(''); }} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
-                placeholder='e.g. Dashboards I love' aria-invalid={!!err} className='h-10' />
-              {err && <span className='text-sm text-destructive'>{err}</span>}
-            </div>
-            <div className='flex items-center gap-4'>
-              <label htmlFor='c-widget' className='flex flex-1 flex-col gap-1'>
-                <span className='text-sm font-medium'>Show in widget</span>
-                <span className='text-sm leading-5 text-muted-foreground'>Appears in the widget's collection list, so you can save straight into it.</span>
-              </label>
-              <Switch id='c-widget' checked={inWidget} onCheckedChange={setInWidget} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant='outline' size='lg' onClick={() => setModal(null)}>Cancel</Button>
-            <Button size='lg' onClick={submit} disabled={!name.trim()}>{modal?.mode === 'edit' ? 'Save' : 'Create'}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!confirm} onOpenChange={(o) => { if (!o) setConfirm(null); }}>
-        <DialogContent showCloseButton={false} role='alertdialog' className='sm:max-w-[440px]'>
-          {confirm && confirmInfo && (
-            <>
-              <DialogHeader className='flex-row items-center gap-3'>
-                <span aria-hidden className='size-12 flex-none rounded-2xl border border-foreground/10' style={{ background: collArt(confirm) }} />
-                <div className='flex min-w-0 flex-col gap-1.5'>
-                  <DialogTitle className='text-xl font-semibold [overflow-wrap:anywhere]'>Delete “{confirm}”?</DialogTitle>
-                  <DialogDescription>{confirmInfo.n === 0 ? 'Empty collection' : `${saves(confirmInfo.n)} inside`}</DialogDescription>
-                </div>
-              </DialogHeader>
-              <div className='flex flex-col gap-2.5 rounded-2xl bg-muted/60 px-4 py-3.5 text-sm leading-5'>
-                <div className='flex gap-2.5'><CheckIcon className='mt-0.5 size-4 flex-none text-success' /><span>{confirmInfo.n === 0 ? 'Nothing to move — it has no saves.' : confirmInfo.only ? `${saves(confirmInfo.only)} that are only here move to Unsorted.` : 'Its saves are all in other collections too, so nothing moves.'}</span></div>
-                <div className='flex gap-2.5'><CheckIcon className='mt-0.5 size-4 flex-none text-success' /><span>No images are deleted.</span></div>
-                {confirmInfo.widget && <div className='flex gap-2.5'><span className='mt-0.5 flex-none text-highlight'><Mark size={16} /></span><span>It's removed from the widget's collection list.</span></div>}
-              </div>
-              <DialogFooter>
-                <Button variant='outline' size='lg' onClick={() => setConfirm(null)}>Cancel</Button>
-                <Button size='lg' className='bg-destructive text-background hover:bg-destructive/85' onClick={() => doDelete(confirm)}>Delete collection</Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }
 

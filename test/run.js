@@ -62,6 +62,40 @@ function mockFetch(routes) {
     lib.setInCollection(it.id, 'Branding', false);
     assert.deepStrictEqual(lib.data.items.find((i) => i.id === it.id).collections, ['UI']);
   });
+  await t('sub-collections, tags and covers live beside pandora.json and follow renames, delete and Undo', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-info-'));
+    const lib = new Library(d);
+    lib.addCollection('Pricing');
+    const before = fs.readFileSync(path.join(d, 'pandora.json'), 'utf8');
+    lib.setCollectionInfo('UI', { tags: ['#Dark', 'dark', ' web '], cover: 'b4', color: '#9a86c9' });
+    lib.setCollectionInfo('Pricing', { parent: 'UI' });
+    assert.strictEqual(fs.readFileSync(path.join(d, 'pandora.json'), 'utf8'), before, 'pandora.json is not touched');
+    let s = new Library(d).snapshot();
+    assert.deepStrictEqual(s.info, { UI: { tags: ['dark', 'web'], cover: 'b4', color: '#9a86c9' }, Pricing: { parent: 'UI' } });
+    assert.deepStrictEqual(s.collections.slice(0, 2), ['UI', 'Pricing']);
+    assert.throws(() => lib.setCollectionInfo('Branding', { parent: 'Pricing' }));
+    assert.throws(() => lib.setCollectionInfo('UI', { parent: 'Branding' }));
+    lib.renameCollection('UI', 'Screens');
+    assert.strictEqual(lib.snapshot().info.Pricing.parent, 'Screens');
+    assert.strictEqual(lib.snapshot().info.Screens.cover, 'b4');
+    const { undo } = lib.deleteCollection('Screens');
+    assert.deepStrictEqual(new Library(d).snapshot().info, {});
+    lib.restoreCollection('Screens', [], undo.index, true, undo);
+    s = new Library(d).snapshot();
+    assert.strictEqual(s.info.Pricing.parent, 'Screens');
+    assert.deepStrictEqual(s.info.Screens.tags, ['dark', 'web']);
+    // an uploaded cover goes when another replaces it
+    const up = lib.addCover(PNG, 'png');
+    lib.setCollectionInfo('Screens', { cover: up });
+    assert.ok(fs.existsSync(lib.coverPath(up.slice(1))));
+    lib.setCollectionInfo('Screens', { cover: null });
+    assert.ok(!fs.existsSync(lib.coverPath(up.slice(1))));
+    assert.strictEqual(lib.setCollectionInfo('Screens', { cover: '../../x' }).cover, undefined);
+    // a damaged file is put aside and the library still opens
+    fs.writeFileSync(path.join(d, 'images', 'collections.json'), '{oops');
+    assert.deepStrictEqual(new Library(d).snapshot().info, {});
+    assert.ok(fs.existsSync(path.join(d, 'images', 'collections.json.damaged')));
+  });
   await t('rename moves items; delete leaves saves in Unsorted, and can be undone', () => {
     const lib = new Library(dir);
     lib.renameCollection('UI', 'Interfaces');

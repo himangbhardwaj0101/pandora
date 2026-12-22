@@ -511,7 +511,15 @@ function registerIpc() {
   ipcMain.handle('collection:add', (_e, name, inWidget) => { const n = lib.addCollection(name, { inWidget: inWidget !== false }); broadcast(); return n; });
   ipcMain.handle('collection:rename', (_e, from, to) => { lib.renameCollection(from, to); broadcast(); });
   ipcMain.handle('collection:delete', (_e, name) => { const r = lib.deleteCollection(name); broadcast(); return r; });
-  ipcMain.handle('collection:restore', (_e, name, ids, index, inWidget) => { lib.restoreCollection(name, ids, index, inWidget); broadcast(); });
+  ipcMain.handle('collection:restore', (_e, name, ids, index, inWidget, undo) => { lib.restoreCollection(name, ids, index, inWidget, undo); broadcast(); });
+  ipcMain.handle('collection:info', (_e, name, patch) => { const r = lib.setCollectionInfo(name, patch || {}); broadcast(); return r; });
+  // An uploaded cover is kept no bigger than it is ever shown.
+  ipcMain.handle('collection:cover', (_e, bytes, ext) => {
+    const buf = Buffer.from(bytes || []); const img = nativeImage.createFromBuffer(buf);
+    if (img.isEmpty()) { if (buf.length && buf.length < 15e6 && /^(webp|gif|avif)$/i.test(ext || '')) return lib.addCover(buf, ext); throw new Error('That file isn’t a picture Pandora can read'); }
+    const { width } = img.getSize();
+    return lib.addCover((width > 1600 ? img.resize({ width: 1600, quality: 'best' }) : img).toJPEG(88), 'jpg');
+  });
   ipcMain.handle('collection:widget', (_e, name, show) => { lib.setCollectionInWidget(name, show); broadcast(); });
 
   ipcMain.on('widget:hide', () => { widget && widget.hide(); refreshTray(); });
@@ -624,8 +632,9 @@ function registerIpc() {
     if (!fs.existsSync(path.join(dir, 'pandora.json'))) {
       // copy the current library across so nothing is left behind; the old folder stays as a backup
       fs.mkdirSync(path.join(dir, 'images', 'thumbs'), { recursive: true });
-      for (const sub of ['images', path.join('images', 'thumbs')]) {
+      for (const sub of ['images', path.join('images', 'thumbs'), path.join('images', 'covers')]) {
         const from = path.join(lib.root, sub);
+        if (fs.existsSync(from)) fs.mkdirSync(path.join(dir, sub), { recursive: true });
         if (fs.existsSync(from)) for (const f of fs.readdirSync(from)) { const src = path.join(from, f); if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(dir, sub, f)); }
       }
       if (fs.existsSync(lib.file)) fs.copyFileSync(lib.file, path.join(dir, 'pandora.json'));
@@ -730,7 +739,7 @@ app.whenReady().then(() => {
   protocol.handle('pandora', (req) => {
     const u = new URL(req.url);
     const name = decodeURIComponent(u.pathname.replace(/^\//, ''));
-    const file = u.host === 'thumb' ? lib.thumbPath(name) : lib.imagePath(name);
+    const file = u.host === 'thumb' ? lib.thumbPath(name) : u.host === 'cover' ? lib.coverPath(name) : lib.imagePath(name);
     // CORS so Kyma (distortion-waves) can picture saves: it fetches images to draw the pill.
     return net.fetch(pathToFileURL(file).toString()).then((r) => { const h = new Headers(r.headers); h.set('Access-Control-Allow-Origin', '*'); return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h }); });
   });

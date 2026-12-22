@@ -54,7 +54,8 @@ export function useSidebar(panel: React.RefObject<HTMLElement | null>) {
 //   data-fold='move'  keeps its distance from the panel's left edge (titles, chips)
 //   data-fold='mid'   keeps its place in the middle (empty pages)
 //   data-fold='card'  moves and grows with its column
-//   data-fold='tile'  the same, for one whose height never changes
+//   data-fold='slot'  moves, and its width changes with its column (captions, short tiles)
+//   data-fold='wide'  a layer as wide as the page, whose left edge slides
 // Pressing again halfway starts from where things are at that moment.
 const FOLD: KeyframeAnimationOptions = { duration: 340, easing: 'cubic-bezier(.32, .72, 0, 1)' };
 function useFold(panel: React.RefObject<HTMLElement | null>, left: number) {
@@ -76,11 +77,12 @@ function useFold(panel: React.RefObject<HTMLElement | null>, left: number) {
     const page = el.querySelector('main');
     if (page && page.scrollTop > 0) {
       const top = page.getBoundingClientRect().top;
-      const held = [...was].filter(([n, r]) => (n.dataset.fold === 'card' || n.dataset.fold === 'tile') && r.top >= top).sort((a, b) => a[1].top - b[1].top)[0];
+      const held = [...was].filter(([n, r]) => (n.dataset.fold === 'card' || n.dataset.fold === 'slot') && r.top >= top).sort((a, b) => a[1].top - b[1].top)[0];
       if (held) page.scrollTop += held[0].getBoundingClientRect().top - held[1].top;
     }
 
     const moves: [HTMLElement, Keyframe][] = [];
+    const wide: [HTMLElement, number][] = [];
     let opening = false;
     for (const n of pieces()) {
       const a = was.get(n); if (!a) continue;
@@ -88,9 +90,11 @@ function useFold(panel: React.RefObject<HTMLElement | null>, left: number) {
       if (!a.width || !b.width || (!seen(a) && !seen(b))) continue;
       const kind = n.dataset.fold;
       if (kind === 'edge') opening = b.left > a.left;
+      if (kind === 'wide') { wide.push([n, a.left - b.left]); continue; }
       const x = kind === 'mid' ? (a.left + a.right - b.left - b.right) / 2 : a.left - b.left;
       const zoom = a.width / b.width;
-      moves.push([n, { transform: kind === 'card' || kind === 'tile' ? `translate(${x}px, ${a.top - b.top}px) scale(${zoom})` : `translateX(${x}px)` }]);
+      moves.push([n, { transform: kind === 'card' ? `translate(${x}px, ${a.top - b.top}px) scale(${zoom})` : kind === 'slot' ? `translate(${x}px, ${a.top - b.top}px)` : `translateX(${x}px)`,
+        ...(kind === 'slot' ? { width: `${a.width}px` } : {}) }]);
       // A note's height follows its words, not its width: cut to its old height so it can't lie over the card below.
       const over = kind === 'card' ? b.height - a.height / zoom : 0;
       if (over > 2) moves.push([n, { clipPath: `inset(0px 0px ${over}px round 16px)` }]);
@@ -98,8 +102,9 @@ function useFold(panel: React.RefObject<HTMLElement | null>, left: number) {
     // Opening starts with the page still over the sidebar, so it may draw past the panel's edge until it has moved off it.
     if (opening) bleed(true);
     running.current = moves.map(([n, k]) => n.animate(k.transform
-      ? [{ ...k, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }]
+      ? [{ ...k, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0', ...(k.width ? { width: `${n.getBoundingClientRect().width}px` } : {}) }]
       : [k, { clipPath: 'inset(0px 0px 0px round 16px)' }], FOLD));
+    for (const [n, x] of wide) running.current.push(n.animate([{ left: `${x}px` }, { left: '0px' }], FOLD));
     const last = running.current[0];
     if (last) last.onfinish = () => bleed(false);
   }, [left]); // eslint-disable-line react-hooks/exhaustive-deps

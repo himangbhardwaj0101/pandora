@@ -10,7 +10,8 @@ import {
   PadlockIcon as MaskIcon, ShowIcon,
 } from './icons';
 import { shown } from './secrets';
-import { api, collArt, errText, relTime, UNSORTED, type Item, type Settings } from './api';
+import { api, errText, relTime, UNSORTED, type Item, type Settings } from './api';
+import { CollTile } from './CollectionPicker';
 import { HeatLogo } from './HeatLogo';
 import { KeyBand } from './GreekKey';
 import { TimerPicker } from './trash';
@@ -570,7 +571,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
                 const on = it.collections.includes(c);
                 return (
                   <button key={c} type='button' role='menuitemcheckbox' aria-checked={on} className={item} onClick={() => onToggleColl(c, !on)}>
-                    <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='min-w-0 flex-1 truncate text-left'>{c}</span>{on && <CheckIcon className='size-4 flex-none' />}
+                    <CollTile name={c} /><span className='min-w-0 flex-1 truncate text-left'>{c}</span>{on && <CheckIcon className='size-4 flex-none' />}
                   </button>
                 );
               })}
@@ -607,7 +608,7 @@ export function SelectionBar({ left, count, total, collections, allMasked, onMov
             <DropdownMenuLabel>Add {count} to</DropdownMenuLabel>
             {[...collections, UNSORTED].map((c) => (
               <DropdownMenuCheckboxItem key={c} checked={false} onCheckedChange={() => onMove(c)}>
-                <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(c) }} />{c}
+                <CollTile name={c} />{c}
               </DropdownMenuCheckboxItem>
             ))}
           </DropdownMenuGroup>

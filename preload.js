@@ -31,7 +31,9 @@ contextBridge.exposeInMainWorld('pandora', {
   addCollection: (name, inWidget) => ipcRenderer.invoke('collection:add', name, inWidget),
   renameCollection: (from, to) => ipcRenderer.invoke('collection:rename', from, to),
   deleteCollection: (name) => ipcRenderer.invoke('collection:delete', name),
-  restoreCollection: (name, ids, index, inWidget) => ipcRenderer.invoke('collection:restore', name, ids, index, inWidget),
+  restoreCollection: (name, ids, index, inWidget, undo) => ipcRenderer.invoke('collection:restore', name, ids, index, inWidget, undo),
+  setCollectionInfo: (name, patch) => ipcRenderer.invoke('collection:info', name, patch),
+  addCover: (bytes, ext) => ipcRenderer.invoke('collection:cover', bytes, ext),
   setCollectionInWidget: (name, show) => ipcRenderer.invoke('collection:widget', name, show),
 
   hideWidget: () => ipcRenderer.send('widget:hide'),

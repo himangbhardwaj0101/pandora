@@ -1,6 +1,6 @@
 // Small pieces the gallery, the page a save opens on, and the note page share.
 import * as React from 'react';
-import { imgSrc, thumbSrc, UNSORTED, type Item } from './api';
+import { imgSrc, infoOf, thumbSrc, UNSORTED, type Item } from './api';
 import { LinkIcon, PadlockIcon, ShowIcon } from './icons';
 import { NoteFace } from './NoteCard';
 import { shown } from './secrets';
@@ -58,6 +58,6 @@ export function Thumb({ it, className = '', full = false, fit = 'cover', reveal 
 
 export function searchable(i: Item) {
   // Notes, note text and words read from pictures are all searchable; while a save is masked, its secrets aren't.
-  return [shown(i, i.title), i.site, shown(i, i.url), shown(i, i.text), ...i.collections, ...i.comments.map((c) => shown(i, c.text))].join('\n').toLowerCase();
+  return [shown(i, i.title), i.site, shown(i, i.url), shown(i, i.text), ...i.collections, ...i.collections.flatMap((c) => infoOf(c).tags || []), ...i.comments.map((c) => shown(i, c.text))].join('\n').toLowerCase();
 }
 

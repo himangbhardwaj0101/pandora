@@ -7,13 +7,18 @@
 // Used by the details panel and the collection chip on a card, so a save's
 // collections are changed the same way everywhere.
 import * as React from 'react';
-import { collArt, UNSORTED } from './api';
-import { AddIcon, CheckIcon, StackIcon } from './icons';
+import { collArt, infoOf, UNSORTED } from './api';
+import { AddIcon, CheckIcon, FolderIcon, StackIcon } from './icons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Kbd } from '@/components/ui/kbd';
 
 export function CollDot({ name, className = '' }: { name: string; className?: string }) {
   return <span aria-hidden className={`size-2.5 flex-none rounded-full ${className}`} style={{ background: collArt(name) }} />;
+}
+
+// A collection's mark where there is room for one: its colour with a folder on it.
+export function CollTile({ name, className = '' }: { name: string; className?: string }) {
+  return <span aria-hidden className={`flex size-4 flex-none items-center justify-center rounded-[5px] text-black/55 ${className}`} style={{ background: collArt(name) }}><FolderIcon className='size-2.5' /></span>;
 }
 
 type Row = { kind: 'coll'; name: string; on: boolean } | { kind: 'create'; name: string };
@@ -93,7 +98,7 @@ export function CollectionPicker({ open, onOpenChange, trigger, applied, collect
             {on && <CheckIcon className='size-3' />}
           </span>
           <CollDot name={r.name} />
-          <span className='min-w-0 flex-1 truncate'>{r.name}</span>
+          <span className='min-w-0 flex-1 truncate'>{r.name}{infoOf(r.name).parent && <span className='text-muted-foreground'> in {infoOf(r.name).parent}</span>}</span>
         </>}
       </div>
     );
