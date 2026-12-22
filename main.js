@@ -142,6 +142,21 @@ function watchPointer(on) {
   if (on) { pointerTimer = setInterval(lookAtPointer, 50); return; }
   if (widget && !widget.isDestroyed()) widget.setIgnoreMouseEvents(false);
 }
+// Over Pandora's own Gallery, Windows hands the mouse to the Gallery behind the resting bar instead of the bar. So while
+// the Gallery is on the screen, main looks whether someone has come to the bar.
+let barTimer = null, cameAt = 0;
+function watchBar(on) {
+  clearInterval(barTimer); barTimer = null; cameAt = 0;
+  if (!on || process.platform !== 'win32') return;
+  barTimer = setInterval(() => {
+    if (!gallery || gallery.isDestroyed()) return watchBar(false);
+    if (settings.helper !== 'mneme' || mnemeShape !== 'rest' || grab || !widget || widget.isDestroyed() || !widget.isVisible() || !gallery.isVisible() || gallery.isMinimized()) { cameAt = 0; return; }
+    const p = screen.getCursorScreenPoint(), b = mnemeBounds();
+    if (p.x < b.x || p.x >= b.x + b.width || p.y < b.y || p.y >= b.y + b.height) { cameAt = 0; return; }
+    if (cameAt && Date.now() - cameAt >= 80) { cameAt = 0; widget.webContents.send('mneme:over', true); } else cameAt = cameAt || Date.now();
+  }, 90);
+  barTimer.unref();
+}
 // The Shelf's window changes size only out of sight. Windows shows the old picture in the new place for a moment
 // otherwise, which looks like a second Shelf beside the first. The page says when it has drawn itself again.
 let resizing = 0;
@@ -292,6 +307,7 @@ function openGallery(focusId) {
     saveSettings();
   };
   const sendMax = () => { if (gallery && !gallery.isDestroyed()) gallery.webContents.send('win:max', gallery.isMaximized()); };
+  watchBar(true);
   gallery.on('resized', keep); gallery.on('moved', keep); gallery.on('maximize', keep); gallery.on('unmaximize', keep);
   gallery.on('maximize', sendMax); gallery.on('unmaximize', sendMax);
   // Mouse back/forward buttons and touchpad swipes (Windows sends these as app commands)

@@ -128,6 +128,13 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     assert.strictEqual((await G()).length, 1, 'starting Pandora again made another window');
   });
 
+  await t('the resting Shelf opens over a full-size Gallery too', async () => {
+    await app.evaluate(({ BrowserWindow }) => { const g = BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())); g.show(); g.maximize(); g.focus(); });
+    setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 12000); await wait(800);
+    const b = await box(); await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => /tab|copied/.test(await state()), 3000); await wait(900);
+    await click(await place(shelf.locator('.pd-pull'))); await until('the open Shelf', async () => (await state()) === 'open', 2000); await wait(500);
+    await click([320, 500]); await until('closing', async () => (await state()) !== 'open', 2000);
+  });
   await t('the colour picker: the Shelf folds, a click takes the colour, the Shelf comes back with it', async () => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /gallery/.test(w.webContents.getURL())).forEach((w) => w.close())); await wait(600);
     await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000); await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
