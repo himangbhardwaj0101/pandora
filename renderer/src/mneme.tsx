@@ -571,21 +571,20 @@ function Shelf() {
     const clearThem = async () => { const n = await api.mneme.clear(off.map((c) => c.id)); tell({ kind: 'none', title: `${n} off your Shelf, still in Pandora`, uncleared: true }, 7000); };
     return (
       <div className='grid size-full grid-rows-[36px_186px] content-start gap-3 overflow-hidden pl-4 pt-3'>
-        <div className='flex min-w-0 items-center gap-1.5 pr-4'>
+        <div data-kyma-still='' className='pd-bar mr-4 flex min-w-0 items-center'>
           {selecting ? <>
-            <span className='min-w-20 flex-none pl-1 text-sm font-medium tabular-nums'>{picked.length ? `${picked.length} selected` : 'Pick clips'}</span>
+            <span className='min-w-20 flex-none pl-3 pr-2 text-sm font-medium tabular-nums'>{picked.length ? `${picked.length} selected` : 'Pick clips'}</span>
             <Button className='rounded-full' disabled={!picked.length} title='Copy (Ctrl C). Pictures paste as files, words as text. You can also drag them out together.' onClick={() => { void copy(picked); }}>Copy</Button>
             <Button variant='ghost' className={x} disabled={picked.length < 2} onClick={joinPicks}>Keep as one card</Button>
             {picked.length < list.length && <Button variant='ghost' className={x} title='Select all (Ctrl A)' onClick={() => setPicks(list.map((c) => c.id))}>Select all</Button>}
           </> : <>
-            <span role='group' aria-label='What to show' data-kyma-still='' className='pd-shelf-ctl pd-shelf-types flex h-9 flex-none items-center gap-0.5 rounded-full p-1'>
+            <span role='group' aria-label='What to show' className='pd-shelf-types flex flex-none items-center gap-0.5'>
               {TYPES.map(([t, Icon, g]) => { const on = g ? groups.join() === g.join() : view === 'all' && !kinds.length;
                 return <button key={t} type='button' aria-label={t} title={t} aria-pressed={on} onClick={() => { setPicks([]); if (!g) { setView('all'); setKinds([]); } else setKinds(on ? apps.map((o) => `@${o}`) : [...g, ...apps.map((o) => `@${o}`)]); }}><Icon className='size-4' /></button>; })}
-            </span>
-            <Button variant='ghost' size='icon' aria-pressed={view === 'fav'} className={`size-9 flex-none rounded-full ${view === 'fav' ? 'pd-on' : 'pd-shelf-ctl text-muted-foreground'}`} aria-label='Pinned' title='Pinned' onClick={() => { setPicks([]); setView(view === 'fav' ? 'all' : 'fav'); }}><StarIcon /></Button>
+              <button type='button' aria-label='Pinned' title='Pinned' aria-pressed={view === 'fav'} onClick={() => { setPicks([]); setView(view === 'fav' ? 'all' : 'fav'); }}><StarIcon className='size-4' /></button>
             <span className='relative flex-none'>
               <DropdownMenu onOpenChange={menu}>
-                <DropdownMenuTrigger render={<Button variant='ghost' className={`h-9 rounded-full ${tagged ? 'max-w-40 pd-on' : 'pd-shelf-ctl w-9 px-0 text-muted-foreground'}`} aria-label={tagged ? `Tags and apps: ${tagged}` : 'Tags and apps'} title='Tags and apps' />}>{tagged ? <><i className='size-[7px] flex-none rounded-full' style={{ background: view.startsWith('#') ? collArt(view.slice(1)) : 'currentColor' }} /><span className='truncate'>{tagged}</span></> : <TagIcon />}</DropdownMenuTrigger>
+                <DropdownMenuTrigger render={<button type='button' data-on={tagged ? '' : undefined} className='text-[13px] font-medium' aria-label={tagged ? `Tags and apps: ${tagged}` : 'Tags and apps'} title='Tags and apps' />}>{tagged ? <><i className='size-[7px] flex-none rounded-full' style={{ background: view.startsWith('#') ? collArt(view.slice(1)) : 'currentColor' }} /><span className='truncate'>{tagged}</span></> : <TagIcon className='size-4' />}</DropdownMenuTrigger>
                 <DropdownMenuContent align='start' className='w-52'>
                   {cats.map((c) => <DropdownMenuCheckboxItem key={c} checked={view === `#${c}`} onCheckedChange={(on) => { setPicks([]); setView(on ? `#${c}` : 'all'); }}><i className='size-[7px] flex-none rounded-full' style={{ background: collArt(c) }} /><span className='truncate'>{c}</span></DropdownMenuCheckboxItem>)}
                   <DropdownMenuItem onClick={() => window.setTimeout(() => { setAdding(true); menu(true); }, 60)}><AddIcon />{cats.length ? 'Add or change tags' : 'Make a tag'}</DropdownMenuItem>
@@ -599,24 +598,21 @@ function Shelf() {
                 onCreate={async (name) => { const c = await api.addCollection(name, true); await api.mneme.cats([...cats.filter((o) => o !== c), c]); }}
                 trigger={<button type='button' tabIndex={-1} aria-hidden className='pointer-events-none absolute! inset-0 opacity-0' />} />
             </span>
+            </span>
           </>}
-          <label data-kyma-still='' className='pd-shelf-ctl flex h-9 min-w-24 max-w-[380px] flex-1 items-center gap-2 rounded-full px-3 text-sm text-muted-foreground focus-within:ring-1 focus-within:ring-foreground/20'>
-            <SearchIcon className='size-4 flex-none' /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label='Search your clips' placeholder='Search' className='min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground' />
+          <label className='pd-bar-find flex h-7 min-w-24 flex-1 items-center gap-2 text-sm text-muted-foreground' title={`Kept ${KEPT[keep] || 'for a while'}`}>
+            <SearchIcon className='size-4 flex-none' /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label='Search your clips' placeholder={list.length > 1 || q ? `Search ${q ? '' : `${list.length} clips`}`.trim() : 'Search'} className='min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground' />
             {q && <button type='button' aria-label='Clear the search' onClick={() => { setQ(''); search.current?.focus(); }} className='flex size-5 items-center justify-center rounded-full hover:text-foreground'><CloseIcon className='size-3.5' /></button>}
           </label>
-          <span className='ml-auto' />
           {took ? <span className='flex flex-none items-center gap-1.5 pr-2 text-xs text-muted-foreground'><CheckIcon className='size-3.5' />{took} copied</span>
             : selecting ? <Button variant='ghost' className={`${x} h-9 flex-none`} onClick={doneChoosing}>Done</Button>
             : news?.kind === 'saved' && news.ids ? <Button variant='ghost' className={`${x} h-9 flex-none`} onClick={undo}>Undo</Button>
             : news?.back || news?.uncleared ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button variant='ghost' className={`${x} h-9 flex-none`} onClick={() => { if (news.back) void putBack(news.back); else { dismiss(); void api.mneme.clear([], false).then(() => announce('Back on your Shelf')); } }}>Undo</Button></>
             : news?.mask ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button className='h-9 rounded-full' onClick={maskIt}>Mask it</Button></>
             : news && news.kind !== 'saving' && news.kind !== 'fail' ? <span className='flex-none pr-2 text-xs text-muted-foreground'>{news.title}</span>
-            : <>
-              <span data-kyma-still='' className='pd-shelf-ctl flex h-9 min-w-9 flex-none items-center justify-center rounded-full px-2.5 text-sm font-medium tabular-nums' title={`${list.length} ${list.length === 1 ? 'clip' : 'clips'}, kept ${KEPT[keep] || 'for a while'}`}>{list.length}</span>
-              {off.length > 0 && <Button variant='ghost' className={`${x} h-9 flex-none text-muted-foreground`} title={`Take ${off.length === cards.length ? 'everything' : 'these'} off your Shelf. Pinned ones stay, and so does all of it in Pandora.`} onClick={clearThem}><DeleteIcon />Clear</Button>}
-            </>}
+            : off.length > 0 ? <Button variant='ghost' className={`${x} h-9 flex-none text-muted-foreground`} title={`Take ${off.length === cards.length ? 'everything' : 'these'} off your Shelf. Pinned ones stay, and so does all of it in Pandora.`} onClick={clearThem}><DeleteIcon />Clear</Button> : null}
           {!selecting && <DropdownMenu onOpenChange={menu}>
-            <DropdownMenuTrigger render={<Button variant='ghost' size='icon' className='pd-shelf-ctl size-9 flex-none rounded-full text-muted-foreground' aria-label='More' title='More' />}><MoreIcon /></DropdownMenuTrigger>
+            <DropdownMenuTrigger render={<Button variant='ghost' size='icon' className='pd-shelf-ctl w-8 flex-none rounded-full text-muted-foreground' aria-label='More' title='More' />}><MoreIcon /></DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-60'>
               <DropdownMenuItem onClick={() => lookAt(null)}><NewNoteIcon />New note{hint('shelfNote')}</DropdownMenuItem>
               <DropdownMenuItem onClick={grab}><GrabTextIcon />Copy text from the screen{hint('grabShortcut')}</DropdownMenuItem>
