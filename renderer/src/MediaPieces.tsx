@@ -18,6 +18,28 @@ export function LiveWave({ it, bars, className }: { it: Item; bars: number; clas
   const s = useSound(it.id), length = s.length || it.length || 0;
   return <Wave it={it} part={length ? s.at / length : 0} bars={bars} className={className} />;
 }
+/** The heights of a sound's bars, stretched so a quiet recording still shows its shape. */
+const shapeOf = (it: Item, bars: number) => {
+  const w = it.wave?.length ? it.wave : FLAT, l = Array.from({ length: bars }, (_, k) => Math.max(...w.slice(Math.floor(k * w.length / bars), Math.floor(k * w.length / bars) + Math.max(1, Math.round(w.length / bars))))), top = Math.max(...l, 1);
+  return l.map((v) => Math.max(0.07, v / top));
+};
+/** On its card on the Shelf a sound is its own shape: across the whole card, or around its button. */
+export function SoundCard({ it, live, round }: { it: Item; live: boolean; round: boolean }) {
+  const s = useSound(it.id), length = s.length || it.length || 0, part = length ? s.at / length : 0, n = round ? 56 : 36, l = React.useMemo(() => shapeOf(it, n), [it, n]);
+  const button = (size: string, icon: string) => live
+    ? <button type='button' aria-label={`${s.on ? 'Pause' : 'Play'} ${nameFor(it)}`} title={s.on ? 'Pause' : 'Play'} onClick={(e) => { e.stopPropagation(); toggleSound(it); }} className={`pd-sound-go ${size}`}>{s.on ? <PauseIcon className={icon} /> : <PlayIcon className={`ml-0.5 ${icon}`} />}</button>
+    : <span className={`pd-sound-go ${size}`}><PlayIcon className={`ml-0.5 ${icon}`} /></span>;
+  const bar = (k: number) => ({ 'data-lit': part > 0 && (k + 0.5) / n <= part ? '' : undefined });
+  if (round) return <span className='pd-sound-round'>
+    <svg viewBox='-70 -70 140 140' aria-hidden>{l.map((v, k) => <rect key={k} {...bar(k)} x={-1.5} y={-37 - v * 29} width={3} height={v * 29 + 3} rx={1.5} transform={`rotate(${(k * 360) / n})`} />)}</svg>
+    {button('size-14', 'size-5')}</span>;
+  return <><span className='pd-sound-wave' aria-hidden>{l.map((v, k) => <i key={k} {...bar(k)} style={{ height: `${v * 100}%` }} />)}</span>{button('absolute! left-(--in) top-(--in) size-9', 'size-4')}</>;
+}
+/** How long it is. Once it plays: where it is. */
+export function SoundTime({ it }: { it: Item }) {
+  const s = useSound(it.id), length = s.length || it.length || 0;
+  return <>{s.on || s.at ? `${clock(s.at)} of ${clock(length)}` : length ? clock(length) : ''}</>;
+}
 const drag = (go: (part: number) => void) => ({
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => { if (e.button) return; e.preventDefault(); e.stopPropagation(); const el = e.currentTarget; el.setPointerCapture(e.pointerId); el.focus({ preventScroll: true }); const r = el.getBoundingClientRect(); go((e.clientX - r.left) / r.width); },
   onPointerMove: (e: React.PointerEvent<HTMLElement>) => { if (!e.currentTarget.hasPointerCapture(e.pointerId)) return; const r = e.currentTarget.getBoundingClientRect(); go(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))); },

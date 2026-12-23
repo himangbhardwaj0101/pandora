@@ -3,12 +3,13 @@
 import * as React from 'react';
 import { SOURCE_META, sourceOf, type Item } from './api';
 import { CodeIcon, ImageIcon, LinkIcon, SelectIcon, NoteIcon, PadlockIcon, PaletteIcon, PlayIcon, SoundIcon, StackIcon, VideoIcon } from './icons';
-import { LiveWave, PlayButton } from './MediaPieces';
+import { SoundCard } from './MediaPieces';
 import { clock } from './media';
 import { Painted, TickBox } from './NoteCard';
 import { blockText, colourRows, cssOf, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
 import { shown } from './secrets';
 import { coloursIn, Face, hostOf, kindOf, Pic, type Card, type Kind } from './ShelfClip';
+import { SoftFoot } from './SoftPicture';
 import { SourceMark } from './SourceMark';
 
 /** Each kind's own colour: its label, and the light on cards that have no colours of their own. */
@@ -45,10 +46,10 @@ export function pageName(it: Item) {
 }
 
 const pathOf = (it: Item) => { if (it.masked) return ''; try { const p = decodeURI(new URL(it.url!).pathname); return p.length > 1 ? p : ''; } catch { return ''; } };
-/** A picture runs to the card's edges and melts into its own colour, where its name stands. */
+/** A picture fills the whole card, and goes softly out of focus where its name stands. */
 const Cover = ({ it, badge }: { it: Item; badge?: React.ReactNode }) => (
-  <span className='pd-cover'><span className='pd-cover-pic'><Pic it={it} className='object-[50%_28%]!' /></span>
-    {it.masked && <PadlockIcon className='absolute left-1/2 top-[44%] size-5 -translate-1/2 text-white' />}
+  <span className='pd-cover'><span className='pd-cover-pic'><Pic it={it} className='object-[50%_28%]!' /><SoftFoot it={it} /></span>
+    {it.masked && <PadlockIcon className='absolute left-1/2 top-[38%] size-5 -translate-1/2 text-white' />}
     {!it.masked && badge}
   </span>
 );
@@ -71,17 +72,15 @@ export function ShelfFace({ card, live }: { card: Card; live: boolean }) {
   const k = kindOf(card), it = card.its[0];
   if (k === 'set') return <span className='pd-stage'><span className='pd-fan' data-n={Math.min(3, card.its.length)}>{card.its.slice(0, 3).map((x) => <span key={x.id}><Face card={{ id: x.id, at: card.at, its: [x], set: false }} small /></span>)}</span></span>;
   if (k === 'picture') return <Cover it={it} />;
-  if (k === 'video' && it.image) return <Cover it={it} badge={<span className='absolute left-1/2 top-[44%] flex size-10 -translate-1/2 items-center justify-center rounded-full bg-black/70 text-white ring-1 ring-white/25'><PlayIcon className='ml-0.5 size-4' /></span>} />;
+  if (k === 'video' && it.image) return <Cover it={it} badge={<span className='absolute left-1/2 top-[38%] flex size-10 -translate-1/2 items-center justify-center rounded-full bg-black/70 text-white ring-1 ring-white/25'><PlayIcon className='ml-0.5 size-4' /></span>} />;
   if (k === 'video') return <span className='pd-stage'><VideoIcon className='size-9 text-[var(--kind)]' /></span>;
   if (k === 'sound') return it.masked
     ? <span className='pd-stage'><span className='flex size-12 items-center justify-center rounded-full bg-foreground/10'><PadlockIcon className='size-5' /></span></span>
-    : <span className='pd-stage px-4!'><span className='flex w-full items-center gap-3.5 text-[var(--kind)]'>
-      {live ? <PlayButton it={it} className='relative z-[3] size-11' /> : <span className='flex size-11 flex-none items-center justify-center rounded-full bg-primary text-primary-foreground'><PlayIcon className='ml-0.5 size-4' /></span>}
-      <LiveWave it={it} bars={22} className='h-14 min-w-0 flex-1 [--wave:80%]' /></span></span>;
+    : <SoundCard it={it} live={live} round={(window as unknown as { pdRound?: boolean }).pdRound === true} />;
   if (k === 'link' && it.image) return <Cover it={it} badge={<SourceMark source={sourceOf(it)} size={26} className='absolute! left-2.5 top-2.5 shadow-md' />} />;
   if (k === 'link') { const site = shown(it, siteName(it)), known = sourceOf(it) !== 'Web'; return (
-    <span className='absolute inset-x-3.5 top-3.5 flex flex-col gap-2.5'>
-      <span className='pd-under flex items-center gap-2.5'>
+    <span className='absolute inset-x-(--in) top-(--in) flex flex-col gap-2.5'>
+      <span className='flex items-center gap-2.5'>
         {known ? <SourceMark source={sourceOf(it)} size={36} /> : <span className='pd-site'>{site[0]}</span>}
         <span className='flex min-w-0 flex-col'><span className='truncate text-[13px] font-medium leading-[18px]'>{site}</span><span className='truncate text-xs leading-4 text-muted-foreground'>{shown(it, hostOf(it.url))}</span></span>
       </span>
@@ -90,10 +89,10 @@ export function ShelfFace({ card, live }: { card: Card; live: boolean }) {
     </span>); }
   if (k === 'colour') {
     const cols = coloursIn(it).slice(0, 6).map((c) => ({ c, v: parseColour(c)! }));
-    if (cols.length > 1) return <span className='pd-cover bottom-[56px]! flex'>{cols.map(({ c, v }) => <i key={c} className='flex-1' style={{ background: cssOf(v) }} />)}</span>;
+    if (cols.length > 1) return <span className='pd-cover bottom-[60px]! flex'>{cols.map(({ c, v }) => <i key={c} className='flex-1' style={{ background: cssOf(v) }} />)}</span>;
     const { c, v } = cols[0];
-    return <span className='absolute inset-x-3.5 top-3.5 flex flex-col gap-0.5' style={{ color: inkOn(v) }}>
-      <b className='pd-under truncate font-heading text-[23px] font-semibold leading-7 tracking-[-.01em]'>{c.toUpperCase()}</b>
+    return <span className='absolute inset-x-(--in) top-(--in) flex flex-col gap-0.5' style={{ color: inkOn(v) }}>
+      <b className='truncate font-heading text-[23px] font-semibold leading-7 tracking-[-.01em]'>{c.toUpperCase()}</b>
       {colourRows(v).filter(([n, x]) => n !== 'HEX' && x.toUpperCase() !== c.toUpperCase()).slice(0, 2).map(([n, x]) => <span key={n} className='truncate text-xs leading-[18px] opacity-80'>{x}</span>)}</span>;
   }
   if (k === 'private') return <span className='pd-stage'><span className='flex flex-col items-center gap-2.5 text-muted-foreground'><span className='flex size-12 items-center justify-center rounded-full bg-foreground/10 text-foreground'><PadlockIcon className='size-5' /></span><span className='font-mono text-sm tracking-[.25em]'>••••••••</span></span></span>;
@@ -102,9 +101,9 @@ export function ShelfFace({ card, live }: { card: Card; live: boolean }) {
 }
 
 /** Cards that are the thing itself, to the edges: a picture, or one colour. */
-export function wearsOf(card: Card): 'picture' | 'colour' | undefined {
+export function wearsOf(card: Card): 'picture' | 'colour' | 'sound' | undefined {
   const k = kindOf(card), it = card.its[0];
-  return k !== 'set' && it.image ? 'picture' : k === 'colour' && coloursIn(it).length === 1 ? 'colour' : undefined;
+  return k !== 'set' && it.image ? 'picture' : k === 'colour' && coloursIn(it).length === 1 ? 'colour' : k === 'sound' && !it.masked ? 'sound' : undefined;
 }
 
 /** What is worth saying next to the kind: how long, how many, how far. */

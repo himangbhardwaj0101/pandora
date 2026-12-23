@@ -48,9 +48,11 @@ const TYPES: Type[] = [['Text', TextInIcon, ['Text']], ['Links', LinkIcon, ['Lin
 type State = Mode | News['kind'] | 'open';
 const SIZE: Record<State, Size> = {
   bar: [148, 4, 4], tab: [349, 60, 26], saving: [300, 60, 26], saved: [333, 60, 26], dupe: [372, 60, 26], fail: [404, 60, 26], none: [349, 60, 26],
-  collect: [333, 116, 28], open: [940, 322, 32],
+  collect: [333, 116, 28], open: [1000, 366, 32],
 };
-const OPEN_H = SIZE.open[1];
+// On a short screen (a laptop at 150%) the open Shelf sits closer together, so a clip's preview still fits under it.
+const snug = () => screen.availHeight < 760;
+const openH = () => SIZE.open[1] - (snug() ? 42 : 0);
 const openWidth = () => Math.min(SIZE.open[0], innerWidth - 16);
 /** It leaves as a file. */
 const isPic = (it: Item) => it.kind === 'image' && !!(it.image || it.media);
@@ -451,7 +453,7 @@ function Shelf() {
   React.useLayoutEffect(() => {
     const x = shape.current = new ShelfShape({ it: it.current!, under: under.current!, over: over.current!, edge: edge.current!, desk: desk.current! });
     x.to(SIZE.bar);
-    const ro = new ResizeObserver(() => { if (s.current.state === 'open') x.to([openWidth(), OPEN_H, 32]); else x.draw(); sized(); });
+    const ro = new ResizeObserver(() => { if (s.current.state === 'open') x.to([openWidth(), openH(), 32]); else x.draw(); sized(); });
     ro.observe(desk.current!);
     // Another theme or mode: the same light in its colours.
     const mo = new MutationObserver(() => x.glow.redye(() => (it.current?.dataset.tone === 'red' ? 'red' : 'theme')));
@@ -463,7 +465,7 @@ function Shelf() {
     const x = shape.current!, g = x.glow, kind = news?.kind;
     endKyma.current?.(true); endKyma.current = null; x.forget();
     g.dye(tone);
-    x.to(state === 'open' ? [openWidth(), OPEN_H, 32] : SIZE[state]);
+    x.to(state === 'open' ? [openWidth(), openH(), 32] : SIZE[state]);
     if (state === 'bar') { g.level(0.12, 0.2, 0); g.quiet(); x.then(() => window.setTimeout(settle, 30)); return; }
     if (kind === 'saving') { g.level(0.8, 0.9, 0.4); g.breathe(); return; }
     if (kind !== 'saved' && kind !== 'dupe' && kind !== 'fail') { g.quiet(); return; } // how lit it is: the next effect
@@ -498,7 +500,7 @@ function Shelf() {
       const dy = e.clientY - p.y, t = performance.now();
       if (!pulled.current) { if (Math.abs(dy) < 4) return; pulled.current = true; setPulling(true); }
       p.v = p.v * 0.6 + ((e.clientY - p.last) / Math.max(1, t - p.at)) * 400; p.last = e.clientY; p.at = t; // px a second, evened out
-      const lo = p.from, far = p.h + dy, h = far > OPEN_H ? OPEN_H + (far - OPEN_H) * 0.12 : Math.max(48, far), k = Math.max(0, Math.min(1, (h - lo[1]) / (OPEN_H - lo[1]))), out = 1 - (1 - k) ** 2;
+      const lo = p.from, far = p.h + dy, h = far > openH() ? openH() + (far - openH()) * 0.12 : Math.max(48, far), k = Math.max(0, Math.min(1, (h - lo[1]) / (openH() - lo[1]))), out = 1 - (1 - k) ** 2;
       shape.current!.hold([lo[0] + (openWidth() - lo[0]) * out, h, lo[2] + (32 - lo[2]) * k]);
       if (!p.now && k > 0.08) { p.now = true; openShelf(p.hit); }
     },
@@ -506,7 +508,7 @@ function Shelf() {
       const p = pull.current; pull.current = null; if (!p) return; setPulling(false);
       if (s.current.news && !s.current.open) leave(s.current.news.n, 2400); // let go again: the message goes in its own time
       if (!pulled.current) return; // a click
-      const k = (shape.current!.height - 60) / (OPEN_H - 60), stay = p.v > 350 || (p.v > -350 && k > (p.was ? 0.75 : 0.35));
+      const k = (shape.current!.height - 60) / (openH() - 60), stay = p.v > 350 || (p.v > -350 && k > (p.was ? 0.75 : 0.35));
       if (!stay && p.now) { s.current.open = true; shut(); } else if (stay && !p.now) openShelf();
       requestAnimationFrame(() => requestAnimationFrame(() => shape.current!.free(p.v))); // once React has said where it goes
       if (!stay) tuck(900);
@@ -523,10 +525,10 @@ function Shelf() {
   React.useEffect(() => {
     if (!full.current) return;
     if (menus || pulling) { api.mneme.solid(null); return; }
-    const [w, h] = state === 'open' ? [openWidth(), OPEN_H] : SIZE[state], W = innerWidth, rects: [number, number, number, number][] = [[(W - w) / 2, 0, w, h]];
+    const [w, h] = state === 'open' ? [openWidth(), openH()] : SIZE[state], W = innerWidth, rects: [number, number, number, number][] = [[(W - w) / 2, 0, w, h]];
     if (handle) rects.push([W / 2 - 100, h, 200, freshH ? LOOK_GAP : 12]);
     if (freshH) rects.push([(W - w) / 2, h, w, LOOK_GAP + freshH]);
-    if (look?.open && open) rects.push([(W - PREVIEW_W) / 2, OPEN_H, PREVIEW_W, GAP + previewHeight(looked, writing)]);
+    if (look?.open && open) rects.push([(W - PREVIEW_W) / 2, openH(), PREVIEW_W, GAP + previewHeight(looked, writing)]);
     api.mneme.solid(rects);
   }, [state, menus, pulling, handle, look, open, looked, writing, news?.n, freshH, innerWidth]); // the window grows a moment after the state changes: measured again then, or clicks fall through
   React.useEffect(() => { document.documentElement.dataset.shelf = state; }, [state]);
@@ -573,9 +575,9 @@ function Shelf() {
     const off = view === 'all' ? list.filter((c) => !fav.includes(c.id)) : [];
     const clearThem = async () => { const n = await api.mneme.clear(off.map((c) => c.id)); tell({ kind: 'none', title: `${n} off your Shelf, still in Pandora`, uncleared: true }, 7000); };
     return (
-      <div className='grid size-full grid-rows-[36px_32px_186px] content-start gap-y-3 overflow-hidden pl-4 pt-3'>
-        <div data-kyma-still='' className='pd-bar mr-4 flex min-w-0 items-center'>
-          <label className='pd-bar-find flex h-7 min-w-24 flex-1 items-center gap-2 text-sm text-muted-foreground' title={`Kept ${KEPT[keep] || 'for a while'}`}>
+      <div data-snug={snug() || undefined} className='pd-open'>
+        <div data-kyma-still='' className='pd-bar flex min-w-0 items-center'>
+          <label className='pd-bar-find flex min-w-24 flex-1 items-center text-sm text-muted-foreground' title={`Kept ${KEPT[keep] || 'for a while'}`}>
             <SearchIcon className='size-4 flex-none' /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label='Search your clips' placeholder={list.length > 1 || q ? `Search ${q ? '' : `${list.length} clips`}`.trim() : 'Search'} className='min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground' />
             {q && <button type='button' aria-label='Clear the search' onClick={() => { setQ(''); search.current?.focus(); }} className='flex size-5 items-center justify-center rounded-full hover:text-foreground'><CloseIcon className='size-3.5' /></button>}
           </label>
@@ -599,7 +601,7 @@ function Shelf() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <div data-kyma-still='' role='group' aria-label='What to show' className='mr-4 flex h-8 min-w-0 items-center gap-1.5'>
+        <div data-kyma-still='' role='group' aria-label='What to show' className='pd-bar-2 flex min-w-0 items-center'>
           {selecting ? <>
             <span className='min-w-20 flex-none px-2 text-sm font-medium tabular-nums'>{picked.length ? `${picked.length} selected` : 'Pick clips'}</span>
             <button type='button' className='pd-pill' data-on='' disabled={!picked.length} title='Copy (Ctrl C). Pictures paste as files, words as text. You can also drag them out together.' onClick={() => { void copy(picked); }}>Copy</button>
@@ -633,7 +635,7 @@ function Shelf() {
                 trigger={<button type='button' className='pd-pill pd-pill-round' aria-label='Add or change tags' title='Add or change tags'><AddIcon className='size-4' /></button>} />
           </>}
         </div>
-        <div ref={row} data-kyma-still='' onScroll={measure} onWheel={(e) => { if (!e.deltaX && row.current) row.current.scrollLeft += e.deltaY; }} data-more={more || undefined} className='pd-shelf-row flex gap-2.5 overflow-x-auto pr-4'>
+        <div ref={row} data-kyma-still='' onScroll={measure} onWheel={(e) => { if (!e.deltaX && row.current) row.current.scrollLeft += e.deltaY; }} data-more={more || undefined} className='pd-shelf-row flex overflow-x-auto'>
           {slot && <Spot key={`slot-${slot.n}`} slot={slot.kind === 'saving'
             ? <span className='pd-slot pd-slot-up flex size-full flex-col items-center justify-center gap-1.5'><Sign icon={UploadIcon} on={false} /><b className='text-sm font-semibold'>Saving…</b></span>
             : <span data-tone='red' className='pd-slot flex size-full flex-col items-center justify-center gap-1 px-3 text-center'><b className='text-sm font-semibold leading-5'>{slot.title}</b><span className='line-clamp-2 text-xs leading-4 text-muted-foreground'>{slot.sub}</span><span className='mt-1.5 flex gap-1.5'><Button className='rounded-full' onClick={slot.retry}>Try again</Button><Button variant='ghost' size='icon' className={x} aria-label='Close' onClick={dismiss}><CloseIcon /></Button></span></span>} />}
@@ -660,7 +662,7 @@ function Shelf() {
         <div ref={under} aria-hidden className='pd-glow-fill' /><div aria-hidden className='pd-shelf-hair' />
         <button type='button' className='pd-pull' data-out={handle || undefined} data-short={news && !open ? '' : undefined} data-kyma-still='' tabIndex={handle ? 0 : -1} aria-label={open ? 'Shut Shelf' : 'Open Shelf'} aria-expanded={open} title={open ? 'Push up to shut it' : `Pull down to open it${keys.open ? ` (${keys.open})` : ''}`} {...onPull}><i /></button>
         <div className='pd-lit-clip'><div ref={face} className='pd-lit-face'>
-          <div ref={words} className='pd-shelf-words'><Views now={node ? { key: state, w: state === 'open' ? openWidth() : size[0], h: size[1], node } : null} /></div>
+          <div ref={words} className='pd-shelf-words'><Views now={node ? { key: state, w: state === 'open' ? openWidth() : size[0], h: state === 'open' ? openH() : size[1], node } : null} /></div>
           <div ref={over} data-dw-skip='' aria-hidden className='pd-lit-over' />
         </div></div>
         <div ref={edge} aria-hidden className='pd-lit-edge' />
@@ -674,7 +676,7 @@ function Shelf() {
           shelf={{ on: fav.includes(ctx.id), pin: () => { void api.mneme.star(ctx.id, !fav.includes(ctx.id)); }, off: () => { void dropClip(ctx.id); }, here: true }} />}
       </AnimatePresence></div>
       <UnmaskAsk showToast={(t) => announce(t.text)} onOpen={menu} />
-      {look && <div className='pd-shelf pointer-events-auto'><ShelfPreview card={looked} note={writing} open={look.open && open} top={OPEN_H} lib={lib} fav={!!look.id && fav.includes(look.id)}
+      {look && <div className='pd-shelf pointer-events-auto'><ShelfPreview card={looked} note={writing} open={look.open && open} top={openH()} lib={lib} fav={!!look.id && fav.includes(look.id)}
         source={() => (look.id === null ? null : words.current!.querySelector(`[data-view=open] [data-clip="${CSS.escape(look.id)}"]`))} ready={() => (shape.current?.height || 0) > 250} onGone={() => setLook((l) => (l && !l.open ? null : l))} onClose={unlook} onMenu={menu}
         copyText={putText} copyPicture={(i) => { void api.copyItem(i.id); }} copyAll={(c) => { void copy([c], look.id || ''); }}
         onStar={() => look.id && api.mneme.star(look.id, !fav.includes(look.id))} onDrop={() => look.id && dropClip(look.id)} onEdit={(on) => setLook((l) => (l ? { ...l, edit: on } : l))} all={lib.items} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}

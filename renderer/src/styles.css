@@ -625,19 +625,35 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 /* A clip: lit from above in its own colour (--tint, ShelfFace.tsx), with its kind's colour on the label (--of). Only plain
    gradients and shadows that never change, and only transforms move, so ten of them cost no more than one. */
 .pd-clip { --lit: 24%; --kind: color-mix(in oklab, var(--of, var(--foreground)) 82%, var(--foreground)); --shelf-well: color-mix(in oklab, var(--background) 55%, transparent);
-  position: relative; flex: none; width: 208px; height: 186px; overflow: hidden; border-radius: 18px;
+  position: relative; flex: none; width: var(--clip-w, 218px); height: var(--clip-h, 200px); overflow: hidden; border-radius: 20px;
   background: radial-gradient(130% 88% at 50% -8%, color-mix(in oklab, var(--tint, transparent) var(--lit), transparent), transparent 78%), var(--shelf-card, var(--card));
   transition: margin 380ms cubic-bezier(.22, 1, .36, 1), opacity 300ms, scale 380ms cubic-bezier(.22, 1, .36, 1);
-  @starting-style { margin-left: -218px; opacity: 0; scale: .92; } }
-.pd-stage { position: absolute; inset: 0 0 52px; display: flex; align-items: center; justify-content: center; padding-top: 6px; }
-/* A picture or a colour is the whole card. The picture ends in the card's own colour, so its name never lies on it. */
+  @starting-style { margin-left: calc(-1 * var(--clip-w, 218px) - 14px); opacity: 0; scale: .92; } }
+.pd-stage { position: absolute; inset: 0 0 calc(var(--in) + 38px); display: flex; align-items: center; justify-content: center; padding-top: 6px; }
+/* A picture or a colour is the whole card. SoftPicture.tsx paints the picture's soft foot, and picks white or dark ink for it. */
 .pd-clip[data-wears='picture'] { background: color-mix(in oklab, var(--tint) var(--wash, 30%), var(--shelf-card, var(--card))); }
 .pd-clip[data-wears='colour'] { background: linear-gradient(170deg, color-mix(in oklab, var(--tint) 90%, white), var(--tint) 45%, color-mix(in oklab, var(--tint) 92%, black)); color: var(--ink); --kind: var(--ink); }
-.pd-clip[data-wears='colour'] .pd-clip-foot { --foreground: var(--ink); --muted-foreground: color-mix(in srgb, var(--ink) 78%, transparent); }
-.pd-cover { position: absolute; inset: 0 0 50px; overflow: hidden; }
-.pd-cover-pic { position: absolute; inset: 0; mask-image: linear-gradient(#000 60%, transparent 98%); transition: scale 420ms cubic-bezier(.22, 1, .36, 1); }
+.pd-clip[data-wears='picture'] { --ink: #fff; }
+.pd-clip[data-wears='picture'] .pd-clip-foot { --kind: var(--ink); }
+.pd-clip[data-wears] .pd-clip-foot { --foreground: var(--ink); --muted-foreground: color-mix(in srgb, var(--ink) 86%, transparent); }
+.pd-cover { position: absolute; inset: 0; overflow: hidden; }
+.pd-cover-pic { position: absolute; inset: 0; transition: scale 420ms cubic-bezier(.22, 1, .36, 1); }
 .pd-clip:is(:hover, :focus-within) .pd-cover-pic { scale: 1.04; }
 .pd-fan > span { transition: translate 320ms cubic-bezier(.22, 1, .36, 1), rotate 320ms cubic-bezier(.22, 1, .36, 1); }
+/* A sound glows in its own colour, as full as a picture, and deepest where its name stands. */
+.pd-clip[data-wears='sound'] { --ink: #fff; background: radial-gradient(120% 70% at 18% -6%, color-mix(in oklab, var(--of) 62%, #ffd9a8), transparent 70%), linear-gradient(172deg, color-mix(in oklab, var(--of) 94%, white) 0%, color-mix(in oklab, var(--of) 70%, #7a1fa8) 42%, #5a1c7d 72%, #35114f 100%); }
+.pd-clip[data-wears='sound'][data-round] { background: radial-gradient(62% 60% at 50% 37%, color-mix(in oklab, var(--of) 92%, white), color-mix(in oklab, var(--of) 72%, #7a1fa8) 42%, transparent 100%), linear-gradient(#5a1c7d, #35114f); }
+.pd-clip[data-wears='sound'] .pd-clip-foot { --kind: var(--ink); }
+.pd-sound-go { display: flex; flex: none; align-items: center; justify-content: center; z-index: 3; border-radius: 999px; background: #fff; color: #35114f; outline: none; transition: scale 200ms cubic-bezier(.22, 1, .36, 1); }
+button.pd-sound-go { cursor: pointer; }
+button.pd-sound-go:hover { scale: 1.06; } button.pd-sound-go:active { scale: .96; }
+button.pd-sound-go:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / .55); }
+.pd-sound-wave { position: absolute; inset: 58px var(--in) calc(var(--in) + 50px); display: flex; align-items: center; justify-content: space-between; }
+.pd-sound-wave i { width: 3px; min-height: 3px; border-radius: 2px; background: #fff; opacity: .5; transition: opacity 200ms; }
+.pd-sound-round { position: absolute; inset: 4px 0 calc(var(--in) + 38px); display: flex; align-items: center; justify-content: center; }
+.pd-sound-round > svg { position: absolute; left: 50%; top: 50%; width: 140px; height: 140px; translate: -50% -50%; }
+.pd-sound-round rect { fill: #fff; opacity: .42; transition: opacity 200ms; }
+.pd-sound-wave i[data-lit], .pd-sound-round rect[data-lit] { opacity: 1; }
 /* Several kept together lie fanned out, and open a little under the cursor. */
 .pd-fan { position: relative; width: 92px; height: 100px; }
 .pd-fan > span { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; background: var(--shelf-small, var(--background)); box-shadow: 0 8px 16px -6px rgb(0 0 0 / .5), 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
@@ -647,19 +663,19 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-clip:is(:hover, :focus-within) .pd-fan > span:nth-child(2) { translate: -42px 2px; rotate: -11deg; }
 .pd-clip:is(:hover, :focus-within) .pd-fan > span:nth-child(3) { translate: 44px 3px; rotate: 14deg; }
 .pd-site { display: flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border-radius: 11px; font-weight: 700; font-size: 16px; color: #fff; background: linear-gradient(160deg, color-mix(in oklab, var(--tint) 84%, white), color-mix(in oklab, var(--tint) 74%, black)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3); }
-.pd-words { position: absolute; inset: 14px 14px 40px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; font-size: 13px; line-height: 19px; }
+.pd-words { position: absolute; inset: var(--in) var(--in) calc(var(--in) + 26px); display: flex; flex-direction: column; gap: 6px; overflow: hidden; font-size: 13px; line-height: 19px; }
 .pd-words[data-long] { mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
-.pd-clip-key, .pd-clip-when { flex: none; transition: opacity 150ms; }
-.pd-clip-key { opacity: 0; }
+.pd-clip-key, .pd-clip-when, .pd-clip-detail { transition: opacity 150ms; }
+.pd-clip-key { opacity: 0; white-space: nowrap; }
 .pd-clip:is(:hover, :focus-within) .pd-clip-key { opacity: 1; }
-.pd-clip:is(:hover, :focus-within) .pd-clip-when { opacity: 0; }
-/* The buttons over words need the words out of their way. */
-.pd-clip:is(:hover, :focus-within) .pd-words { mask: radial-gradient(118px 40px at calc(100% - 38px) 8px, transparent 72%, #000), linear-gradient(#000 calc(100% - 26px), transparent); mask-composite: intersect; }
-.pd-clip:is(:hover, :focus-within) .pd-under { mask-image: linear-gradient(to left, transparent 100px, #000 128px); }
+/* Cards full of words have their buttons at the foot, in place of the time; pictures have them on the picture. Neither hides a word. */
+.pd-clip[data-words]:not([data-picking]):is(:hover, :focus-within) :is(.pd-clip-when, .pd-clip-detail), .pd-clip[data-picking] .pd-clip-when { opacity: 0; }
+.pd-clip-tick { position: absolute; right: calc(var(--in) - 2px); bottom: calc(var(--in) - 4px); z-index: 2; display: flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 999px; pointer-events: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink, var(--foreground)) 60%, transparent); }
+.pd-clip-tick[data-on] { background: var(--ink, var(--foreground)); color: oklch(from var(--ink, var(--foreground)) calc((.6 - l) * 1000) 0 0); box-shadow: none; }
 /* Just added: the Shelf's own light runs down into it, once. */
 .pd-clip[data-new]::before { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1.5px var(--glow-bright), inset 0 -30px 34px -26px var(--glow-bright); opacity: 0; animation: pd-clip-new 3.2s ease-out; }
 @keyframes pd-clip-new { 0% { opacity: 0; } 14%, 55% { opacity: .85; } 100% { opacity: 0; } }
-.pd-clip.pd-room { background: color-mix(in oklab, var(--foreground) 3%, transparent); width: auto; min-width: 208px; flex: 1; }
+.pd-clip.pd-room { background: color-mix(in oklab, var(--foreground) 3%, transparent); width: auto; min-width: var(--clip-w, 218px); flex: 1; }
 .pd-room::after { box-shadow: none !important; border: 1px dashed color-mix(in oklab, var(--foreground) 22%, transparent); }
 .pd-clip::after { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px var(--border), inset 0 1px 0 color-mix(in oklab, var(--tint, var(--foreground)) 34%, transparent); transition: box-shadow 250ms; }
 .pd-clip[data-hit]::after { box-shadow: inset 0 0 0 2px var(--glow-bright), inset 0 -40px 40px -20px var(--glow-deep); }
@@ -867,19 +883,27 @@ html[data-mode='light'] { --pd-guide: oklch(0.72 0.03 var(--pd-t-h)); }
 
 /* The open Shelf's two bars. The search, with Clear and More at its end; under it what to show: round buttons, then
    named pills with their counts. Everything in the second bar is one height, and both start where the clips start. */
-.pd-bar { gap: 2px; }
+.pd-open { --in: 16px; --side: 22px; --row: 14px; display: grid; width: 100%; height: 100%; align-content: start; overflow: hidden; padding: 20px 0 0 var(--side); }
+.pd-bar, .pd-bar-2 { margin-right: var(--side); }
+.pd-bar-2 { gap: 8px; margin: 12px var(--side) 20px 0; }
+.pd-shelf-row { gap: var(--row); padding-right: var(--side); }
+.pd-open[data-snug] { --in: 14px; --side: 18px; --row: 12px; --clip-w: 208px; --clip-h: 186px; padding-top: 14px; }
+.pd-open[data-snug] [data-words] .pd-clip-key { display: none; }
+.pd-open[data-snug] .pd-bar-2 { margin-block: 10px 14px; }
+.pd-open[data-snug] .pd-bar-find { height: 36px; }
+.pd-bar { gap: 4px; }
 .pd-bar > button { height: 36px; }
 .pd-bar > button[aria-label='More'] { width: 36px; margin-right: -10px; }
 .pd-bar .pd-shelf-ctl:not(:hover, [aria-expanded=true]) { background: none; }
-.pd-bar-find { height: 36px; margin-right: 5px; padding: 0 14px; border-radius: 999px; background: var(--shelf-ctl); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); transition: box-shadow 150ms; }
+.pd-bar-find { height: 42px; margin-right: 6px; padding: 0 17px; gap: 10px; border-radius: 999px; background: var(--shelf-ctl); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); transition: box-shadow 150ms; }
 .pd-bar-find:hover { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 18%, transparent); }
 .pd-bar-find:focus-within { color: var(--foreground); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 34%, transparent); }
-.pd-pills { position: relative; display: flex; min-width: 0; flex: 0 1 auto; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.pd-pills { position: relative; display: flex; min-width: 0; flex: 0 1 auto; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .pd-pills[data-fade='r'] { mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
 .pd-pills[data-fade='l'] { mask-image: linear-gradient(270deg, #000 calc(100% - 40px), transparent); }
 .pd-pills[data-fade='lr'] { mask-image: linear-gradient(90deg, transparent, #000 40px calc(100% - 40px), transparent); }
-.pd-pill { display: flex; height: 32px; flex: none; align-items: center; justify-content: center; gap: 7px; padding: 0 13px; border-radius: 999px; background: var(--shelf-ctl); font-size: 13px; font-weight: 500; white-space: nowrap; outline: none; transition: background-color 150ms, color 150ms; }
-.pd-pill-round { width: 32px; padding: 0; color: var(--muted-foreground); }
+.pd-pill { display: flex; height: 34px; flex: none; align-items: center; justify-content: center; gap: 7px; padding: 0 15px; border-radius: 999px; background: var(--shelf-ctl); font-size: 13px; font-weight: 500; white-space: nowrap; outline: none; transition: background-color 150ms, color 150ms; }
+.pd-pill-round { width: 34px; padding: 0; color: var(--muted-foreground); }
 .pd-pill:hover, .pd-pill[aria-expanded=true] { background: var(--shelf-hover); color: var(--foreground); }
 .pd-pill:disabled { opacity: .45; pointer-events: none; }
 .pd-pill:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
