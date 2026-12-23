@@ -145,6 +145,7 @@ function watchPointer(on) {
 // Over Pandora's own Gallery, Windows hands the mouse to the Gallery behind the resting bar instead of the bar. So while
 // the Gallery is on the screen, main looks whether someone has come to the bar.
 let barTimer = null, cameAt = 0;
+if (TEST_HOME) global.shelfNow = () => ({ shape: mnemeShape, grab: !!grab, timer: !!barTimer, cameAt, resizing, bar: mnemeBounds(), at: screen.getCursorScreenPoint(), window: widget && widget.getBounds(), seen: widget && widget.isVisible(), gallery: gallery && [gallery.isVisible(), gallery.isMinimized()] }); // for test/windows.js
 function watchBar(on) {
   clearInterval(barTimer); barTimer = null; cameAt = 0;
   if (!on || process.platform !== 'win32') return;
@@ -155,7 +156,6 @@ function watchBar(on) {
     if (p.x < b.x || p.x >= b.x + b.width || p.y < b.y || p.y >= b.y + b.height) { cameAt = 0; return; }
     if (cameAt && Date.now() - cameAt >= 80) { cameAt = 0; widget.webContents.send('mneme:over', true); } else cameAt = cameAt || Date.now();
   }, 90);
-  barTimer.unref();
 }
 // The Shelf's window changes size only out of sight. Windows shows the old picture in the new place for a moment
 // otherwise, which looks like a second Shelf beside the first. The page says when it has drawn itself again.
@@ -246,7 +246,7 @@ function createWidget() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   clearInterval(topTimer); topTimer = null;
-  if (settings.helper === 'mneme') { widget.setAlwaysOnTop(true, ON_TOP); topTimer = setInterval(keepOnTop, 2500); topTimer.unref(); widget.on('show', keepOnTop); widget.on('always-on-top-changed', (_e, on) => { if (!on) setImmediate(keepOnTop); }); }
+  if (settings.helper === 'mneme') { widget.setAlwaysOnTop(true, ON_TOP); topTimer = setInterval(keepOnTop, 2500); widget.on('show', keepOnTop); widget.on('always-on-top-changed', (_e, on) => { if (!on) setImmediate(keepOnTop); }); }
   else if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
   widget.loadFile(path.join(__dirname, 'dist-renderer', settings.helper === 'mneme' ? 'mneme.html' : 'widget.html'));
   // During first-run setup the P waits: it appears when setup finishes (or the shortcut is tried).
