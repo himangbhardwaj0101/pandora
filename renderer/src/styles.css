@@ -627,6 +627,9 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-shelf-bit { flex: none; width: 72px; height: 46px; margin-right: 8px; overflow: hidden; border-radius: 12px; background: var(--shelf-ctl); transition: width 300ms cubic-bezier(.22, 1, .36, 1), margin 300ms cubic-bezier(.22, 1, .36, 1), opacity 220ms, scale 300ms cubic-bezier(.34, 1.25, .64, 1);
   @starting-style { width: 0; margin-right: 0; opacity: 0; scale: .9; } }
 .pd-peek { position: absolute; left: 0; top: 0; overflow: hidden; background: var(--background); box-shadow: 0 18px 40px -12px rgb(0 0 0 / .67), inset 0 0 0 1px var(--border); }
+.pd-saved-look { position: absolute; left: 50%; border-radius: 26px; background: var(--background); box-shadow: 0 14px 28px -14px rgb(0 0 0 / .6), inset 0 0 0 1px var(--border); outline: none; }
+.pd-saved-tile { position: relative; display: block; overflow: hidden; border-radius: 18px; background: var(--shelf-card, var(--card)); }
+.pd-saved-tile.flex { display: flex; }
 @media (prefers-reduced-motion: reduce) { .pd-clip, .pd-shelf-bit { transition-property: opacity; } .pd-slot-up::before { animation: none; } }
 
 /* ==== Light ====
@@ -709,6 +712,7 @@ html[data-mode='light'] { --pd-guide: oklch(0.72 0.03 var(--pd-t-h)); }
 [data-mode='light'] .pd-lit-edge { background: linear-gradient(135deg, var(--glow-bright), var(--glow-deep) 60%, color-mix(in oklab, var(--glow-deep), var(--glow-dark) 35%)); }
 [data-mode='light'] .pd-shelf { --lit-face: #fff; --shelf-ctl: var(--secondary); --shelf-hover: oklch(.89 calc(var(--pd-t-c) * 1.1) var(--pd-t-h)); --shelf-card: oklch(.972 calc(var(--pd-t-c) * .5) var(--pd-t-h)); --shelf-hair: oklch(.35 calc(var(--pd-t-c) * 2.4) var(--pd-t-h) / .24); --shelf-small: var(--secondary); }
 [data-mode='light'] .pd-peek { background: #fff; box-shadow: 0 18px 40px -12px oklch(.3 .08 var(--pd-t-h) / .3), 0 0 0 1px var(--shelf-hair); }
+[data-mode='light'] .pd-saved-look { background: #fff; box-shadow: 0 14px 28px -14px oklch(.3 .08 var(--pd-t-h) / .28), 0 0 0 1px var(--shelf-hair); }
 [data-mode='light'] .pd-peek .bg-card { background-color: var(--shelf-card); }
 [data-mode='light'] .pd-add :is(.bg-background, .hover\:bg-secondary) { background-color: var(--secondary); }
 

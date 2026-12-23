@@ -21,6 +21,7 @@ import { copiedFiles, KEEPS, keeps, stopSound, take } from './media';
 import { ClipCard, Face, ago, groupOf, hostOf, KIND_LABEL, kindOf, nameOf, type Card, type Group } from './ShelfClip';
 import { AnimatePresence } from 'motion/react';
 import { GAP, previewHeight, PREVIEW_W, ShelfPreview } from './ShelfPreview';
+import { LOOK_GAP, lookHeight, SavedLook } from './SavedLook';
 import { kymaOn } from './kyma';
 import { noMotion, still } from './glow';
 import { describe } from './secrets';
@@ -486,15 +487,21 @@ function Shelf() {
     onPointerCancel: () => onPull.onPointerUp(),
     onClick: () => { if (pulled.current) { pulled.current = false; return; } if (open) shut(); else openShelf(); },
   };
+  // What was just saved, or was already there, under the message.
+  const fresh = React.useMemo(() => {
+    if (state === 'saved') return (news!.ids || []).flatMap((id) => by.get(id) || []);
+    return state === 'dupe' ? (cards.find((c) => c.id === news!.hit)?.its || []) : [];
+  }, [state, news, by, cards]), freshH = fresh.length ? lookHeight(fresh, SIZE[state][0]) : 0;
   // Which parts of the big window are there for the mouse. The rest belongs to whatever is behind it.
   React.useEffect(() => {
     if (!full.current) return;
     if (menus || pulling) { api.mneme.solid(null); return; }
     const [w, h] = state === 'open' ? [openWidth(), OPEN_H] : SIZE[state], W = innerWidth, rects: [number, number, number, number][] = [[(W - w) / 2, 0, w, h]];
     if (handle) rects.push([W / 2 - 100, h, 200, 12]);
+    if (freshH) rects.push([(W - w) / 2, h, w, LOOK_GAP + freshH]);
     if (look?.open && open) rects.push([(W - PREVIEW_W) / 2, OPEN_H, PREVIEW_W, GAP + previewHeight(looked, writing)]);
     api.mneme.solid(rects);
-  }, [state, menus, pulling, handle, look, open, looked, writing, news?.n, innerWidth]); // the window grows a moment after the state changes: measured again then, or clicks fall through
+  }, [state, menus, pulling, handle, look, open, looked, writing, news?.n, freshH, innerWidth]); // the window grows a moment after the state changes: measured again then, or clicks fall through
   React.useEffect(() => { document.documentElement.dataset.shelf = state; }, [state]);
 
   const measure = () => { const r = row.current; if (r) { setMore(r.scrollWidth - r.scrollLeft - r.clientWidth > 24); if (r.scrollLeft + r.clientWidth * 2 > r.scrollWidth && many < list.length) setMany((n) => n + 24); } };
@@ -600,6 +607,7 @@ function Shelf() {
   const size = SIZE[state];
   return (
     <div ref={desk} className='pointer-events-none fixed inset-0 overflow-hidden text-foreground' onMouseMove={() => { if (!full.current && !dwell.current) dwell.current = window.setTimeout(() => { void api.mneme.wanted().then((ok) => { const on = !!dwell.current; dwell.current = 0; if (ok && on && !full.current) act.current.hover(true); }); }, 350); }} onMouseLeave={() => { window.clearTimeout(dwell.current); dwell.current = 0; }}>
+      <div className='pd-shelf'><AnimatePresence>{fresh.length > 0 && <SavedLook key={news!.n} its={fresh} w={SIZE[state][0]} onOpen={() => openShelf(state === 'dupe' ? news!.hit : fresh[0].id)} />}</AnimatePresence></div>
       <section ref={it} aria-label='Shelf' data-tone={tone === 'red' ? 'red' : undefined} className='pd-lit pd-shelf pointer-events-auto left-0 top-0'
         onMouseDown={() => { if (state === 'bar') reveal(); }}
         onDragEnter={(e) => { e.preventDefault(); if (dragging.current) return; setHot(true); act.current.hover(true); }} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = dragging.current ? 'none' : 'copy'; }}
