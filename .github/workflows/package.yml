@@ -56,6 +56,11 @@ jobs:
           $text = Get-Content "$env:RUNNER_TEMP\pricing.png.txt" -Raw
           Write-Host $text
           if (-not $text -or $text.StartsWith('ERR')) { throw 'Text reading failed in the installed app' }
+      - name: How big it is
+        shell: pwsh
+        run: |
+          Get-ChildItem dist -Filter '*.exe' | ForEach-Object { '{0}: {1:N1} MiB' -f $_.Name, ($_.Length / 1MB) }
+          'Installed: {0:N1} MiB' -f ((Get-ChildItem "$env:RUNNER_TEMP\PandoraApp" -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
       - name: The taskbar and the shortcuts follow the theme, through an update and an uninstall
         if: ${{ !cancelled() }}
         shell: pwsh
@@ -68,3 +73,17 @@ jobs:
         shell: pwsh
         env: { PD_FRAMES: 1 }
         run: node test/windows.js
+      - name: Pulling the Shelf down at 125%
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env: { PD_SCALE: 1.25, PD_ONLY: pull }
+        run: node test/windows.js
+      # For whoever tests it before a release. Not a release: it goes away by itself.
+      - name: Keep the installer for a week
+        uses: actions/upload-artifact@v4
+        with:
+          name: pandora-windows-installer
+          path: dist/Pandora Setup *.exe
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error

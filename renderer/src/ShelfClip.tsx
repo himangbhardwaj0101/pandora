@@ -6,7 +6,7 @@ import { imgSrc, thumbSrc, type Item } from './api';
 import { CheckIcon, CloseIcon, CopyIcon, LinkIcon, PadlockIcon, ShowIcon, StarIcon } from './icons';
 import { Button } from '@/components/ui/button';
 import { tip } from './keymap';
-import { BareVideo, Length, SoundFace, SoundTime } from './MediaPieces';
+import { BareVideo, Length, SoundFace } from './MediaPieces';
 import { Painted, TickBox } from './NoteCard';
 import { blockText, cssOf, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
 import { shown } from './secrets';
@@ -36,11 +36,11 @@ export function ago(at: number) {
 }
 
 /** Which pictures of a save the Shelf may show, and how: blurred for good while it's masked. */
-export function Pic({ it, full = false, reveal = false, fit = 'object-cover', className = '' }: { it: Item; full?: boolean; reveal?: boolean; fit?: string; className?: string }) {
+export function Pic({ it, full = false, reveal = false, cors = false, fit = 'object-cover', className = '' }: { it: Item; full?: boolean; /* the same way SoftFoot asks for it, so it is held in memory once */ cors?: boolean; reveal?: boolean; fit?: string; className?: string }) {
   const [gone, setGone] = React.useState(false);
   const src = full && !it.masked ? imgSrc(it) : full && reveal ? imgSrc(it) : thumbSrc(it), veiled = !!it.masked && !reveal;
   if (!src || gone) return <span className={`flex size-full items-center justify-center bg-primary/15 text-highlight ${className}`}><LinkIcon className='size-6' /></span>;
-  return <img src={src} alt='' draggable={false} onError={() => setGone(true)} className={`size-full ${veiled ? 'scale-125 object-cover blur-2xl' : fit} ${className}`} />;
+  return <img crossOrigin={cors ? 'anonymous' : undefined} src={src} alt='' draggable={false} onError={() => setGone(true)} className={`size-full ${veiled ? 'scale-125 object-cover blur-2xl' : fit} ${className}`} />;
 }
 
 const Dots = () => <span className='font-mono tracking-[.2em]'>••••••••</span>;
@@ -85,10 +85,10 @@ export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onC
   const when = said ? <span className='flex flex-none items-center gap-1 font-medium text-foreground'>{done ? <CheckIcon className='size-3.5' /> : <CopyIcon className='size-3.5' />}{said}</span> : <span className='pd-clip-when flex-none'>{ago(card.at)}</span>;
   const key = n < 10 && !picking && !said && <span className='pd-clip-key'>{os('Ctrl')} {n}</span>;
   return (
-    <div data-kyma-still='' data-wears={wears} data-clip={card.id} data-hit={hit || undefined} data-picked={picked || looked || undefined} data-picking={picking || undefined} data-words={title ? undefined : ''} data-new={Date.now() - card.at < 15000 || undefined} style={{ '--tint': tintOf(card), '--of': KIND_TINT[k], ...(wears === 'colour' ? { '--ink': inkOn(parseColour(cols[0])!) } : {}) } as React.CSSProperties} draggable onContextMenu={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); if (e.clientX || e.clientY) onMenu(e.clientX, e.clientY); else onMenu(r.left + 16, r.top + 40); }} onDragStart={onDragStart} onDragEnd={onDragEnd} className='pd-clip group/clip'>
+    <div data-kyma-still='' data-wears={wears} data-kind={k} data-clip={card.id} data-hit={hit || undefined} data-picked={picked || looked || undefined} data-picking={picking || undefined} data-words={title ? undefined : ''} data-new={Date.now() - card.at < 15000 || undefined} style={{ '--tint': tintOf(card), '--of': KIND_TINT[k], ...(wears === 'colour' ? { '--ink': inkOn(parseColour(cols[0])!) } : {}) } as React.CSSProperties} draggable onContextMenu={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); if (e.clientX || e.clientY) onMenu(e.clientX, e.clientY); else onMenu(r.left + 16, r.top + 40); }} onDragStart={onDragStart} onDragEnd={onDragEnd} className='pd-clip group/clip'>
       <ShelfFace card={card} live={!picking} />
       <span className='pd-clip-foot pointer-events-none absolute inset-x-(--in) bottom-[calc(var(--in)-2px)] z-[1] flex flex-col gap-0.5 text-xs leading-4 text-muted-foreground'>
-        <span className='flex items-center gap-1.5'><Icon className='size-3.5 flex-none text-[var(--kind)]' /><span className='flex-none font-medium text-[var(--kind)]'>{card.set ? 'Together' : k === 'text' ? 'Note' : KIND_LABEL[k]}</span><span className='relative flex min-w-0 flex-1 self-stretch'>{detail && !said && <span className='pd-clip-detail truncate tabular-nums'>{k === 'sound' && !it.masked ? <SoundTime it={it} /> : detail}</span>}{key && <span className={`absolute top-0 ${title ? 'right-0' : 'left-0'}`}>{key}</span>}</span>{!title && when}</span>
+        <span className='flex items-center gap-1.5'><Icon className='size-3.5 flex-none text-[var(--kind)]' /><span className='flex-none font-medium text-[var(--kind)]'>{card.set ? 'Together' : k === 'text' ? 'Note' : KIND_LABEL[k]}</span><span className='relative flex min-w-0 flex-1 self-stretch'>{detail && !said && <span className='pd-clip-detail truncate tabular-nums'>{detail}</span>}{key && <span className={`absolute top-0 ${title ? 'right-0' : 'left-0'}`}>{key}</span>}</span>{!title && when}</span>
         {title && <span className='flex items-center gap-2'><span className='min-w-0 flex-1 truncate text-[13px] font-medium leading-[18px] text-foreground'>{title}</span>{when}</span>}
       </span>
       <button type='button' data-go='' aria-label={picking ? `${picked ? 'Unselect' : 'Select'} ${name}` : `Copy ${name}`} aria-pressed={picking ? picked : undefined}

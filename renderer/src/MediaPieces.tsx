@@ -1,9 +1,9 @@
 // How videos and sounds look: a sound's card with its shape, play button and length, and the players.
 import * as React from 'react';
 import type { Item } from './api';
-import { videoSrc, imgSrc } from './api';
-import { ExpandIcon, MuteIcon, PadlockIcon, PauseIcon, PlayIcon, SoundIcon, VideoIcon, VolumeIcon } from './icons';
-import { claim, clock, formatOf, openOutside, seekSound, sizeText, toggleSound, useSound } from './media';
+import { api, videoSrc, imgSrc } from './api';
+import { DownloadIcon, ExpandIcon, MuteIcon, PadlockIcon, PauseIcon, PlayIcon, SoundIcon, VideoIcon, VolumeIcon } from './icons';
+import { claim, RATES, setRate, useRate, clock, formatOf, openOutside, seekSound, sizeText, toggleSound, useSound } from './media';
 import { shown } from './secrets';
 import { Button } from '@/components/ui/button';
 
@@ -13,42 +13,39 @@ function Wave({ it, part, bars, className = '' }: { it: Item; part: number; bars
   const w = it.wave?.length ? it.wave : FLAT, pick = React.useMemo(() => Array.from({ length: bars }, (_, k) => Math.max(...w.slice(Math.floor(k * w.length / bars), Math.max(Math.floor(k * w.length / bars) + 1, Math.floor((k + 1) * w.length / bars))))), [w, bars]);
   return <span aria-hidden className={`flex items-center gap-[2px] ${className}`}>{pick.map((v, k) => <i key={k} className='min-w-0 max-w-1 flex-1 rounded-full transition-colors duration-150' style={{ height: `${Math.max(10, v)}%`, background: part > 0 && (k + 0.5) / bars <= part ? 'var(--highlight)' : 'color-mix(in oklch, currentColor var(--wave, 34%), transparent)' }} />)}</span>;
 }
-/** The heights of a sound's bars, stretched so a quiet recording still shows its shape. */
+/** The heights of a sound's bars, 0 to 1, stretched so a quiet recording still shows its shape. Its quietest parts are dots. */
 const shapeOf = (it: Item, bars: number) => {
-  const w = it.wave?.length ? it.wave : FLAT, l = Array.from({ length: bars }, (_, k) => Math.max(...w.slice(Math.floor(k * w.length / bars), Math.floor(k * w.length / bars) + Math.max(1, Math.round(w.length / bars))))), top = Math.max(...l, 1);
-  return l.map((v) => Math.max(0.07, v / top));
+  const w = it.wave?.length ? it.wave : FLAT, l = Array.from({ length: bars }, (_, k) => { const from = Math.floor((k * w.length) / bars), some = w.slice(from, Math.max(from + 1, Math.floor(((k + 1) * w.length) / bars))); return some.reduce((n, v) => n + v, 0) / some.length; });
+  const top = Math.max(...l), low = Math.min(...l);
+  return l.map((v) => (top - low < 1 ? 0 : ((v - low) / (top - low)) ** 1.25));
 };
-const lit = (part: number, k: number, n: number) => (part > 0 && (k + 0.5) / n <= part ? '' : undefined);
-/** On its card on the Shelf a sound is its own shape, across the whole card. */
-export function SoundCard({ it, live }: { it: Item; live: boolean }) {
-  const s = useSound(it.id), length = s.length || it.length || 0, part = length ? s.at / length : 0, l = React.useMemo(() => shapeOf(it, 36), [it]), at = 'pd-sound-go absolute left-(--in) top-(--in) size-9';
-  return <>
-    <span className='pd-sound-wave' aria-hidden>{l.map((v, k) => <i key={k} data-lit={lit(part, k, 36)} style={{ height: `${v * 100}%` }} />)}</span>
-    {live
-      ? <button type='button' aria-label={`${s.on ? 'Pause' : 'Play'} ${nameFor(it)}`} title={s.on ? 'Pause' : 'Play'} onClick={(e) => { e.stopPropagation(); toggleSound(it); }} className={at}>{s.on ? <PauseIcon className='size-4' /> : <PlayIcon className='ml-0.5 size-4' />}</button>
-      : <span className={at}><PlayIcon className='ml-0.5 size-4' /></span>}
-  </>;
-}
-/** The same sound opened under the Shelf: the wave to move through, across the whole panel. */
-export function SoundWide({ it }: { it: Item }) {
-  const s = useSound(it.id), length = s.length || it.length || 0, part = length ? s.at / length : 0, go = (p: number) => seekSound(it, p), l = React.useMemo(() => shapeOf(it, 64), [it]);
-  const [bad, setBad] = React.useState('');
-  if (it.cant || s.bad) return <Cant it={it} what={bad || undefined} onBad={setBad} />;
+/** A sound on the Shelf is one dark pill: play, its fine wave, and the time. On a card, and wide when it is opened. */
+export function SoundPill({ it, live, wide = false }: { it: Item; live: boolean; wide?: boolean }) {
+  const s = useSound(it.id), length = s.length || it.length || 0, part = length ? s.at / length : 0, n = wide ? 72 : 17, l = React.useMemo(() => shapeOf(it, n), [it, n]), go = (p: number) => seekSound(it, p);
+  const icon = wide ? 'size-[18px]' : 'size-4', bars = l.map((v, k) => <i key={k} data-lit={part > 0 && (k + 0.5) / n <= part ? '' : undefined} style={{ height: `calc(2px + ${Math.round(v * 100)}% - ${(v * 2).toFixed(2)}px)` }} />);
   return (
-    <div className='pd-sound flex size-full flex-col gap-3 px-5 py-4 text-white'>
-      <div {...slider(s.at, length)} {...drag(go)} onKeyDown={jumps(s.at, length, go)} className='pd-sound-wave static! min-h-0 flex-1 cursor-pointer touch-none rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-white/50'>{l.map((v, k) => <i key={k} data-lit={lit(part, k, 64)} className='pointer-events-none w-1!' style={{ height: `${v * 100}%` }} />)}</div>
-      <div className='flex flex-none items-center gap-3'>
-        <button type='button' aria-label={`${s.on ? 'Pause' : 'Play'} ${nameFor(it)}`} title={s.on ? 'Pause' : 'Play'} onClick={() => toggleSound(it)} className='pd-sound-go size-10'>{s.on ? <PauseIcon className='size-4' /> : <PlayIcon className='ml-0.5 size-4' />}</button>
-        <span className='text-sm tabular-nums'>{clock(s.at)}<span className='text-white/75'> of {clock(length)}</span></span>
-        <span className='ml-auto truncate text-sm text-white/75'>{[formatOf(it), sizeText(it.bytes)].filter(Boolean).join(' · ')}</span>
-      </div>
-    </div>
+    <span className='pd-pilled' data-wide={wide || undefined}>
+      {live ? <button type='button' aria-label={`${s.on ? 'Pause' : 'Play'} ${nameFor(it)}`} title={s.on ? 'Pause' : 'Play'} onClick={(e) => { e.stopPropagation(); toggleSound(it); }} className='pd-pilled-go'>{s.on ? <PauseIcon className={icon} /> : <PlayIcon className={`ml-0.5 ${icon}`} />}</button>
+        : <span className='pd-pilled-go'><PlayIcon className={`ml-0.5 ${icon}`} /></span>}
+      {wide ? <span {...slider(s.at, length)} {...drag(go)} onKeyDown={jumps(s.at, length, go)} className='pd-pilled-wave'>{bars}</span> : <span aria-hidden className='pd-pilled-wave'>{bars}</span>}
+      <span className='pd-pilled-time'>{clock(s.on || s.at ? s.at : length)}</span>
+    </span>
   );
 }
-/** How long it is. Once it plays: where it is. */
-export function SoundTime({ it }: { it: Item }) {
-  const s = useSound(it.id), length = s.length || it.length || 0;
-  return <>{s.on || s.at ? `${clock(s.at)} of ${clock(length)}` : length ? clock(length) : ''}</>;
+/** A sound opened under the Shelf: its name, the wide pill, how fast it plays, and the file. */
+export function SoundWide({ it, reveal }: { it: Item; reveal: boolean }) {
+  const s = useSound(it.id), rate = useRate(), [bad, setBad] = React.useState(''), pill = 'h-9 rounded-full px-3.5';
+  if (it.cant || s.bad) return <Cant it={it} what={bad || undefined} onBad={setBad} />;
+  return (
+    <div className='pd-sound-wide'>
+      <span className='pd-sound-name flex min-w-0 flex-col px-1'><b className='truncate font-heading text-[17px] font-semibold leading-6'>{shown(it, it.title, reveal) || 'Sound'}</b><span className='truncate text-[13px] leading-5 text-muted-foreground'>{[clock(s.length || it.length), formatOf(it), sizeText(it.bytes)].filter(Boolean).join(' · ')}</span></span>
+      <SoundPill it={it} live wide />
+      <span className='pd-sound-more flex gap-2'>
+        <Button variant='secondary' className={`${pill} tabular-nums`} title='How fast it plays' aria-label={`Speed: ${rate}x. Change it`} onClick={() => setRate(RATES[(RATES.indexOf(rate) + 1) % RATES.length])}>Speed: {rate}x</Button>
+        <Button variant='secondary' className={pill} onClick={() => void api.downloadItem(it.id)}><DownloadIcon data-icon='inline-start' />Download</Button>
+      </span>
+    </div>
+  );
 }
 const drag = (go: (part: number) => void) => ({
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => { if (e.button) return; e.preventDefault(); e.stopPropagation(); const el = e.currentTarget; el.setPointerCapture(e.pointerId); el.focus({ preventScroll: true }); const r = el.getBoundingClientRect(); go((e.clientX - r.left) / r.width); },

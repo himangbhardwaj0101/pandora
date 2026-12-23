@@ -2,7 +2,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 
 ## New
 - **A new Gallery.** Your saves come first: bigger pictures, calmer cards, and a sidebar that folds down to its icons.
-- **The Shelf.** A drawer at the top of your screen that keeps your latest copies close. Pull it down by the bar on its edge, drop things on it, or drag them out into any app. Every kind of clip has a look of its own. Search it, or narrow it down to your pins, one type, one app or one tag, each with its count. It can also pick a colour from anywhere on screen, grab the words out of a picture, and collect several copies into one card, saved only when you say so. Right-click a clip for the same menu as in the Gallery.
+- **The Shelf.** A drawer at the top of your screen that keeps your latest copies close. Pull it down from anywhere on its tab, drop things on it, or drag them out into any app. Every kind of clip has a look of its own. Search it, or narrow it down to your pins, one type, one app or one tag, each with its count. It can also pick a colour from anywhere on screen, grab the words out of a picture, and collect several copies into one card, saved only when you say so. Right-click a clip for the same menu as in the Gallery.
 - **See what you just saved.** A small preview appears under “Saved to Shelf” and leaves with it. Click it, or pull the bar down, to open your Shelf. Private things stay hidden.
 - **It stays out of your way.** The Shelf comes out when you point at it, pull it, drag something to it or press Ctrl Alt Down, and never on its own.
 - **A page of its own.** The icon at the top of the sidebar shows what you saved with your Shelf or Bubble, whichever you use, from the last 24 hours, 7 days or all of it. On the Shelf’s page you can also pin saves, make tags and sort several at once.
@@ -10,7 +10,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **Alt V saves what you copied.** Ctrl C as always, then Alt V, in any app. It goes to your Shelf or Bubble, or straight into Pandora. There’s another that copies and saves in one press, if you give it keys.
 - **Your own shortcuts.** Settings, Shortcuts lists everything Pandora does with a key. Click one and press the keys you like. If they’re taken, Pandora says by what and offers to swap, and you can reset one or all.
 - **Settings, easier to find your way in.** Pages sit under headings, and the search finds any single setting.
-- **Videos and sounds.** Drop them in, or copy them and press Alt V: MP4, MOV and WebM, and MP3, WAV, M4A, OGG and FLAC. A video shows a still and its length, a sound shows its shape, and both play right in Pandora, one at a time. Videos can be up to 200 MB and sounds up to 100 MB.
+- **Videos and sounds.** Drop them in, or copy them and press Alt V: MP4, MOV and WebM, and MP3, WAV, M4A, OGG and FLAC. A video shows a still and its length, a sound shows its shape, and both play right in Pandora, one at a time. Open a sound large to change its speed or download it. Videos can be up to 200 MB and sounds up to 100 MB.
 - **Notes, with a page of their own.** Mix words, lists, colours, code, links and pictures in one note. Press / to add a piece, drag to reorder, or start from a template.
 - **Light mode**, in all four themes. Pull the cord in Settings, Theme, or let Pandora match Windows.
 - **The taskbar follows your theme.** Pick a theme, and Pandora's icon on the taskbar changes with it.

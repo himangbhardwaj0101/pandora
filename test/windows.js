@@ -37,13 +37,14 @@ const target = async (pic) => {
 const P = 'intptr_t', nextWin = user.func(`${P} __stdcall GetWindow(${P} w, uint32_t how)`), topWin = user.func(`${P} __stdcall GetTopWindow(${P} w)`), seenWin = user.func(`bool __stdcall IsWindowVisible(${P} w)`);
 const inOrder = () => { const o = []; for (let h = topWin(0), i = 0; h && i < 400; h = nextWin(h, 2), i++) if (seenWin(h)) o.push(String(h)); return o; };
 let failed = 0;
+const SCALE = Number(process.env.PD_SCALE) || 1; // Windows' own scaling, for the pulls: PD_SCALE=1.25 PD_ONLY=pull
 const only = process.env.PD_ONLY && new RegExp(process.env.PD_ONLY); // PD_ONLY="picker|Alt V" runs just those
 const t = async (name, f) => { if (only && !only.test(name)) return; try { await f(); console.log('  ✓', name); } catch (e) { failed++; console.log('  ✗', name, '\n     ', e.message, '\n     ', await trail().catch(() => '')); } };
 let trail = async () => ''; // what the Shelf went through and what the other app saw, for a test that failed
 
 (async () => {
   let other = await target(pics[0]);
-  const app = await electron.launch({ args: [REPO], cwd: REPO, env: { ...process.env, PANDORA_TEST_HOME: home, PANDORA_TEST_KEYS: '1' } });
+  const app = await electron.launch({ args: SCALE === 1 ? [REPO] : [REPO, `--force-device-scale-factor=${SCALE}`], cwd: REPO, env: { ...process.env, PANDORA_TEST_HOME: home, PANDORA_TEST_KEYS: '1' } });
   const shelf = await until('the Shelf', () => app.windows().find((p) => p.url().includes('mneme.html')), 30000);
   await shelf.waitForLoadState(); await wait(6500);
   const state = () => shelf.evaluate(() => document.documentElement.dataset.shelf);
@@ -52,7 +53,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   const saves = () => { const f = path.join(home, 'Documents', 'Pandora', 'pandora.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).items : []; };
   const clip = (x) => app.evaluate(({ clipboard }, v) => (v === undefined ? clipboard.readText() : clipboard.writeText(v)), x);
   const box = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme\.html/.test(w.webContents.getURL())).getBounds());
-  const place = async (l) => { const b = await box(), r = await l.boundingBox(); return [Math.round(b.x + r.x + r.width / 2), Math.round(b.y + r.y + r.height / 2)]; };
+  const place = async (l) => { const b = await box(), r = await l.boundingBox(); return [Math.round((b.x + r.x + r.width / 2) * SCALE), Math.round((b.y + r.y + r.height / 2) * SCALE)]; };
   await shelf.evaluate(() => { const h = document.documentElement, l = window.trail = []; new MutationObserver(() => l.push(`${Math.round(performance.now())} ${h.dataset.shelf}`)).observe(h, { attributes: true, attributeFilter: ['data-shelf'] });
     for (const k of ['dragenter', 'drop', 'pointerdown', 'click', 'blur', 'visibilitychange']) window.addEventListener(k, (e) => l.push(`${Math.round(performance.now())} ${k} ${e.target && e.target.closest ? (e.target.closest('button') || e.target).getAttribute('aria-label') || '' : document.visibilityState}`), true);
     for (const k of ['mouseenter', 'mouseleave']) document.documentElement.addEventListener(k, () => l.push(`${Math.round(performance.now())} ${k}`)); });
@@ -213,9 +214,31 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   });
   await t('pulling the bar opens the Shelf, pushing it shuts it', async () => {
     await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000); await wait(600);
-    const b = await box(); setPos(b.x + 80, b.y + 2); nudge(); await until('the tab', async () => /tab/.test(await state())); await wait(900);
+    const b = await box(); setPos(Math.round((b.x + 80) * SCALE), Math.round((b.y + 2) * SCALE)); nudge(); await until('the tab', async () => /tab/.test(await state())); await wait(900);
     const pull = shelf.locator('.pd-pull'); let p = await place(pull); setPos(...p); nudge(); await wait(200); button(false); await move(p, [p[0], p[1] + 170], 500); button(true); await wait(900); assert.strictEqual(await state(), 'open');
     p = await place(pull); setPos(...p); nudge(); await wait(200); button(false); await move(p, [p[0], p[1] - 190], 500); button(true); await wait(900); assert.notStrictEqual(await state(), 'open');
+  });
+  // Himang, 2026-12-24: "try to pull the shelf down". Only a strip on the tab's edge took hold; from anywhere else the pull shut it.
+  await t('a pull opens it from anywhere on the resting bar and the tab, and beside them', async () => {
+    const go = (x, y) => { setPos(Math.round(x * SCALE), Math.round(y * SCALE)); nudge(); }, bad = [];
+    for (const [what, dx, y] of [['bar', 0, 3], ['bar', -80, 3], ['tab', 0, 34], ['tab', 60, 46], ['tab', -60, 52], ['tab', 0, 68], ['tab', 182, 30]]) {
+      go(256, 700); await until('rest', async () => (await state()) === 'bar' && (await box()).width < 200, 15000); await wait(700);
+      const b = await box(), x = b.x + b.width / 2;
+      if (what === 'tab') { go(x, b.y + 2); await until('the tab', async () => (await state()) === 'tab'); await wait(800); }
+      go(x + dx, b.y + y); await wait(what === 'tab' ? 200 : 60); button(false); await wait(60);
+      await move([(x + dx) * SCALE, (b.y + y) * SCALE], [(x + dx) * SCALE, (b.y + y + 400) * SCALE], 500); await wait(500);
+      const held = await state(); button(true); await wait(900); const end = await state();
+      if (held !== 'open' || end !== 'open') bad.push(`${what} at ${dx},${y}: ${held}, then ${end}`);
+      if (end === 'open') await shelf.keyboard.press('Escape');
+    }
+    assert.deepStrictEqual(bad, []);
+  });
+  await t('a screen change or Alt F4 can’t take the Shelf away', async () => {
+    const win = (f) => app.evaluate(({ BrowserWindow }, how) => { const w = BrowserWindow.getAllWindows().find((x) => /mneme\.html/.test(x.webContents.getURL())); if (how === 'move') w.setBounds({ ...w.getBounds(), x: 40, y: 200 }); if (how === 'close') w.close(); return { ...w.getBounds(), seen: w.isVisible() }; }, f);
+    setPos(320, 700); nudge(); await until('rest', async () => (await state()) === 'bar' && (await box()).width < 200, 15000); await wait(600);
+    const was = await win(); await win('move'); await until('its place', async () => { const b = await win(); return Math.abs(b.x - was.x) < 3 && Math.abs(b.y - was.y) < 3; }, 6000);
+    await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(500); await win('close');
+    await until('rest', async () => (await state()) === 'bar', 8000); assert.ok((await win()).seen, 'it is gone');
   });
   await t('“Saved to Shelf” stays while its bar is held, and pulls down into the open Shelf', async () => {
     setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 15000);

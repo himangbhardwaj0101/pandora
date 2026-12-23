@@ -136,7 +136,7 @@ function boundsFor(w, h) {
 // more. For everything else it gets one window big enough for its largest shape, so the shape can grow and shrink
 // inside it without the window ever changing size on the way. The empty part of that window lets clicks through:
 // main looks where the pointer is (`watchPointer`) and only holds the mouse over the shapes the page named.
-const SHELF = { rest: [160, 6], full: [1160, 784] };
+const SHELF = { rest: [184, 8], full: [1160, 784] };
 let mnemeShape = 'rest';
 function mnemeBounds() {
   const wa = screen.getPrimaryDisplay().workArea;
@@ -150,7 +150,8 @@ function lookAtPointer() {
   if (solid === undefined) return; // it has just grown, and the page hasn't said what is where yet
   const p = screen.getCursorScreenPoint(), b = widget.getBounds(), x = p.x - b.x, y = p.y - b.y;
   const inside = x >= 0 && y >= 0 && x < b.width && y < b.height;
-  const now = inside && (!solid || solid.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h));
+  const now = (inside && (!solid || solid.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h)))
+    || (!solid && over && winkeys.mouseHeld()); // held, and pulled past the window's edge: still in the hand
   // Said again twice a second: the page also has its own idea, from drags, and a missed "it left" would keep it out for good.
   if (now === over && ++told < 10) return;
   told = 0;
@@ -195,12 +196,20 @@ let topTimer = null;
 function keepOnTop() {
   if (settings.helper !== 'mneme' || grab || !widget || widget.isDestroyed() || !widget.isVisible() || snipping()) return;
   if (!widget.isAlwaysOnTop()) widget.setAlwaysOnTop(true, ON_TOP);
+  if (mac) return; // its level is above the menu bar's, and nothing passes it
   if (!winkeys.available) { widget.moveTop(); return; }
   // At rest it looks first whether its bar is covered. As it opens it is out of sight anyway, so it just steps forward.
   const b = mnemeBounds(), at = mnemeShape === 'rest' && !resizing ? screen.dipToScreenPoint({ x: b.x + Math.round(b.width / 2), y: b.y + 2 }) : undefined;
   if (at || resizing) winkeys.raise(widget.getNativeWindowHandle().readBigInt64LE(), at);
 }
 let shelfDrawn = () => {};
+// Another screen, size, scaling or taskbar: the Shelf goes where the top middle is now. Also looked at every few seconds.
+// Windows may give it a height of its own at rest, so that isn't compared.
+function placeShelf() {
+  if (settings.helper !== 'mneme' || resizing || !widget || widget.isDestroyed()) return;
+  const b = mnemeBounds(), is = widget.getBounds();
+  if ([is.x - b.x, is.y - b.y, is.width - b.width].some((d) => Math.abs(d) > 2)) { widget.setBounds(b); fitToBar(); }
+}
 function seeWidget() { if (widget && !widget.isDestroyed()) widget.setOpacity(resizing || (grab && !grab.shot) ? 0 : 1); }
 // Nothing rests on the screen with None (Settings, Quick save). Bubble's window still says what a shortcut saved, then goes.
 const onScreen = () => settings.helper !== 'none' && settings.widgetCorner !== false;
@@ -246,6 +255,7 @@ function finishSplash() {
   }, wait);
 }
 
+let lastCrash = 0;
 function createWidget() {
   mnemeShape = 'rest'; resizing = 0; hideAfter = false; solid = []; watchPointer(false);
   widget = new BrowserWindow({
@@ -257,7 +267,7 @@ function createWidget() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   clearInterval(topTimer); topTimer = null;
-  if (settings.helper === 'mneme') { widget.setAlwaysOnTop(true, ON_TOP); if (!mac) topTimer = setInterval(keepOnTop, 2500); /* a Mac keeps the levels apart by itself */ widget.on('show', keepOnTop); widget.on('always-on-top-changed', (_e, on) => { if (!on) setImmediate(keepOnTop); }); }
+  if (settings.helper === 'mneme') { widget.setAlwaysOnTop(true, ON_TOP); if (!mac) topTimer = setInterval(() => { placeShelf(); keepOnTop(); }, 2500); /* a Mac says when a screen changes, and keeps the Shelf in front by itself */ widget.on('show', keepOnTop); widget.on('always-on-top-changed', (_e, on) => { if (!on) setImmediate(keepOnTop); }); }
   else if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
   if (mac) mac.everywhere(widget);
   widget.loadFile(path.join(__dirname, 'dist-renderer', settings.helper === 'mneme' ? 'mneme.html' : 'widget.html'));
@@ -267,7 +277,14 @@ function createWidget() {
   cut = false; fitToBar();
   widget.on('blur', () => leftHelper());
   w.on('hide', () => { if (settings.helper === 'none') setTimeout(() => { if (settings.helper === 'none' && !w.isDestroyed() && !w.isVisible()) w.destroy(); }, 120 * 1000).unref(); }); // gives its memory back
-  widget.on('close', (e) => { if (!app.isQuitting) { e.preventDefault(); widget.hide(); } });
+  // Alt F4 on the open Shelf shuts it. Its bar stays, or there would be nothing left to point at.
+  w.on('close', (e) => { if (app.isQuitting) return; e.preventDefault(); if (settings.helper === 'mneme' && onScreen()) w.webContents.send('widget:blur'); else w.hide(); });
+  // Its page crashed: a fresh one takes its place, unless that keeps happening.
+  w.webContents.on('render-process-gone', (_e, d) => {
+    if (app.isQuitting || w !== widget || d.reason === 'clean-exit') return;
+    if (Date.now() - lastCrash < 10000) return;
+    lastCrash = Date.now(); w.destroy(); createWidget();
+  });
 }
 
 // Clicking anywhere else closes the open Bubble or Shelf. The Shelf waits while the mouse button is still down, because
@@ -1322,6 +1339,7 @@ app.whenReady().then(() => {
   // Saves didn't remember how they came in before 1.4: what the Shelf still keeps is where its page starts from.
   for (const c of mneme.clips) lib.came((c.parts || [c.id]).filter((id) => { const i = lib.data.items.find((x) => x.id === id); return i && !(i.via && i.via.shelf); }), 'shelf', c.at);
   registerIpc();
+  if (mac) for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => setTimeout(placeShelf, 300));
   if (mac) mac.menu({ openGallery, updates: checkForUpdatesFromTray });
   if (settings.helper !== 'none') createWidget();
   purgeTrash();

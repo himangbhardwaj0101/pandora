@@ -54,6 +54,7 @@ const SIZE: Record<State, Size> = {
 // On a short screen (a laptop at 150%) the open Shelf sits closer together, so a clip's preview still fits under it.
 const snug = () => screen.availHeight < 760;
 const openH = () => SIZE.open[1] - (snug() ? 42 : 0);
+const REACH = 14; // px around a small one that still take hold of it (.pd-reach)
 const openWidth = () => Math.min(SIZE.open[0], innerWidth - 16);
 /** It leaves as a file. */
 const isPic = (it: Item) => it.kind === 'image' && !!(it.image || it.media);
@@ -119,7 +120,7 @@ function Shelf() {
   const face = React.useRef<HTMLDivElement>(null), words = React.useRef<HTMLDivElement>(null), search = React.useRef<HTMLInputElement>(null), row = React.useRef<HTMLDivElement>(null);
   const shape = React.useRef<ShelfShape | null>(null), endKyma = React.useRef<((fade?: boolean) => void) | null>(null);
   const dwell = React.useRef(0); // someone on their way past, to a browser tab or the screenshot bar, doesn't bring it down
-  const timer = React.useRef(0), leaving = React.useRef(0), count = React.useRef(0), full = React.useRef(false);
+  const timer = React.useRef(0), leaving = React.useRef(0), count = React.useRef(0), full = React.useRef(false), folding = React.useRef(0);
   const pull = React.useRef<{ y: number; h: number; was: boolean; now: boolean; at: number; v: number; last: number; from: Size; hit?: string } | null>(null);
   const busy = React.useRef(false), dragging = React.useRef(false), seen = React.useRef(''), away = React.useRef(false), places = React.useRef(new Map<string, string>());
 
@@ -128,7 +129,7 @@ function Shelf() {
 
   const menu = (on: boolean) => setMenus((n) => Math.max(0, n + (on ? 1 : -1)));
   // ---- the window: the bar's own at rest, one big one for everything else
-  const grow = () => { if (!full.current) { full.current = true; api.mneme.shape('full'); shape.current?.draw(); drawn(); } };
+  const grow = () => { window.clearTimeout(folding.current); if (!full.current) { full.current = true; api.mneme.shape('full'); shape.current?.draw(); drawn(); } };
   const settle = () => { if (s.current.state !== 'bar') return; full.current = false; api.mneme.shape('rest'); drawn(); };
   // The window stays out of sight until this page has the new size and has drawn itself in it, however long that takes.
   const drawing = React.useRef(0);
@@ -141,12 +142,12 @@ function Shelf() {
     api.getSettings().then((x) => { setKeep(x.mnemeKeep); }).catch(() => {});
     api.mneme.get().then(setClips).catch(() => {});
   };
-  const rest = () => { window.clearTimeout(leaving.current); setMode('bar'); };
+  const rest = () => { window.clearTimeout(leaving.current); s.current.mode = 'bar'; setMode('bar'); }; // known at once: the mouse may come back before React has drawn it
   // Asked again for as long as someone is there, so it always goes in the end.
   const tuck = (ms: number) => { window.clearTimeout(leaving.current); leaving.current = window.setTimeout(() => { if (s.current.open || s.current.news || s.current.mode === 'collect') return; if (s.current.hov || pull.current) tuck(600); else rest(); }, ms); };
   // Someone came to it, or something is on its way in. It never says what is on the clipboard and never offers to save it
   // (Himang, 2026-12-23): it comes out only when asked.
-  const reveal = () => { grow(); window.clearTimeout(leaving.current); if (s.current.mode === 'bar') setMode('tab'); };
+  const reveal = () => { grow(); window.clearTimeout(leaving.current); if (s.current.mode === 'bar') { s.current.mode = 'tab'; setMode('tab'); } };
   const openShelf = (at?: string) => {
     if (s.current.mode === 'collect') return; // the tray decides first
     window.clearTimeout(timer.current); window.clearTimeout(leaving.current); grow();
@@ -187,7 +188,7 @@ function Shelf() {
   act.current.hover = (on) => {
     if (on === s.current.hov) return;
     setHov(on); s.current.hov = on;
-    if (on) { window.clearTimeout(leaving.current); if (s.current.state === 'bar') reveal(); } else if (s.current.mode !== 'collect') tuck(450);
+    if (on) { window.clearTimeout(leaving.current); if (s.current.state === 'bar' || s.current.mode === 'bar') reveal(); } else if (s.current.mode !== 'collect') tuck(450);
   };
 
   // ---- one thing in: into the library, and to the front of the Shelf
@@ -467,7 +468,7 @@ function Shelf() {
     endKyma.current?.(true); endKyma.current = null; x.forget();
     g.dye(tone);
     x.to(state === 'open' ? [openWidth(), openH(), 32] : SIZE[state]);
-    if (state === 'bar') { g.level(0.12, 0.2, 0); g.quiet(); x.then(() => window.setTimeout(settle, 30)); return; }
+    if (state === 'bar') { g.level(0.12, 0.2, 0); g.quiet(); x.then(() => { folding.current = window.setTimeout(settle, 30); }); return; }
     if (kind === 'saving') { g.level(0.8, 0.9, 0.4); g.breathe(); return; }
     if (kind !== 'saved' && kind !== 'dupe' && kind !== 'fail') { g.quiet(); return; } // how lit it is: the next effect
     // Something landed. The shape settles first, then Kyma and the glow start together.
@@ -493,29 +494,47 @@ function Shelf() {
   // up to shut it: the shape stays in the hand, and lets go at the speed it had. A click or Enter does the same.
   // "Saved to Shelf" and "Already on Shelf" have it too (Himang, 2026-12-23). Not a message that waits for an answer.
   const handle = (state === 'tab' || state === 'saved' || state === 'dupe' || (state === 'none' && !news!.mask) || (state === 'open' && !look?.open)) && !hot;
-  const pulled = React.useRef(false);
+  // The whole of a small one can be pulled, from anywhere on it and a little around it (Himang, 2026-12-24: "try to pull the shelf down").
+  const small = state === 'bar' || (handle && state !== 'open');
+  const [holding, setHolding] = React.useState(false);
+  const pulled = React.useRef(false), letGo = React.useRef<(() => void) | null>(null);
+  const pullMove = (e: PointerEvent) => {
+    const p = pull.current; if (!p) return;
+    if (!e.buttons) { pullEnd(); return; } // it was let go where nobody could say so
+    const dy = e.clientY - p.y, t = performance.now();
+    if (!pulled.current) { if (Math.abs(dy) < 5) return; pulled.current = true; setPulling(true); try { it.current!.setPointerCapture(e.pointerId); } catch { /* it has gone already */ } }
+    p.v = p.v * 0.6 + ((e.clientY - p.last) / Math.max(1, t - p.at)) * 400; p.last = e.clientY; p.at = t; // px a second, evened out
+    const lo = p.from, far = p.h + dy, h = far > openH() ? openH() + (far - openH()) * 0.12 : Math.max(48, far), k = Math.max(0, Math.min(1, (h - lo[1]) / (openH() - lo[1]))), out = 1 - (1 - k) ** 2;
+    shape.current!.hold([lo[0] + (openWidth() - lo[0]) * out, h, lo[2] + (32 - lo[2]) * k]);
+    if (!p.now && k > 0.08) { p.now = true; openShelf(p.hit); }
+  };
+  const pullEnd = () => {
+    const p = pull.current; pull.current = null; letGo.current?.(); letGo.current = null; if (!p) return; setPulling(false); setHolding(false);
+    if (s.current.news && !s.current.open) leave(s.current.news.n, 2400); // let go again: the message goes in its own time
+    if (!pulled.current) { if (!p.was && !s.current.hov) tuck(900); return; } // a click
+    const far = shape.current!.height - p.from[1], k = far / (openH() - p.from[1]), stay = p.v > 350 || (p.v > -350 && (p.was ? k > 0.75 : far > 56));
+    if (!stay && p.now) { s.current.open = true; shut(); } else if (stay && !p.now) openShelf(p.hit);
+    requestAnimationFrame(() => requestAnimationFrame(() => shape.current!.free(p.v))); // once React has said where it goes
+    if (!stay) tuck(900);
+  };
+  const pullEnds = React.useRef({ pullMove, pullEnd }); pullEnds.current = { pullMove, pullEnd };
   const onPull = {
-    onPointerDown: (e: React.PointerEvent) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); pulled.current = false; pull.current = { y: e.clientY, h: shape.current!.height, was: s.current.open, at: performance.now(), v: 0, last: e.clientY, now: s.current.open, from: SIZE[s.current.open ? 'tab' : s.current.state], hit: s.current.news?.hit }; window.clearTimeout(leaving.current); window.clearTimeout(timer.current); /* a message stays for as long as it's held */ },
-    onPointerMove: (e: React.PointerEvent) => {
-      const p = pull.current; if (!p) return;
-      const dy = e.clientY - p.y, t = performance.now();
-      if (!pulled.current) { if (Math.abs(dy) < 4) return; pulled.current = true; setPulling(true); }
-      p.v = p.v * 0.6 + ((e.clientY - p.last) / Math.max(1, t - p.at)) * 400; p.last = e.clientY; p.at = t; // px a second, evened out
-      const lo = p.from, far = p.h + dy, h = far > openH() ? openH() + (far - openH()) * 0.12 : Math.max(48, far), k = Math.max(0, Math.min(1, (h - lo[1]) / (openH() - lo[1]))), out = 1 - (1 - k) ** 2;
-      shape.current!.hold([lo[0] + (openWidth() - lo[0]) * out, h, lo[2] + (32 - lo[2]) * k]);
-      if (!p.now && k > 0.08) { p.now = true; openShelf(p.hit); }
+    onPointerDown: (e: React.PointerEvent) => {
+      pulled.current = false;
+      if (e.button || pull.current || !(small || (handle && (e.target as Element).closest('.pd-pull')))) return;
+      const open = s.current.open, bar = s.current.state === 'bar';
+      pull.current = { y: e.clientY, h: shape.current!.height, was: open, at: performance.now(), v: 0, last: e.clientY, now: open, from: SIZE[open || bar ? 'tab' : s.current.state], hit: s.current.news?.hit };
+      if (bar) reveal();
+      window.clearTimeout(leaving.current); window.clearTimeout(timer.current); // a message stays for as long as it's held
+      // Until it is let go the whole window is there for the mouse, or the pull would fall through to what is behind and the Shelf would fold.
+      setHolding(true); api.mneme.solid(null);
+      const move = (x: PointerEvent) => pullEnds.current.pullMove(x), end = () => pullEnds.current.pullEnd();
+      window.addEventListener('pointermove', move); for (const k of ['pointerup', 'pointercancel']) window.addEventListener(k, end);
+      letGo.current = () => { window.removeEventListener('pointermove', move); for (const k of ['pointerup', 'pointercancel']) window.removeEventListener(k, end); };
     },
-    onPointerUp: () => {
-      const p = pull.current; pull.current = null; if (!p) return; setPulling(false);
-      if (s.current.news && !s.current.open) leave(s.current.news.n, 2400); // let go again: the message goes in its own time
-      if (!pulled.current) return; // a click
-      const k = (shape.current!.height - 60) / (openH() - 60), stay = p.v > 350 || (p.v > -350 && k > (p.was ? 0.75 : 0.35));
-      if (!stay && p.now) { s.current.open = true; shut(); } else if (stay && !p.now) openShelf();
-      requestAnimationFrame(() => requestAnimationFrame(() => shape.current!.free(p.v))); // once React has said where it goes
-      if (!stay) tuck(900);
-    },
-    onPointerCancel: () => onPull.onPointerUp(),
-    onClick: () => { if (pulled.current) { pulled.current = false; return; } if (open) shut(); else openShelf(news?.hit); },
+    // The end of a pull is not a click on whatever is under it. A click beside a small one, but within reach, is one on it.
+    onClickCapture: (e: React.MouseEvent) => { if (pulled.current) { pulled.current = false; e.preventDefault(); e.stopPropagation(); } else if ((e.target as Element).classList.contains('pd-reach') && state !== 'bar') openShelf(news?.hit); },
+    onDragStart: (e: React.DragEvent) => { if (!s.current.open) e.preventDefault(); },
   };
   // What was just saved, or was already there, under the message.
   const fresh = React.useMemo(() => {
@@ -525,13 +544,13 @@ function Shelf() {
   // Which parts of the big window are there for the mouse. The rest belongs to whatever is behind it.
   React.useEffect(() => {
     if (!full.current) return;
-    if (menus || pulling) { api.mneme.solid(null); return; }
-    const [w, h] = state === 'open' ? [openWidth(), openH()] : SIZE[state], W = innerWidth, rects: [number, number, number, number][] = [[(W - w) / 2, 0, w, h]];
-    if (handle) rects.push([W / 2 - 100, h, 200, freshH ? LOOK_GAP : 12]);
+    if (menus || holding) { api.mneme.solid(null); return; }
+    const [w, h] = state === 'open' ? [openWidth(), openH()] : SIZE[state], W = innerWidth, round = small ? REACH : 0, rects: [number, number, number, number][] = [[(W - w) / 2 - round, 0, w + 2 * round, h]];
+    if (handle) rects.push(small ? [(W - w) / 2 - round, h, w + 2 * round, freshH ? LOOK_GAP : REACH] : [W / 2 - 100, h, 200, 12]);
     if (freshH) rects.push([(W - w) / 2, h, w, LOOK_GAP + freshH]);
     if (look?.open && open) rects.push([(W - PREVIEW_W) / 2, openH(), PREVIEW_W, GAP + previewHeight(looked, writing)]);
     api.mneme.solid(rects);
-  }, [state, menus, pulling, handle, look, open, looked, writing, news?.n, freshH, innerWidth]); // the window grows a moment after the state changes: measured again then, or clicks fall through
+  }, [state, menus, holding, handle, small, look, open, looked, writing, news?.n, freshH, innerWidth]); // the window grows a moment after the state changes: measured again then, or clicks fall through
   React.useEffect(() => { document.documentElement.dataset.shelf = state; }, [state]);
 
   const measure = () => { const r = row.current; if (r) { setMore(r.scrollWidth - r.scrollLeft - r.clientWidth > 24); if (r.scrollLeft + r.clientWidth * 2 > r.scrollWidth && many < list.length) setMany((n) => n + 24); } };
@@ -657,11 +676,11 @@ function Shelf() {
     <div ref={desk} className='pointer-events-none fixed inset-0 overflow-hidden text-foreground' onMouseMove={() => { if (!full.current && !dwell.current) dwell.current = window.setTimeout(() => { void api.mneme.wanted().then((ok) => { dwell.current = 0; if (ok && !full.current) act.current.hover(true); }, () => { dwell.current = 0; }); }, 350); }}>
       <div className='pd-shelf'><AnimatePresence>{fresh.length > 0 && !pulling && <SavedLook key={news!.n} its={fresh} w={SIZE[state][0]} onOpen={() => openShelf(state === 'dupe' ? news!.hit : undefined)} />}</AnimatePresence></div>
       <section ref={it} aria-label='Shelf' data-tone={tone === 'red' ? 'red' : undefined} className='pd-lit pd-shelf pointer-events-auto left-0 top-0'
-        onMouseDown={() => { if (state === 'bar') reveal(); }}
+        {...onPull}
         onDragEnter={(e) => { e.preventDefault(); if (dragging.current) return; setHot(true); act.current.hover(true); }} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = dragging.current ? 'none' : 'copy'; }}
         onDragLeave={(e) => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node)) { setHot(false); } }} onDrop={drop}>
-        <div ref={under} aria-hidden className='pd-glow-fill' /><div aria-hidden className='pd-shelf-hair' />
-        <button type='button' className='pd-pull' data-out={handle || undefined} data-short={news && !open ? '' : undefined} data-kyma-still='' tabIndex={handle ? 0 : -1} aria-label={open ? 'Shut Shelf' : 'Open Shelf'} aria-expanded={open} title={open ? 'Push up to shut it' : `Pull down to open it${keys.open ? ` (${keys.open})` : ''}`} {...onPull}><i /></button>
+        {small && <div aria-hidden className='pd-reach' data-short={freshH ? '' : undefined} />}<div ref={under} aria-hidden className='pd-glow-fill' /><div aria-hidden className='pd-shelf-hair' />
+        <button type='button' className='pd-pull' data-out={handle || undefined} data-short={news && !open ? '' : undefined} data-kyma-still='' tabIndex={handle ? 0 : -1} aria-label={open ? 'Shut Shelf' : 'Open Shelf'} aria-expanded={open} title={open ? 'Push up to shut it' : `Pull down to open it${keys.open ? ` (${keys.open})` : ''}`} onClick={() => { if (open) shut(); else openShelf(news?.hit); }}><i /></button>
         <div className='pd-lit-clip'><div ref={face} className='pd-lit-face'>
           <div ref={words} className='pd-shelf-words'><Views now={node ? { key: state, w: state === 'open' ? openWidth() : size[0], h: state === 'open' ? openH() : size[1], node } : null} /></div>
           <div ref={over} data-dw-skip='' aria-hidden className='pd-lit-over' />

@@ -3,8 +3,8 @@
 import * as React from 'react';
 import { SOURCE_META, sourceOf, type Item } from './api';
 import { CodeIcon, ImageIcon, LinkIcon, SelectIcon, NoteIcon, PadlockIcon, PaletteIcon, PlayIcon, SoundIcon, StackIcon, VideoIcon } from './icons';
-import { SoundCard } from './MediaPieces';
-import { clock } from './media';
+import { SoundPill } from './MediaPieces';
+import { clock, formatOf } from './media';
 import { Painted, TickBox } from './NoteCard';
 import { blockText, colourRows, cssOf, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
 import { shown } from './secrets';
@@ -48,7 +48,7 @@ export function pageName(it: Item) {
 const pathOf = (it: Item) => { if (it.masked) return ''; try { const p = decodeURI(new URL(it.url!).pathname); return p.length > 1 ? p : ''; } catch { return ''; } };
 /** A picture fills the whole card, and goes softly out of focus where its name stands. */
 const Cover = ({ it, badge }: { it: Item; badge?: React.ReactNode }) => (
-  <span className='pd-cover'><span className='pd-cover-pic'><Pic it={it} className='object-[50%_28%]!' /><SoftFoot it={it} /></span>
+  <span className='pd-cover'><span className='pd-cover-pic'><Pic it={it} cors className='object-[50%_28%]!' /><SoftFoot it={it} /></span>
     {it.masked && <PadlockIcon className='absolute left-1/2 top-[38%] size-5 -translate-1/2 text-white' />}
     {!it.masked && badge}
   </span>
@@ -76,7 +76,7 @@ export function ShelfFace({ card, live }: { card: Card; live: boolean }) {
   if (k === 'video') return <span className='pd-stage'><VideoIcon className='size-9 text-[var(--kind)]' /></span>;
   if (k === 'sound') return it.masked
     ? <span className='pd-stage'><span className='flex size-12 items-center justify-center rounded-full bg-foreground/10'><PadlockIcon className='size-5' /></span></span>
-    : <SoundCard it={it} live={live} />;
+    : <span className='pd-stage pt-0!'><SoundPill it={it} live={live} /></span>;
   if (k === 'link' && it.image) return <Cover it={it} badge={<SourceMark source={sourceOf(it)} size={26} className='absolute! left-2.5 top-2.5 shadow-md' />} />;
   if (k === 'link') { const site = shown(it, siteName(it)), known = sourceOf(it) !== 'Web'; return (
     <span className='absolute inset-x-(--in) top-(--in) flex flex-col gap-2.5'>
@@ -101,9 +101,9 @@ export function ShelfFace({ card, live }: { card: Card; live: boolean }) {
 }
 
 /** Cards that are the thing itself, to the edges: a picture, or one colour. */
-export function wearsOf(card: Card): 'picture' | 'colour' | 'sound' | undefined {
+export function wearsOf(card: Card): 'picture' | 'colour' | undefined {
   const k = kindOf(card), it = card.its[0];
-  return k !== 'set' && it.image ? 'picture' : k === 'colour' && coloursIn(it).length === 1 ? 'colour' : k === 'sound' && !it.masked ? 'sound' : undefined;
+  return k !== 'set' && it.image ? 'picture' : k === 'colour' && coloursIn(it).length === 1 ? 'colour' : undefined;
 }
 
 /** What is worth saying next to the kind: how long, how many, how far. */
@@ -111,6 +111,7 @@ export function detailOf(card: Card): string {
   const k = kindOf(card), it = card.its[0];
   if (k === 'set') return `${card.its.length} clips`;
   if (it.masked) return 'Masked';
+  if (it.media === 'sound') return formatOf(it);
   if (it.media) return it.length ? clock(it.length) : '';
   if (k === 'picture') return it.width && it.height ? `${it.width} × ${it.height}` : '';
   if (k === 'link') return it.image ? siteName(it) : '';

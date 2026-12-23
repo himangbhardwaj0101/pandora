@@ -126,9 +126,6 @@
           ]
         }
       ],
-      "files": [
-        "!assets/*.ico"
-      ],
       "extendInfo": {
         "LSUIElement": true,
         "NSDocumentsFolderUsageDescription": "Pandora keeps your saves in a folder in Documents.",
@@ -171,6 +168,7 @@
     ],
     "releaseInfo": {
       "releaseNotesFile": "release-notes.md"
-    }
+    },
+    "afterAllArtifactBuild": "scripts/mac-dmg.js"
   }
 }
