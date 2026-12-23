@@ -3,6 +3,8 @@
 //   npm run build:ui && node test/perf/feel.js                       -> a made-up library of 100 saves
 //   node test/perf/feel.js --library "C:\path\to\Pandora"            -> a copy of a real library
 //   ... --size 10000 | --mode light | --helper pyxis | --maximized | --out feel.json
+//   ... --trace       one more pass that writes down what each process was busy with (goes into --out)
+//   ... --args "--x"  extra switches for Electron
 //
 // The library named is only read: it is copied to a temporary folder, Pandora runs on the copy with
 // its own settings, and the copy is deleted at the end. Titles and words never appear in the results.
@@ -61,7 +63,7 @@ const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s
     } else require('../fixtures/big-library').buildBigLibrary(home, { count: +arg('size', 100) });
     const file = path.join(home, 'userData', 'settings.json');
     fs.writeFileSync(file, JSON.stringify({ ...(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {}), welcomed: true, setupDone: true, tourDone: true, saveKeyTold: true, helper: arg('helper', 'mneme'), mode: arg('mode', 'dark'), galleryMaximized: !!arg('maximized') }));
-    app = await electron.launch({ args: [REPO, ...(process.platform === 'linux' ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : [])], cwd: REPO, env: { ...process.env, PANDORA_TEST_HOME: home }, timeout: 60000 });
+    app = await electron.launch({ args: [REPO, ...(process.platform === 'linux' ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : []), ...(process.argv.includes('--args') ? process.argv[process.argv.indexOf('--args') + 1].split(' ') : [])], cwd: REPO, env: { ...process.env, PANDORA_TEST_HOME: home }, timeout: 60000 });
     const win = async (n) => { for (let i = 0; i < 300; i++) { const w = app.windows().find((x) => x.url().includes(`/${n}.html`)); if (w) return w; await sleep(20); } throw new Error(`no ${n} window`); };
     const helper = await win(arg('helper', 'mneme') === 'mneme' ? 'mneme' : 'widget');
     await sleep(6000);
@@ -69,12 +71,30 @@ const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s
     let frame = 17;
     const note = (name, r, press) => {
       const from = press ?? r.t0, ev = r.events.filter((e) => /^(pointerup|click|keydown|contextmenu|pointerdown|mousedown|beforeinput|input)$/.test(e[0]));
-      const start = ev.length ? Math.min(...ev.map((e) => e[1])) : from, fr = r.frames.slice(1).filter((f) => f[0] <= r.busy + 60).map((f) => f[1]);
+      const start = ev.length ? Math.min(...ev.map((e) => e[1])) : from, fr = r.frames.slice(1).filter((f) => /Gallery behind/.test(name) || f[0] <= r.busy + 60).map((f) => f[1]);
       const slow = fr.filter((f) => f > frame * 2 + 4);
       const top = ev.length ? ev.reduce((a, b) => (b[2] > a[2] ? b : a)) : null;
       (rows[name] ??= []).push({ react: top ? top[2] : r.first ? Math.round(r.first - from) : 0, wait: top ? Math.round(top[3]) : 0, code: top ? Math.round(top[4]) : 0, settle: Math.max(0, Math.round(r.busy - start)), worst: Math.round(Math.max(0, ...fr)), slow: slow.length, lost: Math.round(slow.reduce((a, f) => a + f - frame, 0)), anims: r.anims });
     };
+    // --trace: one more pass that isn't timed but writes down what every process was busy with, longest jobs first
+    // (kept out of the timed passes, because recording slows the app down).
+    let tracing = null; const work = {};
+    const traced = async (name, fn, wait) => {
+      const got = [], take = (d) => got.push(...d.value), procs = {};
+      tracing.on('Tracing.dataCollected', take);
+      try {
+        await tracing.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'cc', 'viz', 'gpu', 'gpu.angle', '__metadata'] } });
+        await sleep(60); await fn(); await sleep(Math.min(wait, 900));
+        const done = new Promise((r) => tracing.once('Tracing.tracingComplete', r)); await tracing.send('Tracing.end'); await done;
+      } catch (e) { notes.push(`trace ${name}: ${e.message.split('\n')[0].slice(0, 140)}`); }
+      tracing.off('Tracing.dataCollected', take);
+      for (const e of got) if (e.name === 'process_name') procs[e.pid] = e.args.name;
+      const sum = {};
+      for (const e of got) if (e.ph === 'X' && e.dur > 300 && e.name !== 'RunTask') { const x = sum[`${procs[e.pid] || e.pid}: ${e.name}`] ??= [0, 0, 0]; x[0]++; x[1] += e.dur / 1000; x[2] = Math.max(x[2], e.dur / 1000); }
+      work[name] ??= Object.entries(sum).sort((a, b) => b[1][2] - a[1][2]).slice(0, 30).map(([k, v]) => [k, v[0], Math.round(v[1]), Math.round(v[2] * 10) / 10]); // [what, times, ms in all, longest]
+    };
     const act = async (page, name, fn, wait = 1100) => {
+      if (tracing) { await traced(name, fn, wait); return; }
       try { await page.evaluate(() => window.__feel.start()); await sleep(60); await fn(); await sleep(wait); }
       catch (e) { notes.push(`${name}: ${e.message.split('\n')[0].slice(0, 140)}`); }
       note(name, await page.evaluate(() => window.__feel.stop())); await sleep(150);
@@ -90,6 +110,10 @@ const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s
     await g.evaluate(recorder); await helper.evaluate(recorder); g.setDefaultTimeout(2500); helper.setDefaultTimeout(2500);
     frame = await g.evaluate(() => window.__feel.hz());
     const screen = await app.evaluate(({ screen, app }) => { const d = screen.getPrimaryDisplay(); return { size: d.size, scale: d.scaleFactor, hz: d.displayFrequency, gpu: app.getGPUFeatureStatus().gpu_compositing }; });
+    // What draws it: a laptop on battery, or on its small graphics chip, explains a lot.
+    const machine = await app.evaluate(async ({ app, powerMonitor }) => { const i = await Promise.race([app.getGPUInfo('complete').catch(() => null), new Promise((r) => setTimeout(r, 4000))]); return { battery: powerMonitor.isOnBatteryPower(), accessibility: app.accessibilitySupportEnabled, features: app.getGPUFeatureStatus(), cards: ((i && i.gpuDevice) || []).map((d) => ({ active: d.active, vendor: d.vendorId, device: d.deviceId, name: d.deviceString, driver: d.driverVersion })), renderer: i && i.auxAttributes && i.auxAttributes.glRenderer }; });
+    const memory = () => app.evaluate(({ app }) => app.getAppMetrics().map((p) => ({ what: p.name || p.type, mb: Math.round((p.memory.privateBytes || p.memory.workingSetSize) / 1024) })));
+    const memoryBefore = await memory();
     const view = await g.evaluate(() => [innerWidth, innerHeight]);
 
     const box = async (l) => { const b = await l.boundingBox(); if (!b) throw new Error('not on screen'); return b; };
@@ -98,7 +122,8 @@ const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s
     const side = () => click(g.locator('nav[aria-label=Pages] [aria-controls=pd-sidebar]'));
     const go = (n, to, wait) => act(g, n, () => strip(to), wait);
 
-    for (let k = 0; k < TIMES; k++) {
+    for (let k = 0; k < TIMES + (arg('trace') ? 1 : 0); k++) {
+      if (k === TIMES) tracing = await app.context().newCDPSession(g);
       await go('page: Notes', 'Notes'); await go('page: Collections', 'Collections'); await go('page: Settings', 'Settings'); await go('page: Gallery', 'Gallery');
       const card = g.locator('.pd-card [data-save]').nth(k + 1);
       await act(g, 'open a save', () => click(card)); await act(g, 'close a save', () => g.keyboard.press('Escape'));
@@ -113,6 +138,8 @@ const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s
       await act(g, 'scrolling', async () => { for (let i = 0; i < 45; i++) { await g.mouse.wheel(0, i < 30 ? 160 : -320); await sleep(24); } }, 500);
       await g.evaluate(() => document.querySelector('main').scrollTo(0, 0)); await sleep(300);
     }
+    if (tracing) { await tracing.detach(); tracing = null; }
+    const memoryAfter = await memory();
     await go('light and dark', arg('mode', 'dark') === 'light' ? 'Switch to dark' : 'Switch to light', 1200); await go('light and dark', arg('mode', 'dark') === 'light' ? 'Switch to light' : 'Switch to dark', 1200);
 
     // The Shelf, over whatever is on the screen
@@ -123,7 +150,7 @@ const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s
       };
       for (let k = 0; k < TIMES; k++) { await both('Shelf opens', 'mneme:toggle', 1000); await both('Shelf closes', 'mneme:toggle', 1700); }
     }
-    const out = { commit: (() => { try { return require('child_process').execSync('git rev-parse --short HEAD', { cwd: REPO, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return ''; } })(), library: typeof from === 'string' ? 'a copy' : +arg('size', 100), mode: arg('mode', 'dark'), window: view, screen, frameMs: +frame.toFixed(1), galleryOpens: openMs, actions: {}, notes };
+    const out = { commit: (() => { try { return require('child_process').execSync('git rev-parse --short HEAD', { cwd: REPO, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return ''; } })(), library: typeof from === 'string' ? 'a copy' : +arg('size', 100), mode: arg('mode', 'dark'), window: view, screen, machine, frameMs: +frame.toFixed(1), galleryOpens: openMs, memory: { before: memoryBefore, after: memoryAfter }, actions: {}, work, notes };
     console.log(`Pandora ${out.commit}, ${view.join(' x ')} window, ${screen.size.width} x ${screen.size.height} at ${screen.scale * 100}%, ${screen.hz} Hz (a frame is ${out.frameMs} ms), graphics card: ${screen.gpu}\nGallery opens: ${openMs} ms to its first picture\n`);
     console.log('action'.padEnd(32) + ['react', 'settle', 'worst', 'slow', 'lost'].map((h) => h.padStart(8)).join('') + '   longest animations');
     for (const [n, r] of Object.entries(rows)) {

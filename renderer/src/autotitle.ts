@@ -10,7 +10,11 @@ function ellipsis(from: Element | null): HTMLElement | null {
   }
   return null;
 }
+// Cards passing under a resting pointer aren't being read: looking each one up would slow the scroll down.
+let scrolled = 0;
+document.addEventListener('scroll', () => { scrolled = performance.now(); }, { capture: true, passive: true });
 document.addEventListener('pointerover', (ev) => {
+  if (performance.now() - scrolled < 120) return;
   const el = ellipsis(ev.target as Element); if (!el) return;
   if (el.hasAttribute('title') && !el.hasAttribute(MARK)) return; // the code already set one
   if (el.closest('[title]:not([' + MARK + '])')) return; // a parent already explains it

@@ -1366,7 +1366,7 @@ function NoteCard({ it, index, width, fresh, dragging, collections, selected, se
 // skips its entrance, so after a save or a delete the gallery stays put instead of fading in from black.
 function Place({ still, ...rest }: { still: boolean } & React.ComponentProps<typeof motion.div>) {
   const [stay] = React.useState(still);
-  return <motion.div {...rest} className={`min-w-0 flex-none ${stay ? 'pd-still' : ''}`} />;
+  return <motion.div {...rest} className={`pd-place min-w-0 flex-none ${stay ? 'pd-still' : ''}`} />;
 }
 
 function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items: T[]; render: (it: T, index: number, width: number) => React.ReactNode; lead?: { node: React.ReactNode; h: number }[]; cols: number; left: number }) {
@@ -1411,12 +1411,18 @@ function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items
   // Only a handful is drawn whole. Every card drawn costs again on each page change and each opened save.
   const whole = items.length <= 40;
   const [band, setBand] = React.useState<[number, number]>(() => [0, innerHeight * 2]);
+  const drawn = React.useRef(band);
   const measure = React.useRef(() => {});
   measure.current = () => {
     const el = ref.current; if (!el || whole || el.closest('[data-away]')) return; // under another page nothing moves, and asking would lay it all out
     const vh = innerHeight || 800, step = Math.max(200, Math.round(vh / 2)), top = -el.getBoundingClientRect().top;
     const a = Math.floor((top - vh) / step) * step, b = Math.ceil((top + 2 * vh) / step) * step;
-    setBand((o) => (o[0] === a && o[1] === b ? o : [a, b]));
+    const now = drawn.current;
+    if (now[0] === a && now[1] === b) return;
+    // Ahead of the screen there is time, so React builds the cards in small pieces between frames.
+    // After a jump there's nothing to look at yet: then at once.
+    const next = () => setBand([a, b]);
+    if (top >= now[0] && top + vh <= now[1]) React.startTransition(next); else next();
   };
   React.useLayoutEffect(() => {
     let raf = 0;
@@ -1425,16 +1431,17 @@ function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items
     window.addEventListener('resize', soon);
     return () => { window.removeEventListener('scroll', soon, { capture: true }); window.removeEventListener('resize', soon); cancelAnimationFrame(raf); };
   }, []);
-  React.useLayoutEffect(() => { measure.current(); }); // what's above the cards can change too
+  // What's above the cards can change too, so every other render measures. New cards from scrolling move nothing.
+  React.useLayoutEffect(() => { if (drawn.current !== band) drawn.current = band; else measure.current(); });
 
-  const draw = (k: number, h: number) => {
+  const draw = (k: number, h: number, top: number) => {
     if (k < 0) { const l = lead![lead!.length + k]; return <div key={`lead${lead!.length + k}`} data-fold='card' className='min-w-0 flex-none' style={{ height: h }}>{l.node}</div>; }
     const it = items[k];
-    return <Place key={it.id} data-fold='card' style={{ height: h }} still={shownIds.current.has(it.id)} variants={cardOut(it.id)} animate='here' exit='gone'>{render(it, k, Math.round(colW))}</Place>;
+    return <Place key={it.id} data-fold='card' style={{ height: h }} still={shownIds.current.has(it.id) || top > innerHeight /* below the screen: nobody sees it arrive */} variants={cardOut(it.id)} animate='here' exit='gone'>{render(it, k, Math.round(colW))}</Place>;
   };
   const cols = deal.map(({ full, tops }) => {
     const near = whole ? tops : tops.filter((t) => t.top < band[1] && t.top + t.h > band[0]);
-    return { full, from: near.length ? near[0].top : 0, nodes: near.map((t) => draw(t.k, t.h)) };
+    return { full, from: near.length ? near[0].top : 0, nodes: near.map((t) => draw(t.k, t.h, t.top)) };
   });
   // A card that only moved to another column just hands over to its twin;
   // a card that left the list (deleted, filtered out) shrinks away.

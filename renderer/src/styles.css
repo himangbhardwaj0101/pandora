@@ -223,8 +223,14 @@ body.pd-widget ::-webkit-scrollbar { width: 6px; }
 
 .pd-press:active:not(:disabled) { transform: scale(.96); }
 
-.pd-card { animation: pd-rise 300ms var(--pd-ease) backwards; animation-delay: var(--d, 0ms); transition: transform var(--pd-med) var(--pd-ease), box-shadow var(--pd-med) var(--pd-ease), border-color var(--pd-quick) ease, opacity var(--pd-quick) ease; }
-.pd-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(0, 0, 0, .45); }
+.pd-card { animation: pd-rise 300ms var(--pd-ease) backwards; animation-delay: var(--d, 0ms); transition: transform var(--pd-med) var(--pd-ease), border-color var(--pd-quick) ease, opacity var(--pd-quick) ease; }
+.pd-card:hover { transform: translateY(-3px); }
+/* The shadow under the pointer's card fades as a finished picture behind it. Growing the card's own shadow
+   painted the page again for every frame. */
+.pd-place { position: relative; isolation: isolate; }
+.pd-place::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--radius-2xl); pointer-events: none; opacity: 0;
+  box-shadow: var(--pd-lift, 0 14px 30px rgba(0, 0, 0, .45)); transition: opacity var(--pd-med) var(--pd-ease), transform var(--pd-med) var(--pd-ease); }
+.pd-place:hover::before { opacity: 1; transform: translateY(-3px); }
 .pd-card .pd-card-img img { transition: transform 600ms var(--pd-ease), opacity 180ms ease; }
 .pd-card:hover .pd-card-img img { transform: scale(1.035); }
 .pd-img-load { opacity: 0; }
@@ -239,7 +245,7 @@ body.pd-widget ::-webkit-scrollbar { width: 6px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
-  .pd-card:hover, .pd-card:hover .pd-card-img img { transform: none; }
+  .pd-card:hover, .pd-card:hover .pd-card-img img, .pd-place:hover::before { transform: none; }
 }
 
 /* ---- heat material ---- */
@@ -502,8 +508,10 @@ html[data-idle] *, html[data-idle] *::before, html[data-idle] *::after { animati
 
 /* ---- the gallery's frame (shell.tsx) ---- */
 /* The page is a panel with light falling on its top edge, a shade lighter than the sidebar around it. */
-.pd-plate { border: 1px solid var(--border); background: linear-gradient(180deg,
-  oklch(calc(var(--pd-l-bg) + .067) var(--pd-grey)) 0, oklch(calc(var(--pd-l-bg) + .02) calc(var(--pd-base-c) * .7) var(--pd-base-h)) 220px, var(--background) 460px); }
+/* The gradient covers only the part that changes and mixes in plain sRGB (the same picture): over the whole page
+   in oklab it was the dearest thing for the graphics card in every frame. */
+.pd-plate { border: 1px solid var(--border); background: linear-gradient(in srgb 180deg,
+  oklch(calc(var(--pd-l-bg) + .067) var(--pd-grey)) 0, oklch(calc(var(--pd-l-bg) + .02) calc(var(--pd-base-c) * .7) var(--pd-base-h)) 220px, var(--background) 460px) top / 100% 460px no-repeat, var(--background); }
 .pd-plate::after { content: ''; position: absolute; inset: 54px 0 auto; height: 1px; background: var(--divider); } /* the line under the header */
 /* While the sidebar opens, the page may draw this far past the panel's left edge (see useFold).
    Not inherited: an inherited one makes the browser work out every save's style again on each fold. */
@@ -664,11 +672,11 @@ html[data-mode='light'] { --pd-guide: oklch(0.72 0.03 var(--pd-t-h)); }
 [data-mode='light'] .pd-heat-mark { --heat-3: var(--heat-2); }
 
 /* the page is lit from above: white at the top edge, settling into the page colour */
-[data-mode='light'] .pd-plate { background: linear-gradient(180deg, oklch(0.992 calc(var(--pd-t-c) * .12) var(--pd-t-h)) 0, oklch(0.992 calc(var(--pd-t-c) * .12) var(--pd-t-h)) 54px, var(--background) 320px); }
+[data-mode='light'] .pd-plate { background: linear-gradient(in srgb 180deg, oklch(0.992 calc(var(--pd-t-c) * .12) var(--pd-t-h)) 0, oklch(0.992 calc(var(--pd-t-c) * .12) var(--pd-t-h)) 54px, var(--background) 320px) top / 100% 320px no-repeat, var(--background); }
 [data-mode='light'] .pd-page { --pd-page: var(--background); }
 /* shadows: tinted with the theme's grey, wide and faint */
 [data-mode='light'] .pd-card { box-shadow: 0 1px 2px oklch(0.3 0.08 var(--pd-t-h) / .05); }
-[data-mode='light'] .pd-card:hover { box-shadow: 0 1px 2px oklch(0.3 0.08 var(--pd-t-h) / .06), 0 14px 28px -8px oklch(0.3 0.08 var(--pd-t-h) / .18); }
+[data-mode='light'] { --pd-lift: 0 14px 28px -8px oklch(0.3 0.08 var(--pd-t-h) / .18); }
 [data-mode='light'] .hover\:shadow-\[0_14px_30px_rgb\(0_0_0\/\.45\)\]:hover { box-shadow: 0 14px 28px -8px oklch(0.3 0.08 var(--pd-t-h) / .18); }
 [data-mode='light'] .pd-card.pd-picked, [data-mode='light'] .pd-picked { box-shadow: 0 10px 26px -10px color-mix(in oklch, var(--heat-1) 45%, transparent); }
 /* the dark hairline round popups becomes a barely-there one; their shadow does the lifting */

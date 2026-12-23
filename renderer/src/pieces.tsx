@@ -54,12 +54,16 @@ export function MaskVeil({ onShow, video = false }: { onShow?: () => void; video
   );
 }
 
+// Pictures this window has shown once: they come back without fading in again (each fade is a layer of its own
+// for the graphics card, and a page of cards has dozens).
+const seen = new Set<string>();
+
 export function Thumb({ it, className = '', full = false, fit = 'cover', reveal = false }: { it: Item; className?: string; full?: boolean; fit?: 'cover' | 'contain'; reveal?: boolean }) {
   // A missing thumbnail falls back to the full picture; a picture whose file is gone gets a quiet placeholder.
   const [noThumb, setNoThumb] = React.useState(false);
   const [broken, setBroken] = React.useState(false);
   const src = full || noThumb ? imgSrc(it) : thumbSrc(it);
-  const [loaded, setLoaded] = React.useState(false);
+  const [loaded, setLoaded] = React.useState(() => !!src && seen.has(src));
   if (it.kind === 'note') return <NoteFace it={it} className={className} />;
   if (it.media === 'sound') return <SoundFace it={it} size='mini' reveal={reveal} />;
   const veiled = !!it.masked && !reveal;
@@ -71,7 +75,7 @@ export function Thumb({ it, className = '', full = false, fit = 'cover', reveal 
     </span>
   );
   if (src && broken) return <div className={`flex size-full flex-col items-center justify-center gap-1.5 bg-muted/40 px-3 text-center text-xs text-muted-foreground ${className}`}><ImageIcon className='size-6' />Picture missing</div>;
-  if (src) return <img src={src} alt='' loading='lazy' decoding='async' draggable={false} onLoad={() => setLoaded(true)} onError={() => (!full && !noThumb && it.thumb ? setNoThumb(true) : setBroken(true))} className={`pd-img-load block size-full ${fit === 'contain' ? 'object-contain' : 'object-cover'} transition-opacity duration-300 ${loaded ? 'pd-loaded' : ''} ${className}`} />;
+  if (src) return <img src={src} alt='' loading='lazy' decoding='async' draggable={false} onLoad={() => { seen.add(src); setLoaded(true); }} onError={() => (!full && !noThumb && it.thumb ? setNoThumb(true) : setBroken(true))} className={`pd-img-load block size-full ${fit === 'contain' ? 'object-contain' : 'object-cover'} transition-opacity duration-300 ${loaded ? 'pd-loaded' : ''} ${className}`} />;
   return (
     <div className={`flex size-full flex-col items-center justify-center gap-1.5 bg-primary/15 text-highlight ${className}`}>
       <LinkIcon className='size-6' /><span className='max-w-[80%] truncate text-xs'>{it.site || 'Link'}</span>

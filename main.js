@@ -507,13 +507,27 @@ function analyzeImage(img) {
 const HUGE_PIXELS = 120e6;
 function tooBig(file) { const s = sizeOfFile(file); return !!(s && s.width * s.height > HUGE_PIXELS); }
 
+// Cards show at most a 1 : 2.5 piece from the middle of a picture. A long page kept whole was several times
+// that, and every card on screen holds its picture unpacked in the graphics memory.
+const THUMB_TALL = 2.5;
+function middle(img) {
+  const { width, height } = img.getSize(), h = Math.round(width * THUMB_TALL);
+  return height > h + 1 ? img.crop({ x: 0, y: Math.round((height - h) / 2), width, height: h }) : img;
+}
+function trimThumb(file) { // one made before that
+  try {
+    const img = nativeImage.createFromPath(file); if (img.isEmpty()) return;
+    const cut = middle(img); if (cut !== img) fs.writeFileSync(file, cut.toJPEG(88));
+  } catch (e) { console.error('thumbnail not trimmed', e && e.message); }
+}
+
 function makeThumb(it) {
   if (!it || !it.image) return;
   if (tooBig(lib.imagePath(it.image))) return;
   try {
-    const img = nativeImage.createFromPath(lib.imagePath(it.image));
-    if (img.isEmpty()) return;
-    const { width } = img.getSize();
+    const whole = nativeImage.createFromPath(lib.imagePath(it.image));
+    if (whole.isEmpty()) return;
+    const img = middle(whole), { width } = img.getSize();
     const small = width > 520 ? img.resize({ width: 520, quality: 'good' }) : img;
     const file = it.id + '.jpg';
     fs.writeFileSync(lib.thumbPath(file), small.toJPEG(82));
@@ -1319,9 +1333,10 @@ async function analyzeOldSaves() {
   }
   if (changed) broadcastSoon(400);
   // thumbnails first (quick), then read text from older saves one by one
-  const missing = [];
+  const missing = [], tall = [];
   for (const i of mine.data.items) {
     if (i.image && (!i.thumb || !fs.existsSync(mine.thumbPath(i.thumb)))) missing.push(i);
+    else if (i.thumb && i.width && i.height > i.width * THUMB_TALL) { const s = sizeOfFile(mine.thumbPath(i.thumb)); if (s && s.height > s.width * THUMB_TALL + 2) tall.push(mine.thumbPath(i.thumb)); }
     if (Date.now() - last > 30) { await pause(); last = Date.now(); if (mine !== lib) return; }
   }
   const step = () => {
@@ -1329,6 +1344,7 @@ async function analyzeOldSaves() {
     const batch = missing.splice(0, 8);
     batch.forEach(makeThumb);
     if (batch.length) { broadcastSoon(1500); setTimeout(step, 30); }
+    else if (tall.length) { trimThumb(tall.pop()); setTimeout(step, 60); }
     else {
       lib.data.items.filter((i) => i.image && typeof i.text !== 'string').forEach((i) => queueText(i.id));
       // Text read before the junk filter and duplicate merge (1.3) is read again, quietly, keeping the old text until then.
