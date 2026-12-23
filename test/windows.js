@@ -52,7 +52,8 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   const box = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme\.html/.test(w.webContents.getURL())).getBounds());
   const place = async (l) => { const b = await box(), r = await l.boundingBox(); return [Math.round(b.x + r.x + r.width / 2), Math.round(b.y + r.y + r.height / 2)]; };
   await shelf.evaluate(() => { const h = document.documentElement, l = window.trail = []; new MutationObserver(() => l.push(`${Math.round(performance.now())} ${h.dataset.shelf}`)).observe(h, { attributes: true, attributeFilter: ['data-shelf'] });
-    for (const k of ['dragenter', 'drop', 'pointerdown', 'click', 'blur', 'visibilitychange']) window.addEventListener(k, (e) => l.push(`${Math.round(performance.now())} ${k} ${e.target && e.target.closest ? (e.target.closest('button') || e.target).getAttribute('aria-label') || '' : document.visibilityState}`), true); });
+    for (const k of ['dragenter', 'drop', 'pointerdown', 'click', 'blur', 'visibilitychange']) window.addEventListener(k, (e) => l.push(`${Math.round(performance.now())} ${k} ${e.target && e.target.closest ? (e.target.closest('button') || e.target).getAttribute('aria-label') || '' : document.visibilityState}`), true);
+    for (const k of ['mouseenter', 'mouseleave']) document.documentElement.addEventListener(k, () => l.push(`${Math.round(performance.now())} ${k}`)); });
   trail = async () => JSON.stringify([await shelf.evaluate(() => [Math.round(performance.now()), ...window.trail.slice(-18)]), said().trim().split('\n').slice(-4), await box(), saves().map((x) => x.title)]);
   await click([320, 432]);
   await t('at rest it covers only its own bar', async () => { await until('rest', async () => (await state()) === 'bar', 12000); await wait(500);
@@ -224,7 +225,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   await t('after a long rest: however late its first picture is, the old bar never shows in the wrong place', async () => {
     const gdi = koffi.load('gdi32.dll'), kern = koffi.load('kernel32.dll'), nt = koffi.load('ntdll.dll'), dc = user.func('intptr_t __stdcall GetDC(intptr_t w)')(0), pixel = gdi.func('uint32_t __stdcall GetPixel(intptr_t dc, int x, int y)');
     const get = kern.func('intptr_t __stdcall OpenProcess(uint32_t access, bool inherit, uint32_t pid)'), trim = kern.func('bool __stdcall K32EmptyWorkingSet(intptr_t p)'), stop = nt.func('int __stdcall NtSuspendProcess(intptr_t p)'), go = nt.func('int __stdcall NtResumeProcess(intptr_t p)');
-    for (const who of ['GPU', 'Tab', 'none']) {
+    for (const who of ['GPU', 'Tab', 'none', 'Tab', 'none', 'none']) {
       setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar' && (await box()).width < 200, 15000); await wait(900);
       const all = await app.evaluate(({ app: a, BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => /mneme\.html/.test(x.webContents.getURL())); return { all: a.getAppMetrics().map((m) => m.pid), GPU: a.getAppMetrics().find((m) => m.type === 'GPU').pid, Tab: w.webContents.getOSProcessId() }; });
       for (const pid of all.all) trim(get(0x1f0fff, false, pid)); // what Windows does with a program nobody used for long

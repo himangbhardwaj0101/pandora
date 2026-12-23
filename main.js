@@ -935,7 +935,12 @@ function registerIpc() {
     if (shape !== mnemeShape) shapeShelf(shape);
     if (shape === 'rest' && (hideAfter || settings.widgetCorner === false)) { hideAfter = false; widget.hide(); }
   });
-  ipcMain.handle('mneme:wanted', () => !snipping()); // the mouse has waited at the bar
+  // A moment after the mouse came to the bar: is it still there? Asked of Windows, because the page can be told "it left"
+  // when it didn't, and with the mouse lying still no second move would come to put that right.
+  ipcMain.handle('mneme:wanted', () => {
+    const p = screen.getCursorScreenPoint(), b = mnemeBounds();
+    return p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height && !snipping();
+  });
   ipcMain.on('mneme:drawn', () => shelfDrawn());
   ipcMain.on('mneme:solid', (_e, rects) => { solid = Array.isArray(rects) ? rects.filter((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)) : null; if (pointerTimer) lookAtPointer(); });
   ipcMain.on('mneme:focus', () => { if (widget && !widget.isDestroyed()) { widget.show(); widget.focus(); } });
