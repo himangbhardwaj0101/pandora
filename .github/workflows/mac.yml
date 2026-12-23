@@ -63,10 +63,12 @@ jobs:
       - run: npx electron test/clipboard.js
       - name: Among other Mac apps, with real keys and a real mouse
         if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        timeout-minutes: 11
         run: node test/mac.js /Applications/Pandora.app
       - name: What it costs at rest
         if: ${{ !cancelled() && steps.app.outcome == 'success' }}
         env: { PD_OUT: mac-out }
+        timeout-minutes: 8
         run: node test/perf/rest.js /Applications/Pandora.app
       - uses: actions/upload-artifact@v4
         if: always()

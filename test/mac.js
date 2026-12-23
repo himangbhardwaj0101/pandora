@@ -32,8 +32,9 @@ const away = [300, 560]; // somewhere in the other app's window, away from Pando
 let failed = 0; const results = [];
 const only = process.env.PD_ONLY && new RegExp(process.env.PD_ONLY);
 let trail = async () => '';
-const t = async (name, f) => { if (only && !only.test(name)) return; const s = Date.now(); try { const say = await f(); results.push([true, name]); console.log('  ✓', name, say ? `(${say})` : ''); } catch (e) { failed++; results.push([false, name, e.message]); console.log('  ✗', name, '\n     ', e.message.slice(0, 600), '\n     ', await trail().catch(() => '')); picture(`failed-${results.length}`); } if (Date.now() - s > 20000) console.log('      took', Date.now() - s, 'ms'); };
+const t = async (name, f) => { if (only && !only.test(name)) return; const s = Date.now(); try { const say = await Promise.race([f(), wait(60000).then(() => { throw new Error('nothing for a minute'); })]); results.push([true, name]); console.log('  ✓', name, say ? `(${say})` : ''); } catch (e) { failed++; results.push([false, name, e.message]); console.log('  ✗', name, '\n     ', e.message.slice(0, 600), '\n     ', await trail().catch(() => '')); picture(`failed-${results.length}`); } if (Date.now() - s > 20000) console.log('      took', Date.now() - s, 'ms'); };
 
+setTimeout(() => { console.log('too long, stopped'); picture('too-long'); process.exit(1); }, 9 * 60 * 1000).unref();
 (async () => {
   console.log('may press keys and see the screen:', mackeys.allowed(), sh('sw_vers', '-productVersion'), process.arch);
   const app = await electron.launch({ ...(APP ? { executablePath: path.join(APP, 'Contents/MacOS/Pandora'), args: [] } : { args: [REPO], cwd: REPO }), env: { ...process.env, PANDORA_TEST_HOME: home, PANDORA_TEST_KEYS: '1' } });
