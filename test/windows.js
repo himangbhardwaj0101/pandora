@@ -131,12 +131,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   await t('the resting Shelf opens over a full-size Gallery too', async () => {
     await app.evaluate(({ BrowserWindow }) => { const g = BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())); g.show(); g.maximize(); g.focus(); });
     setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 12000); await wait(800);
-    const b = await box(); await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => /tab|copied/.test(await state()), 3000).catch(async (e) => {
-      console.log('     ', JSON.stringify(await app.evaluate(() => global.shelfNow())), 'under it', String(koffi.address(top(under((BigInt(b.y + 2) << 32n) | BigInt(b.x + 80)), 2))), inOrder().slice(0, 5).join(' '));
-      const ask = user.func('intptr_t __stdcall SendMessageW(intptr_t w, uint32_t m, uintptr_t a, intptr_t b)'), kid = user.func('intptr_t __stdcall GetWindow(intptr_t w, uint32_t how)');
-      const h = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme/.test(w.webContents.getURL())).getNativeWindowHandle().readBigInt64LE().toString()), c = kid(BigInt(h), 5);
-      for (const y of [0, 2, 5]) console.log('     ', 'hit test', y, String(ask(BigInt(h), 0x84, 0, (b.y + y) * 65536 + b.x + 80)), c && String(ask(c, 0x84, 0, (b.y + y) * 65536 + b.x + 80)));
-      throw e; }); await wait(900);
+    const b = await box(); await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => /tab|copied/.test(await state()), 3000); await wait(900);
     await click(await place(shelf.locator('.pd-pull'))); await until('the open Shelf', async () => (await state()) === 'open', 2000); await wait(500);
     await click([320, 500]); await until('closing', async () => (await state()) !== 'open', 2000);
   });

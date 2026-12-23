@@ -142,21 +142,6 @@ function watchPointer(on) {
   if (on) { pointerTimer = setInterval(lookAtPointer, 50); return; }
   if (widget && !widget.isDestroyed()) widget.setIgnoreMouseEvents(false);
 }
-// Over Pandora's own Gallery, Windows hands the mouse to the Gallery behind the resting bar instead of the bar. So while
-// the Gallery is on the screen, main looks whether someone has come to the bar.
-let barTimer = null, cameAt = 0;
-if (TEST_HOME) global.shelfNow = () => ({ shape: mnemeShape, grab: !!grab, timer: !!barTimer, cameAt, resizing, bar: mnemeBounds(), at: screen.getCursorScreenPoint(), window: widget && widget.getBounds(), seen: widget && widget.isVisible(), gallery: gallery && [gallery.isVisible(), gallery.isMinimized()] }); // for test/windows.js
-function watchBar(on) {
-  clearInterval(barTimer); barTimer = null; cameAt = 0;
-  if (!on || process.platform !== 'win32') return;
-  barTimer = setInterval(() => {
-    if (!gallery || gallery.isDestroyed()) return watchBar(false);
-    if (settings.helper !== 'mneme' || mnemeShape !== 'rest' || grab || !widget || widget.isDestroyed() || !widget.isVisible() || !gallery.isVisible() || gallery.isMinimized()) { cameAt = 0; return; }
-    const p = screen.getCursorScreenPoint(), b = mnemeBounds();
-    if (p.x < b.x || p.x >= b.x + b.width || p.y < b.y || p.y >= b.y + b.height) { cameAt = 0; return; }
-    if (cameAt && Date.now() - cameAt >= 80) { cameAt = 0; widget.webContents.send('mneme:over', true); } else cameAt = cameAt || Date.now();
-  }, 90);
-}
 // The Shelf's window changes size only out of sight. Windows shows the old picture in the new place for a moment
 // otherwise, which looks like a second Shelf beside the first. The page says when it has drawn itself again.
 let resizing = 0;
@@ -307,13 +292,12 @@ function openGallery(focusId) {
     saveSettings();
   };
   const sendMax = () => { if (gallery && !gallery.isDestroyed()) gallery.webContents.send('win:max', gallery.isMaximized()); };
-  watchBar(true);
   gallery.on('resized', keep); gallery.on('moved', keep); gallery.on('maximize', keep); gallery.on('unmaximize', keep);
   gallery.on('maximize', sendMax); gallery.on('unmaximize', sendMax);
   // Mouse back/forward buttons and touchpad swipes (Windows sends these as app commands)
   gallery.on('app-command', (_e, cmd) => { if (cmd === 'browser-backward' || cmd === 'browser-forward') gallery.webContents.send('nav', cmd === 'browser-backward' ? 'back' : 'forward'); });
   gallery.on('close', keep);
-  // Pyxis steps aside while the gallery fills the screen (maximised and in front), and comes back after.
+  // Bubble steps aside while the gallery fills the screen (maximised and in front), and comes back after. The Shelf never does.
   const sync = () => syncPyxisWithGallery();
   for (const ev of ['maximize', 'unmaximize', 'minimize', 'restore', 'show', 'hide', 'focus', 'blur']) gallery.on(ev, sync);
   gallery.on('closed', () => { gallery = null; syncPyxisWithGallery(); });
@@ -334,7 +318,7 @@ function openGallery(focusId) {
 let pyxisAside = false; // true while we hid Pyxis because the gallery covers the screen
 function syncPyxisWithGallery() {
   const covering = !!(gallery && !gallery.isDestroyed() && gallery.isVisible() && !gallery.isMinimized() && gallery.isMaximized());
-  if (covering && widget && !widget.isDestroyed() && widget.isVisible() && !widget.isFocused()) { pyxisAside = true; widget.hide(); }
+  if (covering && settings.helper !== 'mneme' && widget && !widget.isDestroyed() && widget.isVisible() && !widget.isFocused()) { pyxisAside = true; widget.hide(); }
   else if (!covering && pyxisAside) { pyxisAside = false; if (widget && !widget.isDestroyed() && !widget.isVisible()) widget.showInactive(); }
 }
 
