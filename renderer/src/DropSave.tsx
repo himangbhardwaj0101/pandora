@@ -14,7 +14,7 @@ import { motion, useReducedMotion, type Transition } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { HeatTick } from './HeatIcons';
 import { announce } from './announce';
-import { LinkIcon, UndoIcon, ArrowUpRightIcon } from './icons';
+import { LinkIcon, SoundIcon, UndoIcon, ArrowUpRightIcon, VideoIcon } from './icons';
 import { spring, soft, quick, ease } from './motion';
 import { Kyma } from './kyma';
 
@@ -24,6 +24,7 @@ export type DropRun = {
   phase: DropPhase;
   kind: 'image' | 'link';
   thumbs: string[];   // up to 3 pictures of what was dropped (object URLs)
+  what?: 'video' | 'sound'; // no picture to show: a sign instead
   tag: string;        // PNG, JPG, GIF, WEBP or LINK, shown on the card
   total: number;      // how many are going in
   done: number;       // how many are in so far
@@ -34,7 +35,7 @@ export type DropRun = {
 
 // What a dropped file is called on its little card.
 export function tagOf(f: { type?: string; name?: string }) {
-  const t = (f.type || '').split('/')[1] || (f.name || '').split('.').pop() || '';
+  const t = (/^image\//.test(f.type || '') ? f.type!.split('/')[1] : '') || (f.name || '').split('.').pop() || '';
   const up = t.replace('jpeg', 'jpg').replace('svg+xml', 'svg').toUpperCase();
   return up.length > 4 ? up.slice(0, 4) : up || 'IMG';
 }
@@ -103,7 +104,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
         >
           {run.thumbs[0]
             ? <img src={run.thumbs[0]} alt='' draggable={false} className='size-full object-cover' />
-            : <LinkIcon className='size-4 text-muted-foreground' />}
+            : run.what === 'sound' ? <SoundIcon className='size-4 text-muted-foreground' /> : run.what === 'video' ? <VideoIcon className='size-4 text-muted-foreground' /> : <LinkIcon className='size-4 text-muted-foreground' />}
           <motion.span
             className='absolute bottom-0.5 left-0.5 rounded-[3px] bg-foreground px-[3px] text-[7px] font-bold leading-[10px] tracking-wide text-background'
             animate={{ opacity: done ? 0 : 1 }} transition={quick}>{run.tag}</motion.span>

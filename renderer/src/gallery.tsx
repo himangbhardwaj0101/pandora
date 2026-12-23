@@ -27,12 +27,14 @@ import { NoteFace, noteHeight, noteWords, KIND_ICON } from './NoteCard';
 import { noteOf } from './notes';
 import { NotePage } from './NotePage';
 import { PinMark, pinnedFirst, pinSaves } from './pins';
+import { Length, SoundFace } from './MediaPieces';
+import { clock, copiedFiles, dupeOf, fileKind, KEEPS, keeps, keepsType, letGo, saveFile, stopSound } from './media';
 import { SavePage } from './SavePage';
 import { Badges, CustomizeSidebar, Tally, useSidePrefs, type SideItem } from './CustomizeSidebar';
 import { CollectionPicker, CollDot, CollTile } from './CollectionPicker';
 import { CollectionCover, CollectionsPage, CollectionTools, SubCollections, useCollections } from './Collections';
 import { describe, shown } from './secrets';
-import { PlayIcon } from './icons';
+import { PlayIcon, SoundIcon, VideoIcon } from './icons';
 import { ButtonCount, RemovableTag, Roll, Tags } from './tag';
 import { KeyBand } from './GreekKey';
 import { Button } from '@/components/ui/button';
@@ -53,11 +55,11 @@ import './styles.css';
 import './autotitle';
 import { Shimmer, Orb } from './kit';
 
-type Browse = 'all' | 'images' | 'links' | 'notes' | 'recent' | 'shelf' | 'bubble';
+type Browse = 'all' | 'images' | 'videos' | 'sounds' | 'links' | 'notes' | 'recent' | 'shelf' | 'bubble';
 const WEEK = 7 * 86400e3;
-const isBrowse = (i: Item, b: Browse) => b === 'all' || (b === 'recent' ? Date.now() - Date.parse(i.createdAt) < WEEK : b === 'shelf' || b === 'bubble' ? !!i.via?.[b] : b === 'images' ? i.kind === 'image' : b === 'notes' ? i.kind === 'note' : i.kind === 'link');
+const isBrowse = (i: Item, b: Browse) => b === 'all' || (b === 'recent' ? Date.now() - Date.parse(i.createdAt) < WEEK : b === 'shelf' || b === 'bubble' ? !!i.via?.[b] : b === 'images' ? i.kind === 'image' && !i.media : b === 'videos' ? i.media === 'video' : b === 'sounds' ? i.media === 'sound' : b === 'notes' ? i.kind === 'note' : i.kind === 'link');
 type Sort = 'recent' | 'oldest' | 'az' | 'colour';
-const BROWSE_NAME: Record<Browse, string> = { all: 'All saves', images: 'Screenshots', links: 'Links', notes: 'Notes', recent: 'Recently saved', shelf: 'Shelf', bubble: 'Bubble' };
+const BROWSE_NAME: Record<Browse, string> = { all: 'All saves', images: 'Screenshots', videos: 'Videos', sounds: 'Sounds', links: 'Links', notes: 'Notes', recent: 'Recently saved', shelf: 'Shelf', bubble: 'Bubble' };
 const DAY = 86400e3;
 // On the Notes page only: what a note is, or (Open ticks) lists with something left to do.
 type NoteKind = 'plain' | 'list' | 'open' | 'colour' | 'link' | 'code' | 'masked';
@@ -76,7 +78,7 @@ type LiveToast = Toast & { id: number; ms: number };
 let toastSeq = 0;
 
 const NO_FILTERS: Filters = { browse: 'all', note: null, coll: null, bg: 'any', color: null, source: null, fav: false, days: 1 };
-const SOURCES = ['Pinterest', 'Dribbble', 'Behance', 'X', 'Web', 'Screenshot'];
+const SOURCES = ['Pinterest', 'Dribbble', 'Behance', 'X', 'Web', 'Screenshot', 'Video', 'Sound'];
 const CORDER = COLOR_SWATCHES.map(([n]) => n);
 const LIGHT_HEX = new Set(['#FFFFFF', '#F2E14C', '#E8C9A0', '#22D3BB', '#8C8C8C']);
 
@@ -286,6 +288,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   }, []);
 
   const all = React.useMemo(() => lib.items.filter((i) => !hidden.includes(i.id)), [lib.items, hidden]);
+  React.useEffect(() => { stopSound((id) => all.some((i) => i.id === id && !i.masked)); }, [all]); // deleted or masked while it played
   // Get search ready while nothing else is happening, so the first letter typed doesn't have to read 10,000 saves first.
   React.useEffect(() => {
     let k = 0, h = 0;
@@ -333,7 +336,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     try {
       const r = await api.copyTogether(visible.map((i) => i.id).filter((id) => ids.includes(id))); if (!r) return;
       const n = (k: number, one: string) => (k ? `${k} ${one}${k === 1 ? '' : 's'}` : '');
-      showToast({ kind: 'ok', text: `Copied ${[n(r.pictures, 'picture'), n(r.words, 'text')].filter(Boolean).join(' and ')}`, sub: r.pictures && r.words ? 'Pictures paste as files, words as text' : 'Paste them anywhere', ms: 3000 });
+      showToast({ kind: 'ok', text: `Copied ${[n(r.pictures, 'picture'), n(r.files, 'file'), n(r.words, 'text')].filter(Boolean).join(' and ')}`, sub: (r.pictures || r.files) && r.words ? 'Files paste as files, words as text' : 'Paste them anywhere', ms: 3000 });
     } catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t copy those', sub: errText(e) }); }
   };
   const deleteMany = (ids: string[]) => {
@@ -367,7 +370,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     showToast({ kind: 'ok', icon: 'pin', text: on ? 'Pinned on your Shelf' : 'Unpinned from your Shelf', sub: on ? 'It stays there until you unpin it.' : undefined, ms: 2600 });
   };
   const offShelf = async (it: Item) => { await api.mneme.drop(it.id); showToast({ kind: 'ok', text: 'Off your Shelf', sub: 'It’s still in Pandora.', action: 'Undo', act: () => { api.mneme.add(it.id); } }); };
-  const copyOne = async (id: string) => { const r = await api.copyItem(id); showToast({ kind: 'ok', text: r === 'image' ? 'Image copied' : r === 'link' ? 'Link copied' : r === 'text' ? 'Text copied' : 'Nothing to copy', sub: r === 'image' ? 'Paste it into Figma, Slack or anywhere' : undefined, ms: 2600 }); };
+  const copyOne = async (id: string) => { const r = await api.copyItem(id); showToast({ kind: 'ok', text: r === 'image' ? 'Image copied' : r === 'file' ? `${all.find((i) => i.id === id)?.media === 'sound' ? 'Sound' : 'Video'} copied` : r === 'link' ? 'Link copied' : r === 'text' ? 'Text copied' : 'Nothing to copy', sub: r === 'image' ? 'Paste it into Figma, Slack or anywhere' : r === 'file' ? 'Paste it into a folder or a chat' : undefined, ms: 2600 }); };
 
   // If the window closes, finish any deletes that were waiting for Undo.
   React.useEffect(() => {
@@ -428,7 +431,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const offerMask = (it: Item) => showToast({ kind: 'info', icon: 'lock', text: `Looks like ${describe(it.sensitive)}`, sub: `In “${shown({ masked: true }, it.title)}”. Mask it so it stays hidden until you show it?`, action: 'Mask', act: () => { api.updateItem(it.id, { masked: true }); }, ms: 9000 });
   // Saves what's on the clipboard: a picture first, else a link, else text (a note).
   const pasteCopied = async () => {
-    const files = (await api.clipboardFiles().catch(() => [])).map((f) => new File([f.bytes], f.name, { type: f.type }));
+    const files = await copiedFiles();
     if (files.length > 1) { saveFiles(files, intoColl); return; }
     if (files.length) { quickFile(files[0]); return; }
     const b = await api.clipboardImage().catch(() => null);
@@ -439,17 +442,18 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     showToast({ kind: 'info', text: 'Nothing to paste yet', sub: 'Copy a picture (Win Shift S), a link or some text first' });
   };
   const quickFile = async (file: File, target: string | null = intoColl, again = false) => {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    // Same screenshot pasted twice: say so instead of saving a copy.
-    const dup = again ? null : await api.findDuplicateImage(bytes).catch(() => null);
+    // Same file pasted twice: say so instead of saving a copy.
+    let dup: Duplicate | null = null;
+    try { dup = again ? null : await dupeOf(file); }
+    catch (e) { saySave({ kind: 'fail', title: 'Couldn’t save', sub: errText(e), again: () => { quickFile(file, target, again); } }, { kind: 'bad', text: 'Couldn\'t save that file', sub: errText(e) }); return; }
     if (dup) { saySave({ kind: 'dupe', title: 'Already saved', sub: whenSaved(dup), view: () => setOpenId(dup.id), again: () => { quickFile(file, target, true); } }, { kind: 'info', text: 'Already in your box', sub: `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${dup.collections[0]}` : ''}`, action: 'View', act: () => setOpenId(dup.id) }); return; }
     setSaving((n) => n + 1);
     try {
-      const item = await api.quickSaveImage(bytes, fileExt(file.type), target);
+      const item = await saveFile(file, target);
       markFresh(item.id);
       saySave({ kind: 'added', title: 'Saved', sub: `In ${item.collections[0] || UNSORTED}`, undo: () => undoSave([item.id]) }, { kind: 'ok', text: `Saved to ${item.collections[0] || UNSORTED}`, action: 'Undo', act: () => undoSave([item.id]) });
     } catch (e) {
-      saySave({ kind: 'fail', title: 'Couldn’t save', sub: errText(e), again: () => { quickFile(file, target, again); } }, { kind: 'bad', text: 'Couldn\'t save that image', sub: errText(e) });
+      saySave({ kind: 'fail', title: 'Couldn’t save', sub: errText(e), again: () => { quickFile(file, target, again); } }, { kind: 'bad', text: 'Couldn\'t save that file', sub: errText(e) });
     } finally { setSaving((n) => n - 1); }
   };
 
@@ -475,10 +479,9 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     const onPaste = (e: ClipboardEvent) => {
       if (openId || noteNew || setup) return;
       // A picture is saved wherever focus is (search box included); text only when not typing.
-      const pics = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+      const pics = [...(e.clipboardData?.files || [])].filter(keeps);
       if (pics.length > 1) { e.preventDefault(); saveFiles(pics, intoColl); return; }
-      const img = [...(e.clipboardData?.items || [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
-      if (img) { e.preventDefault(); const file = img.getAsFile(); if (file) quickFile(file); return; }
+      if (pics.length) { e.preventDefault(); quickFile(pics[0]); return; }
       const text = e.clipboardData?.getData('text/plain')?.trim();
       if (typing() || searchOpen) { if (!text) { e.preventDefault(); api.clipboardImage().then((b) => { if (b) quickFile(new File([b], 'image.png', { type: 'image/png' })); }, () => {}); } return; }
       if (text && /^(https?:\/\/|www\.|pin\.it\/)/i.test(text) && !/\s/.test(text)) { e.preventDefault(); quickLink(text); return; }
@@ -492,37 +495,35 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
 
   // ---------- dropping files from the computer or a browser tab ----------
   const MAX = 25 * 1024 * 1024;
-  const isImg = (f: File) => f.type.startsWith('image/');
   // Saves a batch one by one: progress card with Cancel, duplicates skipped,
   // non-images listed, cards dropping in as each one lands.
   const saveFiles = async (files: File[], into: string | null, skippedOther: string[] = []) => {
-    const imgs = files.filter(isImg);
-    const others = [...skippedOther, ...files.filter((f) => !isImg(f)).map((f) => f.name)];
-    if (!imgs.length) { showToast({ kind: 'bad', text: 'Pandora saves images only', sub: others.length ? `Skipped ${others.slice(0, 3).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}` : undefined }); return; }
+    const imgs = files.filter(keeps);
+    const others = [...skippedOther, ...files.filter((f) => !keeps(f)).map((f) => f.name)];
+    if (!imgs.length) { showToast({ kind: 'bad', text: KEEPS, sub: others.length ? `Skipped ${others.slice(0, 3).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}` : undefined }); return; }
     const target = into === UNSORTED ? null : into ?? intoColl;
     let checked = false;
     if (imgs.length === 1 && !others.length) {
-      const dup = await api.findDuplicateImage(new Uint8Array(await imgs[0].arrayBuffer())).catch(() => null);
+      const dup = await dupeOf(imgs[0]).catch(() => null);
       // Already in the box: the drop pill lands red (Kyma), with View.
       if (dup) { const key = startDrop(imgs, target); landDrop(key, 'Already saved', `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${dup.collections[0]}` : ''}`, [dup.id], true); return; }
       checked = true;
     }
     const key = startDrop(imgs, target);
     cancelUpload.current = false;
-    let saved = 0, dupes = 0, failed = 0; const ids: string[] = []; let to = target;
+    let saved = 0, dupes = 0, failed = 0, why = ''; const ids: string[] = []; let to = target;
     for (let k = 0; k < imgs.length; k++) {
       const f = imgs[k];
       const where = target ? `${target} · ` : '';
-      setDrop((d) => d && d.key === key ? { ...d, done: k, sub: f.size > MAX ? `${where}${(f.size / 1048576).toFixed(0)} MB, this one takes a moment` : `${where}${f.name || 'Pasted image'}` } : d);
+      setDrop((d) => d && d.key === key ? { ...d, done: k, sub: f.size > MAX ? `${where}${(f.size / 1048576).toFixed(0)} MB, this one takes a moment` : `${where}${f.name || 'Pasted file'}` } : d);
       // visual tests hold the pill mid-fill to photograph it
       while (k > 0 && (window as { __pdHoldDrop?: boolean }).__pdHoldDrop) await new Promise((r) => window.setTimeout(r, 150));
       try {
-        const bytes = new Uint8Array(await f.arrayBuffer());
-        if (!checked && await api.findDuplicateImage(bytes)) { dupes++; continue; }
+        if (!checked && await dupeOf(f)) { letGo(f); dupes++; continue; }
         setSaving((n) => n + 1);
-        try { const item = await api.quickSaveImage(bytes, fileExt(f.type), target); markFresh(item.id); ids.push(item.id); to = item.collections[0] || to; saved++; }
+        try { const item = await saveFile(f, target); markFresh(item.id); ids.push(item.id); to = item.collections[0] || to; saved++; }
         finally { setSaving((n) => n - 1); }
-      } catch { failed++; }
+      } catch (e) { failed++; why = errText(e); }
       if (cancelUpload.current) break;
     }
     // The cross takes the whole batch back, the ones already in as well, and only those (Himang, 2026-12-23).
@@ -531,7 +532,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       if (ids.length) await api.deleteForever(ids);
       clearDrop(); showToast({ kind: 'info', text: 'Cancelled', sub: 'Nothing was saved', ms: 2600 }); return;
     }
-    const parts = [dupes && `${dupes} already saved, skipped`, failed && `${failed} couldn't be read`, others.length && `skipped ${others.length} other ${others.length === 1 ? 'file' : 'files'}`].filter(Boolean);
+    const parts = [dupes && `${dupes} already saved, skipped`, failed && (imgs.length === 1 ? why : `${failed} couldn't be read`), others.length && `skipped ${others.length} other ${others.length === 1 ? 'file' : 'files'}`].filter(Boolean);
     if (saved) landDrop(key, saved > 1 ? `${saved} in the box` : 'In the box', [to || UNSORTED, ...parts].join(' · '), ids);
     else if (dupes && !failed) landDrop(key, `All ${dupes} were already saved`, parts.slice(1).join(' · ') || 'Nothing new went in', [], true);
     else { clearDrop(); showToast({ kind: dupes ? 'info' : 'bad', text: dupes ? `All ${dupes} were already saved` : 'Nothing was saved', sub: parts.join(' · ') || undefined }); }
@@ -547,11 +548,11 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const startDrop = (files: File[], into: string | null, link?: string) => {
     clearDrop();
     // Only the first few become little cards; nothing else is read for this.
-    const thumbs = files.slice(0, 3).map((f) => URL.createObjectURL(f));
+    const pics = files.filter((f) => fileKind(f) === 'image'), thumbs = pics.slice(0, 3).map((f) => URL.createObjectURL(f)), what = link || pics.length ? undefined : fileKind(files[0]) as 'video' | 'sound';
     dropUrls.current = thumbs;
     const key = Date.now();
     let host = ''; try { host = link ? new URL(link).hostname.replace(/^www\./, '') : ''; } catch { /* not a full link */ }
-    setDrop({ key, phase: 'catch', kind: link ? 'link' : 'image', thumbs, tag: link ? 'LINK' : tagOf(files[0]), total: link ? 1 : files.length, done: 0,
+    setDrop({ key, what, phase: 'catch', kind: link ? 'link' : 'image', thumbs, tag: link ? 'LINK' : tagOf(files[0]), total: link ? 1 : files.length, done: 0,
       title: 'Into the box…', sub: link ? `Getting the picture from ${host || 'the page'}` : into ? `Going into ${into}` : undefined });
     dropAt.current = performance.now();
     // Taking a while (about a second): say so, in words, instead of leaving the pill silent.
@@ -594,7 +595,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         if (!ents.length) { if (--pending === 0) resolve(out); return; }
         for (const en of ents) {
           if (en.isDirectory) walk(en as FileSystemDirectoryEntry);
-          else await new Promise<void>((r) => (en as FileSystemFileEntry).file((f) => { if (isImg(f)) out.push(f); r(); }, () => r()));
+          else await new Promise<void>((r) => (en as FileSystemFileEntry).file((f) => { if (keeps(f)) out.push(f); r(); }, () => r()));
         }
         next();
       }, () => { if (--pending === 0) resolve(out); });
@@ -607,7 +608,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     const folder = entries.find((en) => en.isDirectory) as FileSystemDirectoryEntry | undefined;
     if (folder) {
       const files = await readFolder(folder);
-      if (!files.length) { showToast({ kind: 'bad', text: `No images in “${folder.name}”`, sub: 'Pandora saves images only' }); return; }
+      if (!files.length) { showToast({ kind: 'bad', text: `Nothing to save in “${folder.name}”`, sub: KEEPS }); return; }
       setFolderAsk({ name: folder.name, files, into }); return;
     }
     const files = [...dt.files];
@@ -627,7 +628,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   };
   const peekDrag = (dt: DataTransfer) => {
     const items = [...dt.items].filter((i) => i.kind === 'file');
-    return { images: items.filter((i) => i.type.startsWith('image/')).length, others: items.filter((i) => i.type && !i.type.startsWith('image/')).length, folder: items.some((i) => !i.type) };
+    return { images: items.filter((i) => keepsType(i.type)).length, others: items.filter((i) => i.type && !keepsType(i.type)).length, folder: items.some((i) => !i.type) };
   };
 
   // ---------- derived ----------
@@ -659,7 +660,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const libN = (b: Browse) => (b === 'all' ? all.filter((i) => matches(i, 'browse', 'coll')).length : all.filter((i) => matches(i, 'browse', ...(box ? ['coll' as const] : [])) && isBrowse(i, b)).length);
   const libRows: SideItem[] = onNotes
     ? [{ id: 'notes', label: 'All notes', icon: <GridIcon />, n: all.filter((i) => isBrowse(i, 'notes')).length }, ...NOTE_KINDS.map(([k, label, Icon]) => ({ id: k, label, icon: <Icon />, n: count((i) => isNoteKind(i, k), 'note') }))]
-    : [{ id: 'all', label: 'Everything', icon: <GridIcon />, n: libN('all') }, { id: 'images', label: 'Screenshots', icon: <ImageIcon />, n: libN('images') }, { id: 'links', label: 'Links', icon: <LinkIcon />, n: libN('links') },
+    : [{ id: 'all', label: 'Everything', icon: <GridIcon />, n: libN('all') }, { id: 'images', label: 'Screenshots', icon: <ImageIcon />, n: libN('images') }, ...(all.some((i) => i.media === 'video') ? [{ id: 'videos', label: 'Videos', icon: <VideoIcon />, n: libN('videos') }] : []), ...(all.some((i) => i.media === 'sound') ? [{ id: 'sounds', label: 'Sounds', icon: <SoundIcon />, n: libN('sounds') }] : []), { id: 'links', label: 'Links', icon: <LinkIcon />, n: libN('links') },
       { id: 'trash', label: 'Trash', icon: <DeleteIcon />, n: trash.length }, { id: 'recent', label: 'Recently saved', icon: <TimerIcon />, n: libN('recent'), off: true }];
   const secRows: SideItem[] = [{ id: 'colls', label: 'Collections', icon: <FolderIcon />, n: lib.collections.length }, ...(onNotes ? [] : [
     { id: 'bg', label: 'Background', icon: <ThemeIcon />, badge: false }, { id: 'colour', label: 'Colour', icon: <PaletteIcon />, badge: false },
@@ -1061,9 +1062,9 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
 
       {fileOver && !dropTarget && (() => {
         const wrong = !fileOver.folder && fileOver.images === 0 && fileOver.others > 0;
-        const label = wrong ? 'Pandora saves images only'
-          : fileOver.folder ? 'Drop the folder to save its images'
-          : fileOver.images > 1 ? `Drop ${fileOver.images} images${fileOver.others ? ` · ${fileOver.others} other ${fileOver.others === 1 ? 'file' : 'files'} skipped` : ''}`
+        const label = wrong ? KEEPS
+          : fileOver.folder ? 'Drop the folder to save what is in it'
+          : fileOver.images > 1 ? `Drop ${fileOver.images} files${fileOver.others ? ` · ${fileOver.others} other ${fileOver.others === 1 ? 'file' : 'files'} skipped` : ''}`
           : 'Drop it in the box';
         return (
           <div className={`pd-fade-in pointer-events-none fixed inset-3 z-[70] flex items-center justify-center rounded-3xl border-2 border-dashed ${wrong ? 'border-destructive/60 bg-destructive/5' : 'pd-heat-field border-[color:var(--heat-2)] bg-background/40'}`}>
@@ -1101,7 +1102,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
             onAll={() => setSelected(visible.map((i) => i.id))} onClear={() => { setSelected([]); setChoosing(false); }}
             onMove={async (c) => { for (const id of selected) { if (c === UNSORTED) await api.updateItem(id, { collections: [] }); else await api.setInCollection(id, c, true); } showToast({ kind: 'ok', text: `Added ${selected.length} to ${c}`, ms: 3000 }); setSelected([]); }}
             onCopy={() => copySaves(selected)}
-            onDownload={async () => { const n = await api.downloadItems(selected); if (n) showToast({ kind: 'ok', text: `Downloaded ${n} ${n === 1 ? 'image' : 'images'}`, ms: 3000, icon: 'download' }); }}
+            onDownload={async () => { const n = await api.downloadItems(selected); if (n) showToast({ kind: 'ok', text: `Downloaded ${n} ${n === 1 ? 'file' : 'files'}`, ms: 3000, icon: 'download' }); }}
             onDelete={() => deleteMany(selected)} />
         )}
       </AnimatePresence>
@@ -1206,6 +1207,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
   const title = shown(it, it.title);
   const show = selecting ? 'opacity-0 invisible' : menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
   const chip = 'h-9 gap-2 rounded-full border-0 bg-background/92 pl-[18px] pr-[22px] text-sm font-medium text-foreground hover:bg-background/95';
+  if (it.media === 'sound') return <SoundCard {...{ it, index, width, fresh, dragging, collections, selected, selecting, star, on }} />;
   if (it.kind === 'note') return <NoteCard {...{ it, index, width, fresh, dragging, collections, selected, selecting, star, on }} />;
   return (
     <article draggable onDragStart={(e) => on.dragStart(it, e)} onDragEnd={on.dragEnd} onContextMenu={(e) => on.menu(it, e)}
@@ -1215,7 +1217,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
         <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
       </button>
-      {it.isVideo && !(it.masked) && !selecting && (
+      {it.isVideo && !it.masked && !it.cant && !selecting && (
         /* The Play button does what it says: a video file plays in the viewer, a video that lives on a site opens that site. */
         <button type='button' aria-label={`Play ${title || 'video'}`} title={link && !it.video ? 'Play on the site' : 'Play'}
           onClick={(e) => { e.stopPropagation(); if (link && !it.video) api.openExternal(link); else onOpen(e); }}
@@ -1223,6 +1225,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
           <PlayIcon className='ml-0.5 size-5' />
         </button>
       )}
+      {!it.masked && !selecting && <Length it={it} className={`absolute left-2.5 top-2.5 transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0 group-focus-within:opacity-0'}`} />}
       <AnimatePresence>
         {selecting && (
           <motion.span key='sel' aria-hidden initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1, transition: spring }} exit={{ opacity: 0, scale: 0.6, transition: quick }}
@@ -1265,7 +1268,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
         ) : named ? (
           <span className='min-w-0 truncate pb-1 pl-1 text-sm font-medium text-white [text-shadow:0_1px_2px_rgb(0_0_0/60%)]'>{title}</span>
         ) : <span />}
-        {it.image && (
+        {(it.image || it.media) && (
           <Button variant='ghost' size='icon' aria-label='Download' className={`pointer-events-auto size-9 flex-none ${chip} px-0`}
             onClick={async () => { await api.downloadItem(it.id); }}><DownloadIcon className='size-4' /></Button>
         )}
@@ -1293,9 +1296,40 @@ const cardOut = (id: string): Variants => ({
 const CARD_MIN = 132, CARD_MAX = 420, LEAD_H = 250;
 const isWide = (it: Item) => !!(it.width && it.height && it.width / it.height > 2);
 function cardHeight(it: Item, w: number) {
+  if (it.media === 'sound') return 148;
   if (it.kind === 'note') return noteHeight(it, w); // as tall as what it shows
   const r = it.width && it.height ? (isWide(it) ? 0.5 : it.height / it.width) : 0.75;
   return Math.max(CARD_MIN, Math.min(CARD_MAX, w * r));
+}
+
+// A sound's card: its shape, its length and a button that plays it right there. The rest of the card opens it.
+function SoundCard({ it, index, fresh, dragging, collections, selected, selecting, star, on }: React.ComponentProps<typeof Card> & { selected: boolean; selecting: boolean }) {
+  const [menu, setMenu] = React.useState(false);
+  const onToggle = (name: string, v: boolean) => on.toggleColl(it, name, v);
+  return (
+    <article draggable onDragStart={(e) => on.dragStart(it, e)} onDragEnd={on.dragEnd} onContextMenu={(e) => on.menu(it, e)}
+      style={{ '--d': `${Math.min(index, 12) * 10}ms` } as React.CSSProperties}
+      className={`pd-card block size-full min-w-0 ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-picked' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
+      <button type='button' data-grid-cell data-save={it.id} onClick={(e) => on.open(it, e)} aria-pressed={selecting ? selected : undefined} aria-label={`${selecting ? 'Select' : 'Open'} ${shown(it, it.title) || 'sound'}, sound${it.length ? `, ${clock(it.length)}` : ''}`}
+        className={`absolute inset-0 block size-full rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 ${selecting ? 'cursor-pointer' : ''}`} />
+      <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1 }} className='pointer-events-none size-full overflow-hidden rounded-[inherit] [&_button]:pointer-events-auto'><SoundFace it={it} live={!selecting} /></motion.div>
+      {selecting ? (
+        <motion.span aria-hidden initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1, transition: spring }}
+          className={`pointer-events-none absolute right-2.5 top-2.5 z-[4] flex size-6 items-center justify-center rounded-full ring-2 ${selected ? 'pd-heat ring-transparent' : 'bg-background/92 ring-foreground/40'}`}>
+          {selected && <HeatTick size={14} on />}
+        </motion.span>
+      ) : (
+        <div className={`absolute right-1.5 top-1.5 z-[4] flex items-center gap-1 rounded-full bg-card pl-2 transition-opacity ${menu ? '' : 'pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100'}`}>
+          <CollectionPicker open={menu} onOpenChange={setMenu} applied={it.collections} collections={collections} count={on.count} onToggle={onToggle}
+            onCreate={async (name) => { const n = await api.addCollection(name, true); onToggle(n, true); }}
+            trigger={<Button variant='secondary' size='icon-sm' aria-label='Change collections' title='Change collections'><FolderIcon /></Button>} />
+          <Button size='icon-sm' variant='secondary' aria-label='Copy sound' title='Copy sound' onClick={() => on.copy(it)}><CopyIcon /></Button>
+        </div>
+      )}
+      {(star ?? it.pinned) && !selecting && <span className='pointer-events-none absolute bottom-2.5 right-2.5 z-[2] flex size-7 items-center justify-center rounded-full bg-background/92'>{star ? <StarMark /> : <PinMark />}</span>}
+      {fresh && <Badge className='pd-badge pointer-events-none absolute right-2.5 top-2.5 z-[2] transition-opacity group-hover:opacity-0'>New</Badge>}
+    </article>
+  );
 }
 
 // A note's card: the note itself, with ticks, Show, Copy and links that work right there. The rest of the card opens it.
@@ -1443,7 +1477,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   const why = (i: Item) => {
     if (shown(i, i.title).toLowerCase().includes(dq)) return null;
     const line = shown(i, i.text).split('\n').find((l) => l.toLowerCase().includes(dq));
-    if (line) return { label: i.kind === 'note' ? 'in note' : 'in image', text: line };
+    if (line) return { label: i.kind === 'note' ? 'in note' : i.media ? 'in its picture' : 'in image', text: line };
     const c = i.collections.find((x) => x.toLowerCase().includes(dq)); if (c) return { label: 'collection', text: c };
     const cm = i.comments.map((x) => shown(i, x.text)).find((x) => x.toLowerCase().includes(dq)); if (cm) return { label: 'note', text: cm };
     if ((i.site || '').toLowerCase().includes(dq) || (i.url || '').toLowerCase().includes(dq)) return { label: 'from', text: i.site || i.url || '' };
@@ -1522,7 +1556,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
           <input id='sq' autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }}
             placeholder={type === 'notes' ? 'Search notes…' : 'Search titles, notes, text in screenshots…'} className='h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground' />
           <ToggleGroup aria-label='Kind' value={[type]} onValueChange={(v: string[]) => { if (v[0]) setType(v[0] as Browse); }} spacing={0.5} pill='rounded-full bg-muted' className='flex-none'>
-            {([['all', 'Everything', GridIcon], ['images', 'Screenshots', ImageIcon], ['links', 'Links', LinkIcon], ['notes', 'Notes', NoteIcon]] as [Browse, string, React.ElementType][]).map(([k, label, Icon]) => (
+            {([['all', 'Everything', GridIcon], ['images', 'Screenshots', ImageIcon], ...(all.some((i) => i.media === 'video') ? [['videos', 'Videos', VideoIcon]] : []), ...(all.some((i) => i.media === 'sound') ? [['sounds', 'Sounds', SoundIcon]] : []), ['links', 'Links', LinkIcon], ['notes', 'Notes', NoteIcon]] as [Browse, string, React.ElementType][]).map(([k, label, Icon]) => (
               <ToggleGroupItem key={k} value={k} size='sm' aria-label={label} title={label} className='size-8 rounded-full! px-0 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground'><Icon className='size-4.5' /></ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -1560,7 +1594,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                     <div className='pd-rise flex flex-col items-center gap-3 py-10 text-center'>
                       <HeatEmpty size={52} />
                       <div className='font-heading text-base font-semibold'>Nothing for “{q.trim()}” yet</div>
-                      <p className='m-0 max-w-[380px] text-sm leading-5 text-muted-foreground'>Pandora looked in titles, notes, the text inside your screenshots, collections and sites.{type !== 'all' ? ' You are only searching ' + (type === 'images' ? 'screenshots' : type === 'notes' ? 'notes' : 'links') + '.' : ''}</p>
+                      <p className='m-0 max-w-[380px] text-sm leading-5 text-muted-foreground'>Pandora looked in titles, notes, the text inside your screenshots, collections and sites.{type !== 'all' ? ' You are only searching ' + (type === 'images' ? 'screenshots' : type === 'videos' ? 'videos' : type === 'sounds' ? 'sounds' : type === 'notes' ? 'notes' : 'links') + '.' : ''}</p>
                       <div className='flex flex-wrap justify-center gap-2'>
                         {type !== 'all' && <Button variant='secondary' className={chip} onClick={() => setType('all')}>Search everything</Button>}
                         {q.trim().includes(' ') && <Button variant='secondary' className={chip} onClick={() => setQ(q.trim().split(/\s+/)[0])}>Try “{q.trim().split(/\s+/)[0]}”</Button>}

@@ -5,6 +5,8 @@ export type Item = {
   comments: Comment[]; collections: string[]; image: string | null; thumb: string | null; text: string | null; width: number | null; height: number | null;
   palette: string[]; tone: 'light' | 'dark' | null; color: string | null; createdAt: string;
   video?: string | null; isVideo?: boolean; deletedAt?: string;
+  /** a video or sound saved as a file (kind is 'image', and the file is in `video`; see lib/media.js) */ media?: 'video' | 'sound'; length?: number | null; bytes?: number | null;
+  /** the sound's shape, 0 to 99 */ wave?: number[]; /** Pandora can't play it */ cant?: boolean;
   /** what looks private in it (set by main); masked: true = hidden behind dots, false = kept visible, absent = not asked */
   /** when it came in through the Shelf or Bubble, if it did */ via?: { shelf?: number; bubble?: number };
   sensitive?: SecretKind[]; masked?: boolean; /** when it was pinned to the top of its list */ pinned?: string; noteKind?: 'plain' | 'link' | 'colour' | 'list';
@@ -43,6 +45,7 @@ export type LibraryNotice = 'backup' | 'nothing' | 'full' | 'error' | null;
 export type Duplicate = { id: string; title: string; collections: string[]; createdAt: string };
 export type Pending = {
   token: string; kind: 'link' | 'image' | 'note'; url?: string; text?: string; sensitive?: SecretKind[]; site?: string; title?: string; width?: number; height?: number;
+  media?: 'video' | 'sound'; length?: number | null; bytes?: number | null; wave?: number[]; cant?: boolean;
   preview: string | null; suggested: string | null; lastCollection: string; warning?: string | null; duplicate?: Duplicate | null;
 };
 
@@ -67,10 +70,18 @@ type Api = {
   pasteText(text: string): Promise<Pending>;
   save(token: string, collections: string[], title: string, masked?: boolean): Promise<{ item: Item; total: number }>;
   discard(token: string): Promise<void>;
-  /** Pictures copied as files, for example several in Explorer. */
-  clipboardFiles(): Promise<{ name: string; type: string; bytes: Uint8Array<ArrayBuffer> }[]>;
+  /** Files copied, for example several in Explorer. A picture has its bytes, a video or sound only where it is. */
+  clipboardFiles(): Promise<{ name: string; type: string; path?: string; bytes: Uint8Array<ArrayBuffer> | null }[]>;
+  pathOf(file: File): string;
+  openMedia(path: string, name: string): Promise<Pending & { src: string; bytes: number }>;
+  openMediaBytes(bytes: Uint8Array, name: string): Promise<Pending & { src: string; bytes: number }>;
+  readMedia(token: string, details: { width?: number; height?: number; length?: number; wave?: number[]; cant?: boolean }, still: Uint8Array | null): Promise<Partial<Pending>>;
+  playing(): void;
+  onQuiet(fn: () => void): void;
+  /** In the player Windows uses for it. */
+  playOutside(id: string): Promise<void>;
   /** Several saves onto the clipboard at once: pictures as files, words as text. */
-  copyTogether(ids: string[]): Promise<{ pictures: number; words: number } | null>;
+  copyTogether(ids: string[]): Promise<{ pictures: number; files: number; words: number } | null>;
   clipboardImage(): Promise<Uint8Array<ArrayBuffer> | null>;
   quickSaveImage(bytes: Uint8Array, ext: string, collection: string | null): Promise<Item>;
   quickSaveLink(text: string, collection: string | null): Promise<{ item: Item; warning: string | null }>;
@@ -81,7 +92,7 @@ type Api = {
   updateComment(id: string, at: string, patch: { text?: string; box?: Comment['box'] }): Promise<Item | null>;
   deleteComment(id: string, at: string): Promise<Item | null>;
   deleteItem(id: string): Promise<void>;
-  copyItem(id: string): Promise<'image' | 'link' | null>;
+  copyItem(id: string): Promise<'image' | 'link' | 'text' | 'file' | null>;
   downloadItem(id: string): Promise<boolean>;
   revealItem(id: string): Promise<void>;
   openExternal(url: string): Promise<void>;
@@ -231,6 +242,7 @@ export const COLOR_SWATCHES: [string, string][] = [
 ];
 
 export function sourceOf(item: Item) {
+  if (item.media) return item.media === 'video' ? 'Video' : 'Sound';
   if (item.kind === 'image') return 'Screenshot';
   const s = (item.site || '').toLowerCase();
   if (s.includes('pinterest')) return 'Pinterest';
@@ -240,5 +252,5 @@ export function sourceOf(item: Item) {
   return 'Web';
 }
 export const SOURCE_META: Record<string, [string, string]> = {
-  Pinterest: ['P', '#E60023'], Dribbble: ['D', '#EA4C89'], Behance: ['Bē', '#1769FF'], X: ['X', '#0A0A0A'], Screenshot: ['✂', '#16804A'], Web: ['W', '#5C5C5C']
+  Pinterest: ['P', '#E60023'], Dribbble: ['D', '#EA4C89'], Behance: ['Bē', '#1769FF'], X: ['X', '#0A0A0A'], Screenshot: ['✂', '#16804A'], Video: ['V', '#7A4FD0'], Sound: ['S', '#B4497A'], Web: ['W', '#5C5C5C']
 };

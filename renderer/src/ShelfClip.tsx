@@ -5,25 +5,28 @@ import { imgSrc, sourceOf, thumbSrc, type Item } from './api';
 import { CheckIcon, CloseIcon, CopyIcon, LinkIcon, PadlockIcon, ShowIcon, StackIcon, StarIcon } from './icons';
 import { Button } from '@/components/ui/button';
 import { SourceMark } from './SourceMark';
+import { BareVideo, Length, SoundFace } from './MediaPieces';
 import { Painted, TickBox } from './NoteCard';
 import { blockText, cssOf, inkOn, isFull, KIND_NAME, noteOf, parseColour, type Block } from './notes';
+import { clock } from './media';
 import { shown } from './secrets';
 
 /** A card on the Shelf: one save, or several kept together. */
 export type Card = { id: string; at: number; its: Item[]; set: boolean };
-export type Kind = 'picture' | 'link' | 'colour' | 'list' | 'code' | 'text' | 'private' | 'mixed' | 'set';
-export type Group = 'Pictures' | 'Links' | 'Colours' | 'Text' | 'Sets';
+export type Kind = 'picture' | 'video' | 'sound' | 'link' | 'colour' | 'list' | 'code' | 'text' | 'private' | 'mixed' | 'set';
+export type Group = 'Pictures' | 'Videos' | 'Sounds' | 'Links' | 'Colours' | 'Text' | 'Sets';
 
 export const hostOf = (u?: string | null) => { try { return new URL(/^https?:/i.test(u || '') ? u! : `https://${u}`).hostname.replace(/^www\./, ''); } catch { return 'the page'; } };
 export function kindOf(c: Card): Kind {
   if (c.set) return 'set';
   const it = c.its[0];
+  if (it.media) return it.media;
   if (it.kind !== 'note') return it.kind === 'image' ? 'picture' : 'link';
   const l = noteOf(it).sum.label;
   return l === 'plain' ? 'text' : l === 'masked' ? 'private' : l;
 }
-export const groupOf = (k: Kind): Group => (k === 'picture' ? 'Pictures' : k === 'link' ? 'Links' : k === 'colour' ? 'Colours' : k === 'set' ? 'Sets' : 'Text');
-export const KIND_LABEL: Record<Kind, string> = { picture: 'Picture', link: 'Link', colour: 'Colour', list: 'List', code: 'Code', text: 'Text', private: 'Private', mixed: 'Note', set: 'Kept together' };
+export const groupOf = (k: Kind): Group => (k === 'picture' ? 'Pictures' : k === 'video' ? 'Videos' : k === 'sound' ? 'Sounds' : k === 'link' ? 'Links' : k === 'colour' ? 'Colours' : k === 'set' ? 'Sets' : 'Text');
+export const KIND_LABEL: Record<Kind, string> = { picture: 'Picture', video: 'Video', sound: 'Sound', link: 'Link', colour: 'Colour', list: 'List', code: 'Code', text: 'Text', private: 'Private', mixed: 'Note', set: 'Kept together' };
 export const coloursIn = (it: Item) => noteOf(it).blocks.flatMap((b) => (b.kind === 'colour' ? b.cols : []));
 export const nameOf = (c: Card) => (c.set ? `${c.its.length} clips` : shown(c.its[0], c.its[0].title) || KIND_LABEL[kindOf(c)]);
 export function ago(at: number) {
@@ -49,14 +52,16 @@ function Lines({ b, alone }: { b: Block; alone: boolean }) {
 }
 
 /** What a clip looks like, with nothing to press: on its card, small in a card of several, and in the tray. */
-export function Face({ card, small = false }: { card: Card; small?: boolean }) {
+export function Face({ card, small = false, live = false }: { card: Card; small?: boolean; live?: boolean }) {
   const k = kindOf(card), it = card.its[0];
   if (k === 'set') return (
     <span className='grid h-[92px] grid-cols-3 gap-1.5 p-2.5 pb-0'>
       {card.its.slice(0, 3).map((x) => <span key={x.id} className='relative overflow-hidden rounded-[10px] bg-[var(--shelf-small,var(--background))]'><Face card={{ id: x.id, at: card.at, its: [x], set: false }} small /></span>)}
     </span>
   );
-  if (k === 'picture' || (k === 'link' && it.image)) return <span className='absolute inset-0 overflow-hidden'><Pic it={it} />{it.masked && <PadlockIcon className='absolute left-1/2 top-[42%] size-5 -translate-1/2 text-white' />}</span>;
+  if (k === 'sound') return <span className='absolute inset-0 overflow-hidden'><SoundFace it={it} size={small ? 'mini' : 'clip'} live={live} /></span>;
+  if (k === 'video' && !it.image) return <span className='absolute inset-0 overflow-hidden pb-8'><BareVideo it={it} mini /></span>;
+  if (k === 'picture' || k === 'video' || (k === 'link' && it.image)) return <span className='absolute inset-0 overflow-hidden'><Pic it={it} />{it.masked && <PadlockIcon className='absolute left-1/2 top-[42%] size-5 -translate-1/2 text-white' />}{!it.masked && <Length it={it} className={`absolute left-2.5 top-2.5 ${small ? 'hidden' : ''}`} />}</span>;
   if (k === 'colour') { const cols = coloursIn(it).slice(0, 8); return <span className='absolute inset-0 flex'>{cols.map((c, n) => <i key={n} className='flex-1' style={{ background: cssOf(parseColour(c)!) }} />)}</span>; }
   if (k === 'link') { const h = shown(it, hostOf(it.url)); return small ? <span className='flex size-full items-center justify-center text-sm font-semibold uppercase'>{h[0]}</span> : <span className='absolute left-3 top-3 flex size-9 items-center justify-center rounded-[10px] bg-foreground/10 text-sm font-semibold uppercase'>{h[0]}</span>; }
   const full = noteOf(it).blocks.filter(isFull);
@@ -71,17 +76,17 @@ type Props = {
   onCopy: () => void; onPick: (range?: boolean) => void; onLook: () => void; onStar: () => void; onDrop: () => void; onMenu: (x: number, y: number) => void; onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
 };
 export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onCopy, onPick, onLook, onStar, onDrop, onMenu, onDragStart, onDragEnd }: Props) {
-  const k = kindOf(card), it = card.its[0], pic = k === 'picture' || (k === 'link' && !!it.image), cols = k === 'colour' ? coloursIn(it) : [];
+  const k = kindOf(card), it = card.its[0], pic = !!it.image && (k === 'picture' || k === 'video' || k === 'link'), snd = k === 'sound', cols = k === 'colour' ? coloursIn(it) : [];
   const over = pic || cols.length > 1, ink = over ? '#fff' : cols.length ? inkOn(parseColour(cols[0])!) : undefined, name = nameOf(card);
-  const title = pic || k === 'set' ? name : k === 'link' ? shown(it, hostOf(it.url)) : cols.length === 1 ? cols[0].toUpperCase() : cols.length ? `${cols.length} colours` : '';
+  const title = pic || it.media || k === 'set' ? name : k === 'link' ? shown(it, hostOf(it.url)) : cols.length === 1 ? cols[0].toUpperCase() : cols.length ? `${cols.length} colours` : '';
   return (
     <div data-kyma-still='' data-clip={card.id} data-hit={hit || undefined} data-picked={picked || looked || undefined} draggable onContextMenu={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); if (e.clientX || e.clientY) onMenu(e.clientX, e.clientY); else onMenu(r.left + 16, r.top + 40); }} onDragStart={onDragStart} onDragEnd={onDragEnd} className='pd-clip group/clip'>
-      <Face card={card} />
+      <Face card={card} live={!picking} />
       {over && <span aria-hidden className='absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-black/85 to-transparent' />}
       <span className='pointer-events-none absolute inset-x-3 bottom-2.5 z-[1] flex flex-col gap-[3px] text-[13px] font-medium leading-[18px]' style={{ color: ink }}>
         {title && <span className='truncate'>{title}</span>}
         <span className={`flex h-4 items-center gap-1.5 text-xs font-normal leading-4 ${ink ? 'opacity-85' : 'text-muted-foreground'}`}>
-          {done ? <><CheckIcon className='size-3.5' />{done}</> : <>{card.set ? <StackIcon className='size-3.5' /> : it.kind !== 'note' ? <SourceMark source={sourceOf(it)} size={16} className='rounded-[5px]!' /> : null}<span className='truncate'>{it.kind === 'note' && !card.set && !title ? `${KIND_NAME[noteOf(it).sum.label]}, ${ago(card.at).toLowerCase()}` : ago(card.at)}</span></>}
+          {done ? <><CheckIcon className='size-3.5' />{done}</> : <>{card.set ? <StackIcon className='size-3.5' /> : it.kind !== 'note' ? <SourceMark source={sourceOf(it)} size={16} className='rounded-[5px]!' /> : null}<span className='truncate'>{it.kind === 'note' && !card.set && !title ? `${KIND_NAME[noteOf(it).sum.label]}, ${ago(card.at).toLowerCase()}` : `${snd && it.length && !it.masked ? `${clock(it.length)} · ` : ''}${ago(card.at)}`}</span></>}
           {n < 10 && <span className='ml-auto flex-none'>Ctrl {n}</span>}
         </span>
       </span>
@@ -89,7 +94,7 @@ export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onC
         onClick={(e) => (picking || e.ctrlKey || e.metaKey || e.shiftKey ? onPick(e.shiftKey) : onCopy())} className='absolute! inset-0 z-[2] cursor-pointer rounded-[16px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' />
       {picking && <span aria-hidden className={`pointer-events-none absolute right-2.5 top-2.5 z-[2] flex size-5 items-center justify-center rounded-full ${picked ? 'bg-foreground text-background' : 'bg-black/55 ring-[1.5px] ring-inset ring-white/85'}`}>{picked && <CheckIcon className='size-3.5' />}</span>}
       {hit && !picked && <span className='absolute left-2.5 top-2.5 z-[2] flex h-7 items-center gap-1.5 rounded-full bg-black/90 pl-2 pr-3 text-xs font-semibold text-white transition-opacity group-hover/clip:opacity-0'><CopyIcon className='size-3.5 text-[var(--glow-bright)]' />Already here</span>}
-      {!picking && !pic && !cols.length && <span aria-hidden className='pointer-events-none absolute inset-x-0 top-0 z-[1] h-14 opacity-0 transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100' style={{ background: 'radial-gradient(150px 44px at calc(100% - 52px) 24px, var(--shelf-card, var(--card)) 62%, transparent)' }} />}
+      {!picking && !pic && !snd && !cols.length && <span aria-hidden className='pointer-events-none absolute inset-x-0 top-0 z-[1] h-14 opacity-0 transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100' style={{ background: 'radial-gradient(150px 44px at calc(100% - 52px) 24px, var(--shelf-card, var(--card)) 62%, transparent)' }} />}
       {!picking && <span className='absolute right-2 top-2 z-[4] flex gap-1 opacity-0 transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100'>
         <Button variant='ghost' size='icon-sm' className={dark} aria-label={`Preview ${name}`} title='Preview (Space)' onClick={onLook}><ShowIcon /></Button>
         <Button variant='ghost' size='icon-sm' className={`${dark} ${fav ? 'text-[var(--glow-bright)]! [&_path]:fill-current' : ''}`} aria-pressed={fav} aria-label={`${fav ? 'Unpin' : 'Pin'} ${name}`} title={fav ? 'Unpin' : 'Pin it: it stays for good'} onClick={onStar}><StarIcon /></Button>

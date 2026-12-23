@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { CollectionPicker } from './CollectionPicker';
 import type { Toast } from './pieces';
 import { SourceMark } from './SourceMark';
+import { SoundPlayer, VideoPlayer } from './MediaPieces';
 import { Painted, SecretRow, TickBox, Words } from './NoteCard';
 import { blockText, colourRows, copyText, cssOf, inkOn, isFull, noteOf, parseColour, secretRows, toText, type Block } from './notes';
 import { askRevealWith } from './screens';
@@ -18,7 +19,7 @@ import { ago, coloursIn, Face, hostOf, KIND_LABEL, kindOf, nameOf, Pic, type Car
 
 export const PREVIEW_W = 616, GAP = 12;
 /** A note being written takes what the window has. */
-export const previewHeight = (c: Card | null, writing = false) => (writing ? 372 : c && !c.set && (c.its[0].image || long(c.its[0])) ? 348 : 264);
+export const previewHeight = (c: Card | null, writing = false) => (writing ? 372 : c && !c.set && c.its[0].media !== 'sound' && (c.its[0].image || c.its[0].media || long(c.its[0])) ? 348 : 264);
 const NotePage = React.lazy(() => import('./NotePage').then((m) => ({ default: m.NotePage }))); // only fetched when someone writes, so a resting Shelf stays small
 const long = (it: Item) => it.kind === 'note' && ((it.text || '').split('\n').length > 5 || (it.text || '').length > 420);
 const pill = 'pd-shelf-ctl';
@@ -42,7 +43,7 @@ export function ShelfPreview(p: Props) {
   const [ci, setCi] = React.useState(0), [menu, setMenu] = React.useState(''), [hint, setHint] = React.useState<Toast | null>(null);
   const now = React.useRef(p); now.current = p;
   const veiled = !!it?.masked && !seen;
-  const cols = it && k === 'colour' && !p.note ? coloursIn(it) : [], pic = !!it?.image && !p.note;
+  const cols = it && k === 'colour' && !p.note ? coloursIn(it) : [], pic = (!!it?.image || !!it?.media) && !p.note;
   const H = Math.min(previewHeight(card, p.note), innerHeight - top - GAP - 56), tall = React.useRef(H); tall.current = H;
   React.useEffect(() => { setCi(0); setAsk(null); }, [card?.id]);
 
@@ -89,7 +90,8 @@ export function ShelfPreview(p: Props) {
   const rows = cols.length ? colourRows(parseColour(cols[Math.min(ci, cols.length - 1)])!) : [];
   if (card?.set) ways.push({ label: 'Copy everything', go: () => p.copyAll(card) });
   else if (it) {
-    if (k === 'picture') { ways.push({ label: 'Copy picture', go: () => p.copyPicture(it) }); if (it.text) say('Copy the text in it', it.text); }
+    if (it.media) ways.push({ label: `Copy ${it.media}`, go: () => p.copyPicture(it) });
+    else if (k === 'picture') { ways.push({ label: 'Copy picture', go: () => p.copyPicture(it) }); if (it.text) say('Copy the text in it', it.text); }
     else if (k === 'link') { say('Copy link', it.url || ''); say('Copy as Markdown', `[${it.title}](${it.url})`); if (it.image) ways.push({ label: 'Copy its picture', go: () => p.copyPicture(it) }); }
     else if (k === 'colour') { rows.forEach(([n, v]) => say(`Copy ${n}`, v)); if (cols.length > 1) say('Copy all of them', cols.join('\n')); }
     else {
@@ -105,7 +107,7 @@ export function ShelfPreview(p: Props) {
 
   // Where the picture or the colour ends up. A picture keeps its own shape.
   const area = pic ? [12, 60, k === 'link' ? Math.round(inner * 0.46) : inner, H - 60 - 52] : [12, 60, inner, H - 60 - 60 - 52];
-  const ratio = it?.width && it?.height && !veiled ? it.width / it.height : area[2] / area[3];
+  const ratio = it?.width && it?.height && !veiled && !it.media ? it.width / it.height : area[2] / area[3];
   const pw = Math.min(area[2], area[3] * ratio), ph = pw / ratio;
   const to = pic ? [area[0] + (k === 'link' ? 0 : (area[2] - pw) / 2), area[1] + (area[3] - ph) / 2, pw, ph] : area;
   const own = it?.collections[0] || UNSORTED;
@@ -151,7 +153,7 @@ export function ShelfPreview(p: Props) {
 
         {card && <footer className='flex h-8 flex-none items-center gap-2 pl-1 text-[13px] text-muted-foreground'>
           {card.set ? <StackIcon className='size-4' /> : it && it.kind !== 'note' ? <SourceMark source={sourceOf(it)} size={16} className='rounded-[5px]!' /> : null}
-          <span className='min-w-0 flex-1 truncate'>{card.set ? '' : it!.kind === 'note' ? '' : `${sourceOf(it!)}, `}{it && it.kind !== 'note' ? ago(card.at).toLowerCase() : ago(card.at)}{k === 'picture' && it && it.title !== sourceOf(it) ? `. ${shown(it, it.title, seen)}` : ''}</span>
+          <span className='min-w-0 flex-1 truncate'>{card.set ? '' : it!.kind === 'note' ? '' : `${sourceOf(it!)}, `}{it && it.kind !== 'note' ? ago(card.at).toLowerCase() : ago(card.at)}{(k === 'picture' || it?.media) && it && it.title !== sourceOf(it) ? `. ${shown(it, it.title, seen)}` : ''}</span>
           {it && it.masked && it.kind !== 'note' && <Button variant='ghost' size='sm' className={pill} onClick={() => (seen ? setSeen(false) : setAsk(() => () => setSeen(true)))}>{seen ? 'Hide' : <><ShowIcon data-icon='inline-start' />Show</>}</Button>}
           {it && !it.masked && !!it.sensitive?.length && <Button variant='ghost' size='sm' className={pill} title={`Looks like ${describe(it.sensitive)}`} onClick={() => api.updateItem(it.id, { masked: true })}><PadlockIcon data-icon='inline-start' />Mask it</Button>}
           {it && <Button variant='ghost' size='sm' className={pill} onClick={() => api.openGallery(it.id)}>Show in Pandora<ArrowUpRightIcon data-icon='inline-end' /></Button>}
@@ -161,7 +163,8 @@ export function ShelfPreview(p: Props) {
       </div>
 
       {(pic || cols.length > 0) && it && <div ref={hero} data-to={JSON.stringify(to)} className={`absolute overflow-hidden bg-card ${cols.length ? 'flex' : ''}`}>
-        {pic ? <><Pic it={it} full reveal={seen} />{veiled && <span className='absolute inset-0 flex items-center justify-center'><span className='flex h-8 items-center gap-1.5 rounded-full bg-black/80 pl-3 pr-4 font-medium text-white'><PadlockIcon className='size-3.5' />Masked</span></span>}</>
+        {it.media && !veiled && !card?.set ? (open ? it.media === 'video' ? <VideoPlayer key={it.id} it={it} small /> : <SoundPlayer key={it.id} it={it} small reveal={seen} /> : <Face card={card!} />)
+          : pic ? <><Pic it={it} full reveal={seen} />{veiled && <span className='absolute inset-0 flex items-center justify-center'><span className='flex h-8 items-center gap-1.5 rounded-full bg-black/80 pl-3 pr-4 font-medium text-white'><PadlockIcon className='size-3.5' />Masked</span></span>}</>
           : cols.map((c, n) => { const v = parseColour(c)!, on = n === ci && cols.length > 1; return <button key={n} type='button' tabIndex={cols.length > 1 ? 0 : -1} aria-label={c} aria-pressed={on} title={c} onClick={() => setCi(n)} className='flex min-w-0 flex-1 items-end p-3 text-left font-mono text-xs outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' style={{ background: cssOf(v), color: inkOn(v) }}>{on ? <CheckIcon className='size-4' /> : cols.length > 1 && cols.length < 6 ? <span className='truncate'>{c}</span> : null}</button>; })}
       </div>}
 

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import {
   AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, FolderIcon,
   ImageIcon, LinkIcon, NoteIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, MinimizeIcon, QuitIcon, PadlockIcon, UndoIcon, DeleteIcon, ResetPositionIcon,
+  SoundIcon, VideoIcon,
 } from './icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,7 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch, SwitchLook } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import { api, errText, fileExt, infoOf, shortDate, takeLibrary, UNSORTED, type Library, type Pending } from './api';
+import { api, errText, fileExt, infoOf, shortDate, takeLibrary, UNSORTED, type Library, type Item, type Pending } from './api';
 import { CollTile } from './CollectionPicker';
 import { Mark } from './Mark';
 import { maskText, describe } from './secrets';
@@ -26,11 +27,13 @@ import './styles.css';
 
 const looksLikeLink = (t: string) => !/\s/.test(t.trim()) && /^(https?:\/\/|www\.)|^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/|$)/i.test(t.trim());
 const savedNote = (p: Pending) => p.kind === 'note' ? (p.sensitive?.length ? 'Note · masked' : 'Note')
-  : p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || (p.url ? new URL(p.url).hostname.replace(/^www\./, '') : 'Link')) : 'Link only · no picture found';
+  : p.media ? (p.media === 'video' ? 'Video' : 'Sound') : p.kind === 'image' ? 'Screenshot' : p.preview ? (p.site || (p.url ? new URL(p.url).hostname.replace(/^www\./, '') : 'Link')) : 'Link only · no picture found';
 import './autotitle';
 import { announce } from './announce';
 import { DropSave, tagOf, type DropRun } from './DropSave';
 import { Kyma } from './kyma';
+import { SoundFace } from './MediaPieces';
+import { batchName, clock, copiedFiles, fileKind, KEEPS, keeps, letGo, take } from './media';
 import { warmUp } from './warm';
 import { Shimmer } from './kit';
 
@@ -71,7 +74,7 @@ function Widget() {
   const [naming, setNaming] = React.useState(false);
   const [newName, setNewName] = React.useState('');
   const [sourceLink, setSourceLink] = React.useState('');
-  type Saved = { id: string; ids: string[]; to: string; thumb: string | null; kind: 'image' | 'link' | 'note'; note: string; count?: number };
+  type Saved = { id: string; ids: string[]; to: string; thumb: string | null; kind: 'image' | 'link' | 'note' | 'video' | 'sound'; note: string; count?: number };
   const [saved, setSaved] = React.useState<Saved | null>(null);
   const [quickNote, setQuickNote] = React.useState('');
   // something dropped on the P: the drop pill (DropSave) shows it going in
@@ -227,12 +230,10 @@ function Widget() {
     catch (e) { setFailText(errText(e)); setStep('failed'); }
   };
   const takeFile = async (file: File | null) => {
-    if (!file || !file.type.startsWith('image/')) { setFailText('Only images can be saved here.'); setStep('failed'); return; }
+    if (!file || !keeps(file)) { setFailText(KEEPS); setStep('failed'); return; }
     discard(); setPending(null);
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const name = file.name && !/^image\.\w+$/.test(file.name) ? file.name : null;
-      show(await api.pasteImage(bytes, fileExt(file.type), name));
+      show(await take(file));
     } catch (e) { setFailText(errText(e)); setStep('failed'); }
   };
   // Clicking the star saves what you copied straight away, into the suggested
@@ -249,7 +250,7 @@ function Widget() {
       if (land) await land(to || UNSORTED);
       setPending(null);
       setSaved({
-        id: item.id, ids: [item.id], to: to || UNSORTED, thumb: p.preview, kind: p.kind,
+        id: item.id, ids: [item.id], to: to || UNSORTED, thumb: p.preview, kind: p.media || p.kind,
         note: savedNote(p),
       });
       finish('saved', () => armSaved(3200));
@@ -288,10 +289,10 @@ function Widget() {
   const freeDropUrls = () => { dropUrls.current.forEach((u) => URL.revokeObjectURL(u)); dropUrls.current = []; };
   const startDrop = (files: File[], link?: string) => {
     freeDropUrls();
-    const thumbs = files.slice(0, 3).map((f) => URL.createObjectURL(f));
+    const pics = files.filter((f) => fileKind(f) === 'image'), thumbs = pics.slice(0, 3).map((f) => URL.createObjectURL(f)), what = link || pics.length ? undefined : fileKind(files[0]) as 'video' | 'sound';
     dropUrls.current = thumbs;
     const key = Date.now();
-    setDropRun({ key, phase: 'catch', kind: link ? 'link' : 'image', thumbs, tag: link ? 'LINK' : tagOf(files[0]), total: link ? 1 : files.length, done: 0,
+    setDropRun({ key, what, phase: 'catch', kind: link ? 'link' : 'image', thumbs, tag: link ? 'LINK' : tagOf(files[0]), total: link ? 1 : files.length, done: 0,
       title: 'Into the box…', sub: link ? `Getting the picture from ${hostOf(link)}` : undefined });
     setStep('dropping');
     dropAt.current = performance.now();
@@ -306,11 +307,11 @@ function Widget() {
   };
   const dropOnStar = async (e: React.DragEvent) => {
     e.preventDefault(); setHot(false);
-    const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
+    const files = [...e.dataTransfer.files].filter(keeps);
     const html = e.dataTransfer.getData('text/html');
     const imgUrl = /<img[^>]+src=["'](https?:[^"']+)["']/i.exec(html)?.[1];
     const url = imgUrl || (e.dataTransfer.getData('text/uri-list') || '').split('\n').find((l) => l && !l.startsWith('#'))?.trim() || '';
-    if (!files.length && !url) { setStep(e.dataTransfer.files.length ? 'savefail' : 'empty'); if (e.dataTransfer.files.length) setSaveError('Pandora saves images only'); return; }
+    if (!files.length && !url) { setStep(e.dataTransfer.files.length ? 'savefail' : 'empty'); if (e.dataTransfer.files.length) setSaveError(KEEPS); return; }
     if (grabbing) return;
     setGrabbing(true);
     try {
@@ -327,35 +328,33 @@ function Widget() {
   };
   // Pictures copied as files, several at once too.
   const stopDrop = React.useRef(false);
-  const copiedFiles = async () => (await api.clipboardFiles().catch(() => [])).map((f) => new File([f.bytes], f.name, { type: f.type }));
   const takeFiles = async (files: File[]) => {
     try {
       startDrop(files); stopDrop.current = false;
-      let first: { id: string; preview: string | null } | null = null; const ids: string[] = []; let n = 0; let skipped = 0; let to: string | null = null;
+      let first: { id: string; preview: string | null } | null = null, note = ''; const ids: string[] = []; let n = 0; let skipped = 0; let to: string | null = null;
       for (const f of files) {
         setDropRun((d) => d && { ...d, done: n + skipped, sub: f.name || undefined });
         // visual tests hold the pill mid-fill to photograph it
         while (n + skipped > 0 && (window as { __pdHoldDrop?: boolean }).__pdHoldDrop) await pause(150);
-        const bytes = new Uint8Array(await f.arrayBuffer());
-        if (await api.findDuplicateImage(bytes)) {
-          // one picture that's already saved: the red Already saved pill (with Save again), not Couldn't save
-          if (files.length === 1) { const p = await api.pasteImage(bytes, fileExt(f.type), f.name && !/^image\.\w+$/.test(f.name) ? f.name : null); if (p.duplicate) { setDropRun(null); setPending(p); setColl(autoColl(p)); setStep('dupe'); return; } }
-          skipped++; continue;
+        const p = await take(f);
+        if (p.duplicate) {
+          // one that's already saved: the red Already saved pill (with Save again), not Couldn't save
+          if (files.length === 1) { setDropRun(null); setPending(p); setColl(autoColl(p)); setStep('dupe'); return; }
+          letGo(f); skipped++; continue;
         }
-        const p = await api.pasteImage(bytes, fileExt(f.type), f.name && !/^image\.\w+$/.test(f.name) ? f.name : null);
         if (to === null) to = autoColl(p);
         const { item } = await api.save(p.token, to ? [to] : [], p.title || '');
-        if (!first) first = { id: item.id, preview: p.preview };
+        if (!first) { first = { id: item.id, preview: p.preview }; note = savedNote(p); }
         ids.push(item.id);
         n++;
         if (stopDrop.current) break;
       }
       // The cross takes the whole batch back, and only that.
       if (stopDrop.current) { for (const id of ids) await api.deleteItem(id); if (ids.length) await api.deleteForever(ids); setDropRun(null); setSaved(null); setStep('idle'); return; }
-      if (!first) { setSaveError(skipped > 1 ? `All ${skipped} were already saved` : 'That image is already saved'); finish('savefail'); return; }
+      if (!first) { setSaveError(skipped > 1 ? `All ${skipped} were already saved` : 'That is already saved'); finish('savefail'); return; }
       await landDrop(n, to || UNSORTED);
-      setSaved({ id: first.id, ids, to: to || UNSORTED, thumb: first.preview, kind: 'image', count: n,
-        note: n > 1 ? `${n} images${skipped ? ` · ${skipped} already saved, skipped` : ''}` : skipped ? `${skipped} already saved, skipped` : 'Screenshot' });
+      setSaved({ id: first.id, ids, to: to || UNSORTED, thumb: first.preview, kind: fileKind(files[0]) || 'image', count: n,
+        note: n > 1 ? `${batchName(files.slice(0, n))}${skipped ? ` · ${skipped} already saved, skipped` : ''}` : skipped ? `${skipped} already saved, skipped` : note });
       finish('saved', () => armSaved(3200));
     } catch (err) { setSaveError(errText(err)); finish('savefail'); }
     finally { window.setTimeout(freeDropUrls, 1500); }
@@ -406,7 +405,7 @@ function Widget() {
       const { item } = await api.save(p.token, coll ? [coll] : [], p.title || '', p.sensitive?.length ? true : undefined);
       if (p.kind === 'image' && sourceLink.trim()) await api.updateItem(item.id, { url: sourceLink.trim() });
       setPending(null); setSourceLink('');
-      setSaved({ id: item.id, ids: [item.id], to: coll || UNSORTED, thumb: p.preview, kind: p.kind, note: savedNote(p) });
+      setSaved({ id: item.id, ids: [item.id], to: coll || UNSORTED, thumb: p.preview, kind: p.media || p.kind, note: savedNote(p) });
       setStep('saved'); armSaved(2200);
     } catch (e) {
       setSaveError(errText(e)); setStep('savefail');
@@ -429,10 +428,9 @@ function Widget() {
       const el = document.activeElement as HTMLElement | null;
       const inField = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
       const items = [...(e.clipboardData?.items || [])];
-      const pics = items.filter((i) => i.kind === 'file' && i.type.startsWith('image/')).flatMap((i) => i.getAsFile() || []);
+      const pics = items.filter((i) => i.kind === 'file').flatMap((i) => i.getAsFile() || []).filter(keeps);
       if (pics.length > 1) { e.preventDefault(); void takeFiles(pics); return; }
-      const img = items.find((i) => i.kind === 'file' && i.type.startsWith('image/'));
-      if (img) { e.preventDefault(); takeFile(img.getAsFile()); return; }
+      if (pics.length) { e.preventDefault(); takeFile(pics[0]); return; }
       const text = e.clipboardData?.getData('text/plain')?.trim();
       if (text) { if (!inField) { e.preventDefault(); takeLink(text); } return; }
       // no file and no text: the picture may be a bitmap only main can read
@@ -455,8 +453,9 @@ function Widget() {
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/'));
+    const f = [...e.dataTransfer.files].find(keeps);
     if (f) return takeFile(f);
+    if (e.dataTransfer.files.length) return takeFile(e.dataTransfer.files[0]); // says what it does keep
     const url = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
     if (url) takeLink(url.split('\n')[0].trim());
     else setStep('open');
@@ -466,7 +465,7 @@ function Widget() {
   // ---------- minimized: a slim tab in the corner; click brings the star back ----------
   if (step === 'mini') {
     return (
-      <button type='button' aria-label='Bring Bubble back' title='Bring Bubble back · right-click for options · drop images here to save'
+      <button type='button' aria-label='Bring Bubble back' title='Bring Bubble back · right-click for options · drop files here to save'
         className={`group flex h-14 w-[22px] items-center justify-center outline-none focus-visible:bg-foreground/10 ${hot ? 'bg-foreground/10' : ''}`}
         onClick={() => minimize(false)}
         onContextMenu={(e) => { e.preventDefault(); setStep('menu'); }}
@@ -599,10 +598,10 @@ function Widget() {
     </>);
   }
 
-  const thumb = (src: string | null, kind: 'image' | 'link' | 'note', badge: React.ReactNode) => (
+  const thumb = (src: string | null, kind: 'image' | 'link' | 'note' | 'video' | 'sound', badge: React.ReactNode) => (
     <span data-kyma-still='' className='relative size-10 flex-none rounded-full'>
       <span className='flex size-10 items-center justify-center overflow-hidden rounded-full bg-muted ring-1 ring-foreground/10'>
-        {src ? <img src={src} alt='' className='pd-pop-in size-full object-cover' /> : kind === 'note' ? <NoteIcon className='size-4 text-muted-foreground' /> : kind === 'link' ? <LinkIcon className='size-4 text-muted-foreground' /> : <ImageIcon className='size-4 text-muted-foreground' />}
+        {src ? <img src={src} alt='' className='pd-pop-in size-full object-cover' /> : kind === 'note' ? <NoteIcon className='size-4 text-muted-foreground' /> : kind === 'link' ? <LinkIcon className='size-4 text-muted-foreground' /> : kind === 'sound' ? <SoundIcon className='size-4 text-muted-foreground' /> : kind === 'video' ? <VideoIcon className='size-4 text-muted-foreground' /> : <ImageIcon className='size-4 text-muted-foreground' />}
       </span>
       {badge}
     </span>
@@ -612,7 +611,7 @@ function Widget() {
     const d = pending.duplicate;
     return pill('border-border', 'status', <>
       <motion.span className='flex' animate={{ x: [0, -5, 5, -3, 2, 0], rotate: [0, -4, 4, -2, 1, 0] }} transition={{ duration: 0.5, delay: 0.35 }}>
-      {thumb(pending.preview, pending.kind, <span className='pd-badge absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card'><CopyIcon className='size-2.5' /></span>)}
+      {thumb(pending.preview, pending.media || pending.kind, <span className='pd-badge absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card'><CopyIcon className='size-2.5' /></span>)}
       </motion.span>
       <span className='flex min-w-0 flex-1 flex-col'>
         <span className='text-sm font-semibold'>Already saved</span>
@@ -718,9 +717,9 @@ function Widget() {
               <span className='flex size-10 items-center justify-center rounded-full bg-secondary'><UploadIcon className='size-4.5' /></span>
               <span className='font-heading text-sm font-semibold'>{clipEmpty ? 'The box is waiting' : 'Paste or drop it in the box'}</span>
               {clipEmpty ? (
-                <span className='px-8 text-center text-xs leading-4.5 text-muted-foreground'>Snip with <b className='font-medium text-foreground'>Win Shift S</b> or copy an image or link, then click here, or just drop an image.</span>
+                <span className='px-8 text-center text-xs leading-4.5 text-muted-foreground'>Snip with <b className='font-medium text-foreground'>Win Shift S</b> or copy a file or link, then click here, or just drop one.</span>
               ) : (
-                <span className='flex items-center gap-1.5 text-xs text-muted-foreground'><Kbd>Ctrl V</Kbd>or drop an image</span>
+                <span className='flex items-center gap-1.5 text-xs text-muted-foreground'><Kbd>Ctrl V</Kbd>or drop a file</span>
               )}
             </button>
             {closeBtn('Close')}
@@ -731,7 +730,7 @@ function Widget() {
           <div className='pd-fade-in pd-heat-field pd-heat-dash absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-xl'>
             <span className='pd-heat pd-ring flex size-11 items-center justify-center rounded-full'><DropIcon className='size-5' /></span>
             <span className='font-heading text-sm font-semibold'>Drop it in the box</span>
-            <span className='text-xs text-highlight'>PNG, JPG, GIF or WebP · drop several on Bubble to save them all</span>
+            <span className='text-xs text-highlight'>Pictures, videos and sounds · drop several on Bubble to save them all</span>
           </div>
         )}
 
@@ -772,14 +771,24 @@ function Widget() {
           </>
         )}
 
+        {step === 'preview' && pending?.media && !pending.preview && (
+          <>
+            <div key={pending.token} className='pd-pop-in absolute inset-0 flex items-center justify-center p-6 pb-10'>{pending.media === 'sound' ? <SoundFace it={{ ...pending, id: pending.token, video: pending.title } as unknown as Item} size='mini' /> : <VideoIcon className='size-10 text-muted-foreground' />}</div>
+            <Badge variant='secondary' className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-1.5 bg-background/92 pl-2.5 pr-[17px]'>
+              {pending.media === 'sound' ? <SoundIcon className='size-3.5' /> : <VideoIcon className='size-3.5' />}<span className='truncate'>{[pending.title, pending.length ? clock(pending.length) : ''].filter(Boolean).join(' · ')}</span>
+            </Badge>
+            {closeBtn('Discard', true)}
+          </>
+        )}
+
         {step === 'preview' && pending?.preview && (
           <>
             <img key={pending.token} src={pending.preview} alt='' className='pd-pop-in absolute inset-0 size-full object-contain' />
             <Badge variant='secondary' title={pending.url || undefined} className='absolute bottom-2 left-2 h-[26px] max-w-[calc(100%-16px)] gap-1.5 bg-background/92 pl-2.5 pr-[17px]'>
               <span className={`flex size-4 flex-none items-center justify-center rounded-full ${isShot ? 'bg-foreground text-background' : 'bg-primary text-primary-foreground'}`}>
-                {isShot ? <SnipIcon className='size-2.5' /> : <LinkIcon className='size-2.5' />}
+                {pending.media ? <VideoIcon className='size-2.5' /> : isShot ? <SnipIcon className='size-2.5' /> : <LinkIcon className='size-2.5' />}
               </span>
-              <span className='truncate'>{isShot ? 'Screenshot' : pending.site}{pending.width ? ` · ${pending.width} × ${pending.height}` : ''}</span>
+              <span className='truncate'>{pending.media ? `Video${pending.length ? ` · ${clock(pending.length)}` : ''}` : isShot ? 'Screenshot' : pending.site}{pending.width ? ` · ${pending.width} × ${pending.height}` : ''}</span>
             </Badge>
             {dup && (
               <div className='pd-drop absolute inset-x-2 top-2 flex items-center gap-2 rounded-xl bg-background/92 px-2.5 py-2 pr-10 text-xs font-medium leading-4' style={{ animationDelay: '180ms' }}>

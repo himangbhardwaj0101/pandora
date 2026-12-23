@@ -9,7 +9,7 @@ const NEW: { title: string; lines: string[] }[] = [
     'Your saves come first now: bigger pictures, calmer cards, and a sidebar that folds down to its icons.',
     'Pin what matters and it stays at the top.',
     'Search looks through titles, notes and the words inside pictures, and the filters sit right beside it: app, collection, colour, light or dark.',
-    'Select several saves and copy them together. Pictures paste as files, words as text.',
+    'Select several saves and copy them together. Pictures, videos and sounds paste as files, words as text.',
   ] },
   { title: 'The Shelf', lines: [
     'A drawer at the top of your screen with your latest copies. Pull it down, drop things on it, or drag them out into any app.',
@@ -22,6 +22,10 @@ const NEW: { title: string; lines: string[] }[] = [
   { title: 'One key to know', lines: [
     'Copy with Ctrl C as always, then press Alt V to save it: to your Shelf or Bubble, or straight into Pandora.',
     'Change the key in Settings, Shortcuts. There’s one there too that copies and saves in a single press, off until you turn it on.',
+  ] },
+  { title: 'Videos and sounds', lines: [
+    'Drop them in, or copy them and press Alt V. Videos can be up to 200 MB, sounds up to 100 MB.',
+    'They play right in Pandora, one at a time: on a sound’s own card, on the Shelf, or opened large.',
   ] },
   { title: 'Notes', lines: [
     'Notes have a page of their own. Press / to add a list, a colour, code, a link or a picture, and drag the pieces into order.',

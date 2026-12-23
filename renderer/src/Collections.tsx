@@ -72,7 +72,7 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted }: {
   const exportAs = async (c: string, as: 'folder' | 'zip') => {
     try {
       const r = await api.exportCollection(c, as);
-      if (r.count) showToast({ kind: 'ok', text: `Exported ${r.count} ${r.count === 1 ? 'image' : 'images'} from ${c}`, sub: as === 'zip' ? 'As one .zip file' : 'As a folder of images', icon: 'download', action: 'Show', act: () => r.path && api.revealPath(r.path), ms: 6000 });
+      if (r.count) showToast({ kind: 'ok', text: `Exported ${r.count} ${r.count === 1 ? 'file' : 'files'} from ${c}`, sub: as === 'zip' ? 'As one .zip file' : 'As a folder', icon: 'download', action: 'Show', act: () => r.path && api.revealPath(r.path), ms: 6000 });
     } catch (e) { showToast({ kind: 'bad', text: `Couldn't export ${c}`, sub: errText(e) }); }
   };
   const doDelete = async (c: string) => {

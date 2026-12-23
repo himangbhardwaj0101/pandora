@@ -7,12 +7,13 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **A page for each.** The two icons at the top of the sidebar show what you saved with the Shelf and with Bubble, from the last 24 hours, 7 days or all of it. On the Shelf’s page you can also pin saves, make tags and sort several at once.
 - **Bubble, Shelf, or neither.** Pyxis is now called Bubble. Choose what waits on your screen in Settings, Quick save. With None, your shortcuts still save, and nothing sits on your desktop.
 - **Alt V saves what you copied.** Ctrl C as always, then Alt V, in any app. It goes to your Shelf or Bubble, or straight into Pandora. You can change the key in Settings, Shortcuts, and turn on another that copies and saves in one press.
+- **Videos and sounds.** Drop them in, or copy them and press Alt V: MP4, MOV and WebM, and MP3, WAV, M4A, OGG and FLAC. A video shows a still and its length, a sound shows its shape, and both play right in Pandora, one at a time. Videos can be up to 200 MB and sounds up to 100 MB.
 - **Notes, with a page of their own.** Mix words, lists, colours, code, links and pictures in one note. Press / to add a piece, drag to reorder, or start from a template.
 - **Light mode**, in all four themes. Pull the cord in Settings, Look, or let Pandora match Windows.
 - **Collections** have their own page, and you can make a new one wherever you pick one.
 - **Settings** is a full page now, sorted by what you came to change.
 - **Pin** the saves that matter, and they stay at the top.
-- **Several at once.** Select a few saves or clips and copy them together. Pictures paste as files, words as text. Copy several pictures in Explorer, and one press saves them all.
+- **Several at once.** Select a few saves or clips and copy them together. Pictures, videos and sounds paste as files, words as text. Copy several files in Explorer, and one press saves them all.
 
 ## Better
 - **Search and filters** sit side by side: app, collection, colour, light or dark.

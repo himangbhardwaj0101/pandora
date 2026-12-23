@@ -9,6 +9,7 @@ import {
   Sun03Icon as SunI, Moon02Icon as MoonI, Note01Icon, ViewIcon, PanelLeftCloseIcon, PanelLeftOpenIcon,
   ArrowLeft02Icon, ArrowUp02Icon, ArrowDown02Icon, SourceCodeIcon, CircleIcon as RoundIcon, DragDropVerticalIcon, PanelRightIcon, CopyPlusIcon, PreferenceHorizontalIcon, PinOffIcon as HugePinOffIcon, CommentAdd01Icon, ClipboardIcon as ClipIcon, BubblesIcon,
   StarIcon as Star, NoteAddIcon as NoteAdd, ScanTextIcon as ScanText, PipetteIcon as Pipette, Alert02Icon as Alert,
+  PauseIcon as PauseI, Video01Icon, MusicNote03Icon, VolumeHighIcon, VolumeOffIcon, FullScreenIcon as FullI,
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -68,6 +69,12 @@ export const InfoIcon = make(InformationCircleIcon);
 export const NewFolderIcon = make(FolderAddIcon);
 export const SelectIcon = make(CheckListIcon);
 export const PlayIcon = make(PlayI);
+export const PauseIcon = make(PauseI);
+export const VideoIcon = make(Video01Icon);
+export const SoundIcon = make(MusicNote03Icon);
+export const VolumeIcon = make(VolumeHighIcon);
+export const MuteIcon = make(VolumeOffIcon);
+export const ExpandIcon = make(FullI);
 
 // notes and masking
 export const NoteIcon = make(Note01Icon);

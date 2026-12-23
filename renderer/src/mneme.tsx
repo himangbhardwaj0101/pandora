@@ -10,13 +10,14 @@ import { createRoot } from 'react-dom/client';
 import { AddIcon, AlertIcon, AppsIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, DropIcon, DuplicateIcon, GrabTextIcon, NewNoteIcon, PadlockIcon, PipetteIcon, SearchIcon, StackIcon, StarIcon, UploadIcon } from './icons';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { api, collArt, errText, fileExt, sourceOf, takeLibrary, type Clip, type Item, type Library, type Pending } from './api';
+import { api, collArt, errText, sourceOf, takeLibrary, type Clip, type Item, type Library, type Pending } from './api';
 import { CollectionPicker } from './CollectionPicker';
 import { searchable } from './pieces';
 import { copyText as noteOut } from './notes';
 import { Mark } from './Mark';
 import { useLogoPalette } from './logoPalette';
 import { ShelfShape, type Size } from './shelfShape';
+import { copiedFiles, KEEPS, keeps, stopSound, take } from './media';
 import { ClipCard, Face, ago, groupOf, hostOf, KIND_LABEL, kindOf, nameOf, type Card, type Group } from './ShelfClip';
 import { AnimatePresence } from 'motion/react';
 import { GAP, previewHeight, PREVIEW_W, ShelfPreview } from './ShelfPreview';
@@ -35,7 +36,7 @@ const AGAIN: 'red' | 'theme' = 'red';
 type Mode = 'bar' | 'tab' | 'collect';
 type News = { n: number; kind: 'saving' | 'saved' | 'dupe' | 'fail' | 'none'; title: string; sub?: string; ids?: string[]; hit?: string; retry?: () => void; /** a save that looks private and isn't masked yet */ mask?: string; /** just put in Trash: Undo brings it back */ back?: string[] };
 /** Something in the tray, drawn like the clip it will be. */
-const notYet = (p: Pending) => ({ id: p.token, kind: p.kind, title: p.title || '', text: p.text, url: p.url, site: p.site, image: null, collections: [], createdAt: new Date().toISOString(), masked: p.sensitive?.length ? true : undefined } as unknown as Item);
+const notYet = (p: Pending) => ({ id: p.token, kind: p.kind, title: p.title || '', text: p.text, url: p.url, site: p.site, media: p.media, length: p.length, wave: p.wave, image: null, collections: [], createdAt: new Date().toISOString(), masked: p.sensitive?.length ? true : undefined } as unknown as Item);
 type State = Mode | News['kind'] | 'open';
 const SIZE: Record<State, Size> = {
   bar: [148, 4, 4], tab: [349, 60, 26], saving: [300, 60, 26], saved: [333, 60, 26], dupe: [372, 60, 26], fail: [404, 60, 26], none: [349, 60, 26],
@@ -43,7 +44,8 @@ const SIZE: Record<State, Size> = {
 };
 const OPEN_H = SIZE.open[1];
 const openWidth = () => Math.min(SIZE.open[0], innerWidth - 16);
-const isPic = (it: Item) => it.kind === 'image' && !!it.image;
+/** It leaves as a file. */
+const isPic = (it: Item) => it.kind === 'image' && !!(it.image || it.media);
 /** What a save is when it leaves as text. A masked one leaves as it really is: copying it is on purpose. */
 const outText = (it: Item) => (it.kind === 'note' ? noteOut(it.text || '', it.noteKind) : it.kind === 'link' ? it.url || '' : '');
 
@@ -135,7 +137,7 @@ function Shelf() {
   };
   const shut = () => {
     if (!s.current.open) return;
-    setLook((l) => (l ? { ...l, open: false } : l)); setOpen(false); setNews((n) => (n?.kind === 'saving' ? n : null)); setHit(''); setMenus(0); setCtx(null);
+    setLook((l) => (l ? { ...l, open: false } : l)); setOpen(false); stopSound(); setNews((n) => (n?.kind === 'saving' ? n : null)); setHit(''); setMenus(0); setCtx(null);
     tuck(900);
   };
   const flashHit = (id: string) => { setHit(id); window.setTimeout(() => setHit((h) => (h === id ? '' : h)), 4200); };
@@ -218,14 +220,14 @@ function Shelf() {
   };
   /** What is on the clipboard, read and ready, but not saved yet. */
   const copied = async (): Promise<Pending[]> => {
-    const many = await api.clipboardFiles().catch(() => []);
-    if (many.length) { const out: Pending[] = []; for (const f of many) out.push(await api.pasteImage(f.bytes, fileExt(f.type), f.name)); return out; }
+    const many = await copiedFiles();
+    if (many.length) { const out: Pending[] = []; for (const f of many) out.push(await take(f)); return out; }
     let r: Pending & { needsLink?: string; needsText?: string };
     try { r = await api.pasteClipboard(); } catch { return []; }
     return [r.needsLink ? await api.pasteLink(r.needsLink) : r.needsText ? await api.pasteText(r.needsText) : r];
   };
   const keepAll = async (list: Pending[]) => { const out: Put[] = []; for (const p of list) out.push(await put(p)); return out; };
-  const same = (a: Pending, b: Pending) => a.kind === b.kind && (a.url || '') === (b.url || '') && (a.text || '') === (b.text || '') && a.preview === b.preview;
+  const same = (a: Pending, b: Pending) => a.kind === b.kind && (a.url || '') === (b.url || '') && (a.text || '') === (b.text || '') && a.preview === b.preview && (!a.media || (a.title === b.title && a.bytes === b.bytes));
   /** While it collects: into the tray, once each. */
   const hold = (list: Pending[]) => {
     const held = [...s.current.tray], going = s.current.mode === 'collect';
@@ -245,14 +247,14 @@ function Shelf() {
   const drop = (e: React.DragEvent) => {
     e.preventDefault(); setHot(false);
     if (dragging.current) return;
-    const all = [...e.dataTransfer.files], files = all.filter((f) => f.type.startsWith('image/'));
+    const all = [...e.dataTransfer.files], files = all.filter(keeps);
     const img = /<img[^>]+src=["'](https?:[^"']+)["']/i.exec(e.dataTransfer.getData('text/html'))?.[1];
     const url = img || (e.dataTransfer.getData('text/uri-list') || '').split('\n').find((l) => l && !l.startsWith('#'))?.trim() || '';
     const text = e.dataTransfer.getData('text/plain').trim();
     void run(async () => {
       const got: Pending[] = [];
-      for (const f of files) got.push(await api.pasteImage(new Uint8Array(await f.arrayBuffer()), fileExt(f.type), f.name && !/^image\.\w+$/.test(f.name) ? f.name : null));
-      if (!files.length && all.length) throw new Error('Pictures, links and text only');
+      for (const f of files) got.push(await take(f));
+      if (!files.length && all.length) throw new Error(KEEPS);
       if (!files.length && (url || text)) got.push(url ? await api.pasteLink(url) : await api.pasteText(text));
       if (s.current.mode === 'collect') { hold(got); setNews(null); return null; }
       return got.length ? keepAll(got) : null;
@@ -334,9 +336,9 @@ function Shelf() {
     // Pictures go as files and words as text, together: an app takes the kind it knows.
     const r = await api.copyTogether(its.map((i) => i.id)).catch((e) => { tell({ kind: 'fail', title: 'Couldn’t copy', sub: errText(e), retry: () => { setNews(null); void copy(list, id); } }); return null; });
     if (!r) return;
-    for (const c of list) if (r.pictures || !c.its.every(isPic)) said(c.id, 'Copied');
+    for (const c of list) if (r.pictures || r.files || !c.its.every(isPic)) said(c.id, 'Copied');
     const n = (k: number, one: string, more: string) => (k ? `${k} ${k === 1 ? one : more}` : '');
-    setTook([n(r.pictures, 'picture', 'pictures'), n(r.words, 'text', 'texts')].filter(Boolean).join(' and ')); window.setTimeout(() => setTook(''), 2600);
+    setTook([n(r.pictures, 'picture', 'pictures'), n(r.files, 'file', 'files'), n(r.words, 'text', 'texts')].filter(Boolean).join(' and ')); window.setTimeout(() => setTook(''), 2600);
   };
   /** To Trash, everywhere, with a way back. */
   const deleteClip = async (c: Card) => {
@@ -559,7 +561,7 @@ function Shelf() {
             <DropdownMenu onOpenChange={menu}>
               <DropdownMenuTrigger render={<Button variant='ghost' size='icon' className={`rounded-full ${kinds.length ? 'pd-on' : 'pd-shelf-ctl text-muted-foreground'}`} aria-label='Filter by type or app' title='Filter by type or app' />}><AppsIcon /></DropdownMenuTrigger>
               <DropdownMenuContent align='start' className='w-44'>
-                {[...(['Pictures', 'Links', 'Colours', 'Text', 'Sets'] as Group[]).map((g) => [g, g === 'Sets' ? 'Kept together' : g]), ...appNames.map((a) => [`@${a}`, `From ${a}`])].map(([k, n]) => <DropdownMenuCheckboxItem key={k} checked={kinds.includes(k)} onCheckedChange={(on) => setKinds((l) => (on ? [...l, k] : l.filter((o) => o !== k)))}>{n}</DropdownMenuCheckboxItem>)}
+                {[...(['Pictures', 'Videos', 'Sounds', 'Links', 'Colours', 'Text', 'Sets'] as Group[]).map((g) => [g, g === 'Sets' ? 'Kept together' : g]), ...appNames.map((a) => [`@${a}`, `From ${a}`])].map(([k, n]) => <DropdownMenuCheckboxItem key={k} checked={kinds.includes(k)} onCheckedChange={(on) => setKinds((l) => (on ? [...l, k] : l.filter((o) => o !== k)))}>{n}</DropdownMenuCheckboxItem>)}
               </DropdownMenuContent>
             </DropdownMenu>
             <span className='pd-shelf-row flex min-w-0 items-center gap-1.5 overflow-x-auto'>
@@ -597,7 +599,7 @@ function Shelf() {
 
   const size = SIZE[state];
   return (
-    <div ref={desk} className='pointer-events-none fixed inset-0 overflow-hidden text-foreground' onMouseEnter={() => { if (!full.current) dwell.current = window.setTimeout(() => { void api.mneme.wanted().then((ok) => { if (ok && dwell.current && !full.current) act.current.hover(true); }); }, 350); }} onMouseLeave={() => { window.clearTimeout(dwell.current); dwell.current = 0; }}>
+    <div ref={desk} className='pointer-events-none fixed inset-0 overflow-hidden text-foreground' onMouseMove={() => { if (!full.current && !dwell.current) dwell.current = window.setTimeout(() => { void api.mneme.wanted().then((ok) => { const on = !!dwell.current; dwell.current = 0; if (ok && on && !full.current) act.current.hover(true); }); }, 350); }} onMouseLeave={() => { window.clearTimeout(dwell.current); dwell.current = 0; }}>
       <section ref={it} aria-label='Shelf' data-tone={tone === 'red' ? 'red' : undefined} className='pd-lit pd-shelf pointer-events-auto left-0 top-0'
         onMouseDown={() => { if (state === 'bar') reveal(); }}
         onDragEnter={(e) => { e.preventDefault(); if (dragging.current) return; setHot(true); act.current.hover(true); }} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = dragging.current ? 'none' : 'copy'; }}

@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('pandora', {
   getLibrary: () => ipcRenderer.invoke('library:get'),
@@ -15,6 +15,14 @@ contextBridge.exposeInMainWorld('pandora', {
   clipboardFiles: () => ipcRenderer.invoke('clipboard:files'),
   copyTogether: (ids) => ipcRenderer.invoke('items:copy', ids),
   clipboardImage: () => ipcRenderer.invoke('clipboard:image'),
+  // Where a dropped file is on this PC ('' when it isn't one)
+  pathOf: (file) => { try { return webUtils.getPathForFile(file) || ''; } catch { return ''; } },
+  openMedia: (path, name) => ipcRenderer.invoke('media:open', path, name),
+  openMediaBytes: (bytes, name) => ipcRenderer.invoke('media:bytes', bytes, name),
+  readMedia: (token, details, still) => ipcRenderer.invoke('media:read', token, details, still),
+  playing: () => ipcRenderer.send('media:playing'),
+  onQuiet: (fn) => ipcRenderer.on('media:quiet', () => fn()),
+  playOutside: (id) => ipcRenderer.invoke('item:play', id),
   save: (token, collections, title, masked) => ipcRenderer.invoke('save', token, collections, title, masked),
   discard: (token) => ipcRenderer.invoke('discard', token),
   quickSaveImage: (bytes, ext, collection) => ipcRenderer.invoke('quicksave:image', bytes, ext, collection),

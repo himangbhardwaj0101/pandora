@@ -409,7 +409,7 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
         <span className='flex size-8 flex-none items-center justify-center rounded-full bg-background'><OfflineIcon className='size-4' /></span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>You're offline</span>
-          <span className='text-pretty text-xs text-muted-foreground'>Screenshots save as usual. Links save without a picture until you're back online.</span>
+          <span className='text-pretty text-xs text-muted-foreground'>Pictures, videos and sounds save as usual. Links save without a picture until you're back online.</span>
         </span>
         <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Dismiss' onClick={onClose}><CloseIcon /></Button>
       </div>
@@ -594,7 +594,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       style={{ left: pos.left, top: pos.top, transformOrigin: pos.origin }}
       className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover p-1 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
       <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span>{!shelf?.here && <Kbd>Enter</Kbd>}</button>
-      <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{set ? 'Copy all' : it.image ? 'Copy image' : it.kind === 'note' ? 'Copy text' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
+      <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{set ? 'Copy all' : it.media ? `Copy ${it.media}` : it.image ? 'Copy image' : it.kind === 'note' ? 'Copy text' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
       {!set && it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
       {shelf && <button type='button' role='menuitem' className={item} onClick={act(shelf.pin)}><StarIcon className={`size-4 text-muted-foreground ${shelf.on ? '[&_path]:fill-current' : ''}`} /><span className='flex-1 text-left'>{shelf.on ? 'Unpin from the Shelf' : 'Pin on the Shelf'}</span></button>}
       {shelf?.off && <button type='button' role='menuitem' className={item} onClick={act(shelf.off)}><CloseIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Take off the Shelf</span>{shelf.here && <Kbd>Del</Kbd>}</button>}
@@ -621,8 +621,8 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
           )}
         </AnimatePresence>
       </div>
-      {!set && it.image && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
-      {!set && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => api.revealItem(it.id))}><FolderOpenIcon2 className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Show in folder</span></button>}
+      {!set && (it.image || it.media) && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
+      {!set && (it.image || it.media) && <button type='button' role='menuitem' className={item} onClick={act(() => api.revealItem(it.id))}><FolderOpenIcon2 className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Show in folder</span></button>}
       <button type='button' role='menuitem' className={item} onClick={act(() => { if (masked) askUnmask(its.map((i) => i.id)); else for (const i of its) void api.updateItem(i.id, { masked: true }); })}>{masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{masked ? 'Stop masking' : 'Mask'}</span></button>
       <button type='button' role='menuitem' className={item} onClick={act(onSelect)}><SelectIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Select</span><Kbd>Ctrl Click</Kbd></button>
       <Separator className='-mx-1 my-1 data-horizontal:w-auto' />
@@ -738,13 +738,13 @@ export function FolderAsk({ name, count, into, onYes, onNo }: { name: string; co
         <DialogHeader className='flex-row items-center gap-3'>
           <span className='flex size-12 flex-none items-center justify-center rounded-2xl bg-muted'><FolderIcon className='size-6' /></span>
           <div className='flex min-w-0 flex-col gap-1'>
-            <DialogTitle className='text-xl font-semibold [overflow-wrap:anywhere]'>Save {count} images from “{name}”?</DialogTitle>
+            <DialogTitle className='text-xl font-semibold [overflow-wrap:anywhere]'>Save {count} {count === 1 ? 'file' : 'files'} from “{name}”?</DialogTitle>
             <DialogDescription>{into ? `They go into ${into}.` : 'They go into Unsorted, or the collection Pandora suggests.'} Other files in the folder are skipped.</DialogDescription>
           </div>
         </DialogHeader>
         <div className='flex justify-end gap-2'>
           <Button variant='outline' size='lg' className='rounded-full' onClick={onNo}>Cancel</Button>
-          <Button size='lg' className='rounded-full' autoFocus onClick={onYes}>Save {count} images</Button>
+          <Button size='lg' className='rounded-full' autoFocus onClick={onYes}>Save {count} {count === 1 ? 'file' : 'files'}</Button>
         </div>
       </DialogContent>
     </Dialog>

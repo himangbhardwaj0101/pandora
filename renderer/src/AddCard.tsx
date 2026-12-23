@@ -73,7 +73,7 @@ export function AddCard({ into, busy, news, onClose, onPaste, onLink }: Props) {
         <div ref={words} className='grid size-full grid-cols-[minmax(0,1fr)]'>
           {/* Click the card (or Ctrl V anywhere, this field included) to save what you copied; with a link typed in, the click saves that link. */}
           {view('idle', <>
-            <button type='button' onClick={go} className={press}>{top('idle', into ? `Add to ${into}` : 'Add to Pandora', 'Drop images or Ctrl V')}</button>
+            <button type='button' onClick={go} className={press}>{top('idle', into ? `Add to ${into}` : 'Add to Pandora', 'Drop files or Ctrl V')}</button>
             <InputGroup data-kyma-still='' className='h-8 rounded-full bg-background'>
               <InputGroupAddon><LinkIcon className='size-3.5' /></InputGroupAddon>
               <label htmlFor='add-link' className='sr-only'>Link to save</label>

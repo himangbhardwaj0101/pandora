@@ -6,6 +6,7 @@ import { AddIcon, ArrowUpIcon, CheckIcon, CopyIcon, EditIcon, HideIcon, LinkIcon
 import { CommentList, useComments, type Comments } from './Comments';
 import { CollectionPicker, CollDot } from './CollectionPicker';
 import { Orb, Shimmer } from './kit';
+import { clock, formatOf, sizeText } from './media';
 import { copyText, isLight, Thumb, TypePill, type Toast } from './pieces';
 import { askUnmask } from './screens';
 import { describe, shown } from './secrets';
@@ -163,7 +164,7 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
         {it.image && (
           <div className='flex flex-col gap-2.5'>
             <div className='flex items-center gap-1.5'>
-              <span className='flex-1 text-xs text-muted-foreground'>Text in image</span>
+              <span className='flex-1 text-xs text-muted-foreground'>{it.media ? 'Text in its picture' : 'Text in image'}</span>
               {!!it.text && !masked && <Button variant='ghost' size='xs' className='-mr-2 text-highlight' onClick={() => { copyText(it.text || ''); showToast({ kind: 'ok', text: 'Text copied', ms: 2000 }); }}>Copy all</Button>}
             </div>
             {it.text === null && !!it.image ? (
@@ -207,9 +208,10 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
             <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Saved on</span><span className='text-sm font-medium'>{shortDate(it.createdAt)}</span></div>
             {it.kind === 'note'
               ? <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Length</span><span className='text-sm font-medium'>{(() => { const w = (words ?? it.text ?? '').trim().split(/\s+/).filter(Boolean).length; return `${w} ${w === 1 ? 'word' : 'words'}`; })()}</span></div>
-              : <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Background</span><span className='text-sm font-medium'>{it.tone ? (it.tone === 'dark' ? 'Dark' : 'Light') : '—'}</span></div>}
+              : it.media === 'sound' ? null : <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Background</span><span className='text-sm font-medium'>{it.tone ? (it.tone === 'dark' ? 'Dark' : 'Light') : '—'}</span></div>}
           </div>
-          {it.kind !== 'note' && <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Shape</span><span className='text-sm font-medium'>{shape}</span></div>}
+          {it.media && <div className='grid grid-cols-2 gap-3'>{([['Length', it.length ? clock(it.length) : '—'], ['Size', [sizeText(it.bytes), formatOf(it)].filter(Boolean).join(' · ')]]).map(([k, v]) => <div key={k} className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>{k}</span><span className='text-sm font-medium'>{v}</span></div>)}</div>}
+          {it.kind !== 'note' && it.media !== 'sound' && <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Shape</span><span className='text-sm font-medium'>{shape}</span></div>}
           {contains && <div className='flex flex-col gap-1'><span className='text-xs text-muted-foreground'>Contains</span><span className='text-sm font-medium'>{contains}</span></div>}
         </div>
 

@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { collectionsRev, imgSrc, infoOf, thumbSrc, UNSORTED, type Item } from './api';
 import { ImageIcon, LinkIcon, PadlockIcon, ShowIcon } from './icons';
+import { BareVideo, SoundFace } from './MediaPieces';
 import { NoteFace } from './NoteCard';
 import { shown } from './secrets';
 import { Badge } from '@/components/ui/badge';
@@ -39,7 +40,7 @@ export function TypePill({ it }: { it: Item }) {
   return it.kind === 'link'
     ? <Badge className='bg-primary/15 text-highlight'>Link</Badge>
     : it.kind === 'note' ? <Badge variant='secondary'>Note</Badge>
-    : <Badge variant='secondary'>Screenshot</Badge>;
+    : <Badge variant='secondary'>{it.media === 'video' ? 'Video' : it.media ? 'Sound' : 'Screenshot'}</Badge>;
 }
 
 // A masked picture: blurred, with a lock on top. Shown again only when asked.
@@ -60,7 +61,9 @@ export function Thumb({ it, className = '', full = false, fit = 'cover', reveal 
   const src = full || noThumb ? imgSrc(it) : thumbSrc(it);
   const [loaded, setLoaded] = React.useState(false);
   if (it.kind === 'note') return <NoteFace it={it} className={className} />;
+  if (it.media === 'sound') return <SoundFace it={it} size='mini' reveal={reveal} />;
   const veiled = !!it.masked && !reveal;
+  if (it.media && (!src || broken)) return <BareVideo it={it} />;
   if (src && veiled) return (
     <span className='relative block size-full overflow-hidden'>
       <img src={src} alt='' loading='lazy' decoding='async' draggable={false} className={`block size-full scale-110 object-cover blur-2xl ${className}`} />

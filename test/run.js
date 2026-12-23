@@ -718,6 +718,27 @@ function mockFetch(routes) {
     m.drop(set); assert.deepStrictEqual(m.fav, []);
   });
 
+  await t('videos and sounds: kept as files, read back, thrown away with their save, and safe in 1.3', async () => {
+    const media = require('../lib/media'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-md-')), from = path.join(d, 'My song.MP3'); fs.writeFileSync(from, 'sound'.repeat(100));
+    assert.deepStrictEqual(['a.mp4', 'b.MOV', 'c.webm', 'd.wav', 'e.m4a', 'f.flac', 'g.exe', 'h.png'].map(media.mediaOf), ['video', 'video', 'video', 'sound', 'sound', 'sound', null, null]);
+    assert.match(media.refuse('a.mp4', 201 * 1048576), /201 MB.*up to 200 MB/); assert.match(media.refuse('a.mp3', 101 * 1048576), /up to 100 MB/); assert.strictEqual(media.refuse('a.mp3', 5), null); assert.ok(media.refuse('a.exe', 5)); assert.ok(media.refuse('a.mp3', 0));
+    const lib = new Library(path.join(d, 'lib')), kept = await lib.keepFile(from, 'mp3');
+    const it = lib.addItem({ kind: 'image', media: 'sound', title: 'My song', site: 'Sound', bytes: 500, ...media.clean({ length: 12.5, wave: [1, 200, -4, 'x'], width: 0 }) }, null, kept);
+    assert.deepStrictEqual([it.id, it.video, it.image, it.length, it.wave, it.text], [kept.id, kept.name, null, 12.5, [1, 99, 0, 0], '']);
+    const again = new Library(path.join(d, 'lib')).data.items[0]; assert.deepStrictEqual([again.kind, again.media, again.length, again.wave], ['image', 'sound', 12.5, [1, 99, 0, 0]]);
+    assert.ok(!('media' in JSON.parse(JSON.stringify(new Library(dir).data.items.find((i) => !i.video) || {}))), 'other saves get nothing new');
+    await assert.rejects(lib.keepFile(path.join(d, 'gone.mp3'), 'mp3')); assert.deepStrictEqual(fs.readdirSync(lib.imgDir).filter((f) => /part$/.test(f)), [], 'nothing half copied');
+    lib.deleteItem(it.id); assert.ok(fs.existsSync(path.join(lib.imgDir, it.video)), 'still there in Trash'); lib.purgeItems([it.id]); assert.ok(!fs.existsSync(path.join(lib.imgDir, it.video)));
+    assert.deepStrictEqual(media.rangeOf('bytes=0-', 10), [0, 9]); assert.deepStrictEqual(media.rangeOf('bytes=4-99', 10), [4, 9]); assert.deepStrictEqual(media.rangeOf('bytes=-3', 10), [7, 9]); assert.strictEqual(media.rangeOf('bytes=10-', 10), false); assert.strictEqual(media.rangeOf(null, 10), null);
+    const r = media.serve(from, 'bytes=5-9'); assert.deepStrictEqual([r.status, r.headers.get('content-range'), await r.text()], [206, 'bytes 5-9/500', 'sound']);
+  });
+  await t('zip: a long video goes in and comes out in pieces', async () => {
+    const { writeZipAsync, listZip, verifyZip, readZip } = require('../lib/zip'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-bz-')), big = path.join(d, 'v.mp4'), z = path.join(d, 'z.zip');
+    const body = require('crypto').randomBytes(9 * 1048576 + 17); fs.writeFileSync(big, body); let last = 0;
+    await writeZipAsync(z, [{ name: 'a.txt', data: Buffer.from('hi') }, { name: 'images/v.mp4', file: big }, { name: 'b.txt', data: Buffer.from('yo') }], (n, all) => { last = n; assert.ok(n <= all); });
+    assert.strictEqual(last, 3); await verifyZip(z, listZip(z)); const [a, v, b] = readZip(z); assert.strictEqual(a.data + '' + b.data, 'hiyo'); assert.ok(v.data.equals(body));
+  });
+
   await t('main.js parses (a broken main process means Pandora never starts)', () => {
     new (require('vm').Script)(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').replace(/^#!.*/, ''), { filename: 'main.js' });
   });

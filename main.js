@@ -23,6 +23,7 @@ const clip = require('./lib/clip');
 const { resolveLink, normalizeUrl } = require('./lib/fetcher');
 const { writeZipAsync, listZip, readEntry, verifyZip, extractEntry } = require('./lib/zip');
 const { sizeOfFile } = require('./lib/imagesize');
+const media = require('./lib/media');
 const { makeStartup } = require('./lib/startup');
 // Start with Windows. The portable exe unpacks to a temp folder, so its own path is the one to start.
 const startup = process.platform === 'win32' && app.isPackaged && !TEST_HOME
@@ -530,7 +531,7 @@ function libraryFiles(root) {
     for (const f of fs.readdirSync(dir)) {
       const full = path.join(dir, f); const r = rel ? rel + '/' + f : f;
       const st = fs.statSync(full);
-      if (st.isDirectory()) walk(full, r); else out.push({ name: r, file: full });
+      if (st.isDirectory()) walk(full, r); else if (!f.endsWith('.part')) out.push({ name: r, file: full });
     }
   };
   walk(path.join(root, 'images'), 'images');
@@ -636,6 +637,38 @@ function dupBytes(buf) {
   return null;
 }
 
+// ---- videos and sounds: main copies the file and never holds it in memory; the window that asked opens it,
+// because only a page can play it, and sends back a still, the length and a sound's shape.
+/** The file a save is, for copying, dragging and downloading: its video or sound, else its picture. */
+const fileOf = (it) => { const f = it.media ? it.video : it.image; return f && fs.existsSync(lib.imagePath(f)) ? lib.imagePath(f) : null; };
+const whenSaved = (it) => ({ id: it.id, title: it.title, collections: it.collections, createdAt: it.createdAt });
+async function dupFile(file, bytes) {
+  const same = lib.data.items.filter((i) => i.media && i.bytes === bytes && fs.existsSync(lib.imagePath(i.video)));
+  if (!same.length) return null;
+  const h = await media.hashFile(file);
+  for (const it of same) if (await media.hashFile(lib.imagePath(it.video)).catch(() => '') === h) return whenSaved(it);
+  return null;
+}
+async function openMedia(file, name) {
+  let bytes = 0; try { const st = fs.statSync(file); bytes = st.isFile() ? st.size : 0; } catch { throw new Error('That file isn’t there any more'); }
+  const no = media.refuse(name, bytes); if (no) throw new Error(no);
+  const kind = media.mediaOf(name), token = newToken(), title = path.basename(name, path.extname(name)).trim() || (kind === 'video' ? 'Video' : 'Sound');
+  const meta = { kind: 'image', media: kind, bytes, title, site: kind === 'video' ? 'Video' : 'Sound' }, snap = lib.outline();
+  pending.set(token, { buffer: null, ext: 'jpg', meta, file, fileExt: media.extOf(name) });
+  return { token, ...meta, src: `pandora://pending/${token}.${media.extOf(name)}`, preview: null, suggested: suggestCollection(title, snap.collections), lastCollection: snap.lastCollection, duplicate: await dupFile(file, bytes) };
+}
+const dropTemp = (p) => { if (p && p.temp) fs.unlink(p.file, () => {}); };
+/** Into the library for good. A video or sound is copied first. */
+async function keep(p, more) {
+  if (!p.file) return lib.addItem({ ...p.meta, ext: p.ext, ...more }, p.buffer, p.video);
+  let kept; try { kept = await lib.keepFile(p.file, p.fileExt); } catch (e) {
+    if (e && e.code === 'ENOENT') throw new Error('That file isn’t there any more');
+    if (e && e.code === 'ENOSPC') throw new Error('There isn’t enough free space for it');
+    throw e;
+  }
+  return lib.addItem({ ...p.meta, ext: p.ext, ...more }, p.buffer, kept);
+}
+
 function dupInfo(url) {
   const d = lib.findByUrl(url);
   return d ? { id: d.id, title: d.title, collections: d.collections, createdAt: d.createdAt } : null;
@@ -646,18 +679,20 @@ const wordsOf = (it) => (it.kind === 'note' ? copyText(it.text || '', it.noteKin
 /** Onto the clipboard together: pictures as files, words and links as text, in the order given. Each app takes what it can. */
 async function copyTogether(ids) {
   const its = (Array.isArray(ids) ? ids : []).map((id) => lib.data.items.find((i) => i.id === id)).filter(Boolean);
-  const pics = its.filter((i) => i.kind === 'image' && i.image && fs.existsSync(lib.imagePath(i.image))), words = its.map(wordsOf).filter(Boolean), text = words.join('\n\n');
+  const pics = its.filter((i) => i.kind === 'image' && fileOf(i)), words = its.map(wordsOf).filter(Boolean), text = words.join('\n\n');
   if (!pics.length && !text) return null;
   const owner = [widget, gallery].find((w) => w && !w.isDestroyed());
-  if (pics.length && winkeys.available && owner && await winkeys.put(owner.getNativeWindowHandle().readBigInt64LE(), pics.map((i) => lib.imagePath(i.image)), text)) return { pictures: pics.length, words: words.length };
-  if (text) { await clip.writeText(text); return { pictures: 0, words: words.length }; }
-  const img = nativeImage.createFromPath(lib.imagePath(pics[0].image)); if (img.isEmpty()) return null;
-  await clip.writeImage(img); return { pictures: 1, words: 0 };
+  if (pics.length && winkeys.available && owner && await winkeys.put(owner.getNativeWindowHandle().readBigInt64LE(), pics.map(fileOf), text)) return { pictures: pics.filter((i) => !i.media).length, files: pics.filter((i) => i.media).length, words: words.length };
+  if (text) { await clip.writeText(text); return { pictures: 0, files: 0, words: words.length }; }
+  const pic = pics.find((i) => !i.media); if (!pic) return null;
+  const img = nativeImage.createFromPath(lib.imagePath(pic.image)); if (img.isEmpty()) return null;
+  await clip.writeImage(img); return { pictures: 1, files: 0, words: 0 };
 }
 const PICTURE = /\.(png|jpe?g|gif|webp|bmp)$/i;
+/** Files copied in Explorer that Pandora keeps. A video or sound that is too big stays in, so that whoever saves it can say so. */
 async function copiedPictures() {
-  const all = (await winkeys.files().catch(() => [])).filter((f) => PICTURE.test(f)).slice(0, 40);
-  return all.filter((f) => { try { const s = fs.statSync(f); return s.isFile() && s.size <= 25 * 1024 * 1024; } catch { return false; } });
+  const all = (await winkeys.files().catch(() => [])).filter((f) => PICTURE.test(f) || media.mediaOf(f)).slice(0, 40);
+  return all.filter((f) => { try { const s = fs.statSync(f); return s.isFile() && (!!media.mediaOf(f) || s.size <= 25 * 1024 * 1024); } catch { return false; } });
 }
 const dragDir = () => { const d = path.join(app.getPath('temp'), 'Pandora drag'); fs.mkdirSync(d, { recursive: true }); return d; };
 
@@ -720,7 +755,26 @@ function registerIpc() {
   // event carries no image file (some apps put only a bitmap on the clipboard).
   ipcMain.handle('clipboard:image', async () => { const img = await clip.readImage(); return img.isEmpty() ? null : img.toPNG(); });
   // Pictures copied as files, several at once too (Explorer, or a Shelf's own). Only pictures: that's what Pandora keeps.
-  ipcMain.handle('clipboard:files', async () => (await copiedPictures()).map((f) => { const ext = path.extname(f).slice(1).toLowerCase(); return { name: path.basename(f), type: `image/${ext === 'jpg' ? 'jpeg' : ext}`, bytes: fs.readFileSync(f) }; }));
+  ipcMain.handle('clipboard:files', async () => (await copiedPictures()).map((f) => {
+    const ext = path.extname(f).slice(1).toLowerCase(), name = path.basename(f);
+    return media.mediaOf(f) ? { name, type: media.mimeOf(f), path: f, bytes: null } : { name, type: `image/${ext === 'jpg' ? 'jpeg' : ext}`, bytes: fs.readFileSync(f) };
+  }));
+  // A video or sound, by where it is, or as bytes when it came from something that isn't a file on this PC.
+  ipcMain.handle('media:open', (_e, file, name) => openMedia(String(file || ''), String(name || path.basename(String(file || '')))));
+  ipcMain.handle('media:bytes', async (_e, bytes, name) => {
+    const f = path.join(dragDir(), `${newToken()}.${media.extOf(name) || 'bin'}`); await fs.promises.writeFile(f, Buffer.from(bytes));
+    try { const r = await openMedia(f, String(name)); pending.get(r.token).temp = true; return r; } catch (e) { fs.unlink(f, () => {}); throw e; }
+  });
+  ipcMain.handle('media:read', (_e, token, d, still) => {
+    const p = pending.get(token); if (!p || !p.file) throw new Error('Nothing to save. Copy it again');
+    Object.assign(p.meta, media.clean(d || {}));
+    const buf = still && still.length ? Buffer.from(still) : null, img = buf && nativeImage.createFromBuffer(buf);
+    if (img && !img.isEmpty()) { p.buffer = buf; Object.assign(p.meta, analyzeImage(img)); }
+    return { ...p.meta, preview: p.buffer ? dataUrl(p.buffer, 'jpg') : null };
+  });
+  // Only one thing plays at a time, across Pandora's windows.
+  ipcMain.on('media:playing', (e) => { for (const w of [widget, gallery]) if (w && !w.isDestroyed() && w.webContents !== e.sender) w.webContents.send('media:quiet'); });
+  ipcMain.handle('item:play', async (_e, id) => { const it = lib.data.items.find((i) => i.id === id), f = it && it.media && fileOf(it); if (!f || !media.mediaOf(f)) throw new Error('That file is missing'); const no = await shell.openPath(f); if (no) throw new Error(no); });
   ipcMain.handle('items:copy', (_e, ids) => copyTogether(ids));
   // "Paste from clipboard" button — read clipboard in main (works even without keyboard focus)
   ipcMain.handle('paste:clipboard', async () => {
@@ -737,11 +791,14 @@ function registerIpc() {
 
   // Bubble's page lists what came in through Bubble. (The Shelf adds its own, in mneme:add.)
   const byBubble = (e, item) => { if (settings.helper === 'pyxis' && widget && !widget.isDestroyed() && e.sender === widget.webContents) lib.came([item.id], 'bubble'); };
-  ipcMain.handle('save', (e, token, collections, title, masked) => {
+  ipcMain.handle('save', async (e, token, collections, title, masked) => {
     const p = pending.get(token);
     if (!p) throw new Error('Nothing to save. Paste it again');
-    const item = lib.addItem({ ...p.meta, collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, ext: p.ext, ...(typeof masked === 'boolean' ? { masked } : {}) }, p.buffer, p.video);
-    pending.delete(token);
+    pending.delete(token); // taken, so a second press while a video is copied can't save it twice
+    let item;
+    try { item = await keep(p, { collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, ...(typeof masked === 'boolean' ? { masked } : {}) }); }
+    catch (err) { pending.set(token, p); throw err; }
+    dropTemp(p);
     byBubble(e, item); afterSave(item);
     return { item, total: lib.data.items.length };
   });
@@ -775,7 +832,7 @@ function registerIpc() {
     return item;
   });
 
-  ipcMain.handle('discard', (_e, token) => { pending.delete(token); });
+  ipcMain.handle('discard', (_e, token) => { dropTemp(pending.get(token)); pending.delete(token); });
   ipcMain.handle('item:update', (_e, id, patch) => { const r = lib.updateItem(id, patch); broadcast(); return r; });
   ipcMain.handle('item:delete', (_e, id) => { lib.deleteItem(id); broadcast(); });
   ipcMain.handle('trash:restore', (_e, ids) => { const n = lib.restoreItems(ids); broadcast(); return n; });
@@ -792,6 +849,7 @@ function registerIpc() {
   ipcMain.handle('win:isMax', (e) => { const w = BrowserWindow.fromWebContents(e.sender); return !!(w && w.isMaximized()); });
   ipcMain.handle('item:copy', async (_e, id) => {
     const it = lib.data.items.find((i) => i.id === id);
+    if (it && it.media) { const r = await copyTogether([id]); return r && r.files ? 'file' : null; }
     if (it && it.image) { const img = nativeImage.createFromPath(lib.imagePath(it.image)); if (!img.isEmpty()) { await clip.writeImage(img); return 'image'; } }
     if (it && it.kind === 'note' && it.text) { await clip.writeText(copyText(it.text, it.noteKind)); return 'text'; }
     if (it && it.url) { await clip.writeText(it.url); return 'link'; }
@@ -803,15 +861,15 @@ function registerIpc() {
   ipcMain.handle('item:comment-delete', (_e, id, at) => { const r = lib.deleteComment(id, at); broadcast(); return r; });
   ipcMain.handle('item:download', async (_e, id) => {
     const it = lib.data.items.find((i) => i.id === id);
-    if (!it || !it.image) return false;
-    const ext = path.extname(it.image);
+    const file = it && fileOf(it); if (!file) return false;
+    const ext = path.extname(file);
     const base = (it.title || 'pandora').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'pandora';
-    const r = await dialog.showSaveDialog(gallery && !gallery.isDestroyed() ? gallery : undefined, { defaultPath: path.join(app.getPath('downloads'), base + ext), filters: [{ name: 'Image', extensions: [ext.slice(1)] }] });
+    const r = await dialog.showSaveDialog(gallery && !gallery.isDestroyed() ? gallery : undefined, { defaultPath: path.join(app.getPath('downloads'), base + ext), filters: [{ name: it.media === 'video' ? 'Video' : it.media ? 'Sound' : 'Image', extensions: [ext.slice(1)] }] });
     if (r.canceled || !r.filePath) return false;
-    fs.copyFileSync(lib.imagePath(it.image), r.filePath);
+    await fs.promises.copyFile(file, r.filePath);
     return true;
   });
-  ipcMain.handle('item:reveal', (_e, id) => { const it = lib.data.items.find((i) => i.id === id); if (it && it.image) shell.showItemInFolder(lib.imagePath(it.image)); });
+  ipcMain.handle('item:reveal', (_e, id) => { const it = lib.data.items.find((i) => i.id === id); const f = it && fileOf(it); if (f) shell.showItemInFolder(f); });
   ipcMain.handle('open:external', (_e, url) => { if (/^https?:\/\//i.test(String(url))) shell.openExternal(url); });
 
   ipcMain.handle('collection:add', (_e, name, inWidget) => { const n = lib.addCollection(name, { inWidget: inWidget !== false }); broadcast(); return n; });
@@ -869,8 +927,8 @@ function registerIpc() {
     }
     const files = await copiedPictures();
     if (files.length) {
-      const one = nativeImage.createFromPath(files[0]);
-      return { sig: sig(files.join('\n')), kind: 'image', text: files.length > 1 ? `${files.length} pictures` : path.basename(files[0]), count: files.length, thumb: one.isEmpty() ? undefined : one.resize({ height: 108 }).toDataURL() };
+      const one = media.mediaOf(files[0]) ? nativeImage.createEmpty() : nativeImage.createFromPath(files[0]);
+      return { sig: sig(files.join('\n')), kind: 'image', text: files.length > 1 ? `${files.length} files` : path.basename(files[0]), count: files.length, thumb: one.isEmpty() ? undefined : one.resize({ height: 108 }).toDataURL() };
     }
     const text = (await clip.readText()).trim();
     if (!text) return null;
@@ -880,11 +938,11 @@ function registerIpc() {
   // What is dragged out of the Shelf leaves as files: pictures as they are, and words that go with them as one text file.
   // The little picture under the pointer is the save's own, unless it's masked. Masked words never go into a file.
   ipcMain.on('mneme:drag', (e, ids) => {
-    const its = (Array.isArray(ids) ? ids : []).map((id) => lib.data.items.find((i) => i.id === id)).filter((i) => i && i.image && fs.existsSync(lib.imagePath(i.image)));
+    const its = (Array.isArray(ids) ? ids : []).map((id) => lib.data.items.find((i) => i.id === id)).filter((i) => i && fileOf(i));
     if (!its.length) return;
-    let icon = its[0].masked ? nativeImage.createEmpty() : nativeImage.createFromPath(lib.imagePath(its[0].image));
+    let icon = its[0].masked || !its[0].image ? nativeImage.createEmpty() : nativeImage.createFromPath(lib.imagePath(its[0].image));
     icon = icon.isEmpty() ? nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png')).resize({ width: 48 }) : icon.resize({ width: 96 });
-    const files = its.map((i) => lib.imagePath(i.image)), words = ids.map((id) => lib.data.items.find((i) => i.id === id)).filter((i) => i && !its.includes(i) && !i.masked).map(wordsOf).filter(Boolean).join('\n\n');
+    const files = its.map(fileOf), words = ids.map((id) => lib.data.items.find((i) => i.id === id)).filter((i) => i && !its.includes(i) && !i.masked).map(wordsOf).filter(Boolean).join('\n\n');
     if (words) { const f = path.join(dragDir(), 'From Pandora.txt'); fs.writeFileSync(f, words); files.push(f); }
     e.sender.startDrag({ file: files[0], files, icon });
   });
@@ -1089,17 +1147,17 @@ function registerIpc() {
     const byId = new Map(lib.data.items.map((i) => [i.id, i]));
     for (const id of ids) {
       const it = byId.get(id);
-      if (!it || !it.image || !fs.existsSync(lib.imagePath(it.image))) continue;
-      const ext = path.extname(it.image); let base = safe(it.title); let n = 2;
+      const file = it && fileOf(it); if (!file) continue;
+      const ext = path.extname(file); let base = safe(it.title); let n = 2;
       while (used.has((base + ext).toLowerCase())) base = `${safe(it.title)} (${n++})`;
-      used.add((base + ext).toLowerCase()); out.push({ name: base + ext, file: lib.imagePath(it.image) });
+      used.add((base + ext).toLowerCase()); out.push({ name: base + ext, file });
     }
     return out;
   };
   ipcMain.handle('items:download', async (_e, ids) => {
     const files = imageEntries(ids || []); if (!files.length) return 0;
-    const dir = await pickFolder('Download images to…'); if (!dir) return 0;
-    files.forEach((f) => fs.copyFileSync(f.file, path.join(dir, f.name)));
+    const dir = await pickFolder('Download to…'); if (!dir) return 0;
+    for (const f of files) await fs.promises.copyFile(f.file, path.join(dir, f.name));
     return files.length;
   });
   ipcMain.handle('collection:export', async (_e, name, as) => {
@@ -1117,7 +1175,7 @@ function registerIpc() {
     let dir = path.join(parent, safe(name)); let n = 2;
     while (fs.existsSync(dir)) dir = path.join(parent, `${safe(name)} (${n++})`);
     fs.mkdirSync(dir, { recursive: true });
-    files.forEach((f) => fs.copyFileSync(f.file, path.join(dir, f.name)));
+    for (const f of files) await fs.promises.copyFile(f.file, path.join(dir, f.name));
     return { count: files.length, path: dir };
   });
   ipcMain.handle('path:reveal', (_e, p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); });
@@ -1140,6 +1198,8 @@ app.whenReady().then(() => {
   protocol.handle('pandora', (req) => {
     const u = new URL(req.url);
     const name = decodeURIComponent(u.pathname.replace(/^\//, ''));
+    if (u.host === 'pending') { const p = pending.get(name.replace(/\.\w+$/, '')); return p && p.file ? media.serve(p.file, req.headers.get('range')) : new Response(null, { status: 404 }); }
+    if (u.host === 'img' && media.mediaOf(name)) return media.serve(lib.imagePath(name), req.headers.get('range'));
     const file = u.host === 'thumb' ? lib.thumbPath(name) : u.host === 'cover' ? lib.coverPath(name) : lib.imagePath(name);
     // CORS so Kyma (distortion-waves) can picture saves: it fetches images to draw the pill.
     return net.fetch(pathToFileURL(file).toString()).then((r) => { const h = new Headers(r.headers); h.set('Access-Control-Allow-Origin', '*'); return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h }); });
