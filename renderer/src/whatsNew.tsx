@@ -27,7 +27,7 @@ const NEW: { title: string; lines: string[] }[] = [
   ] },
   { title: 'Videos and sounds', lines: [
     'Drop them in, or copy them and press Alt V. Videos can be up to 200 MB, sounds up to 100 MB.',
-    'They play right in Pandora, one at a time: on a sound’s own card, on the Shelf, or opened large.',
+    'They play right in Pandora, one at a time: on a sound’s own card, on the Shelf, or opened large, where you can change a sound’s speed.',
   ] },
   { title: 'Notes', lines: [
     'Notes have a page of their own. Press / to add a list, a colour, code, a link or a picture, and drag the pieces into order.',

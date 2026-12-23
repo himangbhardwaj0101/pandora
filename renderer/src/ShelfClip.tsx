@@ -35,11 +35,11 @@ export function ago(at: number) {
 }
 
 /** Which pictures of a save the Shelf may show, and how: blurred for good while it's masked. */
-export function Pic({ it, full = false, reveal = false, fit = 'object-cover', className = '' }: { it: Item; full?: boolean; reveal?: boolean; fit?: string; className?: string }) {
+export function Pic({ it, full = false, reveal = false, cors = false, fit = 'object-cover', className = '' }: { it: Item; full?: boolean; /* the same way SoftFoot asks for it, so it is held in memory once */ cors?: boolean; reveal?: boolean; fit?: string; className?: string }) {
   const [gone, setGone] = React.useState(false);
   const src = full && !it.masked ? imgSrc(it) : full && reveal ? imgSrc(it) : thumbSrc(it), veiled = !!it.masked && !reveal;
   if (!src || gone) return <span className={`flex size-full items-center justify-center bg-primary/15 text-highlight ${className}`}><LinkIcon className='size-6' /></span>;
-  return <img src={src} alt='' draggable={false} onError={() => setGone(true)} className={`size-full ${veiled ? 'scale-125 object-cover blur-2xl' : fit} ${className}`} />;
+  return <img crossOrigin={cors ? 'anonymous' : undefined} src={src} alt='' draggable={false} onError={() => setGone(true)} className={`size-full ${veiled ? 'scale-125 object-cover blur-2xl' : fit} ${className}`} />;
 }
 
 const Dots = () => <span className='font-mono tracking-[.2em]'>••••••••</span>;

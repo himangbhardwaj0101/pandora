@@ -48,7 +48,7 @@ export function pageName(it: Item) {
 const pathOf = (it: Item) => { if (it.masked) return ''; try { const p = decodeURI(new URL(it.url!).pathname); return p.length > 1 ? p : ''; } catch { return ''; } };
 /** A picture fills the whole card, and goes softly out of focus where its name stands. */
 const Cover = ({ it, badge }: { it: Item; badge?: React.ReactNode }) => (
-  <span className='pd-cover'><span className='pd-cover-pic'><Pic it={it} className='object-[50%_28%]!' /><SoftFoot it={it} /></span>
+  <span className='pd-cover'><span className='pd-cover-pic'><Pic it={it} cors className='object-[50%_28%]!' /><SoftFoot it={it} /></span>
     {it.masked && <PadlockIcon className='absolute left-1/2 top-[38%] size-5 -translate-1/2 text-white' />}
     {!it.masked && badge}
   </span>
