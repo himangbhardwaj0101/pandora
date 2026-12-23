@@ -640,16 +640,16 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-cover-pic { position: absolute; inset: 0; transition: scale 420ms cubic-bezier(.22, 1, .36, 1); }
 .pd-clip:is(:hover, :focus-within) .pd-cover-pic { scale: 1.04; }
 .pd-fan > span { transition: translate 320ms cubic-bezier(.22, 1, .36, 1), rotate 320ms cubic-bezier(.22, 1, .36, 1); }
-/* A sound glows in its own colour, as full as a picture, and deepest where its name stands. */
-.pd-sound, .pd-clip[data-wears='sound'] { --ink: #fff; --one: #F472B6; background: radial-gradient(120% 75% at 16% -8%, color-mix(in oklab, var(--one) 52%, #5a1150), transparent 72%), linear-gradient(172deg, #7d1f63 0%, #54176a 42%, #310f49 74%, #1f0a30 100%); }
-.pd-clip[data-wears='sound'] .pd-clip-foot { --kind: var(--ink); }
-.pd-sound-go { display: flex; flex: none; align-items: center; justify-content: center; z-index: 3; border-radius: 999px; background: #fff; color: #35114f; outline: none; transition: scale 200ms cubic-bezier(.22, 1, .36, 1); }
+/* A sound is a deep black, lit from above. Its own colour is only on its label and the part already played. */
+.pd-sound, .pd-clip[data-wears='sound'] { --ink: #fff; --one: #F472B6; background: radial-gradient(130% 80% at 22% -12%, #4a4a50, transparent 70%), radial-gradient(90% 60% at 100% 108%, #2b2b30, transparent 72%), linear-gradient(172deg, #313136 0%, #1d1d20 46%, #0e0e10 100%); }
+.pd-clip[data-wears='sound'] .pd-clip-foot { --kind: color-mix(in oklab, var(--one) 86%, white); }
+.pd-sound-go { display: flex; flex: none; align-items: center; justify-content: center; z-index: 3; border-radius: 999px; background: #fff; color: #141416; outline: none; transition: scale 200ms cubic-bezier(.22, 1, .36, 1); }
 button.pd-sound-go { cursor: pointer; }
 button.pd-sound-go:hover { scale: 1.06; } button.pd-sound-go:active { scale: .96; }
 button.pd-sound-go:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / .55); }
 .pd-sound-wave { position: absolute; inset: 58px var(--in) calc(var(--in) + 50px); display: flex; align-items: center; justify-content: space-between; }
-.pd-sound-wave i { width: 3px; min-height: 3px; border-radius: 2px; background: #fff; opacity: .5; transition: opacity 200ms; }
-.pd-sound-wave i[data-lit] { opacity: 1; }
+.pd-sound-wave i { width: 3px; min-height: 3px; border-radius: 2px; background: #fff; opacity: .42; transition: opacity 200ms, background-color 200ms; }
+.pd-sound-wave i[data-lit] { opacity: 1; background: var(--one); }
 /* Several kept together lie fanned out, and open a little under the cursor. */
 .pd-fan { position: relative; width: 92px; height: 100px; }
 .pd-fan > span { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; background: var(--shelf-small, var(--background)); box-shadow: 0 8px 16px -6px rgb(0 0 0 / .5), 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
