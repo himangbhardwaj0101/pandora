@@ -621,11 +621,6 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-view[data-view=open] { --wide: var(--vw); }
 .pd-shelf-ctl { background: var(--shelf-ctl); }
 .pd-on, .pd-on:hover { background: var(--primary) !important; color: var(--primary-foreground) !important; }
-.pd-shelf-types:hover { background: var(--shelf-ctl); }
-.pd-shelf-types button { display: flex; width: 32px; height: 28px; align-items: center; justify-content: center; border-radius: 999px; color: var(--muted-foreground); outline: none; transition: background-color 150ms, color 150ms; }
-.pd-shelf-types button:hover { color: var(--foreground); background: var(--shelf-hover); }
-.pd-shelf-types button[aria-pressed=true] { background: var(--primary); color: var(--primary-foreground); }
-.pd-shelf-types button:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent); }
 .pd-shelf-ctl:hover, .pd-shelf-ctl[aria-expanded=true] { background: var(--shelf-hover); }
 /* A clip: lit from above in its own colour (--tint, ShelfFace.tsx), with its kind's colour on the label (--of). Only plain
    gradients and shadows that never change, and only transforms move, so ten of them cost no more than one. */
@@ -870,19 +865,24 @@ html[data-mode='light'] { --pd-guide: oklch(0.72 0.03 var(--pd-t-h)); }
 :root[data-mode='light'] .pd-clip { --lit: 17%; --wash: 20%; --kind: color-mix(in oklab, var(--of, var(--foreground)) 52%, #17131f); --shelf-well: color-mix(in oklab, var(--foreground) 6%, transparent); }
 :root[data-mode='light'] .pd-clip[data-wears='colour'] { --kind: var(--ink); }
 
-/* The open Shelf's top bar: one surface as wide as the clips, with what to show, the search and the actions on it. */
-.pd-bar { height: 36px; gap: 2px; padding: 0 4px; border-radius: 999px; background: var(--shelf-ctl); }
-.pd-bar .pd-shelf-types { background: none; }
-.pd-bar .pd-shelf-types > span > button:not([aria-hidden]) { width: auto; min-width: 32px; max-width: 160px; gap: 7px; padding: 0 8px; }
-.pd-bar .pd-shelf-types button[data-on] { background: var(--primary); color: var(--primary-foreground); padding: 0 12px; }
+/* The open Shelf's two bars. The search, with Clear and More at its end; under it what to show: round buttons, then
+   named pills with their counts. Everything in the second bar is one height, and both start where the clips start. */
+.pd-bar { gap: 2px; }
+.pd-bar > button { height: 36px; }
+.pd-bar > button[aria-label='More'] { width: 36px; margin-right: -10px; }
 .pd-bar .pd-shelf-ctl:not(:hover, [aria-expanded=true]) { background: none; }
-.pd-bar > button, .pd-bar > :is(button, a)[class*='h-9'] { height: 28px; }
-.pd-bar-find { margin: 0 8px; padding: 0 12px; border-radius: 999px; background: var(--shelf-find, var(--background)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); transition: box-shadow 150ms; }
+.pd-bar-find { height: 36px; margin-right: 5px; padding: 0 14px; border-radius: 999px; background: var(--shelf-ctl); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); transition: box-shadow 150ms; }
 .pd-bar-find:hover { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 18%, transparent); }
 .pd-bar-find:focus-within { color: var(--foreground); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 34%, transparent); }
-:root:not([data-bar='one']) .pd-bar { --shelf-find: var(--shelf-ctl); background: none; padding: 0; }
-:root:not([data-bar='one']) .pd-bar-find { height: 36px; margin: 0 5px 0 10px; padding: 0 14px; }
-:root:not([data-bar='one']) .pd-bar .pd-shelf-types { gap: 0; }
-:root:not([data-bar='one']) .pd-bar .pd-shelf-types button { width: 36px; height: 36px; }
-:root:not([data-bar='one']) .pd-bar > button { height: 36px; }
-:root:not([data-bar='one']) .pd-bar > button[aria-label='More'] { width: 36px; margin-right: -10px; }
+.pd-pills { position: relative; display: flex; min-width: 0; flex: 0 1 auto; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.pd-pills[data-fade='r'] { mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+.pd-pills[data-fade='l'] { mask-image: linear-gradient(270deg, #000 calc(100% - 40px), transparent); }
+.pd-pills[data-fade='lr'] { mask-image: linear-gradient(90deg, transparent, #000 40px calc(100% - 40px), transparent); }
+.pd-pill { display: flex; height: 32px; flex: none; align-items: center; justify-content: center; gap: 7px; padding: 0 13px; border-radius: 999px; background: var(--shelf-ctl); font-size: 13px; font-weight: 500; white-space: nowrap; outline: none; transition: background-color 150ms, color 150ms; }
+.pd-pill-round { width: 32px; padding: 0; color: var(--muted-foreground); }
+.pd-pill:hover, .pd-pill[aria-expanded=true] { background: var(--shelf-hover); color: var(--foreground); }
+.pd-pill:disabled { opacity: .45; pointer-events: none; }
+.pd-pill:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.pd-pill[data-on], .pd-pill[data-on]:hover { background: var(--primary); color: var(--primary-foreground); }
+.pd-pill-n { color: var(--muted-foreground); font-weight: 400; font-variant-numeric: tabular-nums; }
+.pd-pill[data-on] .pd-pill-n { color: inherit; opacity: .62; }
