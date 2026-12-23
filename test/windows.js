@@ -214,6 +214,13 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     const pull = shelf.locator('.pd-pull'); let p = await place(pull); setPos(...p); nudge(); await wait(200); button(false); await move(p, [p[0], p[1] + 170], 500); button(true); await wait(900); assert.strictEqual(await state(), 'open');
     p = await place(pull); setPos(...p); nudge(); await wait(200); button(false); await move(p, [p[0], p[1] - 190], 500); button(true); await wait(900); assert.notStrictEqual(await state(), 'open');
   });
+  await t('“Saved to Shelf” stays while its bar is held, and pulls down into the open Shelf', async () => {
+    setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 15000);
+    await clip('Pulled down'); await tap([VK.LALT], 0x56); await until('the message', async () => (await state()) === 'saved'); await wait(900);
+    const p = await place(shelf.locator('.pd-pull')); setPos(...p); nudge(); await wait(200); button(false); await wait(5600); assert.strictEqual(await state(), 'saved', 'it left while held');
+    await move(p, [p[0], p[1] + 170], 500); button(true); await wait(900); assert.strictEqual(await state(), 'open');
+    await shelf.keyboard.press('Escape');
+  });
   await t('after a long rest: however late its first picture is, the old bar never shows in the wrong place', async () => {
     const gdi = koffi.load('gdi32.dll'), kern = koffi.load('kernel32.dll'), nt = koffi.load('ntdll.dll'), dc = user.func('intptr_t __stdcall GetDC(intptr_t w)')(0), pixel = gdi.func('uint32_t __stdcall GetPixel(intptr_t dc, int x, int y)');
     const get = kern.func('intptr_t __stdcall OpenProcess(uint32_t access, bool inherit, uint32_t pid)'), trim = kern.func('bool __stdcall K32EmptyWorkingSet(intptr_t p)'), stop = nt.func('int __stdcall NtSuspendProcess(intptr_t p)'), go = nt.func('int __stdcall NtResumeProcess(intptr_t p)');

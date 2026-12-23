@@ -110,7 +110,7 @@ function Shelf() {
   const shape = React.useRef<ShelfShape | null>(null), endKyma = React.useRef<((fade?: boolean) => void) | null>(null);
   const dwell = React.useRef(0); // someone on their way past, to a browser tab or the screenshot bar, doesn't bring it down
   const timer = React.useRef(0), leaving = React.useRef(0), count = React.useRef(0), full = React.useRef(false);
-  const pull = React.useRef<{ y: number; h: number; was: boolean; now: boolean; at: number; v: number; last: number } | null>(null);
+  const pull = React.useRef<{ y: number; h: number; was: boolean; now: boolean; at: number; v: number; last: number; from: Size; hit?: string } | null>(null);
   const busy = React.useRef(false), dragging = React.useRef(false), seen = React.useRef(''), away = React.useRef(false), places = React.useRef(new Map<string, string>());
 
   const state: State = open ? 'open' : news ? news.kind : mode;
@@ -186,11 +186,15 @@ function Shelf() {
     setNews(mine);
     if (n.kind === 'saving') return mine.n;
     announce([n.title, n.sub].filter(Boolean).join('. '), n.kind === 'fail');
-    if (n.kind !== 'fail') timer.current = window.setTimeout(() => {
-      setNews((x) => (x?.n === mine.n ? null : x));
+    if (n.kind !== 'fail') leave(mine.n, ms);
+    return mine.n;
+  };
+  const leave = (n: number, ms: number) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      setNews((x) => (x?.n === n ? null : x));
       if (!s.current.open) { setMode('tab'); tuck(s.current.hov ? 1e4 : 60); }
     }, ms);
-    return mine.n;
   };
   const dismiss = () => { window.clearTimeout(timer.current); setNews(null); if (!s.current.open) { setMode('tab'); tuck(900); } };
   type Put = { id: string; had: '' | 'pandora' | 'shelf'; at: number };
@@ -471,21 +475,23 @@ function Shelf() {
   }, [state, hov, hot, news, menus, pulling]);
   // ---- the bar to pull (Himang, 2026-12-23: on the Shelf's own bottom edge, and longer as it's pulled). Pull it down to open the Shelf and push it
   // up to shut it: the shape stays in the hand, and lets go at the speed it had. A click or Enter does the same.
-  const handle = (state === 'tab' || (state === 'open' && !look?.open)) && !hot;
+  // "Saved to Shelf" and "Already on Shelf" have it too (Himang, 2026-12-23). Not a message that waits for an answer.
+  const handle = (state === 'tab' || state === 'saved' || state === 'dupe' || (state === 'none' && !news!.mask) || (state === 'open' && !look?.open)) && !hot;
   const pulled = React.useRef(false);
   const onPull = {
-    onPointerDown: (e: React.PointerEvent) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); pulled.current = false; pull.current = { y: e.clientY, h: shape.current!.height, was: s.current.open, at: performance.now(), v: 0, last: e.clientY, now: s.current.open }; window.clearTimeout(leaving.current); },
+    onPointerDown: (e: React.PointerEvent) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); pulled.current = false; pull.current = { y: e.clientY, h: shape.current!.height, was: s.current.open, at: performance.now(), v: 0, last: e.clientY, now: s.current.open, from: SIZE[s.current.open ? 'tab' : s.current.state], hit: s.current.news?.hit }; window.clearTimeout(leaving.current); window.clearTimeout(timer.current); /* a message stays for as long as it's held */ },
     onPointerMove: (e: React.PointerEvent) => {
       const p = pull.current; if (!p) return;
       const dy = e.clientY - p.y, t = performance.now();
       if (!pulled.current) { if (Math.abs(dy) < 4) return; pulled.current = true; setPulling(true); }
       p.v = p.v * 0.6 + ((e.clientY - p.last) / Math.max(1, t - p.at)) * 400; p.last = e.clientY; p.at = t; // px a second, evened out
-      const lo = SIZE.tab, far = p.h + dy, h = far > OPEN_H ? OPEN_H + (far - OPEN_H) * 0.12 : Math.max(48, far), k = Math.max(0, Math.min(1, (h - lo[1]) / (OPEN_H - lo[1]))), out = 1 - (1 - k) ** 2;
+      const lo = p.from, far = p.h + dy, h = far > OPEN_H ? OPEN_H + (far - OPEN_H) * 0.12 : Math.max(48, far), k = Math.max(0, Math.min(1, (h - lo[1]) / (OPEN_H - lo[1]))), out = 1 - (1 - k) ** 2;
       shape.current!.hold([lo[0] + (openWidth() - lo[0]) * out, h, lo[2] + (32 - lo[2]) * k]);
-      if (!p.now && k > 0.08) { p.now = true; openShelf(); }
+      if (!p.now && k > 0.08) { p.now = true; openShelf(p.hit); }
     },
     onPointerUp: () => {
       const p = pull.current; pull.current = null; if (!p) return; setPulling(false);
+      if (s.current.news && !s.current.open) leave(s.current.news.n, 2400); // let go again: the message goes in its own time
       if (!pulled.current) return; // a click
       const k = (shape.current!.height - 60) / (OPEN_H - 60), stay = p.v > 350 || (p.v > -350 && k > (p.was ? 0.75 : 0.35));
       if (!stay && p.now) { s.current.open = true; shut(); } else if (stay && !p.now) openShelf();
@@ -493,7 +499,7 @@ function Shelf() {
       if (!stay) tuck(900);
     },
     onPointerCancel: () => onPull.onPointerUp(),
-    onClick: () => { if (pulled.current) { pulled.current = false; return; } if (open) shut(); else openShelf(); },
+    onClick: () => { if (pulled.current) { pulled.current = false; return; } if (open) shut(); else openShelf(news?.hit); },
   };
   // What was just saved, or was already there, under the message.
   const fresh = React.useMemo(() => {
@@ -505,7 +511,7 @@ function Shelf() {
     if (!full.current) return;
     if (menus || pulling) { api.mneme.solid(null); return; }
     const [w, h] = state === 'open' ? [openWidth(), OPEN_H] : SIZE[state], W = innerWidth, rects: [number, number, number, number][] = [[(W - w) / 2, 0, w, h]];
-    if (handle) rects.push([W / 2 - 100, h, 200, 12]);
+    if (handle) rects.push([W / 2 - 100, h, 200, freshH ? LOOK_GAP : 12]);
     if (freshH) rects.push([(W - w) / 2, h, w, LOOK_GAP + freshH]);
     if (look?.open && open) rects.push([(W - PREVIEW_W) / 2, OPEN_H, PREVIEW_W, GAP + previewHeight(looked, writing)]);
     api.mneme.solid(rects);
@@ -615,13 +621,13 @@ function Shelf() {
   const size = SIZE[state];
   return (
     <div ref={desk} className='pointer-events-none fixed inset-0 overflow-hidden text-foreground' onMouseMove={() => { if (!full.current && !dwell.current) dwell.current = window.setTimeout(() => { void api.mneme.wanted().then((ok) => { const on = !!dwell.current; dwell.current = 0; if (ok && on && !full.current) act.current.hover(true); }); }, 350); }} onMouseLeave={() => { window.clearTimeout(dwell.current); dwell.current = 0; }}>
-      <div className='pd-shelf'><AnimatePresence>{fresh.length > 0 && <SavedLook key={news!.n} its={fresh} w={SIZE[state][0]} onOpen={() => openShelf(state === 'dupe' ? news!.hit : undefined)} />}</AnimatePresence></div>
+      <div className='pd-shelf'><AnimatePresence>{fresh.length > 0 && !pulling && <SavedLook key={news!.n} its={fresh} w={SIZE[state][0]} onOpen={() => openShelf(state === 'dupe' ? news!.hit : undefined)} />}</AnimatePresence></div>
       <section ref={it} aria-label='Shelf' data-tone={tone === 'red' ? 'red' : undefined} className='pd-lit pd-shelf pointer-events-auto left-0 top-0'
         onMouseDown={() => { if (state === 'bar') reveal(); }}
         onDragEnter={(e) => { e.preventDefault(); if (dragging.current) return; setHot(true); act.current.hover(true); }} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = dragging.current ? 'none' : 'copy'; }}
         onDragLeave={(e) => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node)) { setHot(false); } }} onDrop={drop}>
         <div ref={under} aria-hidden className='pd-glow-fill' /><div aria-hidden className='pd-shelf-hair' />
-        <button type='button' className='pd-pull' data-out={handle || undefined} data-kyma-still='' tabIndex={handle ? 0 : -1} aria-label={open ? 'Shut Shelf' : 'Open Shelf'} aria-expanded={open} title={open ? 'Push up to shut it' : `Pull down to open it${keys.open ? ` (${keys.open})` : ''}`} {...onPull}><i /></button>
+        <button type='button' className='pd-pull' data-out={handle || undefined} data-short={news && !open ? '' : undefined} data-kyma-still='' tabIndex={handle ? 0 : -1} aria-label={open ? 'Shut Shelf' : 'Open Shelf'} aria-expanded={open} title={open ? 'Push up to shut it' : `Pull down to open it${keys.open ? ` (${keys.open})` : ''}`} {...onPull}><i /></button>
         <div className='pd-lit-clip'><div ref={face} className='pd-lit-face'>
           <div ref={words} className='pd-shelf-words'><Views now={node ? { key: state, w: state === 'open' ? openWidth() : size[0], h: size[1], node } : null} /></div>
           <div ref={over} data-dw-skip='' aria-hidden className='pd-lit-over' />
