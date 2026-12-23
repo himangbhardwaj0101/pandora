@@ -64,7 +64,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await clip('before'); await tap([VK.LALT], VK.C); await wait(900);
     assert.strictEqual(await clip(), 'before'); assert.strictEqual(saves().length, 0); assert.strictEqual(await state(), 'bar');
     await shelf.evaluate(() => window.pandora.setSetting('copyShortcut', 'Alt+C')); await tap([], 0x1b); await wait(300);
-    const at = other; other = await target(pics[0]); at.kill(); await click([320, 432]);
+    const at = other; other = await target(pics[0]); at.kill(); await wait(700); await click([320, 432]); // two clicks close together on a title bar fill the screen with it
   });
   await t('Alt C: copied and saved in one press, nothing typed, no menu, even with V right behind it', async () => {
     await clip('before');
@@ -81,7 +81,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await wait(300); assert.ok(!/menu|text:/.test(said()), `the other app noticed: ${said()}`);
   });
   await t('a new copy brings nothing out, and the mouse passing by neither', async () => {
-    await until('rest', async () => (await state()) === 'bar', 12000); await wait(400); const n = saves().length, b = await box();
+    await until('rest', async () => (await state()) === 'bar', 12000); const b = await until('the small window', async () => { const x = await box(); return x.width < 200 && x; }), n = saves().length; await wait(400);
     await clip('Something new'); await wait(1200); assert.strictEqual(await state(), 'bar', 'a copy brought it out');
     setPos(b.x + 80, b.y + 2); nudge(); await wait(200); await move([b.x + 80, b.y + 2], [320, 432], 120); await wait(900); assert.strictEqual(await state(), 'bar', 'passing by brought it out');
     await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => (await state()) === 'tab', 3000); setPos(320, 432); nudge(); assert.strictEqual(saves().length, n);
@@ -100,7 +100,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     assert.ok(m && m.x >= 0 && m.y >= 0 && m.x + m.width <= v[0] && m.y + m.height <= v[1], JSON.stringify([m, v])); assert.strictEqual(await state(), 'open');
     const n = saves().length; await click(await place(shelf.getByRole('menuitem', { name: 'Delete' }))); await until('Trash', () => saves().length === n - 3); // the newest is the card of three
     assert.strictEqual(await state(), 'open');
-    await click(await place(shelf.getByRole('button', { name: 'Undo' }))); await until('back', () => saves().length === n); await click([320, 432]);
+    await click(await place(shelf.getByRole('button', { name: 'Undo' }))); await until('back', () => saves().length === n); await click([320, 432]); await wait(700);
   });
   await t('nothing selected: the clipboard stays as it was, and the Shelf says so', async () => {
     const was = saves().length;
