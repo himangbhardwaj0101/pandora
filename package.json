@@ -108,6 +108,7 @@
       }
     ],
     "asarUnpack": [
+      "assets/*.ico",
       "node_modules/**"
     ],
     "releaseInfo": {

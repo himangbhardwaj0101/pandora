@@ -12,6 +12,8 @@ on:
       - scripts/after-pack.js
       - lib/winkeys.js
       - test/windows.js
+      - test/taskbar.js
+      - lib/shortcuts.js
       - test/windows-target.ps1
       - .github/workflows/package.yml
   workflow_dispatch:
@@ -54,6 +56,11 @@ jobs:
           $text = Get-Content "$env:RUNNER_TEMP\pricing.png.txt" -Raw
           Write-Host $text
           if (-not $text -or $text.StartsWith('ERR')) { throw 'Text reading failed in the installed app' }
+      - name: The taskbar and the shortcuts follow the theme, through an update and an uninstall
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env: { PD_FRAMES: 1 }
+        run: node test/taskbar.js "$env:RUNNER_TEMP\PandoraApp\Pandora.exe" (Get-ChildItem dist -Filter 'Pandora Setup *.exe' | Select-Object -First 1).FullName
       - name: The clipboard, on real Windows
         shell: pwsh
         run: npx electron test/clipboard.js

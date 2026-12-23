@@ -65,6 +65,13 @@ const lightNow = () => settings.mode === 'light' || (settings.mode === 'system' 
 // when there is one, else the default purple. (Pandora.exe and the installer keep the default.)
 const iconFor = (theme) => { const ext = process.platform === 'win32' ? 'ico' : 'png'; const own = path.join(__dirname, 'assets', `icon-${theme}.${ext}`); return theme && theme !== 'default' && fs.existsSync(own) ? own : path.join(__dirname, 'assets', `icon.${ext}`); };
 const appIcon = () => iconFor(settings.theme);
+// Pinned to the taskbar, in the Start menu and on the desktop it's the shortcut's icon that shows, so that follows too.
+// The .ico files are unpacked beside the app, because Windows can't look inside app.asar.
+function paintShortcuts() {
+  if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return;
+  const icons = path.join(process.resourcesPath, 'app.asar.unpacked', 'assets'), own = path.join(icons, `icon-${settings.theme}.ico`);
+  try { require('./lib/shortcuts').paint({ app, shell, exe: process.execPath, icons, file: fs.existsSync(own) ? own : null }); } catch {}
+}
 // The tray P follows the theme: assets/tray-<theme>.png (+ @2x) when there is one, else the purple tray.png.
 const trayIcon = () => { const own = path.join(__dirname, 'assets', `tray-${settings.theme}.png`); return nativeImage.createFromPath(settings.theme !== 'default' && fs.existsSync(own) ? own : path.join(__dirname, 'assets', 'tray.png')); };
 
@@ -1007,7 +1014,7 @@ function registerIpc() {
     if (key === 'alwaysOnTop') setOnTop(!!value);
     else if (key === 'autoBackup') { settings.autoBackup = !!value; saveSettings(); if (value) autoBackupSoon(5000); }
     else if (key === 'trashDays') { const d = Number(value); if (![30, 45, 60, 90].includes(d)) throw new Error('Pick 30, 45, 60 or 90 days'); settings.trashDays = d; saveSettings(); purgeTrash(); }
-    else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.setIcon(appIcon()); }
+    else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.setIcon(appIcon()); setImmediate(paintShortcuts); }
     else if (key === 'mode') { settings.mode = ['light', 'system'].includes(value) ? value : 'dark'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mode', settings.mode); if (gallery && !gallery.isDestroyed()) gallery.setBackgroundColor(lightNow() ? '#FAFAFC' : '#0F0F0F'); }
     else if (key === 'lite') { settings.lite = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('lite', settings.lite); }
     else if (key === 'highContrast') { settings.highContrast = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('contrast', settings.highContrast); }
@@ -1249,6 +1256,7 @@ app.whenReady().then(() => {
   setInterval(purgeTrash, 6 * 3600 * 1000);
   if (!TEST_HOME) { setTimeout(analyzeOldSaves, 1500); autoBackupSoon(60 * 1000); }
   if (startup.get()) startup.set(true); // rewrites an older unquoted entry so Windows starts the right exe
+  setTimeout(paintShortcuts, 4000); // an update or a new pin starts out purple again
   // A quiet look for updates a little after start, then twice a day. Only news is shown.
   const quietCheck = () => { if (settings.autoUpdate !== false) updates.check({ quiet: true }); };
   if (!TEST_HOME) { setTimeout(quietCheck, 45 * 1000); setInterval(quietCheck, 12 * 3600 * 1000); }

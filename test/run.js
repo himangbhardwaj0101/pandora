@@ -739,6 +739,12 @@ function mockFetch(routes) {
     assert.strictEqual(last, 3); await verifyZip(z, listZip(z)); const [a, v, b] = readZip(z); assert.strictEqual(a.data + '' + b.data, 'hiyo'); assert.ok(v.data.equals(body));
   });
 
+  await t('shortcuts: only the ones to this Pandora, with an icon of ours, are repainted', () => {
+    const { ours } = require('../lib/shortcuts'), exe = 'C:\\Program Files\\Pandora\\Pandora.exe', icons = 'C:\\Program Files\\Pandora\\resources\\app.asar.unpacked\\assets';
+    assert.ok(ours({ target: exe.toLowerCase(), icon: '' }, exe, icons)); assert.ok(ours({ target: exe, icon: exe }, exe, icons)); assert.ok(ours({ target: exe, icon: icons + '\\icon-jade.ico' }, exe, icons));
+    assert.ok(!ours({ target: exe, icon: 'D:\\mine.ico' }, exe, icons)); assert.ok(!ours({ target: 'D:\\Old\\Pandora.exe', icon: '' }, exe, icons)); assert.ok(!ours({ target: '' }, exe, icons));
+  });
+
   await t('main.js parses (a broken main process means Pandora never starts)', () => {
     new (require('vm').Script)(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').replace(/^#!.*/, ''), { filename: 'main.js' });
   });
