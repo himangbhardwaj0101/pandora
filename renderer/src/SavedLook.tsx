@@ -21,8 +21,8 @@ function bodyHeight(its: Item[], w: number) {
   if (its.length > 1) return 84;
   const [it] = its;
   if (framed(it)) return Math.round(Math.max(96, Math.min(200, it.width && it.height ? (w * it.height) / it.width : 176))); // its own shape, within reason
-  const k = kind(it), text = it.text || '', lines = text.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 40)), 0);
-  if (it.masked || k === 'private') return k === 'sound' ? 112 : 42;
+  const k = kind(it), text = it.text || '', rows = text.split('\n'), lines = rows.reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 40)), 0);
+  if (it.masked || k === 'private') return k === 'sound' ? 112 : 24 + 18 * Math.min(4, rows.length); // a hidden line is one row of dots
   return k === 'colour' ? 72 : k === 'link' ? 60 : k === 'sound' ? 112 : k === 'text' ? 24 + 18 * Math.min(4, lines) : 112;
 }
 

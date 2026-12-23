@@ -391,9 +391,10 @@ export function CollectionsPage({ lib, all, colls, onOpen }: { lib: Library; all
             return (
               <motion.div key={c} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.18 } }}
                 className='pd-rise group flex min-w-0 flex-col gap-3' style={{ animationDelay: `${Math.min(k + 1, 12) * 10}ms` }}>
-                <button type='button' data-grid-cell data-fold='card' onClick={() => onOpen(c)} aria-label={`Open ${c}, ${line}`}
+                <button type='button' data-grid-cell data-fold='card' onClick={() => onOpen(c)}
                   className='relative block aspect-[4/3] w-full overflow-hidden rounded-2xl border border-foreground/10 bg-card outline-none transition-[translate,box-shadow] duration-300 [transition-timing-function:var(--pd-ease)] hover:-translate-y-[3px] hover:shadow-[0_14px_30px_rgb(0_0_0/.45)] focus-visible:ring-3 focus-visible:ring-ring/50'>
-                  <Face src={coverSrc(cover, all, true)} pics={inside.filter(picture)} />
+                  <span className='sr-only'>Open {c}, {line}</span>
+                  <span aria-hidden><Face src={coverSrc(cover, all, true)} pics={inside.filter(picture)} /></span>
                   {own && inPyxis(lib, c) && <PyxisBadge />}
                 </button>
                 <div data-fold='slot' className='flex items-start gap-1'>
@@ -428,7 +429,8 @@ export function SubCollections({ name, lib, all, colls, onOpen }: { name: string
         const inside = all.filter((i) => i.collections.includes(c));
         return (
           <div key={c} data-fold='slot' className='group relative h-16 min-w-0'>
-            <button type='button' onClick={() => onOpen(c)} aria-label={`Open ${c}, ${saves(inside.length)}`} className='flex size-full items-center gap-3 rounded-[18px] border border-foreground/10 bg-card pl-2 pr-12 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50'>
+            <button type='button' onClick={() => onOpen(c)} className='flex size-full items-center gap-3 rounded-[18px] border border-foreground/10 bg-card pl-2 pr-12 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50'>
+              <span className='sr-only'>Open</span>
               <span aria-hidden className='relative h-12 w-[60px] flex-none overflow-hidden rounded-xl bg-muted'><Face small src={coverSrc(infoOf(c).cover, all)} pics={inside.filter(picture)} /></span>
               <span className='flex min-w-0 flex-col'><span className='flex min-w-0 items-center gap-1.5 text-sm font-medium'><span title={c} className='truncate'>{c}</span>{infoOf(c).pinned && <PinMark className='size-3!' />}</span><span className='truncate text-xs text-muted-foreground'>{saves(inside.length)}</span></span>
             </button>

@@ -115,7 +115,7 @@ export function CollectionPicker({ open, onOpenChange, trigger, applied, collect
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger render={trigger} />
-      <PopoverContent ref={popRef} align={align} side={side} sideOffset={6} initialFocus={false}
+      <PopoverContent ref={popRef} aria-label='Collections' align={align} side={side} sideOffset={6} initialFocus={false}
         className='max-h-[min(440px,var(--available-height))] w-72 max-w-[calc(100vw-16px)] gap-0 overflow-visible rounded-2xl p-0'>
         <div className='flex flex-none items-center gap-2 border-b border-divider pl-3.5 pr-2.5'>
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
@@ -126,7 +126,7 @@ export function CollectionPicker({ open, onOpenChange, trigger, applied, collect
         </div>
         <div ref={listRef} id={`${id}-list`} role='listbox' aria-multiselectable='true' aria-label='Collections' className='pd-thin flex min-h-0 flex-1 flex-col overflow-y-auto p-1'>
           {top.map((_, k) => row(rows[k], k))}
-          {top.length > 0 && (rest.length > 0 || canCreate) && <div role='separator' className='-mx-1 my-1 h-px flex-none bg-divider' />}
+          {top.length > 0 && (rest.length > 0 || canCreate) && <div role='presentation' className='-mx-1 my-1 h-px flex-none bg-divider' />}
           {rest.length > 0 && <div className='px-2.5 pb-1 pt-1.5 text-xs text-muted-foreground'>{top.length ? 'Other collections' : list || 'Collections'}</div>}
           {rest.map((_, k) => row(rows[top.length + k], top.length + k))}
           {canCreate && row(rows[rows.length - 1], rows.length - 1)}

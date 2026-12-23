@@ -115,7 +115,7 @@ export class Glow {
     const run = this.adds.map((e, i) => {
       const far = this.sizes[i].H * 0.8, cs = getComputedStyle(e);
       const from = { transform: cs.transform === 'none' ? `translateY(${far}px)` : cs.transform, opacity: cs.opacity };
-      return e.animate([from, ...frames.map(({ rise, ...f }) => ({ transform: `translateY(${(1 - rise) * far}px)`, ...f }))], { fill: 'both', easing: 'ease-in-out', ...o });
+      return e.animate([from, ...frames.map(({ rise, ...f }) => ({ transform: `translateY(${(1 - rise) * far}px)`, ...f }))], { fill: 'both', easing: 'ease-in-out', ...o, ...(noMotion() ? { duration: 1 } : {}) });
     });
     last?.forEach((a) => a.cancel());
     this.runs = run;

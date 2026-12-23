@@ -102,7 +102,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
   // of muted text under each label, the control on the right.
   const group = (children: React.ReactNode, title?: string) => (
     <section className='flex flex-col gap-2'>
-      {title && <h3 className='m-0 px-4 text-[13px] font-medium leading-5 text-muted-foreground'>{title}</h3>}
+      {title && <h2 className='m-0 px-4 text-[13px] font-medium leading-5 text-muted-foreground'>{title}</h2>}
       <div className='flex flex-col divide-y divide-border/60 rounded-2xl bg-card border border-foreground/10'>{children}</div>
     </section>
   );
@@ -124,9 +124,10 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
       live && keyErr ? <span className='text-destructive'>{keyErr}</span> : live ? 'Press the new keys. Esc to cancel.' : s?.taken.includes(k) ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : note,
       <span className='flex flex-none items-center gap-1'>
         {live && (k === 'saveShortcut' || k === 'copyShortcut') && s?.[k] && <Button variant='ghost' className='rounded-full' onClick={() => { setRecording(null); set(k, ''); }}>Turn off</Button>}
-        <button type='button' aria-live='polite' aria-label={`${keyName(k, s?.helper)}, ${s?.[k] ? `now ${keys(s[k])}` : 'off'}. Change`} title='Click, then press the new keys'
+        <button type='button' aria-live='polite' title='Click, then press the new keys'
           onClick={() => { setRecording(live ? null : k); setKeyErr(''); }}
           className={`flex h-9 flex-none items-center gap-1 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${live ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-muted'}`}>
+          <span className='sr-only'>{keyName(k, s?.helper)}: </span>
           {live ? <span className='pd-pulse'>Press keys…</span> : s?.[k] ? <>{keys(s[k]).split(' ').map((x) => <Kbd key={x} className='h-6 min-w-6 px-1.5'>{x}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></> : <span className='text-muted-foreground'>Off. Set keys</span>}
         </button>
       </span>);
@@ -642,13 +643,13 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
       initial={{ opacity: 0, y: 32, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 24, scale: 0.97, transition: quick }}
-      className='fixed inset-x-0 bottom-7 z-[39] mx-auto flex w-fit max-w-[calc(100%-136px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
+      className='fixed inset-x-0 bottom-7 z-[39] mx-auto flex w-fit max-w-[calc(100%-136px)] max-[720px]:max-w-[calc(100%-48px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Clear selection' onClick={onClear}><CloseIcon /></Button>
       <span className='pr-2 text-sm font-semibold tabular-nums'><Roll n={count} /> selected</span>
-      {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}>Select all {total}</Button>}
+      {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}><span><span className='max-[720px]:sr-only'>Select </span><span className='inline-block max-[720px]:first-letter:uppercase'>all</span> {total}</span></Button>}
       <Separator orientation='vertical' className='mx-1 h-6' />
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title={onShelf ? 'Tag them' : 'Move to'} />}><FolderIcon data-icon='inline-start' /><span className='max-[860px]:sr-only'>{onShelf ? 'Tag' : 'Move to'}</span></DropdownMenuTrigger>
+        <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={onShelf ? 'Tag them' : 'Move to'} />}><FolderIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>{onShelf ? 'Tag' : 'Move to'}</span></DropdownMenuTrigger>
         <DropdownMenuContent align='center' side='top' className='w-52'>
           <DropdownMenuGroup>
             <DropdownMenuLabel>Add {count} to</DropdownMenuLabel>
@@ -660,11 +661,11 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title={onShelf ? (allPinned ? 'Unpin from the Shelf' : 'Pin on the Shelf') : allPinned ? 'Unpin' : 'Pin to the top'} onClick={onPin}>{allPinned ? <UnpinIcon data-icon='inline-start' /> : <PinIcon data-icon='inline-start' />}<span className='max-[860px]:sr-only'>{allPinned ? 'Unpin' : 'Pin'}</span></Button>
-      <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title={allMasked ? 'Stop masking' : 'Mask'} onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}<span className='max-[860px]:sr-only'>{allMasked ? 'Stop masking' : 'Mask'}</span></Button>
-      <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title='Copy together (Ctrl C): pictures paste as files, words as text' onClick={onCopy}><CopyIcon data-icon='inline-start' /><span className='max-[860px]:sr-only'>Copy</span></Button>
-      <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title='Download' onClick={onDownload}><DownloadIcon data-icon='inline-start' /><span className='max-[860px]:sr-only'>Download</span></Button>
-      <Button className='rounded-full bg-destructive text-background hover:bg-destructive/85' onClick={onDelete}><DeleteIcon data-icon='inline-start' />Delete</Button>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={onShelf ? (allPinned ? 'Unpin from the Shelf' : 'Pin on the Shelf') : allPinned ? 'Unpin' : 'Pin to the top'} onClick={onPin}>{allPinned ? <UnpinIcon data-icon='inline-start' /> : <PinIcon data-icon='inline-start' />}<span className='max-[1060px]:sr-only'>{allPinned ? 'Unpin' : 'Pin'}</span></Button>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={allMasked ? 'Stop masking' : 'Mask'} onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}<span className='max-[1060px]:sr-only'>{allMasked ? 'Stop masking' : 'Mask'}</span></Button>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Copy together (Ctrl C): pictures paste as files, words as text' onClick={onCopy}><CopyIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Copy</span></Button>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Download' onClick={onDownload}><DownloadIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Download</span></Button>
+      <Button className='rounded-full bg-destructive text-background hover:bg-destructive/85 max-[720px]:px-2.5!' title='Delete' onClick={onDelete}><DeleteIcon data-icon='inline-start' /><span className='max-[720px]:sr-only'>Delete</span></Button>
     </motion.div>
   );
 }

@@ -538,7 +538,7 @@ function Shelf() {
   else if (state === 'collect') node = (
     <div className='flex size-full flex-col gap-2.5 px-3.5 pb-3.5 pt-3'>
       <div className='flex h-8 flex-none items-center gap-1.5'>
-        <b className='flex-1 truncate text-sm font-semibold'>{tray.length ? `${tray.length} ${tray.length === 1 ? 'item' : 'items'}` : 'Copy anything, one after another'}</b>
+        <b className='flex-1 truncate text-sm font-semibold'>{tray.length ? `${tray.length} ${tray.length === 1 ? 'item' : 'items'}` : 'Copy things one by one'}</b>
         <Button variant='ghost' size='icon' className={x} aria-label='Cancel, and save nothing' title='Cancel. Nothing here is saved (Esc)' onClick={() => stopCollect(false)}><CloseIcon /></Button>
         <Button className='rounded-full' disabled={!tray.length} title={tray.length > 1 ? 'Save them as one card' : 'Save it to your Shelf'} onClick={() => stopCollect(true)}>{tray.length > 1 ? `Save ${tray.length}` : 'Save'}</Button>
       </div>

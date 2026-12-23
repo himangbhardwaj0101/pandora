@@ -51,13 +51,13 @@ export function WhatsNew({ version }: { version: string }) {
     <section aria-label="What's new" className='flex flex-col gap-3 rounded-2xl border border-border bg-card px-4 py-4'>
       <div className='flex items-center gap-2'>
         <span className='text-highlight'><Mark size={12} /></span>
-        <h3 className='m-0 flex-1 font-heading text-sm font-semibold'>What’s new</h3>
+        <h2 className='m-0 flex-1 font-heading text-sm font-semibold'>What’s new</h2>
         <span className='text-xs text-muted-foreground'>in this build{version ? `, ${version}` : ''}</span>
       </div>
-      <div className='pd-thin flex max-h-[260px] flex-col gap-4 overflow-y-auto pr-2'>
+      <div tabIndex={0} role='region' aria-label='What is new, in full' className='pd-thin flex max-h-[260px] flex-col gap-4 overflow-y-auto rounded-md pr-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
         {NEW.map((g) => (
           <div key={g.title} className='flex flex-col gap-1.5'>
-            <span className='text-[13px] font-medium text-muted-foreground'>{g.title}</span>
+            <h3 className='m-0 text-[13px] font-medium text-muted-foreground'>{g.title}</h3>
             <ul className='m-0 flex flex-col gap-1.5 pl-4 text-sm leading-5 text-foreground/90'>{g.lines.map((l) => <li key={l}>{l}</li>)}</ul>
           </div>
         ))}

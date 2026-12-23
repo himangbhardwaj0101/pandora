@@ -39,7 +39,9 @@ export const KIND_NAME: Record<NoteSum['label'], string> = { plain: 'Note', list
 
 const hex2 = (n: number) => Math.round(n).toString(16).padStart(2, '0').toUpperCase();
 export const cssOf = ([r, g, b, a]: Rgba) => `rgb(${r} ${g} ${b} / ${a})`;
-export const inkOn = ([r, g, b]: Rgba) => (0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#0F0F0F' : '#FFFFFF');
+const light = ([r, g, b]: Rgba) => { const c = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b); };
+/** Black or white, whichever reads better on this colour. */
+export const inkOn = (c: Rgba) => ((light(c) + 0.05) ** 2 > 1.05 * (0.0048 + 0.05) ? '#0F0F0F' : '#FFFFFF');
 /** One colour written four ways, to copy. */
 export function colourRows([r, g, b, a]: Rgba): [string, string][] {
   const alpha = a < 1 ? ` / ${+a.toFixed(2)}` : '';

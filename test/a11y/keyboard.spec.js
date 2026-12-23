@@ -164,7 +164,7 @@ test.describe('setup keyboard', () => {
   test('setup can be finished with the keyboard alone, with focus always shown', async () => {
     await g.getByText('Welcome to Pandora').waitFor({ timeout: 20000 }); await settle(g, 1500);
     const all = [];
-    for (let step = 0; step < 6; step++) {
+    for (let step = 0; step < 9; step++) {
       const { bad } = await tabWalk(g, 14); all.push(...bad);
       const next = g.getByRole('dialog', { name: 'Set up Pandora' }).getByRole('button', { name: /^(Get started|Continue|Open the box|Done|Finish)/ }).first();
       if (!(await next.count())) break;
