@@ -6,6 +6,7 @@
 // copies, or the open Shelf with a preview under it. Each has its own view, and views cross-fade inside the shape.
 // At rest the window is only as big as the bar and nothing runs.
 import * as React from 'react';
+import { os } from './os';
 import { createRoot } from 'react-dom/client';
 import { AddIcon, AlertIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DropIcon, DuplicateIcon, GrabTextIcon, GlobeIcon, GridIcon, ImageIcon, LinkIcon, MoreIcon, NewNoteIcon, PadlockIcon, PaletteIcon, PipetteIcon, SearchIcon, SelectIcon, SettingsIcon, StackIcon, StarIcon, TextInIcon, UploadIcon, VideoIcon } from './icons';
 import { hits, said as sayKeys, useKeys } from './keymap';
@@ -604,9 +605,9 @@ function Shelf() {
         <div data-kyma-still='' role='group' aria-label='What to show' className='pd-bar-2 flex min-w-0 items-center'>
           {selecting ? <>
             <span className='min-w-20 flex-none px-2 text-sm font-medium tabular-nums'>{picked.length ? `${picked.length} selected` : 'Pick clips'}</span>
-            <button type='button' className='pd-pill' data-on='' disabled={!picked.length} title='Copy (Ctrl C). Pictures paste as files, words as text. You can also drag them out together.' onClick={() => { void copy(picked); }}>Copy</button>
+            <button type='button' className='pd-pill' data-on='' disabled={!picked.length} title={os('Copy (Ctrl C). Pictures paste as files, words as text. You can also drag them out together.')} onClick={() => { void copy(picked); }}>Copy</button>
             <button type='button' className='pd-pill' disabled={picked.length < 2} onClick={joinPicks}>Keep as one card</button>
-            {picked.length < list.length && <button type='button' className='pd-pill' title='Select all (Ctrl A)' onClick={() => setPicks(list.map((c) => c.id))}>Select all</button>}
+            {picked.length < list.length && <button type='button' className='pd-pill' title={os('Select all (Ctrl A)')} onClick={() => setPicks(list.map((c) => c.id))}>Select all</button>}
             <button type='button' className='pd-pill ml-auto' onClick={doneChoosing}>Done</button>
           </> : <>
             <button type='button' className='pd-pill pd-pill-round' data-on={view === 'fav' ? '' : undefined} aria-pressed={view === 'fav'} aria-label='Pinned' title='Pinned' onClick={() => { setPicks([]); setView(view === 'fav' ? 'all' : 'fav'); }}><StarIcon className='size-4' /></button>
@@ -712,7 +713,7 @@ function Room({ empty, save, onNote, onText, onColour }: { empty: boolean; save:
     <div data-kyma-still='' className='pd-clip pd-room flex flex-col items-center justify-center gap-3.5 px-4 text-center'>
       <span className='flex flex-col gap-1'>
         <b className='font-heading text-[15px] font-semibold leading-5'>{empty ? 'Your Shelf is clear' : 'Room for more'}</b>
-        <span className='text-balance text-[13px] leading-[18px] text-muted-foreground'>Drop something here{save ? <>, or copy it anywhere and press <Kbd className='mx-0.5'>{save}</Kbd></> : ', or copy it and press Ctrl V'}</span>
+        <span className='text-balance text-[13px] leading-[18px] text-muted-foreground'>Drop something here{save ? <>, or copy it anywhere and press <Kbd className='mx-0.5'>{save}</Kbd></> : os(', or copy it and press Ctrl V')}</span>
       </span>
       <span className='flex flex-wrap justify-center gap-1.5'>
         <Button variant='ghost' className={b} onClick={onNote}><NewNoteIcon />New note</Button>

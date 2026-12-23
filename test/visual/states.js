@@ -272,7 +272,7 @@ const shelfIs = (w, ...want) => w.waitForFunction((l) => l.includes(document.doc
 const lit = async (w, c) => { const b = await c.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => /mneme/.test(x.webContents.getURL())).getBounds()); await c.cursor(b.x + Math.round(b.width / 2), b.y + 30); await settle(w, 700); };
 const shelfOpen = async (w, c, on = true) => { await c.send('mneme', 'widget:open'); await shelfIs(w, 'open'); await settle(w, 900); if (on) await lit(w, c); };
 const copyText = (c, t) => c.app.evaluate(({ clipboard }, t) => clipboard.writeText(t), t);
-const copyFiles = (c, ...files) => c.app.evaluate((_e, l) => { process.mainModule.require('./lib/winkeys').files = async () => l; }, files.map((f) => (require('path').isAbsolute(f) ? f : require('path').join(FIX, f))));
+const copyFiles = (c, ...files) => c.app.evaluate((_e, l) => { const k = process.mainModule.require(process.platform === 'darwin' ? './lib/mackeys' : './lib/winkeys'); k.files = async () => l; if (k.stamp) k.stamp = () => Date.now(); }, files.map((f) => (require('path').isAbsolute(f) ? f : require('path').join(FIX, f))));
 // Alt V: what is copied goes onto the Shelf
 const quick = async (w, c, then = 'saved') => { await c.send('mneme', 'widget:quick'); await shelfIs(w, then); await settle(w, 900); };
 const newPic = (c, k) => { const f = require('path').join(c.home, `fresh-${k}.png`); require('fs').writeFileSync(f, Buffer.from(dropPics(1, 300 + k * 5)[0].b64, 'base64')); return f; };
@@ -312,7 +312,7 @@ const SHELF = [
   { name: 'shelf-pinned', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Pinned', exact: true }).click(); await settle(w); } },
   { name: 'shelf-tag', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: /^Dashboards I love/ }).click(); await settle(w); } },
   { name: 'shelf-tags-picker', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Add or change tags' }).click(); await settle(w, 900); } },
-  { name: 'shelf-selecting', go: async (w, c) => { await shelfOpen(w, c); for (const t of ['Fintech dashboard — dark mode', 'Before 1.4']) await w.locator(`[data-clip="${idOf(t)}"] [data-go]`).click({ modifiers: ['Control'] }); await settle(w); } },
+  { name: 'shelf-selecting', go: async (w, c) => { await shelfOpen(w, c); for (const t of ['Fintech dashboard — dark mode', 'Before 1.4']) await w.locator(`[data-clip="${idOf(t)}"] [data-go]`).click({ modifiers: ['ControlOrMeta'] }); await settle(w); } },
   { name: 'shelf-menu', go: async (w, c) => { await shelfOpen(w, c); await w.locator('[data-clip]').first().click({ button: 'right' }); await settle(w); } },
   ...[['picture', 'Fintech dashboard — dark mode'], ['video', 'Checkout flow, screen recording'], ['sound', 'Voice memo about the empty states'], ['colours', 'Warm evening palette'], ['list', 'Before 1.4'], ['text', 'Prompt for hero illustrations'], ['code', 'Debounce']]
     .map(([k, t]) => ({ name: `shelf-look-${k}`, go: async (w, c) => { await shelfOpen(w, c); await look(w, t); await still(w); } })),

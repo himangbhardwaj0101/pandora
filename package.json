@@ -18,7 +18,8 @@
     "test:motion": "playwright test -c playwright.motion.config.js",
     "test:visual": "playwright test",
     "test:perf": "node test/perf/measure.js",
-    "test:visual:approve": "playwright test --update-snapshots=all"
+    "test:visual:approve": "playwright test --update-snapshots=all",
+    "dist:mac": "npm run build:ui && electron-builder --mac dmg --publish never"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
@@ -77,7 +78,8 @@
       "!node_modules/{react,react-dom,scheduler,motion,motion-dom,motion-utils,framer-motion,metal-fx,distortion-waves}/**/*.{js,mjs,cjs,ts,mts,cts,map,css}",
       "!node_modules/koffi/{doc,vendor,lib}/**",
       "!node_modules/koffi/**/*.{cc,hh,inc,S,asm,md}",
-      "!test/**"
+      "!test/**",
+      "!assets/mac/**"
     ],
     "win": {
       "target": [
@@ -98,6 +100,61 @@
     },
     "portable": {
       "artifactName": "Pandora-Portable-${version}.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg"
+        }
+      ],
+      "icon": "assets/mac/icon.icns",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "notarize": false,
+      "artifactName": "Pandora-${version}-${arch}.${ext}",
+      "electronLanguages": [
+        "en"
+      ],
+      "extraResources": [
+        {
+          "from": "assets/mac",
+          "to": "mac",
+          "filter": [
+            "dock*.png"
+          ]
+        }
+      ],
+      "files": [
+        "!assets/*.ico"
+      ],
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSDocumentsFolderUsageDescription": "Pandora keeps your saves in a folder in Documents.",
+        "NSDownloadsFolderUsageDescription": "Pandora saves here when you download from your box.",
+        "NSDesktopFolderUsageDescription": "Pandora reads the files you drop on it."
+      }
+    },
+    "dmg": {
+      "title": "Pandora ${version}",
+      "format": "ULFO",
+      "contents": [
+        {
+          "x": 140,
+          "y": 160
+        },
+        {
+          "x": 400,
+          "y": 160,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "window": {
+        "width": 540,
+        "height": 340
+      }
     },
     "afterPack": "scripts/after-pack.js",
     "publish": [

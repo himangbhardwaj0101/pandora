@@ -1,6 +1,7 @@
 // The pages of Settings, their list in the sidebar, and the search over it (Himang's picture, 2026-12-23): a way
 // back, a search, then headings with their pages under them. The search finds single settings and shortcuts as well.
 import * as React from 'react';
+import { os } from './os';
 import type { Helper } from './api';
 import { BackupIcon, ChevronLeftIcon, CloseIcon, DeleteIcon, FolderIcon, InfoIcon, KeyboardIcon, PaletteIcon, PlayIcon, PowerOnIcon, RestartIcon, SearchIcon, ShelfIcon, BubbleIcon, ClipboardIcon, ThemeIcon } from './icons';
 import { useHelper } from './helper';
@@ -17,16 +18,16 @@ const GROUPS: [string, Page[]][] = [
     { id: 'shortcuts', name: 'Shortcuts', sub: 'Pick your own keys for anything here.', icon: <KeyboardIcon /> },
   ]],
   ['Library', [
-    { id: 'library', name: 'Folder', sub: 'Where the box lives on this PC.', icon: <FolderIcon /> },
+    { id: 'library', name: 'Folder', sub: os('Where the box lives on this PC.'), icon: <FolderIcon /> },
     { id: 'backup', name: 'Backup', sub: 'Keep a spare box, just in case.', icon: <BackupIcon /> },
     { id: 'trash', name: 'Trash', sub: 'How long deleted saves wait.', icon: <DeleteIcon /> },
   ]],
   ['Look', [
     { id: 'look', name: 'Theme', sub: 'Light or dark, and the colours of the box.', icon: <PaletteIcon /> },
-    { id: 'effects', name: 'Contrast & effects', sub: 'Easier to read, or lighter on your PC.', icon: <ThemeIcon /> },
+    { id: 'effects', name: 'Contrast & effects', sub: os('Easier to read, or lighter on your PC.'), icon: <ThemeIcon /> },
   ]],
   ['Pandora', [
-    { id: 'windows', name: 'Start-up', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },
+    { id: 'windows', name: 'Start-up', sub: os('How Pandora starts with your PC.'), icon: <PowerOnIcon /> },
     { id: 'updates', name: 'Updates', sub: 'What’s new, and what’s next.', icon: <RestartIcon /> },
     { id: 'tour', name: 'Tour & setup', sub: 'See the first steps once more.', icon: <PlayIcon /> },
     { id: 'about', name: 'About', sub: 'The box, and the story it’s named after.', icon: <InfoIcon /> },
@@ -42,9 +43,9 @@ const SETTINGS: Setting[] = [
   ['library', 'Library folder', 'move change onedrive sync location'],
   ['backup', 'Backup', 'restore zip export'], ['backup', 'Back up every week', 'automatic'],
   ['trash', 'Empty Trash automatically', 'delete days'],
-  ['look', 'Light or dark', 'mode night cord'], ['look', 'Match Windows', 'system automatic mode'], ['look', 'Colours', 'theme pithos elpis aphrodite hephaestus purple green pink orange'],
+  ['look', 'Light or dark', 'mode night cord'], ['look', os('Match Windows'), 'system automatic mode'], ['look', 'Colours', 'theme pithos elpis aphrodite hephaestus purple green pink orange'],
   ['effects', 'More contrast', 'brighter text accessibility'], ['effects', 'Fewer effects', 'animation motion speed slow memory performance'], ['effects', 'Graphics', 'card gpu hardware'],
-  ['windows', 'Start with Windows', 'login sign in boot open'],
+  ['windows', os('Start with Windows'), 'login sign in boot open'],
   ['updates', 'What’s new', 'version patch notes changes'], ['updates', 'Check for updates', 'download version automatic'],
   ['tour', 'First-save tour', 'help replay guide'], ['tour', 'First-run setup', 'welcome replay start'],
 ];

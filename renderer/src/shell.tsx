@@ -1,6 +1,7 @@
 // The gallery window's frame: a narrow icon strip, the sidebar beside it, and
 // the page as a rounded panel that the sidebar folds in and out next to.
 import * as React from 'react';
+import { MAC } from './os';
 import { Button } from '@/components/ui/button';
 import { HeatLogo } from './HeatLogo';
 import { SearchIcon, CustomizeIcon, ImageIcon, NoteIcon, FolderIcon, SettingsIcon, SidebarHideIcon, SidebarShowIcon, SunIcon, MoonIcon, ShelfIcon, BubbleIcon } from './icons';
@@ -8,7 +9,7 @@ import { tip, useKeys } from './keymap';
 import { pageOf, useHelper } from './helper';
 import { isLite, applyMode, useMode } from './theme';
 
-export const STRIP_W = 60;
+export const STRIP_W = MAC ? 72 : 60; // the Mac's own window buttons sit at its top (main.js), so there it is a little wider
 export const SIDE_W = 240;
 const NARROW = '(max-width: 899px)';
 const KEY = 'pd-sidebar';
@@ -140,7 +141,7 @@ export function Strip({ place, sideOpen, onHome, onSearch, onGo, onSettings, onC
   const { light } = useMode(), quick = pageOf(useHelper()); // the one you chose, never both
   return (
     <nav aria-label='Pages' style={{ width: STRIP_W }} className='relative z-10 flex h-full flex-none flex-col items-center gap-1 border-r border-sidebar-border bg-sidebar pb-3'>
-      <div className='drag flex h-16 w-full flex-none items-center justify-center pt-2'>
+      <div className={`drag flex w-full flex-none items-center justify-center ${MAC ? 'h-[84px] pt-8' : 'h-16 pt-2'}`}>
         <button type='button' title='Everything' aria-label='Pandora, show everything' data-tip-side='right' onClick={(e) => { onHome(); if (e.detail) e.currentTarget.blur(); }}
           className='no-drag grid size-10 cursor-pointer place-items-center rounded-full outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50'><HeatLogo size={24} /></button>
       </div>

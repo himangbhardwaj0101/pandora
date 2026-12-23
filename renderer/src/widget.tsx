@@ -1,4 +1,5 @@
 import './theme';
+import { os } from './os';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -717,7 +718,7 @@ function Widget() {
               <span className='flex size-10 items-center justify-center rounded-full bg-secondary'><UploadIcon className='size-4.5' /></span>
               <span className='font-heading text-sm font-semibold'>{clipEmpty ? 'The box is waiting' : 'Paste or drop it in the box'}</span>
               {clipEmpty ? (
-                <span className='px-8 text-center text-xs leading-4.5 text-muted-foreground'>Snip with <b className='font-medium text-foreground'>Win Shift S</b> or copy a file or link, then click here, or just drop one.</span>
+                <span className='px-8 text-center text-xs leading-4.5 text-muted-foreground'>Snip with <b className='font-medium text-foreground'>{os('Win Shift S')}</b> or copy a file or link, then click here, or just drop one.</span>
               ) : (
                 <span className='flex items-center gap-1.5 text-xs text-muted-foreground'><Kbd>Ctrl V</Kbd>or drop a file</span>
               )}
@@ -806,7 +807,7 @@ function Widget() {
               <span className='flex size-10 items-center justify-center rounded-full bg-destructive/15'><ImageIcon className='size-4.5 text-destructive' /></span>
               <span className='font-heading text-sm font-semibold'>{pending ? 'Couldn\'t get an image' : 'Couldn\'t read that'}</span>
               <span className='text-xs leading-4.5 text-muted-foreground'>
-                {failText}{pending ? <> Save the link anyway, or snip it with <b className='font-medium text-foreground'>Win Shift S</b>.</> : ''}
+                {failText}{pending ? <> Save the link anyway, or snip it with <b className='font-medium text-foreground'>{os('Win Shift S')}</b>.</> : ''}
               </span>
               {linkText && (
                 <Button variant='secondary' size='sm' className='mt-0.5 rounded-full' onClick={() => takeLink(linkText)}>

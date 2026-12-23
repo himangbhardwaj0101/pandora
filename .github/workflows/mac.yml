@@ -1,0 +1,125 @@
+# The Mac version: builds Pandora on GitHub's Macs, one download for Apple chips and one for Intel, installs it there,
+# and tries it with real keys, a real mouse and other apps. Nothing is published: the downloads are on the run's page.
+name: Mac
+
+on:
+  push:
+    branches: ['claude/project-thread-cjsr36']
+    paths-ignore: ['**/*.md', '.github/workflows/package.yml', '.github/workflows/checks.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { chip: Apple-silicon, arch: arm64, on: macos-26 }
+          - { chip: Intel, arch: x64, on: macos-26-intel }
+    name: Pandora for ${{ matrix.chip }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron --no # npm ci doesn't download it (Electron 42)
+      - run: npm test
+      - run: npm run dist:mac -- --${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pandora-for-Mac-${{ matrix.chip }}
+          path: dist/*.dmg
+          compression-level: 0
+          retention-days: 90
+      - name: Install it from the download, and look at it as macOS does
+        run: |
+          ls -la dist/*.dmg; hdiutil attach dist/*.dmg -mountpoint /tmp/dmg -nobrowse -quiet; cp -R /tmp/dmg/Pandora.app /Applications/; hdiutil detach /tmp/dmg -quiet
+          du -sh /Applications/Pandora.app; du -sh /Applications/Pandora.app/Contents/Resources/* | sort -h | tail -8; lipo -archs /Applications/Pandora.app/Contents/MacOS/Pandora
+          codesign --verify --deep --strict --verbose=1 /Applications/Pandora.app; codesign -dv /Applications/Pandora.app 2>&1 | grep -E 'Signature|Identifier|flags'
+          spctl -a -vv /Applications/Pandora.app 2>&1 || true
+          find /Applications/Pandora.app -name '*.node' -o -name '*.ico' -o -name '*win32*' | head -20
+      - name: The permissions a person gives by hand
+        run: |
+          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+            for s in kTCCServiceAccessibility kTCCServiceScreenCapture kTCCServicePostEvent kTCCServiceSystemPolicyDocumentsFolder; do
+              sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('$s','com.himang.pandora',0,2,4,1,'UNUSED',0);" || true
+              for bin in "$(which node)" "$(readlink -f "$(which node)")"; do sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('$s','$bin',1,2,4,1,'UNUSED',0);" || true; done
+            done
+          done
+          sudo killall tccd || true; csrutil status || true
+      - name: The installed app reads a picture
+        run: |
+          cp test/fixture-pricing.png /tmp/pricing.png; mkdir -p /tmp/ocr-home
+          PANDORA_TEST_HOME=/tmp/ocr-home PANDORA_OCR_SELFTEST=/tmp/pricing.png /Applications/Pandora.app/Contents/MacOS/Pandora & p=$!; for i in $(seq 60); do [ -f /tmp/pricing.png.txt ] && break; sleep 1; done; cat /tmp/pricing.png.txt; ! grep -q '^ERR' /tmp/pricing.png.txt; kill $p 2>/dev/null || true
+      - run: npx electron test/clipboard.js
+      - name: Among other Mac apps, with real keys and a real mouse
+        if: ${{ !cancelled() }}
+        run: node test/mac.js /Applications/Pandora.app
+      - name: What it costs at rest
+        if: ${{ !cancelled() }}
+        env: { PD_OUT: mac-out }
+        run: node test/perf/rest.js /Applications/Pandora.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'looks-${{ matrix.arch }}', path: mac-out, retention-days: 30 }
+
+  screens:
+    strategy:
+      fail-fast: false
+      matrix: { part: [1/3, 2/3, 3/3] }
+    name: Every screen ${{ matrix.part }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron --no
+      - run: npm run build:ui
+      - run: npx playwright test --update-snapshots=all
+        env: { PD_SCALES: '1', PD_PART: '${{ matrix.part }}' }
+      - run: echo "name=screens-$(echo '${{ matrix.part }}' | tr / -)" >> "$GITHUB_OUTPUT"
+        if: always()
+        id: n
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: '${{ steps.n.outputs.name }}', path: "test/visual/__screenshots__/darwin", retention-days: 14 }
+
+  animations:
+    name: Every animation
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron --no
+      - run: npm run build:ui
+      - run: npm run test:motion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: animations, path: motion-out, retention-days: 14 }
+
+  windows-figures:
+    name: The same figures on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron --no
+      - run: npm run build:ui
+      - run: node test/perf/rest.js

@@ -1,6 +1,7 @@
 // Settings › Shortcuts and the ? sheet: every action with its keys, from one list (lib/actions.json, keymap.ts), so both
 // always match. Main decides what is allowed (lib/keys.js); this asks first, and offers to swap when keys are in use.
 import * as React from 'react';
+import { os } from './os';
 import { api, errText } from './api';
 import type { Helper, Settings } from './api';
 import { Button } from '@/components/ui/button';
@@ -21,12 +22,12 @@ type Group = { name: string; acts: Action[]; fixed: Fixed[] };
 function groupsFor(h?: Helper): Group[] {
   const l = actionsFor(h), of = (f: (a: Action) => boolean) => l.filter(f);
   return [
-    { name: 'From any app', acts: of((a) => a.in === 'win'), fixed: [['Take a screenshot (Windows)', ['Win Shift S']]] },
+    { name: 'From any app', acts: of((a) => a.in === 'win'), fixed: [[os('Take a screenshot (Windows)'), ['Win Shift S']]] },
     { name: 'In Pandora', acts: of((a) => a.in === 'app' && !a.group), fixed: [['Paste into this window', ['Ctrl V']], ['Close whatever is open', ['Esc']], ['Bigger or smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]] },
     { name: 'Your saves', acts: of((a) => a.group === 'saves'), fixed: [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']]] },
     ...(h === 'mneme' ? [{ name: 'On the Shelf', acts: of((a) => a.in === 'shelf'), fixed: [['Save what you copied', ['Ctrl V']], ['Copy one of the first nine clips', ['Ctrl 1–9']], ['Copy', ['Ctrl C']], ['Select everything', ['Ctrl A']], ['Select several', ['Ctrl Click']], ['Close', ['Esc']]] as Fixed[] }] : []),
     ...(h === 'pyxis' ? [{ name: 'On Bubble', acts: [], fixed: [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]] as Fixed[] }] : []),
-  ];
+  ].map((g) => ({ ...g, fixed: (g.fixed as Fixed[]).map(([n, l]): Fixed => [n, l.map(os)]) }));
 }
 const cell = 'flex min-h-14 items-center gap-4 px-4 py-2.5';
 

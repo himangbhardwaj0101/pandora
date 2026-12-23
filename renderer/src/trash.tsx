@@ -1,6 +1,7 @@
 // The Trash page. Deleted saves wait here; restore them or delete them forever.
 // Anything older than the chosen 30–90 days is deleted automatically (main.js).
 import * as React from 'react';
+import { os } from './os';
 import { KeyBand } from './GreekKey';
 import { AnimatePresence, motion } from 'motion/react';
 import { api, errText, thumbSrc, type Trashed } from './api';
@@ -190,7 +191,7 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
           <DialogHeader>
             <span className='mb-1 flex size-12 items-center justify-center rounded-2xl bg-destructive/15 text-destructive'><DeleteIcon className='size-6' /></span>
             <DialogTitle className='text-xl font-semibold'>{confirm === 'all' ? `Empty Trash?` : `Delete ${toConfirm.length === 1 ? 'this save' : `${toConfirm.length} saves`} forever?`}</DialogTitle>
-            <DialogDescription>{confirm === 'all' ? `All ${list.length} saves in Trash are deleted from this PC for good, images included. ` : toConfirm.length === 1 ? 'The image and its notes are deleted from this PC for good. ' : 'Their images and notes are deleted from this PC for good. '}This can't be undone.</DialogDescription>
+            <DialogDescription>{confirm === 'all' ? `All ${list.length} saves in Trash are deleted from ${os('this PC')} for good, images included. ` : toConfirm.length === 1 ? os('The image and its notes are deleted from this PC for good. ') : 'Their images and notes are deleted from this PC for good. '}This can't be undone.</DialogDescription>
           </DialogHeader>
           {toConfirm.length > 1 && (
             <div className='flex -space-x-3'>

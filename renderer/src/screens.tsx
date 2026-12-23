@@ -2,6 +2,7 @@
 // recovery screen, keyboard shortcuts, update and offline banners, the
 // first-save tour, the card right-click menu and the multi-select bar.
 import * as React from 'react';
+import { os } from './os';
 import { keysNow, said, tip } from './keymap';
 import { SETTINGS_PAGES, useSpot, type SettingsPage, type Spot } from './settingsPages';
 import { KeyRow, ShortcutsPage } from './shortcuts';
@@ -117,7 +118,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
             </button>
           ))}
         </div>}
-        <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> and an <span className='text-foreground'>images</span> folder. Put it in OneDrive to sync it.</p>
+        <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> and an <span className='text-foreground'>images</span> folder. {os('Put it in OneDrive to sync it.')}</p>
       </>;
       case 'backup': return <>
         {group(<>
@@ -179,7 +180,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
             </div>
             <PullCordSwitch label='Light mode' on={light} onChange={(v) => applyMode(v ? 'light' : 'dark')} />
           </div>
-          {row('Match Windows', 'Follow your PC’s own light or dark setting.', <Switch id='st-mode' checked={mode === 'system'} onCheckedChange={(v) => applyMode(v ? 'system' : light ? 'light' : 'dark')} />, 'st-mode')}
+          {row(os('Match Windows'), os('Follow your PC’s own light or dark setting.'), <Switch id='st-mode' checked={mode === 'system'} onCheckedChange={(v) => applyMode(v ? 'system' : light ? 'light' : 'dark')} />, 'st-mode')}
         </>)}
         <div role='radiogroup' aria-label='Theme' data-setting='Colours' className='rounded-[20px] grid grid-cols-2 gap-3 max-[760px]:grid-cols-1'>
           {THEMES.map((t) => (
@@ -205,7 +206,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
         </div>}
       </>;
       case 'windows': return <>
-        {group(row('Start with Windows', s.helper === 'none' ? 'Pandora waits in the tray and your shortcuts work as soon as you sign in.' : `${s.helper === 'mneme' ? 'Shelf comes back to the top of your screen' : 'Bubble comes back to its corner'} when you sign in.`, <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
+        {group(row(os('Start with Windows'), os(s.helper === 'none' ? 'Pandora waits in the tray and your shortcuts work as soon as you sign in.' : `${s.helper === 'mneme' ? 'Shelf comes back to the top of your screen' : 'Bubble comes back to its corner'} when you sign in.`), <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
       </>;
       case 'updates': return <>
         <div data-setting='Check for updates' className='rounded-2xl'><UpdatePanel auto={s.autoUpdate !== false} onAuto={(v) => set('autoUpdate', v)} /></div>
@@ -222,7 +223,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
           <HeatLogo size={44} />
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
             <span className='flex items-center gap-1.5 font-heading text-base font-semibold'>Pandora <Reel value={s.version} cell={22} /></span>
-            <span className='text-sm text-muted-foreground'>Keeps what catches your eye. Only on this PC.</span>
+            <span className='text-sm text-muted-foreground'>{os('Keeps what catches your eye. Only on this PC.')}</span>
           </div>
         </div>)}
         {count && <div className='grid grid-cols-3 gap-2'>
@@ -238,7 +239,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
           <p className='m-0 text-sm leading-5.5 text-muted-foreground'>In the myth, Pandora was given a jar, a <span className='text-foreground'>pithos</span>, and told never to open it. Out came everything, and one thing stayed inside: <span className='text-foreground'>Elpis</span>, hope. The themes are named after the story: <span className='text-foreground'>Pithos</span> the jar, <span className='text-foreground'>Elpis</span> hope, <span className='text-foreground'>Aphrodite</span> who gave her grace, <span className='text-foreground'>Hephaestus</span> who made her.</p>
         </div>
         {group(<>
-          {row('Nothing leaves the box', 'No accounts, no uploads. Plain files on this PC.', <span />)}
+          {row('Nothing leaves the box', os('No accounts, no uploads. Plain files on this PC.'), <span />)}
         </>)}
       </>;
     }
@@ -302,7 +303,7 @@ export function LibraryMissing({ path, onResolved }: { path: string; onResolved:
       {err && <p role='alert' className='m-0 max-w-[460px] text-sm text-destructive'>{err}</p>}
       <ol className='pd-fit-grid m-0 w-full max-w-[720px] list-none p-0 text-left [--pd-col:190px] [--pd-cols:3]'>
         {[
-          ['Check the Recycle Bin', 'Restore the Pandora folder if it’s there.'],
+          [os('Check the Recycle Bin'), 'Restore the Pandora folder if it’s there.'],
           ['Moved it yourself?', 'Click Find the folder and pick the one with pandora.json inside.'],
           ['Starting over?', 'A new, empty library is made. The old one isn’t touched.'],
         ].map(([t, d], k) => (

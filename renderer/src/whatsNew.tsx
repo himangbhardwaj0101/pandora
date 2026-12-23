@@ -2,6 +2,7 @@
 // published releases still come from GitHub (updates.tsx); this list is the
 // short version that travels with the app and works offline.
 import * as React from 'react';
+import { os } from './os';
 import { Mark } from './Mark';
 
 const NEW: { title: string; lines: string[] }[] = [
@@ -59,7 +60,7 @@ export function WhatsNew({ version }: { version: string }) {
         {NEW.map((g) => (
           <div key={g.title} className='flex flex-col gap-1.5'>
             <h3 className='m-0 text-[13px] font-medium text-muted-foreground'>{g.title}</h3>
-            <ul className='m-0 flex flex-col gap-1.5 pl-4 text-sm leading-5 text-foreground/90'>{g.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+            <ul className='m-0 flex flex-col gap-1.5 pl-4 text-sm leading-5 text-foreground/90'>{g.lines.map((l) => <li key={l}>{os(l)}</li>)}</ul>
           </div>
         ))}
       </div>

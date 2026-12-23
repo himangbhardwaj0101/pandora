@@ -185,7 +185,7 @@ test.describe('high contrast', () => {
     expect(await g.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
     const a = await tabWalk(g, 60);
     expect(a.bad).toEqual([]);
-    await g.keyboard.press('Control+,'); await settle(g, 900);
+    await g.keyboard.press('ControlOrMeta+,'); await settle(g, 900);
     const b = await tabWalk(g, 20);
     expect(b.bad).toEqual([]);
   });

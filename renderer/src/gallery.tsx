@@ -1,4 +1,5 @@
 import './tips';
+import { MAC, os } from './os';
 import { announce } from './announce';
 import { useGridKeys } from './gridNav';
 useGridKeys();
@@ -882,7 +883,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       {/* Under a save, a note or Settings the page waits, skipped by the browser: not seen, not reachable, and ready as it was.
           Not `inert` or `visibility`: both are passed down, so every element in every card was worked out again, twice per save opened. */}
       <div data-away={paged || undefined} style={paged ? { contentVisibility: 'hidden' } : undefined} className={`pd-page absolute inset-0 flex flex-col overflow-hidden rounded-[20px] ${paged ? 'opacity-0 pointer-events-none' : ''}`}>
-      <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
+      <header className={`drag flex h-14 flex-none items-center gap-3 ${MAC ? 'pr-6' : 'pr-[136px]'}`}>
         <Crumbs {...crumbs} />
         <InputGroup className='no-drag h-9 w-[420px] min-w-[120px] shrink-[99] has-[[data-pd=search]:focus-visible]:border-ring has-[[data-pd=search]:focus-visible]:ring-3 has-[[data-pd=search]:focus-visible]:ring-ring/50'>
           <InputGroupAddon><SearchIcon /></InputGroupAddon>
@@ -1044,7 +1045,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       </div>
       {settingsAt ? (
         <div key='settings' className='pd-page pd-section-in absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
-          <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
+          <header className={`drag flex h-14 flex-none items-center gap-3 ${MAC ? 'pr-6' : 'pr-[136px]'}`}>
             <Crumbs icon={<SettingsIcon />} page='Settings' onPage={() => { setSpot(null); setSettingsAt('widget'); }} here={SETTINGS_PAGES.find((p) => p.id === settingsAt)!.name} />
           </header>
           <SettingsView page={settingsAt} spot={spot} onPage={(p) => { setSpot(null); setSettingsAt(p); }} showToast={showToast} onTour={() => { setSettingsAt(null); setView('gallery'); side.setOpen(true); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setKeyInfo(st); }} />
@@ -1800,7 +1801,7 @@ function FirstRun({ keys }: { keys: ShortcutInfo }) {
       {!none && <MetalButton onClick={() => api.showWidget()} title={shelf ? 'Opens Shelf at the top of your screen' : 'Shows Bubble in the corner of your screen'}>
         Get started
       </MetalButton>}
-      <p className='m-0 text-sm text-muted-foreground'>Everything is stored as plain files in <span className='text-foreground'>Documents\Pandora</span>, so it's easy to back up.</p>
+      <p className='m-0 text-sm text-muted-foreground'>Everything is stored as plain files in <span className='text-foreground'>{os('Documents\\Pandora')}</span>, so it's easy to back up.</p>
     </section>
   );
 }

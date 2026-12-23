@@ -17,7 +17,8 @@ const { kindsIn, maskText } = require('./lib/sensitive');
 const { noteTitle, copyText } = require('./lib/notes');
 const { Mneme, KEEPS } = require('./lib/mneme');
 const keys = require('./lib/keys');
-const winkeys = require('./lib/winkeys');
+const mac = process.platform === 'darwin' ? require('./lib/mac') : null; // null on Windows: nothing below changes there
+const winkeys = require(mac ? './lib/mackeys' : './lib/winkeys');
 const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
 const clip = require('./lib/clip');
@@ -27,14 +28,14 @@ const { sizeOfFile } = require('./lib/imagesize');
 const media = require('./lib/media');
 const { makeStartup } = require('./lib/startup');
 // Start with Windows. The portable exe unpacks to a temp folder, so its own path is the one to start.
-const startup = process.platform === 'win32' && app.isPackaged && !TEST_HOME
+const startup = mac && app.isPackaged && !TEST_HOME ? mac.startup : process.platform === 'win32' && app.isPackaged && !TEST_HOME
   ? makeStartup({ name: 'com.himang.pandora', exe: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath })
   : { get: () => false, set: () => false };
 const crypto = require('crypto');
 const { createUpdater } = require('./lib/updater');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
-app.setAppUserModelId('com.himang.pandora');
+if (!mac) app.setAppUserModelId('com.himang.pandora');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'pandora', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 
@@ -188,7 +189,7 @@ function fitToBar() {
 // Windows keeps those among themselves in the order they came to the front, so the Shelf steps forward again as it opens
 // and every few seconds. It takes no focus and draws nothing new.
 // A screenshot being taken covers the screen, with its own buttons at the top: the Shelf stays under it, and still.
-const snipping = () => /^(snippingtool|screenclippinghost|screensketch)\.exe$/i.test(winkeys.frontApp().exe);
+const snipping = () => !mac && /^(snippingtool|screenclippinghost|screensketch)\.exe$/i.test(winkeys.frontApp().exe);
 const ON_TOP = 'pop-up-menu'; // the first level above the taskbar
 let topTimer = null;
 function keepOnTop() {
@@ -218,7 +219,7 @@ function createSplash(then) {
   const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const s = splash = new BrowserWindow({
     x: Math.round(wa.x + (wa.width - size) / 2), y: Math.round(wa.y + (wa.height - size) / 2), width: size, height: size,
-    frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
+    ...(mac && mac.PANEL), frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
     skipTaskbar: true, alwaysOnTop: true, focusable: false, show: false, hasShadow: false,
     backgroundColor: '#00000000', icon: appIcon(), title: 'Pandora',
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false }
@@ -248,7 +249,7 @@ function finishSplash() {
 function createWidget() {
   mnemeShape = 'rest'; resizing = 0; hideAfter = false; solid = []; watchPointer(false);
   widget = new BrowserWindow({
-    ...boundsFor(widgetSize.w, widgetSize.h),
+    ...boundsFor(widgetSize.w, widgetSize.h), ...(mac && mac.PANEL),
     frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
     thickFrame: false, // with one, Windows makes it at least 136 x 39, and the clear part around the bar takes clicks meant for what's behind
     skipTaskbar: true, alwaysOnTop: settings.alwaysOnTop || settings.helper === 'mneme', show: false, hasShadow: false,
@@ -256,8 +257,9 @@ function createWidget() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   clearInterval(topTimer); topTimer = null;
-  if (settings.helper === 'mneme') { widget.setAlwaysOnTop(true, ON_TOP); topTimer = setInterval(keepOnTop, 2500); widget.on('show', keepOnTop); widget.on('always-on-top-changed', (_e, on) => { if (!on) setImmediate(keepOnTop); }); }
+  if (settings.helper === 'mneme') { widget.setAlwaysOnTop(true, ON_TOP); if (!mac) topTimer = setInterval(keepOnTop, 2500); /* a Mac keeps the levels apart by itself */ widget.on('show', keepOnTop); widget.on('always-on-top-changed', (_e, on) => { if (!on) setImmediate(keepOnTop); }); }
   else if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
+  if (mac) mac.everywhere(widget);
   widget.loadFile(path.join(__dirname, 'dist-renderer', settings.helper === 'mneme' ? 'mneme.html' : 'widget.html'));
   // During first-run setup the P waits: it appears when setup finishes (or the shortcut is tried).
   const w = widget;
@@ -293,6 +295,7 @@ function sizeWidget(w, h) {
 
 function openGallery(focusId) {
   if (gallery && !gallery.isDestroyed()) {
+    if (mac) app.focus({ steal: true });
     if (gallery.isMinimized()) gallery.restore();
     gallery.show(); gallery.focus();
     if (focusId) gallery.webContents.send('gallery:focus', focusId);
@@ -304,13 +307,13 @@ function openGallery(focusId) {
     ...(gbOk ? { x: gb.x, y: gb.y, width: gb.width, height: gb.height } : { width: 1360, height: 880 }),
     // 640 x 480: half of a 1080p screen at 150% scaling, so Snap halves fit. Every screen
     // is checked down to this size by test/layout (docs/any-window-size.md).
-    minWidth: 640, minHeight: 480, frame: false, // Pandora draws its own title bar (renderer/src/titlebar.tsx)
+    minWidth: 640, minHeight: 480, ...(mac ? mac.WINDOW : { frame: false }), // Pandora draws its own title bar (renderer/src/titlebar.tsx)
     backgroundColor: lightNow() ? '#FAFAFC' : '#0F0F0F', icon: appIcon(), title: 'Pandora', autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   dressButton(); gallery.on('focus', dressButton);
   gallery.loadFile(path.join(__dirname, 'dist-renderer', 'gallery.html'), { query: { helper: settings.helper } });
-  gallery.once('ready-to-show', () => { finishSplash(); if (settings.galleryMaximized) gallery.maximize(); gallery.show(); if (focusId) gallery.webContents.send('gallery:focus', focusId); });
+  gallery.once('ready-to-show', () => { finishSplash(); if (settings.galleryMaximized) gallery.maximize(); if (mac) { mac.inDock(true, settings.theme); app.focus({ steal: true }); } gallery.show(); if (focusId) gallery.webContents.send('gallery:focus', focusId); });
   const keep = () => {
     if (!gallery || gallery.isDestroyed()) return;
     settings.galleryMaximized = gallery.isMaximized();
@@ -322,11 +325,12 @@ function openGallery(focusId) {
   gallery.on('maximize', sendMax); gallery.on('unmaximize', sendMax);
   // Mouse back/forward buttons and touchpad swipes (Windows sends these as app commands)
   gallery.on('app-command', (_e, cmd) => { if (cmd === 'browser-backward' || cmd === 'browser-forward') gallery.webContents.send('nav', cmd === 'browser-backward' ? 'back' : 'forward'); });
+  if (mac) gallery.on('swipe', (_e, dir) => { if (dir === 'left' || dir === 'right') gallery.webContents.send('nav', dir === 'left' ? 'back' : 'forward'); });
   gallery.on('close', keep);
   // Bubble steps aside while the gallery fills the screen (maximised and in front), and comes back after. The Shelf never does.
   const sync = () => syncPyxisWithGallery();
-  for (const ev of ['maximize', 'unmaximize', 'minimize', 'restore', 'show', 'hide', 'focus', 'blur']) gallery.on(ev, sync);
-  gallery.on('closed', () => { gallery = null; syncPyxisWithGallery(); });
+  for (const ev of ['maximize', 'unmaximize', 'minimize', 'restore', 'show', 'hide', 'focus', 'blur', 'enter-full-screen', 'leave-full-screen']) gallery.on(ev, sync);
+  gallery.on('closed', () => { gallery = null; if (mac) mac.inDock(false); syncPyxisWithGallery(); });
   // Bigger or smaller text: Ctrl + / Ctrl − / Ctrl 0, and Ctrl + mouse wheel.
   // Remembered between starts. Every screen is checked at 200% (test/a11y).
   const zoomTo = (f) => { const z = Math.round(Math.min(3, Math.max(0.5, f)) * 100) / 100; gallery.webContents.setZoomFactor(z); settings.zoom = z; saveSettings(); };
@@ -343,7 +347,7 @@ function openGallery(focusId) {
 
 let pyxisAside = false; // true while we hid Pyxis because the gallery covers the screen
 function syncPyxisWithGallery() {
-  const covering = !!(gallery && !gallery.isDestroyed() && gallery.isVisible() && !gallery.isMinimized() && gallery.isMaximized());
+  const covering = !!(gallery && !gallery.isDestroyed() && gallery.isVisible() && !gallery.isMinimized() && (gallery.isMaximized() || (mac && gallery.isFullScreen())));
   if (covering && settings.helper !== 'mneme' && widget && !widget.isDestroyed() && widget.isVisible() && !widget.isFocused()) { pyxisAside = true; widget.hide(); }
   else if (!covering && pyxisAside) { pyxisAside = false; if (widget && !widget.isDestroyed() && !widget.isVisible()) widget.showInactive(); }
 }
@@ -387,6 +391,7 @@ let copiedAt = 0, tookAt = 0;
 async function copySelected() {
   const held = Date.now() - copiedAt < 500; copiedAt = Date.now();
   if (held || copying) return;
+  if (mac && !mac.mayCopy()) return; // macOS is asking, or Pandora says where the switch is
   copying = winkeys.copy().catch((e) => { console.error('copy', e && e.message); return false; });
   const ok = await copying; copying = null;
   if (!settings.setupDone) return;
@@ -404,6 +409,7 @@ function toggleMneme() { tryingIt(); withWidget((w) => { if (!w.isVisible()) hid
 let grab = null;
 async function takeFromScreen(kind) {
   if (grab) return null;
+  if (mac && !mac.maySee()) return null;
   grab = { kind, shot: null, done: () => {} };
   try {
     const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -414,7 +420,7 @@ async function takeFromScreen(kind) {
     const shot = (all.find((s) => s.display_id === String(d.id)) || all[0] || {}).thumbnail;
     if (!shot || shot.isEmpty()) throw new Error('Pandora can’t see the screen');
     grab.shot = shot;
-    const win = new BrowserWindow({ ...d.bounds, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false, skipTaskbar: true, show: false, hasShadow: false,
+    const win = new BrowserWindow({ ...d.bounds, ...(mac && mac.PANEL), frame: false, resizable: false, movable: false, minimizable: false, maximizable: false, skipTaskbar: true, show: false, hasShadow: false,
       enableLargerThanScreen: true, backgroundColor: '#000000', title: 'Pandora', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
     win.setAlwaysOnTop(true, 'screen-saver');
     const got = await new Promise((done) => {
@@ -502,22 +508,25 @@ function toggleWidget() {
   showWidget(true);
 }
 
+let trayMenu = null;
 function refreshTray() {
   if (!tray) return;
   const login = startup.get();
-  tray.setContextMenu(Menu.buildFromTemplate([
+  const menu = Menu.buildFromTemplate([
     { label: 'Open gallery', click: () => openGallery() },
     settings.helper === 'mneme' ? { label: 'Open Shelf', ...(settings.mnemeShortcut ? { accelerator: settings.mnemeShortcut } : {}), click: toggleMneme }
       : settings.helper === 'none' ? null : { label: widget && widget.isVisible() ? 'Hide Bubble' : 'Show Bubble', ...(settings.shortcut ? { accelerator: settings.shortcut } : {}), click: toggleWidget },
     { label: 'Save what I copied', ...(settings.saveShortcut ? { accelerator: settings.saveShortcut } : {}), click: saveCopied },
     { type: 'separator' },
     settings.helper !== 'pyxis' ? null : { label: 'Keep Bubble on top' /* the Shelf always is */, type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
-    { label: 'Start with Windows', type: 'checkbox', checked: login, click: (m) => { startup.set(m.checked); refreshTray(); } },
+    { label: mac ? 'Open at login' : 'Start with Windows', type: 'checkbox', checked: login, click: (m) => { startup.set(m.checked); refreshTray(); } },
     { label: 'Open library folder', click: () => shell.openPath(lib.root) },
     { type: 'separator' },
     updateTrayItem(),
     { label: 'Quit Pandora', click: () => { app.isQuitting = true; app.quit(); } }
-  ].filter(Boolean)));
+  ].filter(Boolean));
+  // On a Mac an icon with a menu opens it on every click. Here a click still shows Bubble or the Shelf, and the other button opens the menu.
+  if (mac) trayMenu = menu; else tray.setContextMenu(menu);
 }
 
 // The tray follows the update: ready to restart, a new version to look at, or a plain check.
@@ -996,8 +1005,13 @@ function registerIpc() {
   ipcMain.handle('mneme:star', (_e, id, on) => { mneme.star(String(id), !!on); return mnemeSend(); });
   ipcMain.handle('mneme:cats', (_e, list) => { mneme.setCats(list); return mnemeSend(); });
   // What is on the clipboard. Asked only while the Shelf collects copies; it never watches the clipboard by itself. Anything private is already dots here.
+  let peeked = null;
   ipcMain.handle('mneme:peek', async () => {
     const sig = (b) => crypto.createHash('sha1').update(b).digest('hex');
+    if (winkeys.stamp) { const n = winkeys.stamp(); if (peeked && peeked.n === n) return peeked.is; peeked = { n, is: await peekNow(sig) }; return peeked.is; } // a Mac says whether anything was copied since
+    return peekNow(sig);
+  });
+  const peekNow = async (sig) => {
     const img = await clip.readImage();
     if (!img.isEmpty()) {
       const { width, height } = img.getSize(), small = img.resize(width > height ? { height: Math.min(108, height) } : { width: Math.min(108, width) });
@@ -1011,7 +1025,7 @@ function registerIpc() {
     const text = (await clip.readText()).trim();
     if (!text) return null;
     return { sig: sig(text), kind: normalizeUrl(text) ? 'link' : 'text', text: maskText(text).slice(0, 300), secret: kindsIn(text).length > 0 };
-  });
+  };
   ipcMain.handle('mneme:copy', (_e, text) => clip.writeText(String(text || '')));
   // What is dragged out of the Shelf leaves as files: pictures as they are, and words that go with them as one text file.
   // The little picture under the pointer is the save's own, unless it's masked. Masked words never go into a file.
@@ -1080,7 +1094,7 @@ function registerIpc() {
     if (key === 'alwaysOnTop') setOnTop(!!value);
     else if (key === 'autoBackup') { settings.autoBackup = !!value; saveSettings(); if (value) autoBackupSoon(5000); }
     else if (key === 'trashDays') { const d = Number(value); if (![30, 45, 60, 90].includes(d)) throw new Error('Pick 30, 45, 60 or 90 days'); settings.trashDays = d; saveSettings(); purgeTrash(); }
-    else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.setIcon(appIcon()); setImmediate(paintShortcuts); }
+    else if (key === 'theme') { settings.theme = ['magma', 'jade', 'pink'].includes(value) ? value : 'default'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('theme', settings.theme); if (tray) tray.setImage(trayIcon()); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) { if (mac) mac.dressDock(settings.theme); else w.setIcon(appIcon()); } setImmediate(paintShortcuts); }
     else if (key === 'mode') { settings.mode = ['light', 'system'].includes(value) ? value : 'dark'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mode', settings.mode); if (gallery && !gallery.isDestroyed()) gallery.setBackgroundColor(lightNow() ? '#FAFAFC' : '#0F0F0F'); }
     else if (key === 'lite') { settings.lite = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('lite', settings.lite); }
     else if (key === 'highContrast') { settings.highContrast = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('contrast', settings.highContrast); }
@@ -1308,6 +1322,7 @@ app.whenReady().then(() => {
   // Saves didn't remember how they came in before 1.4: what the Shelf still keeps is where its page starts from.
   for (const c of mneme.clips) lib.came((c.parts || [c.id]).filter((id) => { const i = lib.data.items.find((x) => x.id === id); return i && !(i.via && i.via.shelf); }), 'shelf', c.at);
   registerIpc();
+  if (mac) mac.menu({ openGallery, updates: checkForUpdatesFromTray });
   if (settings.helper !== 'none') createWidget();
   purgeTrash();
   backfillSizes();
@@ -1325,13 +1340,14 @@ app.whenReady().then(() => {
   tray.setToolTip('Pandora');
   tray.on('click', toggleWidget);
   tray.on('double-click', () => openGallery());
+  if (mac) tray.on('right-click', () => tray.popUpContextMenu(trayMenu));
   refreshTray();
 
   // If another app already owns a shortcut, say so instead of failing quietly.
   if (!NO_KEYS) bindKeys();
   const lost = Object.keys(RUN).filter((k) => taken[k]);
   if (lost.length && Notification.isSupported()) {
-    const n = new Notification({ title: `${sayKeys(settings[lost[0]]).replace(/\+/g, ' ')} is taken`, body: 'Another app already uses this shortcut. Click to pick a new one in Pandora\'s settings.', icon: appIcon() });
+    const n = new Notification({ title: `${keys.say(settings[lost[0]])} is taken`, body: 'Another app already uses this shortcut. Click to pick a new one in Pandora\'s settings.', icon: appIcon() });
     n.on('click', () => openGallery('settings:shortcuts')); n.show();
   }
   if (process.argv.includes('--gallery')) openGallery();
@@ -1424,12 +1440,15 @@ async function analyzeOldSaves() {
 
 // Opening Pandora again (Start menu, taskbar, a shortcut) while it already runs: the splash
 // plays, then the P rests in its corner, closed. The shortcut is still how the card opens.
-app.on('second-instance', () => {
+const again = () => {
   let done = false;
   const rest = () => { if (done) return; done = true; if (onScreen()) showWidget(false); else openGallery(); };
   createSplash(rest);
   setTimeout(rest, splash ? 4000 : 0); // never waits on a splash that didn't paint
-});
+};
+app.on('second-instance', again);
+// A Mac doesn't start an app twice: it tells the one that runs. A click on the Dock comes the same way, and shows the Gallery it stands for.
+if (mac) app.on('activate', () => { if (gallery && !gallery.isDestroyed()) openGallery(); else if (lib) again(); });
 app.on('window-all-closed', (e) => e.preventDefault()); // live in the tray
 app.on('before-quit', () => { app.isQuitting = true; });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); try { fs.rmSync(dragDir(), { recursive: true, force: true }); } catch {} ocr.stop(); try { if (lib) lib.flush(); } catch (e) { console.error('last save failed', e && e.message); } });

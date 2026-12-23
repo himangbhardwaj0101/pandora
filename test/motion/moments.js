@@ -31,7 +31,7 @@ const GALLERY = [
   { name: 'sort-changes', before: async (p) => { await press(p, 'Recent'); await settle(p); }, go: (p) => p.getByRole('menuitemradio', { name: /^Title/ }).click() },
   { name: 'card-hover', go: (p) => article(p, PIC).hover({ position: { x: 40, y: 60 } }) },
   { name: 'card-menu', go: (p) => article(p, PIC).click({ button: 'right', position: { x: 40, y: 40 } }) },
-  { name: 'selection-starts', go: (p) => card(p, PIC).click({ modifiers: ['Control'], position: { x: 14, y: 90 } }) },
+  { name: 'selection-starts', go: (p) => card(p, PIC).click({ modifiers: ['ControlOrMeta'], position: { x: 14, y: 90 } }) },
   { name: 'toast', before: async (p) => { await article(p, PIC).hover(); await settle(p, 500); }, go: (p) => article(p, PIC).getByRole('button', { name: /^Copy/ }).first().click() },
   { name: 'delete', dirty: true, before: cardMenu, go: (p) => p.getByRole('menuitem', { name: /^Delete/ }).click() },
   { name: 'delete-undo', dirty: true, before: async (p) => { await cardMenu(p); await p.getByRole('menuitem', { name: /^Delete/ }).click(); await settle(p, 900); }, go: (p) => press(p, 'Undo') },

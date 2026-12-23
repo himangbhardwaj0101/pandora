@@ -1,6 +1,7 @@
 // One clip on the Shelf. A click copies it, Ctrl click selects it, and it can be dragged into any app. What
 // is private in a masked save is only ever dots or a blur here.
 import * as React from 'react';
+import { os } from './os';
 import { imgSrc, thumbSrc, type Item } from './api';
 import { CheckIcon, CloseIcon, CopyIcon, LinkIcon, PadlockIcon, ShowIcon, StarIcon } from './icons';
 import { Button } from '@/components/ui/button';
@@ -82,7 +83,7 @@ export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onC
   const title = card.set || it.media || it.kind === 'image' || (k === 'link' && it.image) ? name : cols.length ? (cols.length > 1 ? cols.slice(0, 2).map((c) => c.toUpperCase()).join(', ') : it.title && it.title.toUpperCase() !== cols[0].toUpperCase() && !it.title.includes('#') ? shown(it, it.title) : '') : '';
   const said = done || (hit && !picking ? 'Already here' : '');
   const when = said ? <span className='flex flex-none items-center gap-1 font-medium text-foreground'>{done ? <CheckIcon className='size-3.5' /> : <CopyIcon className='size-3.5' />}{said}</span> : <span className='pd-clip-when flex-none'>{ago(card.at)}</span>;
-  const key = n < 10 && !picking && !said && <span className='pd-clip-key'>Ctrl {n}</span>;
+  const key = n < 10 && !picking && !said && <span className='pd-clip-key'>{os('Ctrl')} {n}</span>;
   return (
     <div data-kyma-still='' data-wears={wears} data-clip={card.id} data-hit={hit || undefined} data-picked={picked || looked || undefined} data-picking={picking || undefined} data-words={title ? undefined : ''} data-new={Date.now() - card.at < 15000 || undefined} style={{ '--tint': tintOf(card), '--of': KIND_TINT[k], ...(wears === 'colour' ? { '--ink': inkOn(parseColour(cols[0])!) } : {}) } as React.CSSProperties} draggable onContextMenu={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); if (e.clientX || e.clientY) onMenu(e.clientX, e.clientY); else onMenu(r.left + 16, r.top + 40); }} onDragStart={onDragStart} onDragEnd={onDragEnd} className='pd-clip group/clip'>
       <ShelfFace card={card} live={!picking} />
