@@ -65,12 +65,26 @@ const lightNow = () => settings.mode === 'light' || (settings.mode === 'system' 
 // when there is one, else the default purple. (Pandora.exe and the installer keep the default.)
 const iconFor = (theme) => { const ext = process.platform === 'win32' ? 'ico' : 'png'; const own = path.join(__dirname, 'assets', `icon-${theme}.${ext}`); return theme && theme !== 'default' && fs.existsSync(own) ? own : path.join(__dirname, 'assets', `icon.${ext}`); };
 const appIcon = () => iconFor(settings.theme);
-// Pinned to the taskbar, in the Start menu and on the desktop it's the shortcut's icon that shows, so that follows too.
-// The .ico files are unpacked beside the app, because Windows can't look inside app.asar.
-function paintShortcuts() {
-  if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return;
+// The taskbar button and the shortcuts follow too (lib/shortcuts.js says how). The .ico files are unpacked beside the app,
+// because Windows can't look inside app.asar.
+const shortcutsNow = () => {
+  if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return null;
   const icons = path.join(process.resourcesPath, 'app.asar.unpacked', 'assets'), own = path.join(icons, `icon-${settings.theme}.ico`);
-  try { require('./lib/shortcuts').paint({ app, shell, exe: process.execPath, icons, file: fs.existsSync(own) ? own : null }); } catch {}
+  return { app, shell, exe: process.execPath, icons, file: fs.existsSync(own) ? own : null };
+};
+function paintShortcuts() {
+  const s = shortcutsNow(); if (!s) return;
+  try { require('./lib/shortcuts').paint(s); } catch {}
+  dressButton();
+}
+// The Gallery is the one window with a taskbar button. Looked at again whenever it comes to the front, in case it was pinned meanwhile.
+function dressButton() {
+  const s = shortcutsNow(); if (!s || !gallery || gallery.isDestroyed()) return;
+  const { isPinned, APP_ID, WINDOW_ID } = require('./lib/shortcuts'), appId = isPinned(s) ? APP_ID : WINDOW_ID, appIconPath = s.file || s.exe, as = `${appId} ${appIconPath}`;
+  if (gallery.dressedAs === as) return;
+  gallery.dressedAs = as;
+  gallery.setAppDetails({ appId, appIconPath, appIconIndex: 0, relaunchCommand: `"${s.exe}"`, relaunchDisplayName: 'Pandora' });
+  gallery.setIcon(appIcon());
 }
 // The tray P follows the theme: assets/tray-<theme>.png (+ @2x) when there is one, else the purple tray.png.
 const trayIcon = () => { const own = path.join(__dirname, 'assets', `tray-${settings.theme}.png`); return nativeImage.createFromPath(settings.theme !== 'default' && fs.existsSync(own) ? own : path.join(__dirname, 'assets', 'tray.png')); };
@@ -292,6 +306,7 @@ function openGallery(focusId) {
     backgroundColor: lightNow() ? '#FAFAFC' : '#0F0F0F', icon: appIcon(), title: 'Pandora', autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
+  dressButton(); gallery.on('focus', dressButton);
   gallery.loadFile(path.join(__dirname, 'dist-renderer', 'gallery.html'), { query: { helper: settings.helper } });
   gallery.once('ready-to-show', () => { finishSplash(); if (settings.galleryMaximized) gallery.maximize(); gallery.show(); if (focusId) gallery.webContents.send('gallery:focus', focusId); });
   const keep = () => {

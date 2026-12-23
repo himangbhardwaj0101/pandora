@@ -1,4 +1,4 @@
-// The taskbar button and the shortcuts follow the theme, in the installed app: node test/taskbar.js <Pandora.exe> <Setup.exe>   (a throwaway Windows only)
+// The taskbar button (pinned or not) and the shortcuts follow the theme, in the installed app: node test/taskbar.js <Pandora.exe> <Setup.exe>   (a throwaway Windows only)
 const path = require('path'), fs = require('fs'), os = require('os'), assert = require('assert');
 const { execFileSync, spawnSync } = require('child_process');
 const { _electron: electron } = require('@playwright/test');
@@ -31,43 +31,33 @@ const t = async (name, f) => { try { await f(); console.log('  ✓', name); } ca
     return n;
   };
   const theme = (v) => app.evaluate(async ({ BrowserWindow }, x) => { const w = BrowserWindow.getAllWindows().find((k) => k.isVisible()) || BrowserWindow.getAllWindows()[0]; await w.webContents.executeJavaScript(`window.pandora.setSetting('theme', '${x}')`); }, v);
-  // What it did before: only the window's own icon.
-  const windowOnly = (v) => app.evaluate(({ BrowserWindow }, [r, x]) => { for (const w of BrowserWindow.getAllWindows()) w.setIcon(`${r}/app.asar.unpacked/assets/icon-${x}.ico`); }, [path.join(dir, 'resources'), v]);
   const open = () => app.evaluate(({ app: a }) => { a.emit('second-instance', {}, [], ''); });
 
   console.log('     to begin with', JSON.stringify(show()));
   await start(); await open(); await wait(3000);
+  const u = await bar('open');
+  await t('a new theme reaches every shortcut', async () => { await theme('jade'); await wait(1500); console.log('     ', JSON.stringify(show())); assert.ok(links().length >= 2); for (const [f, i] of show()) assert.match(i, /icon-jade\.ico,0$/i, f); });
+  const v = await bar('open-jade'); await t('the button turns jade while Pandora is not pinned', () => assert.ok(v.jade > u.jade + 40, JSON.stringify([u, v])));
+  await t('and back to purple', async () => { await theme('default'); await wait(1500); for (const [f, i] of show()) assert.match(i, /Pandora\.exe,0$/i, f); });
 
-  const koffi = require('koffi'), sh = koffi.load('shell32.dll'), chg = sh.func('void __stdcall SHChangeNotify(int32_t what, uint32_t how, str16 a, void *b)');
-  const res = path.join(dir, 'resources', 'app.asar.unpacked', 'assets'), ico = (x) => path.join(res, x ? `icon-${x}.ico` : 'icon.ico');
-  const lnk = (x, id) => app.evaluate(({ shell }, [fs_, icon, aumid]) => fs_.map((f) => shell.writeShortcutLink(f, 'update', { icon, iconIndex: 0, ...(aumid ? { appUserModelId: aumid } : {}) })), [links(), ico(x), id]);
-  const win = (x, id) => app.evaluate(({ BrowserWindow }, [icon, aumid]) => { for (const w of BrowserWindow.getAllWindows()) { if (aumid) w.setAppDetails({ appId: aumid }); w.setIcon(icon); } }, [ico(x), id]);
-  const toggle = () => app.evaluate(async ({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((k) => k.isVisible()); w.setSkipTaskbar(true); await new Promise((r) => setTimeout(r, 400)); w.setSkipTaskbar(false); });
-  const assoc = () => chg(0x08000000, 0x1000, null, null), upd = () => { for (const f of links()) chg(0x2000, 0x1005, f, null); };
-  const run = async (n, f) => { try { console.log('   ', n, JSON.stringify(await f()) || ''); } catch (e) { console.log('   ', n, 'ERR', e.message); } await bar(n); };
-  const ID = 'com.himang.pandora';
-  await bar('u0');
-  await run('u1-jade-assoc', async () => { await lnk('jade'); await win('jade'); upd(); assoc(); });
-  await run('u2-magma-toggle', async () => { await lnk('magma'); await win('magma'); upd(); await toggle(); });
-  await run('u3-pink-own-id', async () => { await win('pink', ID + '.pink'); });
-  await run('u4-jade-same-own-id', async () => { await win('jade'); });
-  await run('u5-magma-next-id', async () => { await win('magma', ID + '.magma'); });
-  await run('u6-back', async () => { await lnk(''); await win('', ID); upd(); });
-  await app.close();
   // Pin it, the way a company's setup does (nothing else may pin), and let the taskbar start again.
   const xml = path.join(home, 'pins.xml'), menu = links().find((f) => /Start Menu/.test(f));
   fs.writeFileSync(xml, `<?xml version="1.0" encoding="utf-8"?><LayoutModificationTemplate xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification" xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout" xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout" xmlns:taskbar="http://schemas.microsoft.com/Start/2014/TaskbarLayout" Version="1"><CustomTaskbarLayoutCollection PinListPlacement="Replace"><defaultlayout:TaskbarLayout><taskbar:TaskbarPinList><taskbar:DesktopApp DesktopApplicationLinkPath="${menu}"/></taskbar:TaskbarPinList></defaultlayout:TaskbarLayout></CustomTaskbarLayoutCollection></LayoutModificationTemplate>`);
   ps(`$k='HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer'; New-Item $k -Force | Out-Null; Set-ItemProperty $k StartLayoutFile '${xml}' -Type ExpandString; Set-ItemProperty $k LockedStartLayout 1 -Type DWord; Stop-Process -Name explorer -Force; Start-Sleep 3; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }; Start-Sleep 8`);
   console.log('     pinned?', fs.existsSync(pinned) ? fs.readdirSync(pinned) : 'no folder');
+  // As on a computer where it's installed for everyone: only the pin may be written.
+  const others = links().filter((f) => !f.startsWith(pinned)); for (const f of others) fs.chmodSync(f, 0o444);
+  await open(); const a = await bar('pinned'); await theme('jade'); const c = await bar('pinned-jade'); console.log('     ', JSON.stringify(show())); await theme('pink'); await bar('pinned-pink'); await theme('jade'); await wait(1500);
+  for (const f of others) fs.chmodSync(f, 0o666);
+  await t('the pinned button turns jade, still one button', () => assert.ok(c.jade > a.jade + 40, JSON.stringify([a, c])));
+  await app.close(); await wait(1500);
 
-  await start(); await open(); await wait(3000);
-  await bar('p0');
-  await run('p1-jade-assoc', async () => { await lnk('jade'); await win('jade'); upd(); assoc(); });
-  await run('p2-magma-toggle', async () => { await lnk('magma'); await win('magma'); upd(); await toggle(); });
-  await run('p3-pink-id-both', async () => { const r = await lnk('pink', ID + '.pink'); upd(); await win('pink', ID + '.pink'); return r; });
-  await run('p4-jade-id-both', async () => { const r = await lnk('jade', ID + '.jade'); upd(); await win('jade', ID + '.jade'); return r; });
-  await run('p5-id-window-only-magma', async () => { await win('magma', ID + '.magma'); });
-  await run('p6-restart', async () => { await lnk('pink', ID); await win('pink', ID); ps('Stop-Process -Name explorer -Force; Start-Sleep 3; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }; Start-Sleep 6'); });
-  await app.close();
-  process.exit(0);
+  // Setup over it, as an update does, then taken off the computer.
+  await t('an update keeps the shortcuts and they turn jade again', async () => {
+    spawnSync(setup, ['/S', '--updated', `/D=${dir}`]); await wait(1500); console.log('     ', JSON.stringify(show())); const n = links().length; assert.ok(n >= 2);
+    for (const f of links()) assert.strictEqual(read(f).target.toLowerCase(), exe.toLowerCase());
+    await start(); await open(); await bar('updated'); for (const [f, i] of show()) assert.match(i, /icon-jade\.ico,0$/i, f); await app.close(); await wait(1500);
+  });
+  await t('an uninstall takes them away', async () => { spawnSync(path.join(dir, 'Uninstall Pandora.exe'), ['/S', `_?=${dir}`]); await wait(4000); assert.deepStrictEqual(links().filter((f) => !f.startsWith(pinned)), []); console.log('      pins left', links()); });
+  process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log(e); process.exit(1); });

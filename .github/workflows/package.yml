@@ -34,6 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: npm test
       - run: npm run dist
       - name: Install it, then read a picture with the installed app
         shell: pwsh
@@ -60,3 +61,10 @@ jobs:
         shell: pwsh
         env: { PD_FRAMES: 1 }
         run: node test/taskbar.js "$env:RUNNER_TEMP\PandoraApp\Pandora.exe" (Get-ChildItem dist -Filter 'Pandora Setup *.exe' | Select-Object -First 1).FullName
+      - name: The clipboard, on real Windows
+        shell: pwsh
+        run: npx electron test/clipboard.js
+      - name: Among other Windows apps, with real keys and a real mouse
+        shell: pwsh
+        env: { PD_FRAMES: 1 }
+        run: node test/windows.js
