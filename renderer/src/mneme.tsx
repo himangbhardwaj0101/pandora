@@ -82,6 +82,7 @@ function Shelf() {
   const [news, setNews] = React.useState<News | null>(null);
   const [tray, setTray] = React.useState<Pending[]>([]); // what it has collected, none of it saved yet
   const [hov, setHov] = React.useState(false);
+  const [pulling, setPulling] = React.useState(false);
   const [hot, setHot] = React.useState(false);
   const [keep, setKeep] = React.useState(24);
   const [keys, setKeys] = React.useState({ open: 'Ctrl Shift M', save: '' });
@@ -458,11 +459,11 @@ function Shelf() {
   }, [state, news?.n, news?.kind]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
     const g = shape.current!.glow;
-    if (state === 'tab') { if (hov || hot) g.level(1, 1, 0.45); else g.level(0.16, 0.25, 0); } else if (state === 'none' || (state === 'open' && !news)) g.level(1, 1, 0.45); else if (state === 'collect') g.level(1, 1, 0.4);
-  }, [state, hov, hot, news]);
+    // Out for the taking or wide open, it is lit while the cursor is on it and dull once it leaves (Himang, 2026-12-23).
+    if (state === 'tab' || (state === 'open' && !news)) { if (hov || hot || menus || pulling) g.level(1, 1, 0.45); else g.level(0.16, 0.25, 0); } else if (state === 'none') g.level(1, 1, 0.45); else if (state === 'collect') g.level(1, 1, 0.4);
+  }, [state, hov, hot, news, menus, pulling]);
   // ---- the bar to pull (Himang, 2026-12-23: on the Shelf's own bottom edge, and longer as it's pulled). Pull it down to open the Shelf and push it
   // up to shut it: the shape stays in the hand, and lets go at the speed it had. A click or Enter does the same.
-  const [pulling, setPulling] = React.useState(false);
   const handle = (state === 'tab' || (state === 'open' && !look?.open)) && !hot;
   const pulled = React.useRef(false);
   const onPull = {
