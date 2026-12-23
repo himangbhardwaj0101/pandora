@@ -14,8 +14,9 @@ const OFF = {
 
 async function runAxe(page) {
   await page.evaluate((src) => { if (!window.axe) (0, eval)(src); }, AXE);
+  // The focus guards are empty stops around an open popup that send Tab back into it: meant to be hidden and focusable.
   const res = await page.evaluate(async ({ TAGS, OFF }) => {
-    const r = await window.axe.run(document, { runOnly: { type: 'tag', values: TAGS }, rules: OFF, resultTypes: ['violations'] });
+    const r = await window.axe.run({ include: [document], exclude: [['[data-base-ui-focus-guard]']] }, { runOnly: { type: 'tag', values: TAGS }, rules: OFF, resultTypes: ['violations'] });
     return r.violations.map((v) => ({
       id: v.id, impact: v.impact, help: v.help,
       nodes: v.nodes.slice(0, 8).map((n) => ({ target: n.target.join(' '), html: n.html.slice(0, 160), why: (n.any[0] || n.all[0] || n.none[0] || {}).message })),

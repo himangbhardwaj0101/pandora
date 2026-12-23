@@ -77,7 +77,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scale: ['1', '1.25', '1.5']
+        # 100% also holds every look (themes, dark and light), so it is shared out over three machines.
+        include:
+          - { scale: '1', part: '1/3', name: 1x-1 }
+          - { scale: '1', part: '2/3', name: 1x-2 }
+          - { scale: '1', part: '3/3', name: 1x-3 }
+          - { scale: '1.25', part: '1/1', name: 1.25x }
+          - { scale: '1.5', part: '1/1', name: 1.5x }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -97,13 +103,14 @@ jobs:
         shell: pwsh
         env:
           PD_SCALES: ${{ matrix.scale }}
+          PD_PART: ${{ matrix.part }}
         run: |
           if ($env:APPROVE -eq 'true') { npx playwright test --update-snapshots=all } else { npx playwright test }
       - name: Report (diffs, layout problems)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screens-${{ matrix.scale }}x-report
+          name: screens-${{ matrix.name }}-report
           path: |
             playwright-report
             test-results
@@ -112,7 +119,7 @@ jobs:
         if: env.APPROVE == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: approved-${{ matrix.scale }}x
+          name: approved-${{ matrix.name }}
           path: test/visual/__screenshots__/win32
           retention-days: 7
 
@@ -121,7 +128,11 @@ jobs:
   accessibility:
     if: github.event.action != 'labeled'
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -133,12 +144,13 @@ jobs:
         shell: pwsh
         env:
           PD_A11Y_REPORT: '1'
+          PD_PART: ${{ matrix.part }}/2
         run: npm run test:a11y
       - name: Report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: accessibility-report
+          name: accessibility-report-${{ matrix.part }}
           path: |
             a11y-report.json
             test-results-a11y

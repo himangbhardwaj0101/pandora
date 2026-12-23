@@ -18,22 +18,17 @@ doesn't fit:
 | `cut-sentence` | a sentence ends in "…" instead of wrapping |
 | `truncated` | (warning) a name ends in "…" with no way to read the rest |
 
-`test/layout/sweep.js` opens the real app with a messy library (long titles, a
-40-character collection name, a long file name) and runs the check on every
-screen: the gallery, card menu, sort, filters, search, save details, selection
-bar, collections, Trash, every Settings page, update panel and banner, the tour,
-the shortcuts sheet, toasts, every first-run setup step, the widget and the
-tray. It does that at 640×480, 760×540, 960×1040 (half screen), 1280×720 (1080p
-at 150%), 1536×824 (1080p at 125%) and 1920×1040.
+`test/layout/sizes.spec.js` opens every screen the picture check knows
+(`test/visual/states.js`) at 760×540, 1280×720 (1080p at 150%) and 1536×824
+(1080p at 125%) and runs the check on it. The picture check itself runs it at
+640×480, half a screen and full screen.
 
 ```
 npm run test:layout          # Linux: xvfb-run -a npm run test:layout
-SIZES=640x480 ONLY=s-look npm run test:layout   # just one screen and size
+SIZES=760x540 PD_ONLY=^settings-look npm run test:layout   # just one screen and size
 ```
 
-It writes a screenshot of every state and `report.json` to `layout-out/`, and
-exits 1 if anything other than a `truncated` warning is found. The visual test
-suite (`test/visual/`) calls the same detector on all its states.
+It fails if anything other than a `truncated` warning is found.
 
 Something that is meant to overflow (a decorative marquee, say) can opt out
 with a `data-layout-ignore` attribute.

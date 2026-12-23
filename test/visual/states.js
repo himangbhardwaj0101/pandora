@@ -92,8 +92,8 @@ const GALLERY = [
   { name: 'notes-lists', sizes: 'half', go: async (p) => { await strip(p, 'Notes'); await sidebar(p, /^Lists/); } },
   { name: 'notes-filters', sizes: 'half', go: async (p) => { await strip(p, 'Notes'); await clickBtn(p, 'Filters', true); } },
   { name: 'details-note-masked', sizes: 'all', go: (p) => openSave(p, 'Studio wifi') },
-  { name: 'details-note-shown', sizes: 'half', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: /^Show / }).first().click(); await settle(p, 600); await p.getByRole('dialog', { name: /Show this save/ }).getByRole('button', { name: 'Show', exact: true }).click(); await settle(p); } },
-  { name: 'reveal-ask', sizes: 'all', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: /^Show / }).first().click(); await settle(p, 800); } },
+  { name: 'details-note-shown', sizes: 'half', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: /^Show (?!sidebar)/ }).first().click(); await settle(p, 600); await p.getByRole('dialog', { name: /Show this save/ }).getByRole('button', { name: 'Show', exact: true }).click(); await settle(p); } },
+  { name: 'reveal-ask', sizes: 'all', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: /^Show (?!sidebar)/ }).first().click(); await settle(p, 800); } },
   { name: 'unmask-ask', sizes: 'all', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: 'Stop masking', exact: true }).first().click(); await settle(p, 800); } },
   { name: 'selection-masked', sizes: 'half', go: (p) => openSave(p, 'Studio wifi', { ctrl: true }) },
   { name: 'details-sensitive', sizes: 'all', go: (p) => openSave(p, 'Dashboard with an API key showing') },
@@ -110,7 +110,7 @@ const GALLERY = [
   { name: 'details-panel', sizes: 'half', go: async (p) => { await openSave(p, 'Fintech dashboard — dark mode'); await btn(p, 'Details', true).click(); await settle(p); } },
   { name: 'note-dialog', sizes: 'all', dirty: true, go: async (p) => { await p.mouse.click(5, 300); await p.keyboard.press('n'); await settle(p, 700); await p.keyboard.type('Client portal\nlogin: studio@acme.test\npassword: Orchard-77-blue'); await settle(p, 900); } },
   // the sidebar: closed, open over a narrow window, and the window that arranges it
-  { name: 'sidebar-closed', sizes: 'half', go: async (p) => { await clickBtn(p, 'Hide sidebar', true); } },
+  { name: 'sidebar-closed', sizes: 'half', go: async (p) => { await showSide(p); await clickBtn(p, 'Hide sidebar', true); } },
   { name: 'sidebar-over', sizes: 'min', go: showSide },
   { name: 'customize-sidebar', sizes: 'all', go: async (p) => { await clickBtn(p, 'Customize sidebar', true); } },
   // Bubble's page: everything that came in through it
@@ -121,7 +121,7 @@ const GALLERY = [
   { name: 'search-note', sizes: 'half', go: async (p) => { await clickBtn(p, 'Search saves'); await p.keyboard.type('wifi'); await settle(p); } },
   // tooltips: the first one after 1.2 s, with its shortcut as keys; a cut-off name shows in full
   { name: 'tooltip', sizes: 'half', keepMouse: true, go: async (p) => { await btn(p, 'Settings', true).hover(); await settle(p, 1700); } },
-  { name: 'tooltip-truncated', sizes: 'half', keepMouse: true, go: async (p) => { await openSections(p); await settle(p, 700); await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: /^Interfaces I want to steal/ }).first().hover(); await settle(p, 1700); } },
+  { name: 'tooltip-truncated', sizes: 'half', keepMouse: true, go: async (p) => { await showSide(p); await openSections(p); await settle(p, 700); await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: /^Interfaces I want to steal/ }).first().hover(); await settle(p, 1700); } },
   { name: 'selection', sizes: 'all', go: async (p) => { await openSave(p, 'Navbar snip', { ctrl: true }); await openSave(p, 'Pricing table snippet', { ctrl: true }); } },
   { name: 'collection-long-name', sizes: 'all', go: (p) => sidebar(p, 'Interfaces I want to steal for the redes') },
   { name: 'collection-empty', sizes: 'all', go: (p) => sidebar(p, 'Empty states') },
@@ -328,4 +328,4 @@ const THEMED = ['gallery', 'details', 'details-note-mixed', 'details-video', 'de
   'shelf-rest', 'shelf-tab', 'shelf-saved-picture', 'shelf-saved-private', 'shelf-dupe', 'shelf-fail', 'shelf-collect-three', 'shelf-open', 'shelf-look-picture', 'shelf-look-list', 'shelf-menu',
   'widget-idle', 'widget-menu', 'widget-open', 'widget-preview', 'widget-saved', 'widget-duplicate', 'drop-saved'];
 
-module.exports = { GALLERY, GALLERY_SHELF, GALLERY_NONE, SETUP, EMPTY, MISSING, WIDGET, SHELF, SHELF_EMPTY, DROP, DROP_WIDGET, THEMES, LOOKS, THEMED, wbtn, bring, openSave, strip, settingsPage, showSide, shelfOpen, shelfIs, lit, quick, copyText, copyFiles, newPic, dropOn, dropPics, widgetOpen, pasteImage, idOf, settle };
+module.exports = { GALLERY, GALLERY_SHELF, GALLERY_NONE, SETUP, EMPTY, MISSING, WIDGET, SHELF, SHELF_EMPTY, DROP, DROP_WIDGET, THEMES, LOOKS, THEMED, btn, card, article, sidebar, upd, RELEASES, wbtn, bring, openSave, strip, settingsPage, showSide, shelfOpen, shelfIs, lit, quick, copyText, copyFiles, newPic, dropOn, dropPics, widgetOpen, pasteImage, idOf, settle };
