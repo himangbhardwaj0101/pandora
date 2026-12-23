@@ -13,27 +13,37 @@ function Wave({ it, part, bars, className = '' }: { it: Item; part: number; bars
   const w = it.wave?.length ? it.wave : FLAT, pick = React.useMemo(() => Array.from({ length: bars }, (_, k) => Math.max(...w.slice(Math.floor(k * w.length / bars), Math.max(Math.floor(k * w.length / bars) + 1, Math.floor((k + 1) * w.length / bars))))), [w, bars]);
   return <span aria-hidden className={`flex items-center gap-[2px] ${className}`}>{pick.map((v, k) => <i key={k} className='min-w-0 max-w-1 flex-1 rounded-full transition-colors duration-150' style={{ height: `${Math.max(10, v)}%`, background: part > 0 && (k + 0.5) / bars <= part ? 'var(--highlight)' : 'color-mix(in oklch, currentColor var(--wave, 34%), transparent)' }} />)}</span>;
 }
-/** The sound's shape alone, filling up while it plays. */
-export function LiveWave({ it, bars, className }: { it: Item; bars: number; className?: string }) {
-  const s = useSound(it.id), length = s.length || it.length || 0;
-  return <Wave it={it} part={length ? s.at / length : 0} bars={bars} className={className} />;
-}
 /** The heights of a sound's bars, stretched so a quiet recording still shows its shape. */
 const shapeOf = (it: Item, bars: number) => {
   const w = it.wave?.length ? it.wave : FLAT, l = Array.from({ length: bars }, (_, k) => Math.max(...w.slice(Math.floor(k * w.length / bars), Math.floor(k * w.length / bars) + Math.max(1, Math.round(w.length / bars))))), top = Math.max(...l, 1);
   return l.map((v) => Math.max(0.07, v / top));
 };
-/** On its card on the Shelf a sound is its own shape: across the whole card, or around its button. */
-export function SoundCard({ it, live, round }: { it: Item; live: boolean; round: boolean }) {
-  const s = useSound(it.id), length = s.length || it.length || 0, part = length ? s.at / length : 0, n = round ? 56 : 36, l = React.useMemo(() => shapeOf(it, n), [it, n]);
-  const button = (size: string, icon: string) => live
-    ? <button type='button' aria-label={`${s.on ? 'Pause' : 'Play'} ${nameFor(it)}`} title={s.on ? 'Pause' : 'Play'} onClick={(e) => { e.stopPropagation(); toggleSound(it); }} className={`pd-sound-go ${size}`}>{s.on ? <PauseIcon className={icon} /> : <PlayIcon className={`ml-0.5 ${icon}`} />}</button>
-    : <span className={`pd-sound-go ${size}`}><PlayIcon className={`ml-0.5 ${icon}`} /></span>;
-  const bar = (k: number) => ({ 'data-lit': part > 0 && (k + 0.5) / n <= part ? '' : undefined });
-  if (round) return <span className='pd-sound-round'>
-    <svg viewBox='-70 -70 140 140' aria-hidden>{l.map((v, k) => <rect key={k} {...bar(k)} x={-1.5} y={-37 - v * 29} width={3} height={v * 29 + 3} rx={1.5} transform={`rotate(${(k * 360) / n})`} />)}</svg>
-    {button('size-14', 'size-5')}</span>;
-  return <><span className='pd-sound-wave' aria-hidden>{l.map((v, k) => <i key={k} {...bar(k)} style={{ height: `${v * 100}%` }} />)}</span>{button('absolute! left-(--in) top-(--in) size-9', 'size-4')}</>;
+const lit = (part: number, k: number, n: number) => (part > 0 && (k + 0.5) / n <= part ? '' : undefined);
+/** On its card on the Shelf a sound is its own shape, across the whole card. */
+export function SoundCard({ it, live }: { it: Item; live: boolean }) {
+  const s = useSound(it.id), length = s.length || it.length || 0, part = length ? s.at / length : 0, l = React.useMemo(() => shapeOf(it, 36), [it]), at = 'pd-sound-go absolute left-(--in) top-(--in) size-9';
+  return <>
+    <span className='pd-sound-wave' aria-hidden>{l.map((v, k) => <i key={k} data-lit={lit(part, k, 36)} style={{ height: `${v * 100}%` }} />)}</span>
+    {live
+      ? <button type='button' aria-label={`${s.on ? 'Pause' : 'Play'} ${nameFor(it)}`} title={s.on ? 'Pause' : 'Play'} onClick={(e) => { e.stopPropagation(); toggleSound(it); }} className={at}>{s.on ? <PauseIcon className='size-4' /> : <PlayIcon className='ml-0.5 size-4' />}</button>
+      : <span className={at}><PlayIcon className='ml-0.5 size-4' /></span>}
+  </>;
+}
+/** The same sound opened under the Shelf: the wave to move through, across the whole panel. */
+export function SoundWide({ it }: { it: Item }) {
+  const s = useSound(it.id), length = s.length || it.length || 0, part = length ? s.at / length : 0, go = (p: number) => seekSound(it, p), l = React.useMemo(() => shapeOf(it, 64), [it]);
+  const [bad, setBad] = React.useState('');
+  if (it.cant || s.bad) return <Cant it={it} what={bad || undefined} onBad={setBad} />;
+  return (
+    <div className='pd-sound flex size-full flex-col gap-3 px-5 py-4 text-white'>
+      <div {...slider(s.at, length)} {...drag(go)} onKeyDown={jumps(s.at, length, go)} className='pd-sound-wave static! min-h-0 flex-1 cursor-pointer touch-none rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-white/50'>{l.map((v, k) => <i key={k} data-lit={lit(part, k, 64)} className='pointer-events-none w-1!' style={{ height: `${v * 100}%` }} />)}</div>
+      <div className='flex flex-none items-center gap-3'>
+        <button type='button' aria-label={`${s.on ? 'Pause' : 'Play'} ${nameFor(it)}`} title={s.on ? 'Pause' : 'Play'} onClick={() => toggleSound(it)} className='pd-sound-go size-10'>{s.on ? <PauseIcon className='size-4' /> : <PlayIcon className='ml-0.5 size-4' />}</button>
+        <span className='text-sm tabular-nums'>{clock(s.at)}<span className='text-white/75'> of {clock(length)}</span></span>
+        <span className='ml-auto truncate text-sm text-white/75'>{[formatOf(it), sizeText(it.bytes)].filter(Boolean).join(' · ')}</span>
+      </div>
+    </div>
+  );
 }
 /** How long it is. Once it plays: where it is. */
 export function SoundTime({ it }: { it: Item }) {

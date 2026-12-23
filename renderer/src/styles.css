@@ -641,8 +641,7 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-clip:is(:hover, :focus-within) .pd-cover-pic { scale: 1.04; }
 .pd-fan > span { transition: translate 320ms cubic-bezier(.22, 1, .36, 1), rotate 320ms cubic-bezier(.22, 1, .36, 1); }
 /* A sound glows in its own colour, as full as a picture, and deepest where its name stands. */
-.pd-clip[data-wears='sound'] { --ink: #fff; background: radial-gradient(120% 70% at 18% -6%, color-mix(in oklab, var(--of) 62%, #ffd9a8), transparent 70%), linear-gradient(172deg, color-mix(in oklab, var(--of) 94%, white) 0%, color-mix(in oklab, var(--of) 70%, #7a1fa8) 42%, #5a1c7d 72%, #35114f 100%); }
-.pd-clip[data-wears='sound'][data-round] { background: radial-gradient(62% 60% at 50% 37%, color-mix(in oklab, var(--of) 92%, white), color-mix(in oklab, var(--of) 72%, #7a1fa8) 42%, transparent 100%), linear-gradient(#5a1c7d, #35114f); }
+.pd-sound, .pd-clip[data-wears='sound'] { --ink: #fff; --one: #F472B6; background: radial-gradient(120% 75% at 16% -8%, color-mix(in oklab, var(--one) 52%, #5a1150), transparent 72%), linear-gradient(172deg, #7d1f63 0%, #54176a 42%, #310f49 74%, #1f0a30 100%); }
 .pd-clip[data-wears='sound'] .pd-clip-foot { --kind: var(--ink); }
 .pd-sound-go { display: flex; flex: none; align-items: center; justify-content: center; z-index: 3; border-radius: 999px; background: #fff; color: #35114f; outline: none; transition: scale 200ms cubic-bezier(.22, 1, .36, 1); }
 button.pd-sound-go { cursor: pointer; }
@@ -650,10 +649,7 @@ button.pd-sound-go:hover { scale: 1.06; } button.pd-sound-go:active { scale: .96
 button.pd-sound-go:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / .55); }
 .pd-sound-wave { position: absolute; inset: 58px var(--in) calc(var(--in) + 50px); display: flex; align-items: center; justify-content: space-between; }
 .pd-sound-wave i { width: 3px; min-height: 3px; border-radius: 2px; background: #fff; opacity: .5; transition: opacity 200ms; }
-.pd-sound-round { position: absolute; inset: 4px 0 calc(var(--in) + 38px); display: flex; align-items: center; justify-content: center; }
-.pd-sound-round > svg { position: absolute; left: 50%; top: 50%; width: 140px; height: 140px; translate: -50% -50%; }
-.pd-sound-round rect { fill: #fff; opacity: .42; transition: opacity 200ms; }
-.pd-sound-wave i[data-lit], .pd-sound-round rect[data-lit] { opacity: 1; }
+.pd-sound-wave i[data-lit] { opacity: 1; }
 /* Several kept together lie fanned out, and open a little under the cursor. */
 .pd-fan { position: relative; width: 92px; height: 100px; }
 .pd-fan > span { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; background: var(--shelf-small, var(--background)); box-shadow: 0 8px 16px -6px rgb(0 0 0 / .5), 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }

@@ -76,7 +76,7 @@ export function ShelfFace({ card, live }: { card: Card; live: boolean }) {
   if (k === 'video') return <span className='pd-stage'><VideoIcon className='size-9 text-[var(--kind)]' /></span>;
   if (k === 'sound') return it.masked
     ? <span className='pd-stage'><span className='flex size-12 items-center justify-center rounded-full bg-foreground/10'><PadlockIcon className='size-5' /></span></span>
-    : <SoundCard it={it} live={live} round={(window as unknown as { pdRound?: boolean }).pdRound === true} />;
+    : <SoundCard it={it} live={live} />;
   if (k === 'link' && it.image) return <Cover it={it} badge={<SourceMark source={sourceOf(it)} size={26} className='absolute! left-2.5 top-2.5 shadow-md' />} />;
   if (k === 'link') { const site = shown(it, siteName(it)), known = sourceOf(it) !== 'Web'; return (
     <span className='absolute inset-x-(--in) top-(--in) flex flex-col gap-2.5'>

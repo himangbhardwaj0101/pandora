@@ -278,6 +278,7 @@ const quick = async (w, c, then = 'saved') => { await c.send('mneme', 'widget:qu
 const newPic = (c, k) => { const f = require('path').join(c.home, `fresh-${k}.png`); require('fs').writeFileSync(f, Buffer.from(dropPics(1, 300 + k * 5)[0].b64, 'base64')); return f; };
 const look = async (w, title) => { await w.locator(`[data-clip="${idOf(title)}"]`).first().evaluate((e) => e.querySelector('[aria-label^="Preview "]').click()); await settle(w, 1300); };
 const savedText = (t) => async (w, c) => { await copyText(c, t); await quick(w, c); };
+const shelfMore = async (w, name) => { await w.getByRole('button', { name: 'More', exact: true }).click(); await w.getByRole('menuitem', { name: new RegExp(`^${name}`) }).click(); };
 const SHELF = [
   { name: 'shelf-rest', go: async () => {} },
   { name: 'shelf-tab', go: async (w, c) => { await w.evaluate(() => document.querySelector('section[aria-label=Shelf]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))); await shelfIs(w, 'tab'); await lit(w, c); } },
@@ -294,8 +295,8 @@ const SHELF = [
   { name: 'shelf-saved-private', dirty: true, go: savedText('Guest wifi\nwifi password: lantern-2026') },
   { name: 'shelf-dupe', dirty: true, go: async (w, c) => { await copyFiles(c, require('path').join(c.lib.root, 'images', 'save05.png')); await quick(w, c, 'dupe'); } },
   { name: 'shelf-nothing-copied', go: async (w, c) => { await copyFiles(c); await c.app.evaluate(({ clipboard }) => clipboard.clear()); await quick(w, c, 'none'); } },
-  { name: 'shelf-collect', dirty: true, go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Collect copies' }).click(); await shelfIs(w, 'collect'); await settle(w, 800); } },
-  { name: 'shelf-collect-three', dirty: true, go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Collect copies' }).click(); await shelfIs(w, 'collect'); for (const t of ['First thing', '#7735FF', 'wifi password: lantern-2026']) { await copyText(c, t); await settle(w, 1500); } } },
+  { name: 'shelf-collect', dirty: true, go: async (w, c) => { await shelfOpen(w, c); await shelfMore(w, 'Collect several copies'); await shelfIs(w, 'collect'); await settle(w, 800); } },
+  { name: 'shelf-collect-three', dirty: true, go: async (w, c) => { await shelfOpen(w, c); await shelfMore(w, 'Collect several copies'); await shelfIs(w, 'collect'); for (const t of ['First thing', '#7735FF', 'wifi password: lantern-2026']) { await copyText(c, t); await settle(w, 1500); } } },
   { name: 'shelf-open', go: (w, c) => shelfOpen(w, c) },
   { name: 'shelf-open-dull', go: (w, c) => shelfOpen(w, c, false) },
   { name: 'shelf-open-end', go: async (w, c) => { await shelfOpen(w, c); await w.locator('.pd-shelf-row').last().evaluate((e) => { e.scrollLeft = e.scrollWidth; }); await settle(w); } },
@@ -304,16 +305,19 @@ const SHELF = [
   { name: 'shelf-open-saved', dirty: true, go: async (w, c) => { await shelfOpen(w, c); await copyFiles(c, newPic(c, 7)); await c.send('mneme', 'widget:quick'); await settle(w, 2200); } },
   { name: 'shelf-search', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('textbox', { name: 'Search your clips' }).fill('pa'); await settle(w); } },
   { name: 'shelf-search-none', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('textbox', { name: 'Search your clips' }).fill('zzqx'); await settle(w); } },
-  { name: 'shelf-types', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Filter by type or app' }).click(); await settle(w); } },
+  { name: 'shelf-types', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Show one type' }).click(); await settle(w); } },
+  { name: 'shelf-type', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Show one type' }).click(); await w.getByRole('menuitem', { name: /^Pictures/ }).click(); await settle(w); } },
+  { name: 'shelf-apps', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Show what came from one app or site' }).click(); await settle(w); } },
+  { name: 'shelf-more', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'More', exact: true }).click(); await settle(w); } },
   { name: 'shelf-pinned', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Pinned', exact: true }).click(); await settle(w); } },
-  { name: 'shelf-tag', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Dashboards I love', exact: true }).click(); await settle(w); } },
-  { name: 'shelf-tags-picker', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Tags on your Shelf' }).click(); await settle(w, 900); } },
+  { name: 'shelf-tag', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: /^Dashboards I love/ }).click(); await settle(w); } },
+  { name: 'shelf-tags-picker', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Add or change tags' }).click(); await settle(w, 900); } },
   { name: 'shelf-selecting', go: async (w, c) => { await shelfOpen(w, c); for (const t of ['Fintech dashboard — dark mode', 'Before 1.4']) await w.locator(`[data-clip="${idOf(t)}"] [data-go]`).click({ modifiers: ['Control'] }); await settle(w); } },
   { name: 'shelf-menu', go: async (w, c) => { await shelfOpen(w, c); await w.locator('[data-clip]').first().click({ button: 'right' }); await settle(w); } },
   ...[['picture', 'Fintech dashboard — dark mode'], ['video', 'Checkout flow, screen recording'], ['sound', 'Voice memo about the empty states'], ['colours', 'Warm evening palette'], ['list', 'Before 1.4'], ['text', 'Prompt for hero illustrations'], ['code', 'Debounce']]
     .map(([k, t]) => ({ name: `shelf-look-${k}`, go: async (w, c) => { await shelfOpen(w, c); await look(w, t); await still(w); } })),
   { name: 'shelf-look-set', go: async (w, c) => { await shelfOpen(w, c); await w.locator('[data-clip="set-one"]').evaluate((e) => e.querySelector('[aria-label^="Preview "]').click()); await settle(w, 1300); } },
-  { name: 'shelf-new-note', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'New note', exact: true }).click(); await settle(w, 1200); } },
+  { name: 'shelf-new-note', go: async (w, c) => { await shelfOpen(w, c); await shelfMore(w, 'New note'); await settle(w, 1200); } },
 ];
 const SHELF_EMPTY = [{ name: 'shelf-clear', go: (w, c) => shelfOpen(w, c) }];
 // The same clip with a few more bytes at the end, so it isn't the one that is already saved.

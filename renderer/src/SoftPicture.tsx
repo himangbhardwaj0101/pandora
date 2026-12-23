@@ -22,7 +22,12 @@ function soften(img: HTMLImageElement, w: number, h: number, covered: boolean): 
   const W = w + PAD * 2, H = h + PAD * 2, [from, f] = canvas(W, H), [art, x] = canvas(w, h);
   // The same crop as the picture under it (object-fit: cover at 50% 28%), with its edges carried on outwards so they don't go thin.
   const k = Math.max(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * k, ih = img.naturalHeight * k;
-  f.drawImage(img, 0, 0, W, H); f.drawImage(img, PAD + (w - iw) * 0.5, PAD + (h - ih) * 0.28, iw, ih);
+  x.drawImage(img, (w - iw) * 0.5, (h - ih) * 0.28, iw, ih);
+  f.drawImage(art, PAD, PAD);
+  // from one row in: the outermost one can be half see-through
+  f.drawImage(art, 0, 1, w, 1, PAD, 0, w, PAD + 1); f.drawImage(art, 0, h - 2, w, 1, PAD, PAD + h - 1, w, PAD + 1);
+  f.drawImage(from, PAD + 1, 0, 1, H, 0, 0, PAD + 1, H); f.drawImage(from, PAD + w - 2, 0, 1, H, PAD + w - 1, 0, PAD + 1, H);
+  x.clearRect(0, 0, w, h);
   const [one, o] = canvas(W, H);
   const layer = (r: number, a: number, b: number) => {
     o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, W, H);

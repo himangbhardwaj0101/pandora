@@ -13,6 +13,7 @@ const NEW: { title: string; lines: string[] }[] = [
   ] },
   { title: 'The Shelf', lines: [
     'A drawer at the top of your screen with your latest copies. Pull it down, drop things on it, or drag them out into any app.',
+    'Search your clips, or show only your pins, one type, one app or one tag.',
     'It picks a colour from anywhere, grabs the words out of a picture, and collects several copies into one card, saved only when you say so.',
     'Right-click a clip for everything the Gallery’s menu does: open, move, mask, select, delete.',
     'When you save something, a small preview of it shows for a moment under the message.',

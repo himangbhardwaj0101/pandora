@@ -4,6 +4,7 @@ import * as React from 'react';
 import { imgSrc, thumbSrc, type Item } from './api';
 import { CheckIcon, CloseIcon, CopyIcon, LinkIcon, PadlockIcon, ShowIcon, StarIcon } from './icons';
 import { Button } from '@/components/ui/button';
+import { tip } from './keymap';
 import { BareVideo, Length, SoundFace, SoundTime } from './MediaPieces';
 import { Painted, TickBox } from './NoteCard';
 import { blockText, cssOf, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
@@ -83,7 +84,7 @@ export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onC
   const when = said ? <span className='flex flex-none items-center gap-1 font-medium text-foreground'>{done ? <CheckIcon className='size-3.5' /> : <CopyIcon className='size-3.5' />}{said}</span> : <span className='pd-clip-when flex-none'>{ago(card.at)}</span>;
   const key = n < 10 && !picking && !said && <span className='pd-clip-key'>Ctrl {n}</span>;
   return (
-    <div data-kyma-still='' data-wears={wears} data-round={wears === 'sound' && (window as unknown as { pdRound?: boolean }).pdRound ? '' : undefined} data-clip={card.id} data-hit={hit || undefined} data-picked={picked || looked || undefined} data-picking={picking || undefined} data-words={title ? undefined : ''} data-new={Date.now() - card.at < 15000 || undefined} style={{ '--tint': tintOf(card), '--of': KIND_TINT[k], ...(wears === 'colour' ? { '--ink': inkOn(parseColour(cols[0])!) } : {}) } as React.CSSProperties} draggable onContextMenu={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); if (e.clientX || e.clientY) onMenu(e.clientX, e.clientY); else onMenu(r.left + 16, r.top + 40); }} onDragStart={onDragStart} onDragEnd={onDragEnd} className='pd-clip group/clip'>
+    <div data-kyma-still='' data-wears={wears} data-clip={card.id} data-hit={hit || undefined} data-picked={picked || looked || undefined} data-picking={picking || undefined} data-words={title ? undefined : ''} data-new={Date.now() - card.at < 15000 || undefined} style={{ '--tint': tintOf(card), '--of': KIND_TINT[k], ...(wears === 'colour' ? { '--ink': inkOn(parseColour(cols[0])!) } : {}) } as React.CSSProperties} draggable onContextMenu={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); if (e.clientX || e.clientY) onMenu(e.clientX, e.clientY); else onMenu(r.left + 16, r.top + 40); }} onDragStart={onDragStart} onDragEnd={onDragEnd} className='pd-clip group/clip'>
       <ShelfFace card={card} live={!picking} />
       <span className='pd-clip-foot pointer-events-none absolute inset-x-(--in) bottom-[calc(var(--in)-2px)] z-[1] flex flex-col gap-0.5 text-xs leading-4 text-muted-foreground'>
         <span className='flex items-center gap-1.5'><Icon className='size-3.5 flex-none text-[var(--kind)]' /><span className='flex-none font-medium text-[var(--kind)]'>{card.set ? 'Together' : k === 'text' ? 'Note' : KIND_LABEL[k]}</span><span className='relative flex min-w-0 flex-1 self-stretch'>{detail && !said && <span className='pd-clip-detail truncate tabular-nums'>{k === 'sound' && !it.masked ? <SoundTime it={it} /> : detail}</span>}{key && <span className={`absolute top-0 ${title ? 'right-0' : 'left-0'}`}>{key}</span>}</span>{!title && when}</span>
@@ -94,9 +95,9 @@ export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onC
       {/* The tick stands where the time was, so it never lies on what the card says. */}
       {picking && <span aria-hidden className='pd-clip-tick' data-on={picked || undefined}>{picked && <CheckIcon className='size-3.5' />}</span>}
       {!picking && <span className={`absolute right-2 z-[4] flex opacity-0 ${title ? 'top-2 gap-1' : 'bottom-2 gap-0.5'} transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100`}>
-        <Button variant='ghost' size='icon-sm' className={dark} aria-label={`Preview ${name}`} title='Preview (Space)' onClick={onLook}><ShowIcon /></Button>
-        <Button variant='ghost' size='icon-sm' className={`${dark} ${fav ? 'text-[var(--glow-bright)]! [&_path]:fill-current' : ''}`} aria-pressed={fav} aria-label={`${fav ? 'Unpin' : 'Pin'} ${name}`} title={fav ? 'Unpin' : 'Pin it: it stays for good'} onClick={onStar}><StarIcon /></Button>
-        <Button variant='ghost' size='icon-sm' className={dark} aria-label={`Remove ${name} from Shelf`} title='Remove from Shelf. It stays in Pandora.' onClick={onDrop}><CloseIcon /></Button>
+        <Button variant='ghost' size='icon-sm' className={dark} aria-label={`Preview ${name}`} title={tip('Preview', 'shelfLook')} onClick={onLook}><ShowIcon /></Button>
+        <Button variant='ghost' size='icon-sm' className={`${dark} ${fav ? 'text-[var(--glow-bright)]! [&_path]:fill-current' : ''}`} aria-pressed={fav} aria-label={`${fav ? 'Unpin' : 'Pin'} ${name}`} title={fav ? tip('Unpin', 'shelfPin') : `${tip('Pin', 'shelfPin')}: it stays for good`} onClick={onStar}><StarIcon /></Button>
+        <Button variant='ghost' size='icon-sm' className={dark} aria-label={`Remove ${name} from Shelf`} title={`${tip('Take off the Shelf', 'shelfOff')}. It stays in Pandora.`} onClick={onDrop}><CloseIcon /></Button>
       </span>}
     </div>
   );
