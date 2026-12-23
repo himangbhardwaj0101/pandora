@@ -11,7 +11,12 @@ const FLAT = Array.from({ length: 64 }, () => 0);
 /** The sound's shape, as many bars as fit, lit up to where it is. A long sound without a shape gets an even line. */
 function Wave({ it, part, bars, className = '' }: { it: Item; part: number; bars: number; className?: string }) {
   const w = it.wave?.length ? it.wave : FLAT, pick = React.useMemo(() => Array.from({ length: bars }, (_, k) => Math.max(...w.slice(Math.floor(k * w.length / bars), Math.max(Math.floor(k * w.length / bars) + 1, Math.floor((k + 1) * w.length / bars))))), [w, bars]);
-  return <span aria-hidden className={`flex items-center gap-[2px] ${className}`}>{pick.map((v, k) => <i key={k} className='min-w-0 max-w-1 flex-1 rounded-full transition-colors duration-150' style={{ height: `${Math.max(10, v)}%`, background: part > 0 && (k + 0.5) / bars <= part ? 'var(--highlight)' : 'color-mix(in oklch, currentColor 34%, transparent)' }} />)}</span>;
+  return <span aria-hidden className={`flex items-center gap-[2px] ${className}`}>{pick.map((v, k) => <i key={k} className='min-w-0 max-w-1 flex-1 rounded-full transition-colors duration-150' style={{ height: `${Math.max(10, v)}%`, background: part > 0 && (k + 0.5) / bars <= part ? 'var(--highlight)' : 'color-mix(in oklch, currentColor var(--wave, 34%), transparent)' }} />)}</span>;
+}
+/** The sound's shape alone, filling up while it plays. */
+export function LiveWave({ it, bars, className }: { it: Item; bars: number; className?: string }) {
+  const s = useSound(it.id), length = s.length || it.length || 0;
+  return <Wave it={it} part={length ? s.at / length : 0} bars={bars} className={className} />;
 }
 const drag = (go: (part: number) => void) => ({
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => { if (e.button) return; e.preventDefault(); e.stopPropagation(); const el = e.currentTarget; el.setPointerCapture(e.pointerId); el.focus({ preventScroll: true }); const r = el.getBoundingClientRect(); go((e.clientX - r.left) / r.width); },

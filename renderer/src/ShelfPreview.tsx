@@ -14,6 +14,7 @@ import { Painted, SecretRow, TickBox, Words } from './NoteCard';
 import { blockText, colourRows, copyText, cssOf, inkOn, isFull, noteOf, parseColour, secretRows, toText, type Block } from './notes';
 import { askRevealWith } from './screens';
 import { describe, shown } from './secrets';
+import { detailOf, KIND_ICON, KIND_TINT, pageName, siteName, tintOf } from './ShelfFace';
 import { Lift } from './shelfShape';
 import { ago, coloursIn, Face, hostOf, KIND_LABEL, kindOf, nameOf, Pic, type Card } from './ShelfClip';
 
@@ -110,10 +111,10 @@ export function ShelfPreview(p: Props) {
   const ratio = it?.width && it?.height && !veiled && !it.media ? it.width / it.height : area[2] / area[3];
   const pw = Math.min(area[2], area[3] * ratio), ph = pw / ratio;
   const to = pic ? [area[0] + (k === 'link' ? 0 : (area[2] - pw) / 2), area[1] + (area[3] - ph) / 2, pw, ph] : area;
-  const own = it?.collections[0] || UNSORTED;
+  const own = it?.collections[0] || UNSORTED, KindIcon = KIND_ICON[k || 'text'];
 
   return (
-    <section ref={box} role='dialog' aria-label={card ? `Preview of ${nameOf(card)}` : 'New note'} inert={!open} className='pd-peek text-sm text-foreground' style={{ visibility: 'hidden' }}>
+    <section ref={box} role='dialog' aria-label={card ? `Preview of ${nameOf(card)}` : 'New note'} inert={!open} className='pd-peek text-sm text-foreground' style={{ visibility: 'hidden', ...(card ? { '--tint': tintOf(card), '--of': KIND_TINT[k!] } : {}) } as React.CSSProperties}>
       <div ref={body} className='absolute left-0 top-0 flex flex-col gap-3 p-3' style={{ width: W, height: H }}>
         {p.note && <React.Suspense fallback={null}>
           <NotePage key={it?.id || 'new'} it={it} from='Shelf' into={null} lib={p.lib} all={p.all} onBack={p.onClose} onDelete={() => {}} onCreated={p.onMade} showToast={setHint} small={{ onDone: p.onWritten, onFull: p.onFull, onMenu: p.onMenu }} />
@@ -121,7 +122,7 @@ export function ShelfPreview(p: Props) {
         </React.Suspense>}
         {!p.note && <>
         <header className='flex h-9 flex-none items-center gap-2 pl-1'>
-          <b className='min-w-0 flex-1 truncate font-semibold'>{cols.length > 1 ? `${cols.length} colours` : k ? KIND_LABEL[k] : ''}{card?.set ? `, ${card.its.length} clips` : ''}</b>
+          <span className='flex min-w-0 flex-1 items-center gap-2'>{k && card && <><KindIcon className='size-4 flex-none text-[var(--kind)]' /><b className='flex-none font-semibold'>{k === 'text' ? 'Note' : KIND_LABEL[k]}</b><span className='truncate text-[13px] tabular-nums text-muted-foreground'>{detailOf(card)}</span></>}</span>
           {it && it.kind === 'note' && <Button variant='ghost' className={pill} title='Change what it says' onClick={() => p.onEdit(true)}><EditIcon data-icon='inline-start' />Edit</Button>}
           {it && <CollectionPicker bare open={menu === 'coll'} onOpenChange={setM('coll')} align='end' applied={it.collections.filter((c) => c !== UNSORTED)} collections={p.lib.collections} count={p.count}
             onToggle={(c, on) => { void api.setInCollection(it.id, c, on); }} onCreate={async (name) => { await api.setInCollection(it.id, await api.addCollection(name, true), true); }}
@@ -141,19 +142,20 @@ export function ShelfPreview(p: Props) {
           {cols.length > 0 && <div className='absolute inset-x-0 bottom-0 grid grid-cols-[1fr_1.15fr_1.25fr_1.6fr] gap-2'>
             {rows.map(([n, v]) => <button key={n} type='button' title={`Copy ${n}`} onClick={() => p.copyText(v)} className={`${pill} flex h-12 min-w-0 flex-col justify-center rounded-[14px] px-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}><span className='text-xs leading-4 text-muted-foreground'>{n}</span><span className='truncate text-[13px] leading-[18px]'>{v}</span></button>)}
           </div>}
-          {it && k === 'link' && <div className={`absolute inset-y-0 right-0 flex flex-col justify-center gap-3 ${pic ? 'left-[48%]' : 'left-1'}`}>
-            <span className='flex flex-col gap-1'><b className='line-clamp-3 font-heading text-base font-semibold leading-6 [overflow-wrap:anywhere]'>{shown(it, it.title, seen)}</b><span className='line-clamp-2 text-muted-foreground [overflow-wrap:anywhere]'>{shown(it, it.url, seen).replace(/^https?:\/\/(www\.)?/, '')}</span></span>
+          {it && k === 'link' && <div className='absolute inset-y-0 right-0 flex flex-col justify-center gap-3' style={{ left: pic ? to[2] + 20 : 104 }}>
+            <span className='flex flex-col gap-1'><b className='line-clamp-3 font-heading text-base font-semibold leading-6 [overflow-wrap:anywhere]'>{seen || !it.masked ? pageName({ ...it, masked: false }) : pageName(it)}</b><span className='line-clamp-2 text-muted-foreground [overflow-wrap:anywhere]'>{shown(it, it.url, seen).replace(/^https?:\/\/(www\.)?/, '')}</span></span>
             <span><Button variant='ghost' className={pill} onClick={() => api.openExternal(it.url!)}>Open {pic ? 'in browser' : hostOf(it.url)}<ExternalIcon data-icon='inline-end' /></Button></span>
           </div>}
+          {it && k === 'link' && !pic && <span className='absolute left-1 top-1/2 -translate-y-1/2'>{sourceOf(it) !== 'Web' ? <SourceMark source={sourceOf(it)} size={80} className='rounded-[22px]!' /> : <span className='pd-site size-20! rounded-[22px]! text-[34px]!'>{siteName(it)[0]}</span>}</span>}
           {it && it.kind === 'note' && k !== 'colour' && <div className='pd-thin size-full overflow-y-auto rounded-[18px] bg-card p-4'><Blocks it={it} pick={p.copyText} /></div>}
           {card?.set && <div className='pd-thin grid size-full auto-rows-[120px] grid-cols-4 gap-2 overflow-y-auto'>
-            {card.its.map((x) => <button key={x.id} type='button' title='Copy only this one' onClick={() => p.copyAll({ id: x.id, at: card.at, its: [x], set: false })} className='relative overflow-hidden rounded-[14px] bg-card outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring'><Face card={{ id: x.id, at: card.at, its: [x], set: false }} /></button>)}
+            {card.its.map((x) => <button key={x.id} type='button' title='Copy only this one' onClick={() => p.copyAll({ id: x.id, at: card.at, its: [x], set: false })} className='relative overflow-hidden rounded-[14px] bg-card outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring'><span className='absolute inset-x-0 bottom-7 top-0'><Face card={{ id: x.id, at: card.at, its: [x], set: false }} /></span><span className='absolute inset-x-2.5 bottom-1.5 truncate text-left text-xs leading-4'>{nameOf({ id: x.id, at: card.at, its: [x], set: false })}</span></button>)}
           </div>}
         </div>
 
         {card && <footer className='flex h-8 flex-none items-center gap-2 pl-1 text-[13px] text-muted-foreground'>
           {card.set ? <StackIcon className='size-4' /> : it && it.kind !== 'note' ? <SourceMark source={sourceOf(it)} size={16} className='rounded-[5px]!' /> : null}
-          <span className='min-w-0 flex-1 truncate'>{card.set ? '' : it!.kind === 'note' ? '' : `${sourceOf(it!)}, `}{it && it.kind !== 'note' ? ago(card.at).toLowerCase() : ago(card.at)}{(k === 'picture' || it?.media) && it && it.title !== sourceOf(it) ? `. ${shown(it, it.title, seen)}` : ''}</span>
+          <span className='min-w-0 flex-1 truncate'>{card.set ? '' : it!.kind === 'note' ? ((k === 'text' || k === 'mixed') && !it!.masked ? `${(it!.text || '').length} characters, ` : '') : `${sourceOf(it!)}, `}{it && (it.kind !== 'note' || ((k === 'text' || k === 'mixed') && !it.masked)) ? ago(card.at).toLowerCase() : ago(card.at)}{(k === 'picture' || it?.media) && it && it.title !== sourceOf(it) ? `. ${shown(it, it.title, seen)}` : ''}</span>
           {it && it.masked && it.kind !== 'note' && <Button variant='ghost' size='sm' className={pill} onClick={() => (seen ? setSeen(false) : setAsk(() => () => setSeen(true)))}>{seen ? 'Hide' : <><ShowIcon data-icon='inline-start' />Show</>}</Button>}
           {it && !it.masked && !!it.sensitive?.length && <Button variant='ghost' size='sm' className={pill} title={`Looks like ${describe(it.sensitive)}`} onClick={() => api.updateItem(it.id, { masked: true })}><PadlockIcon data-icon='inline-start' />Mask it</Button>}
           {it && <Button variant='ghost' size='sm' className={pill} onClick={() => api.openGallery(it.id)}>Show in Pandora<ArrowUpRightIcon data-icon='inline-end' /></Button>}
@@ -182,9 +184,9 @@ function Blocks({ it, pick }: { it: Item; pick: (t: string) => void }) {
   const tick = (b: Block, n: number) => { if (b.kind === 'list') api.updateItem(it.id, { text: toText(blocks.map((x) => (x === b ? { ...b, items: b.items.map((i, j) => (j === n ? { ...i, done: !i.done } : i)) } : x))) }); };
   return (
     <div className='flex flex-col gap-3.5 leading-5'>
-      {full.map((b, n) => (b.kind === 'text' ? <p key={n} className='m-0 whitespace-pre-wrap [overflow-wrap:anywhere]'><Words text={b.text} live /></p>
+      {full.map((b, n) => (b.kind === 'text' ? <p key={n} className={`m-0 whitespace-pre-wrap [overflow-wrap:anywhere] ${lone && b.text.length < 60 ? 'font-heading text-2xl font-semibold leading-8' : lone && b.text.length < 260 ? 'text-base leading-[26px]' : ''}`}><Words text={b.text} live /></p>
         : b.kind === 'list' ? <ul key={n} className='m-0 flex list-none flex-col p-0'>{b.items.map((i, j) => <li key={j}><button type='button' role='checkbox' aria-checked={i.done} onClick={() => tick(b, j)} className='flex min-h-8 w-full items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><TickBox on={i.done} /><span className={`min-w-0 [overflow-wrap:anywhere] ${i.done ? 'text-muted-foreground line-through' : ''}`}>{i.t}</span></button></li>)}</ul>
-        : b.kind === 'code' ? <pre key={n} className={`pd-thin m-0 overflow-x-auto font-mono text-xs leading-[19px] ${lone ? '' : 'rounded-xl bg-background px-3 py-2.5'}`}><Painted text={b.text} lang={b.lang} /></pre>
+        : b.kind === 'code' ? <pre key={n} className={`pd-thin m-0 overflow-x-auto font-mono text-xs leading-[19px] ${lone ? '' : 'rounded-xl bg-background px-3 py-2.5'}`}><span className='flex gap-4'><span aria-hidden className='flex-none select-none text-right text-muted-foreground/60'>{b.text.split('\n').map((_, i) => <span key={i} className='block'>{i + 1}</span>)}</span><span><Painted text={b.text} lang={b.lang} /></span></span></pre>
         : b.kind === 'colour' ? <span key={n} className='flex h-10 gap-1 overflow-hidden rounded-xl'>{b.cols.map((c, j) => { const v = parseColour(c)!; return <button key={j} type='button' title={`Copy ${c}`} onClick={() => pick(c)} className='flex min-w-0 flex-1 items-center rounded-[5px] px-2.5 font-mono text-[11px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' style={{ background: cssOf(v), color: inkOn(v) }}><span className='truncate'>{c}</span></button>; })}</span>
         : b.kind === 'link' ? <span key={n}><Words text={blockText(b, true)} live /></span>
         : <span key={n} className='flex flex-col gap-2.5'>{b.lines.flatMap(secretRows).map((r, j) => <SecretRow key={j} {...r} />)}</span>))}

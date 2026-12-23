@@ -8,8 +8,9 @@
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { AddIcon, AlertIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DropIcon, DuplicateIcon, GrabTextIcon, HistoryIcon, ImageIcon, LinkIcon, MoreIcon, NewNoteIcon, PadlockIcon, PaletteIcon, PipetteIcon, SearchIcon, SelectIcon, SettingsIcon, StackIcon, StarIcon, TagIcon, TextInIcon, UploadIcon, VideoIcon } from './icons';
-import { hits, said as sayKeys, tip, useKeys } from './keymap';
+import { hits, said as sayKeys, useKeys } from './keymap';
 import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { api, collArt, errText, sourceOf, takeLibrary, type Clip, type Item, type Library, type Pending } from './api';
 import { CollectionPicker } from './CollectionPicker';
@@ -19,7 +20,7 @@ import { Mark } from './Mark';
 import { useLogoPalette } from './logoPalette';
 import { ShelfShape, type Size } from './shelfShape';
 import { copiedFiles, KEEPS, keeps, stopSound, take } from './media';
-import { ClipCard, Face, ago, groupOf, hostOf, KIND_LABEL, kindOf, nameOf, type Card, type Group } from './ShelfClip';
+import { ClipCard, Face, ago, groupOf, kindOf, type Card, type Group } from './ShelfClip';
 import { AnimatePresence } from 'motion/react';
 import { GAP, previewHeight, PREVIEW_W, ShelfPreview } from './ShelfPreview';
 import { LOOK_GAP, lookHeight, SavedLook } from './SavedLook';
@@ -563,6 +564,7 @@ function Shelf() {
 
   function openView() {
     const slot = news?.kind === 'saving' || news?.kind === 'fail' ? news : null, shows = list.slice(0, many), appNames = [...new Set(base.map(app).filter(Boolean))];
+    const hint = (id: string) => (kmap[id] ? <DropdownMenuShortcut className='tracking-normal'>{sayKeys(kmap[id])}</DropdownMenuShortcut> : null);
     const selecting = picked.length > 0 || choosing, tagged = view.startsWith('#') ? view.slice(1) : apps[0] ? `From ${apps[0]}` : kinds.includes('Sets') ? 'Kept together' : '';
     // Clear takes what is showing: all of it, or only the links while links are showing. A tag's page isn't the Shelf's to clear.
     const off = view === 'all' ? list.filter((c) => !fav.includes(c.id)) : [];
@@ -616,10 +618,10 @@ function Shelf() {
           {!selecting && <DropdownMenu onOpenChange={menu}>
             <DropdownMenuTrigger render={<Button variant='ghost' size='icon' className='pd-shelf-ctl size-9 flex-none rounded-full text-muted-foreground' aria-label='More' title='More' />}><MoreIcon /></DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-60'>
-              <DropdownMenuItem onClick={() => lookAt(null)}><NewNoteIcon />New note</DropdownMenuItem>
-              <DropdownMenuItem onClick={grab}><GrabTextIcon />Copy text from the screen</DropdownMenuItem>
-              <DropdownMenuItem onClick={colour}><PipetteIcon />Pick a colour</DropdownMenuItem>
-              <DropdownMenuItem onClick={collect}><StackIcon />Collect several copies</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => lookAt(null)}><NewNoteIcon />New note{hint('shelfNote')}</DropdownMenuItem>
+              <DropdownMenuItem onClick={grab}><GrabTextIcon />Copy text from the screen{hint('grabShortcut')}</DropdownMenuItem>
+              <DropdownMenuItem onClick={colour}><PipetteIcon />Pick a colour{hint('pickShortcut')}</DropdownMenuItem>
+              <DropdownMenuItem onClick={collect}><StackIcon />Collect several copies{hint('shelfCollect')}</DropdownMenuItem>
               {list.length > 1 && <DropdownMenuItem onClick={() => setChoosing(true)}><SelectIcon />Select several clips</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => { api.openGallery(); shut(); }}><ArrowUpRightIcon />Open Pandora</DropdownMenuItem>
@@ -633,10 +635,11 @@ function Shelf() {
             : <span data-tone='red' className='pd-slot flex size-full flex-col items-center justify-center gap-1 px-3 text-center'><b className='text-sm font-semibold leading-5'>{slot.title}</b><span className='line-clamp-2 text-xs leading-4 text-muted-foreground'>{slot.sub}</span><span className='mt-1.5 flex gap-1.5'><Button className='rounded-full' onClick={slot.retry}>Try again</Button><Button variant='ghost' size='icon' className={x} aria-label='Close' onClick={dismiss}><CloseIcon /></Button></span></span>} />}
           {shows.map((c, n) => <Spot key={places.current.get(c.id) || c.id} card={c} n={n + 1} fav={fav.includes(c.id)} picked={picks.includes(c.id)} picking={choosing || picks.length > 0} hit={hit === c.id} looked={!!look?.open && look.id === c.id} done={done[c.id] || ''}
             onCopy={() => copy([c])} onPick={(range) => pick(c.id, range)} onLook={() => (look?.open && look.id === c.id ? unlook() : lookAt(c.id))} onStar={() => api.mneme.star(c.id, !fav.includes(c.id))} onDrop={() => dropClip(c.id)} onMenu={(x, y) => { window.clearTimeout(timer.current); setCtx({ id: c.id, x, y }); }} onDragStart={dragOut(c)} onDragEnd={dragDone} />)}
-          {!list.length && !slot && <div className='flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-center text-sm'>
-            <b className='font-semibold'>{find ? 'Nothing found' : view === 'fav' ? 'Nothing pinned yet' : view !== 'all' ? 'Nothing in here yet' : kinds.length ? 'Nothing like that' : 'Your Shelf is clear'}</b>
-            <span className='text-muted-foreground'>{find ? `Nothing here matches “${q.trim()}”.` : view === 'fav' ? 'Pin a clip with its star and it stays for good.' : view === 'all' && !kinds.length ? 'Copy something, then press Ctrl V here, or drop it in.' : 'Press the clock to see everything again.'}</span>
+          {!list.length && !slot && (find || view !== 'all' || kinds.length > 0) && <div className='flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-center text-sm'>
+            <b className='font-semibold'>{find ? 'Nothing found' : view === 'fav' ? 'Nothing pinned yet' : view !== 'all' ? 'Nothing in here yet' : 'Nothing like that'}</b>
+            <span className='text-muted-foreground'>{find ? `Nothing here matches “${q.trim()}”.` : view === 'fav' ? 'Pin a clip with its star and it stays for good.' : 'Press the clock to see everything again.'}</span>
           </div>}
+          {list.length < 4 && !find && view === 'all' && !kinds.length && <Room empty={!list.length && !slot} save={keys.save} onNote={() => lookAt(null)} onText={grab} onColour={colour} />}
         </div>
       </div>
     );
@@ -680,6 +683,24 @@ function Shelf() {
 }
 
 /** A place in the row: "Saving…" first, and then the clip itself, in the same element. */
+/** Where there is room left: how to fill it, and the three things the Shelf can fetch by itself. */
+function Room({ empty, save, onNote, onText, onColour }: { empty: boolean; save: string; onNote: () => void; onText: () => void; onColour: () => void }) {
+  const b = 'h-8 rounded-full pd-shelf-ctl px-3 text-[13px]';
+  return (
+    <div data-kyma-still='' className='pd-clip pd-room flex flex-col items-center justify-center gap-3.5 px-4 text-center'>
+      <span className='flex flex-col gap-1'>
+        <b className='font-heading text-[15px] font-semibold leading-5'>{empty ? 'Your Shelf is clear' : 'Room for more'}</b>
+        <span className='text-balance text-[13px] leading-[18px] text-muted-foreground'>Drop something here{save ? <>, or copy it anywhere and press <Kbd className='mx-0.5'>{save}</Kbd></> : ', or copy it and press Ctrl V'}</span>
+      </span>
+      <span className='flex flex-wrap justify-center gap-1.5'>
+        <Button variant='ghost' className={b} onClick={onNote}><NewNoteIcon />New note</Button>
+        <Button variant='ghost' className={b} title='Copy text from the screen' onClick={onText}><GrabTextIcon />Copy text</Button>
+        <Button variant='ghost' className={b} title='Pick a colour from the screen' onClick={onColour}><PipetteIcon />Pick a colour</Button>
+      </span>
+    </div>
+  );
+}
+
 function Spot({ slot, ...p }: { slot: React.ReactNode } | ({ slot?: undefined } & React.ComponentProps<typeof ClipCard>)) {
   return slot ? <div data-kyma-still='' className='pd-clip'>{slot}</div> : ClipCard(p as React.ComponentProps<typeof ClipCard>);
 }
