@@ -8,6 +8,7 @@ import { CommentLayer, useComments } from './Comments';
 import { BackIcon, ChevronLeftIcon, ChevronRightIcon, CommentIcon, CopyIcon, DeleteIcon, DetailsIcon, DownloadIcon, ExternalIcon, HideIcon, PadlockIcon, PinIcon, PlayIcon } from './icons';
 import { ItemAside, setMasked, useDetails } from './ItemAside';
 import { SoundPlayer, VideoPlayer } from './MediaPieces';
+import { hits, tip } from './keymap';
 import { slide } from './motion';
 import { MaskVeil, Thumb, type Toast } from './pieces';
 import { askReveal } from './screens';
@@ -38,15 +39,16 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.fullscreenElement || document.querySelector('[role=dialog],[role=alertdialog],[role=menu],[data-slot=popover-content]')) return;
+      if (e.defaultPrevented || document.fullscreenElement || document.querySelector('[role=dialog],[role=alertdialog],[role=menu],[data-slot=popover-content]')) return;
       const el = document.activeElement as HTMLElement | null;
-      if (el && (/^(INPUT|TEXTAREA)$/.test(el.tagName) || el.getAttribute('role') === 'slider') && e.key !== 'Escape') return;
+      const typing = !!el && (/^(INPUT|TEXTAREA)$/.test(el.tagName) || el.getAttribute('role') === 'slider' || el.isContentEditable), does = (id: string) => hits(e, id, typing);
       if (e.key === 'Escape') { if (el && /^(INPUT|TEXTAREA)$/.test(el.tagName)) el.blur(); else if (cm.back()) return; else if (details.narrow && details.open) details.setOpen(false); else onBack(); }
-      if (e.key === 'ArrowLeft') step(-1);
-      if (e.key === 'ArrowRight') step(1);
-      if (e.key === 'c' || e.key === 'C') { e.preventDefault(); cm.toggle(); }
-      // L: change this save's collections
-      if (e.key === 'l' || e.key === 'L') { e.preventDefault(); if (!details.open) details.setOpen(true); window.setTimeout(() => pick.current?.()); }
+      if (does('prev')) step(-1);
+      if (does('next')) step(1);
+      if (does('comment')) { e.preventDefault(); cm.toggle(); }
+      if (does('copy') && !typing && !String(getSelection())) { e.preventDefault(); onCopy(); }
+      if (does('remove') && !typing) { e.preventDefault(); onDelete(); }
+      if (does('labels')) { e.preventDefault(); if (!details.open) details.setOpen(true); window.setTimeout(() => pick.current?.()); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -60,11 +62,11 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
       <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
         <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown(it, it.title, reveal) || 'Untitled'}</span>} />
         <div className='no-drag flex flex-none items-center gap-1'>
-          {cm.can && <Button variant='ghost' size='icon-lg' className={`rounded-full ${cm.mode ? 'bg-foreground/10 text-highlight' : ''}`} aria-pressed={cm.mode} aria-label='Comment on a part' title='Comment on a part (C)' onClick={cm.toggle}><CommentIcon /></Button>}
+          {cm.can && <Button variant='ghost' size='icon-lg' className={`rounded-full ${cm.mode ? 'bg-foreground/10 text-highlight' : ''}`} aria-pressed={cm.mode} aria-label='Comment on a part' title={tip('Comment on a part', 'comment')} onClick={cm.toggle}><CommentIcon /></Button>}
           <Button variant='ghost' size='icon-lg' className={`rounded-full ${it.pinned ? 'text-highlight' : ''}`} aria-pressed={!!it.pinned} aria-label={it.pinned ? 'Unpin' : 'Pin to the top'} title={it.pinned ? 'Unpin' : 'Pin to the top'} onClick={() => pinSaves([it], !it.pinned, showToast)}><PinIcon /></Button>
           <Button variant='ghost' size='icon-lg' className={`rounded-full ${it.masked ? 'text-highlight' : ''}`} aria-pressed={!!it.masked} aria-label={it.masked ? 'Stop masking' : 'Mask this save'} title={it.masked ? 'Stop masking' : 'Mask this save (hide it until you choose Show)'} onClick={() => { setSeen(null); setMasked(it, !it.masked, showToast); }}>{it.masked ? <PadlockIcon /> : <HideIcon />}</Button>
-          <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label={`Copy ${what}`} title={`Copy ${what} (Ctrl C)`} onClick={onCopy}><CopyIcon /></Button>
-          <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label='Delete save' title='Move to Trash' onClick={onDelete}><DeleteIcon /></Button>
+          <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label={`Copy ${what}`} title={tip(`Copy ${what}`, 'copy')} onClick={onCopy}><CopyIcon /></Button>
+          <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label='Delete save' title={tip('Move to Trash', 'remove')} onClick={onDelete}><DeleteIcon /></Button>
           <Button variant='ghost' size='icon-lg' className={`rounded-full ${details.open ? 'bg-foreground/10' : ''}`} aria-pressed={details.open} aria-label='Details' title={details.open ? 'Hide details' : 'Show details'} onClick={() => details.setOpen(!details.open)}><DetailsIcon /></Button>
         </div>
       </header>

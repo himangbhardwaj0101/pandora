@@ -745,6 +745,20 @@ function mockFetch(routes) {
     assert.ok(!ours({ target: exe, icon: 'D:\\mine.ico' }, exe, icons)); assert.ok(!ours({ target: 'D:\\Old\\Pandora.exe', icon: '' }, exe, icons)); assert.ok(!ours({ target: '' }, exe, icons));
   });
 
+  await t('keys: what a shortcut may be, whose keys they are, and trading them', () => {
+    const k = require('../lib/keys'), map = k.keymap({ mnemeShortcut: 'CommandOrControl+Alt+Down', shortcut: 'CommandOrControl+Shift+P', keys: { search: 'Ctrl+K', goNotes: '' } });
+    assert.deepStrictEqual([map.mnemeShortcut, map.search, map.note, map.goNotes], ['Ctrl+Alt+Down', 'Ctrl+K', 'N', '']); assert.strictEqual(k.electron('Ctrl+Alt+Down'), 'CommandOrControl+Alt+Down');
+    for (const h of ['mneme', 'pyxis', 'none']) { const d = k.keymap({}); for (const a of k.active(h)) { assert.strictEqual(k.wrong(a.keys, a.in), '', a.name); assert.strictEqual(k.clash(d, a.id, a.keys, h), null, a.name); } assert.strictEqual(new Set(k.active(h).map((a) => a.id)).size, k.active(h).length); }
+    for (const [acc, place, ok] of [['K', 'win', 0], ['Shift+K', 'win', 0], ['F8', 'win', 1], ['F12', 'win', 0], ['Alt+F4', 'win', 0], ['Alt+V', 'win', 1], ['Ctrl+Alt+Down', 'win', 1], ['K', 'app', 1], ['Ctrl+V', 'app', 0], ['Enter', 'app', 0], ['K', 'shelf', 0], ['Space', 'shelf', 1], ['Ctrl+1', 'shelf', 0], ['Alt+Ctrl+K', 'app', 0], ['Escape', 'app', 0], ['toString', 'app', 0]]) assert.strictEqual(!k.wrong(acc, place), !!ok, `${acc} ${place}`);
+    assert.deepStrictEqual(k.ask(map, 'note', 'Ctrl+K', 'mneme'), { clash: { id: 'search', name: 'Search', gets: 'N' } });
+    assert.deepStrictEqual(k.ask(map, 'saveShortcut', 'N', 'mneme').wrong, 'From any app it needs Ctrl or Alt, or an F key');
+    assert.strictEqual(k.ask(map, 'saveShortcut', 'Ctrl+K', 'mneme').clash.gets, 'Alt+V'); assert.strictEqual(k.ask(map, 'grabShortcut', 'Ctrl+K', 'mneme').clash.gets, '');
+    assert.ok(/copies/.test(k.ask(map, 'grabShortcut', 'Ctrl+C', 'none').warn || k.ask({ ...map, copy: '' }, 'grabShortcut', 'Ctrl+C', 'none').warn)); assert.ok(/reloads/.test(k.ask(map, 'grabShortcut', 'F5', 'mneme').warn)); assert.deepStrictEqual(k.ask(map, 'sidebar', 'Ctrl+S', 'mneme'), {});
+    assert.deepStrictEqual(k.ask(map, 'shelfPin', 'Ctrl+K', 'mneme'), {}); // the Shelf and Pandora's own window never listen at once
+    const next = k.check(map, { note: 'Ctrl+K', search: 'N' }, 'mneme'); assert.deepStrictEqual([next.note, next.search], ['Ctrl+K', 'N']);
+    assert.throws(() => k.check(map, { note: 'Ctrl+K' }, 'mneme'), /Already used for “Search”/); assert.throws(() => k.check(map, { nope: 'K' }, 'mneme'), /Unknown/);
+  });
+
   await t('main.js parses (a broken main process means Pandora never starts)', () => {
     new (require('vm').Script)(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').replace(/^#!.*/, ''), { filename: 'main.js' });
   });

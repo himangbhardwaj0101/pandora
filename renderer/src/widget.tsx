@@ -6,6 +6,7 @@ import {
   ImageIcon, LinkIcon, NoteIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, MinimizeIcon, QuitIcon, PadlockIcon, UndoIcon, DeleteIcon, ResetPositionIcon,
   SoundIcon, VideoIcon,
 } from './icons';
+import { said, useKeys } from './keymap';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
@@ -95,7 +96,7 @@ function Widget() {
   // Off in Settings: no star in the corner; the card still opens with the shortcut and goes away after.
   const cornerRef = React.useRef(true);
   const finish = (next: 'saved' | 'savefail', then?: () => void) => { setStep(next); then?.(); };
-  const [shortcut, setShortcut] = React.useState('Ctrl Shift P');
+  const kmap = useKeys();
   const stepRef = React.useRef(step); stepRef.current = step;
   // Screen readers: say what a pill says when it appears (its words, not its buttons).
   React.useEffect(() => {
@@ -127,7 +128,6 @@ function Widget() {
     // Settings in the gallery can switch the lock while the star is up.
     const onFocus = () => api.getSettings().then((st) => { setLocked(!!st.widgetLocked); cornerRef.current = st.helper !== 'none' && st.widgetCorner !== false; }).catch(() => {});
     window.addEventListener('focus', onFocus);
-    api.info().then((i) => setShortcut(i.shortcut.replace(/\+/g, ' ')));
     api.onWidgetOpen(() => { if (['idle', 'mini', 'saved', 'savefail', 'dupe', 'empty'].includes(stepRef.current)) setStep('open'); });
     api.onWidgetQuick(() => { setNoCopy(false); quickRef.current(); });
     api.onWidgetCopied((ok) => { if (!ok && ['idle', 'mini', 'saved', 'dupe', 'empty', 'undone'].includes(stepRef.current)) { setNoCopy(true); setStep('empty'); window.setTimeout(() => { if (stepRef.current === 'empty') resetRef.current(); setNoCopy(false); }, 2600); } });
@@ -544,7 +544,7 @@ function Widget() {
     return (
       <div role='menu' aria-label='Pandora' className='flex h-[318px] w-[min(264px,100vw)] flex-col p-1.5'>
         <button type='button' role='menuitem' autoFocus className={item} onClick={() => setStep('open')}>
-          <PaletteIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open quick save</span><Kbd>{shortcut}</Kbd>
+          <PaletteIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open quick save</span>{kmap.shortcut && <Kbd>{said(kmap.shortcut)}</Kbd>}
         </button>
         <button type='button' role='menuitem' className={item} onClick={() => { api.openGallery(); reset(); }}>
           <GridIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open gallery</span>

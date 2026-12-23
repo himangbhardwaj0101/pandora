@@ -2,18 +2,19 @@
 // recovery screen, keyboard shortcuts, update and offline banners, the
 // first-save tour, the card right-click menu and the multi-select bar.
 import * as React from 'react';
-import { keysPressed } from './keyOf';
+import { keysNow, said, tip } from './keymap';
+import { SETTINGS_PAGES, useSpot, type SettingsPage, type Spot } from './settingsPages';
+import { KeyRow, ShortcutsPage } from './shortcuts';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
-  LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, ChevronDownIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
-  BubbleIcon, ShelfIcon, ClipboardIcon, StarIcon, PinIcon, UnpinIcon, PaletteIcon, PowerOnIcon, ResetPositionIcon,
+  CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, LinkIcon,
+  LocateIcon, NewFolderIcon, OfflineIcon, ChevronRightIcon, ChevronDownIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
+  StarIcon, PinIcon, UnpinIcon, ResetPositionIcon,
   PadlockIcon as MaskIcon, ShowIcon,
   PullCordIcon,
 } from './icons';
-import { useHelper } from './helper';
 import { shown } from './secrets';
-import { api, errText, relTime, UNSORTED, type Item, type Settings, type ShortcutKey, type Helper } from './api';
+import { api, errText, relTime, UNSORTED, type Item, type Settings, type ShortcutKey } from './api';
 import { CollTile } from './CollectionPicker';
 import { HeatLogo } from './HeatLogo';
 import { KeyBand } from './GreekKey';
@@ -38,35 +39,21 @@ import { spring, soft, quick, base, menu, SUBMENU_GRACE } from './motion';
 import { Roll } from './tag';
 import { Reel, LearnChevron } from './kit';
 
-type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number }) => void;
+export type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number }) => void;
 
 const keys = (s: string) => s.split(/[+ ]/).filter(Boolean).join(' ');
 
 // ---------------- settings ----------------
-// The picture of the one you chose.
-function QuickIcon() { const h = useHelper(); return h === 'mneme' ? <ShelfIcon /> : h === 'pyxis' ? <BubbleIcon /> : <ClipboardIcon />; }
-// A page like the others: its categories sit in the sidebar, one opens at a time.
-export type SettingsPage = 'library' | 'backup' | 'widget' | 'shortcuts' | 'look' | 'windows' | 'about';
-export const SETTINGS_PAGES: { id: SettingsPage; name: string; sub: string; icon: React.ReactNode }[] = [
-  { id: 'library', name: 'Library', sub: 'Where the box lives on this PC.', icon: <FolderIcon /> },
-  { id: 'backup', name: 'Backup & Trash', sub: 'Keep a spare box, and decide how long Trash waits.', icon: <ZipIcon /> },
-  { id: 'widget', name: 'Quick save', sub: 'How things get into the box: Bubble, Shelf, or only the keys.', icon: <QuickIcon /> },
-  { id: 'shortcuts', name: 'Shortcuts', sub: 'Keys that work in the box and from any app.', icon: <KeyboardIcon /> },
-  { id: 'look', name: 'Look', sub: 'Changes the greys, the buttons and the P.', icon: <PaletteIcon /> },
-  { id: 'windows', name: 'Windows', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },
-  { id: 'about', name: 'About', sub: 'The box, what’s new, the tour and updates.', icon: <InfoIcon /> },
-];
-
-export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
-  page: SettingsPage; onPage: (p: SettingsPage) => void; showToast: ToastFn; onTour: () => void; onChanged?: (s: Settings) => void;
+export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged }: {
+  page: SettingsPage; /** one setting to show, found in the sidebar's search */ spot: Spot | null; onPage: (p: SettingsPage) => void; showToast: ToastFn; onTour: () => void; onChanged?: (s: Settings) => void;
 }) {
   const [s, setS0] = React.useState<Settings | null>(null);
   const setS = (v: Settings) => { setS0(v); onChanged?.(v); };
   const [recording, setRecording] = React.useState<ShortcutKey | null>(null);
-  const [keyErr, setKeyErr] = React.useState('');
   React.useEffect(() => { api.getSettings().then(setS); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const head = React.useRef<HTMLHeadingElement>(null);
-  React.useEffect(() => { setRecording(null); setKeyErr(''); }, [page]);
+  const head = React.useRef<HTMLHeadingElement>(null), whole = React.useRef<HTMLElement>(null);
+  useSpot(whole, spot, !!s);
+  React.useEffect(() => { setRecording(null); }, [page]);
 
   const [count, setCount] = React.useState<{ saves: number; colls: number; trash: number } | null>(null);
   const [gfx, setGfx] = React.useState<{ hardware: boolean; webgl: string; compositing: string } | null>(null);
@@ -81,22 +68,9 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
   const [lite, setLite] = React.useState(getLite());
   React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
   const set = async (key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'helper' | 'mnemeKeep' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
-    try { setS(await api.setSetting(key, v)); setKeyErr(''); return true; }
-    catch (e) { setKeyErr(errText(e)); return false; }
+    try { setS(await api.setSetting(key, v)); return true; }
+    catch (e) { showToast({ kind: 'bad', text: 'Couldn’t change that', sub: errText(e) }); return false; }
   };
-  // Press the new shortcut while the field listens.
-  React.useEffect(() => {
-    if (!recording) return;
-    const onKey = (e: KeyboardEvent) => {
-      e.preventDefault(); e.stopPropagation();
-      if (e.key === 'Escape') { setRecording(null); return; }
-      const { acc, wrong } = keysPressed(e) || {};
-      if (!acc) { if (wrong) setKeyErr(wrong); return; }
-      set(recording, acc).then((ok) => { if (ok) { setRecording(null); showToast({ kind: 'ok', text: `${keyName(recording, s?.helper)}: ${keys(acc)}`, ms: 2600 }); } });
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [recording]); // eslint-disable-line react-hooks/exhaustive-deps
   // One rhythm everywhere: rows sit in rounded groups, 16px inside, one line
   // of muted text under each label, the control on the right.
   const group = (children: React.ReactNode, title?: string) => (
@@ -106,7 +80,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
     </section>
   );
   const row = (t: string, d: React.ReactNode, control: React.ReactNode, id?: string) => (
-    <div className='flex min-h-16 items-center gap-4 px-4 py-3'>
+    <div data-setting={t} className='flex min-h-16 items-center gap-4 px-4 py-3'>
       <label htmlFor={id} className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <span className='text-sm font-medium leading-5'>{t}</span>
         <span className='text-pretty text-sm leading-5 text-muted-foreground'>{d}</span>
@@ -116,27 +90,13 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
   );
   const path = (p: string) => <span className='truncate font-mono text-xs leading-5 text-muted-foreground' title={p}>{p}</span>;
   const current = SETTINGS_PAGES.find((p) => p.id === page)!;
-  // A shortcut that works from any app: press the button, then the new keys.
-  const keyRow = (k: ShortcutKey, note: string) => {
-    const live = recording === k;
-    return row(keyName(k, s?.helper),
-      live && keyErr ? <span className='text-destructive'>{keyErr}</span> : live ? 'Press the new keys. Esc to cancel.' : s?.taken.includes(k) ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : note,
-      <span className='flex flex-none items-center gap-1'>
-        {live && k !== 'shortcut' && s?.[k] && <Button variant='ghost' className='rounded-full' onClick={() => { setRecording(null); set(k, ''); }}>Turn off</Button>}
-        <button type='button' aria-live='polite' title='Click, then press the new keys'
-          onClick={() => { setRecording(live ? null : k); setKeyErr(''); }}
-          className={`flex h-9 flex-none items-center gap-1 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${live ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-muted'}`}>
-          <span className='sr-only'>{keyName(k, s?.helper)}: </span>
-          {live ? <span className='pd-pulse'>Press keys…</span> : s?.[k] ? <>{keys(s[k]).split(' ').map((x) => <Kbd key={x} className='h-6 min-w-6 px-1.5'>{x}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></> : <span className='text-muted-foreground'>Off. Set keys</span>}
-        </button>
-      </span>);
-  };
+  const keyRow = (id: ShortcutKey, note?: string) => <KeyRow id={id} note={note} s={s!} live={recording === id} onLive={(v) => setRecording(v as ShortcutKey | null)} onSettings={setS} showToast={showToast} />;
 
   const body = (s: Settings): React.ReactNode => {
     switch (page) {
       case 'library': return <>
         {group(<>
-          <div className='flex items-center gap-4 px-4 py-4'>
+          <div data-setting='Library folder' className='flex items-center gap-4 px-4 py-4'>
             <span className='flex size-10 flex-none items-center justify-center rounded-xl bg-muted'><FolderIcon className='size-5' /></span>
             <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
               <span className='text-sm font-medium leading-5'>Library folder</span>
@@ -150,7 +110,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
           </div>
         </>)}
         {count && <div className='grid grid-cols-3 gap-3'>
-          {([['Saves', count.saves, null], ['Collections', count.colls, null], ['In Trash', count.trash, 'backup']] as const).map(([t, n, go]) => (
+          {([['Saves', count.saves, null], ['Collections', count.colls, null], ['In Trash', count.trash, 'trash']] as const).map(([t, n, go]) => (
             <button key={t} type='button' disabled={!go} onClick={() => go && onPage(go)} className='flex flex-col gap-1 rounded-2xl bg-card px-4 py-3 text-left border border-foreground/10 outline-none transition-colors enabled:hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50'>
               <span className='font-heading text-2xl font-semibold leading-8'>{n}</span>
               <span className='text-sm text-muted-foreground'>{t}</span>
@@ -178,9 +138,11 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
             </div>)}
           {row('Back up every week', <>Keeps the newest 4 in <span className='font-mono text-xs' title={s.backupDir}>{s.backupDir}</span></>,
             <Switch id='st-backup' checked={s.autoBackup} onCheckedChange={(v) => set('autoBackup', v)} />, 'st-backup')}
-        </>, 'Backup')}
+        </>)}
+      </>;
+      case 'trash': return <>
         {group(row('Empty Trash automatically', 'Deleted saves wait this long, then they’re gone.',
-          <TimerPicker compact days={s.trashDays || 30} onPick={(d) => { setTrashOpen(false); set('trashDays', d).then((ok) => ok && showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 })); }} open={trashOpen} onOpenChange={setTrashOpen} />), 'Trash')}
+          <TimerPicker compact days={s.trashDays || 30} onPick={(d) => { setTrashOpen(false); set('trashDays', d).then((ok) => ok && showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 })); }} open={trashOpen} onOpenChange={setTrashOpen} />))}
       </>;
       case 'widget': { const mn = s.helper === 'mneme'; const keep = KEEPS.find(([h]) => h === s.mnemeKeep) || KEEPS[0]; return <>
         <HelperCards value={s.helper} onPick={(h) => set('helper', h)} />
@@ -207,25 +169,10 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
         </>)}
         <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Nothing is saved until you click, drop or press the shortcut.</p>
       </>; }
-      case 'shortcuts': return <>
-        {group(<>
-          {keyRow('saveShortcut', s.helper === 'mneme' ? 'Goes straight onto your Shelf and into Pandora, from any app.' : 'Goes straight into Pandora from any app. No card opens.')}
-          {s.canCopy && keyRow('copyShortcut', `Takes what you selected in any app and saves it ${s.helper === 'mneme' ? 'onto your Shelf and into Pandora' : s.helper === 'none' ? 'straight into Pandora' : 'into Bubble'}. Apps run as administrator don’t allow it.`)}
-          {s.helper === 'mneme' ? keyRow('mnemeShortcut', 'Works from any app. The same keys close it.') : keyRow('shortcut', 'Works from any app.')}
-          <div className='flex h-12 items-center gap-3 px-4 text-sm font-medium'><span className='flex-1'>Snip a screenshot (Windows)</span><span className='flex gap-1'>{['Win', 'Shift', 'S'].map((k) => <Kbd key={k}>{k}</Kbd>)}</span></div>
-        </>, 'Anywhere')}
-        {shortcutGroups(s).slice(1).map(([g, rows]) => (
-          <React.Fragment key={g}>{group(rows.map(([what, ks]) => (
-            <div key={what} className='flex h-12 items-center gap-3 px-4 text-sm font-medium'>
-              <span className='flex-1'>{what}</span>
-              <span className='flex gap-1'>{ks.map((k) => <Combo key={k} k={k} />)}</span>
-            </div>
-          )), g)}</React.Fragment>
-        ))}
-      </>;
+      case 'shortcuts': return <ShortcutsPage s={s} onSettings={setS} showToast={showToast} />;
       case 'look': return <>
         {group(<>
-          <div className='flex min-h-[124px] items-stretch gap-4 pl-4 pr-10'>
+          <div data-setting='Light or dark' className='flex min-h-[124px] items-stretch gap-4 pl-4 pr-10'>
             <div className='flex min-w-0 flex-1 flex-col justify-center gap-0.5'>
               <span className='flex items-center gap-2 text-sm font-medium leading-5'><PullCordIcon className='size-4 text-muted-foreground' />Light or dark</span>
               <span className='text-sm leading-5 text-muted-foreground'>Pull the cord, or tap the bead.</span>
@@ -234,7 +181,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
           </div>
           {row('Match Windows', 'Follow your PC’s own light or dark setting.', <Switch id='st-mode' checked={mode === 'system'} onCheckedChange={(v) => applyMode(v ? 'system' : light ? 'light' : 'dark')} />, 'st-mode')}
         </>)}
-        <div role='radiogroup' aria-label='Theme' className='grid grid-cols-2 gap-3 max-[760px]:grid-cols-1'>
+        <div role='radiogroup' aria-label='Theme' data-setting='Colours' className='rounded-[20px] grid grid-cols-2 gap-3 max-[760px]:grid-cols-1'>
           {THEMES.map((t) => (
             // each theme shows its own P, as in first-run setup; highlight only, no tick
             <Choice key={t.id} on={theme === t.id} name={t.name} note={t.note} onPick={() => { setTheme(t.id); applyTheme(t.id); }}>
@@ -246,13 +193,29 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
           ))}
         </div>
         <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Your saves stay exactly the same.</p>
+      </>;
+      case 'effects': return <>
         {group(<>{row('More contrast', 'Brighter text, edges and lines. Easier in a bright room.',
           <Switch id='st-contrast' checked={contrast} onCheckedChange={(v) => { setContrast(v); applyContrast(v); }} />, 'st-contrast')}
           {row('Fewer effects', 'Plain fades instead of the colour wave, metal buttons, glowing orb and heat text. Uses less memory and graphics power.',
           <Switch id='st-lite' checked={lite} onCheckedChange={(v) => { setLite(v); applyLite(v); }} />, 'st-lite')}</>)}
+        {gfx && <div data-setting='Graphics' className='flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3'>
+          <div className='flex min-w-0 flex-col'><span className='text-sm font-medium'>Graphics</span><span className='text-xs text-muted-foreground'>{gfx.hardware ? 'Your graphics card draws Pandora.' : 'Drawn by the processor, so effects can feel heavy. Fewer effects helps.'}</span></div>
+          <span className='shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground'>{gfx.hardware ? 'Hardware' : 'Software'}</span>
+        </div>}
       </>;
       case 'windows': return <>
         {group(row('Start with Windows', s.helper === 'none' ? 'Pandora waits in the tray and your shortcuts work as soon as you sign in.' : `${s.helper === 'mneme' ? 'Shelf comes back to the top of your screen' : 'Bubble comes back to its corner'} when you sign in.`, <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
+      </>;
+      case 'updates': return <>
+        <div data-setting='Check for updates' className='rounded-2xl'><UpdatePanel auto={s.autoUpdate !== false} onAuto={(v) => set('autoUpdate', v)} /></div>
+        <div data-setting='What’s new' className='rounded-2xl'><WhatsNew version={s.version} /></div>
+      </>;
+      case 'tour': return <>
+        {group(<>
+          {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={onTour}>Replay the tour<LearnChevron /></Button>)}
+          {row('First-run setup', 'The welcome and the three steps, once more. Your saves stay where they are.', <Button variant='outline' className='rounded-full' onClick={async () => { await api.setSetting('setupDone', false); location.reload(); }}>Replay setup<LearnChevron /></Button>)}
+        </>)}
       </>;
       case 'about': return <>
         {group(<div className='flex items-center gap-4 px-4 py-4'>
@@ -270,19 +233,11 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
             </div>
           ))}
         </div>}
-        {gfx && <div className='flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3'>
-          <div className='flex min-w-0 flex-col'><span className='text-sm font-medium'>Graphics</span><span className='text-xs text-muted-foreground'>{gfx.hardware ? 'Your graphics card draws Pandora.' : 'Drawn by the processor, so effects can feel heavy. Fewer effects, in Look, helps.'}</span></div>
-          <span className='shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground'>{gfx.hardware ? 'Hardware' : 'Software'}</span>
-        </div>}
-        <WhatsNew version={s.version} />
-        <UpdatePanel auto={s.autoUpdate !== false} onAuto={(v) => set('autoUpdate', v)} />
         <div className='flex flex-col gap-3 px-1'>
           <KeyBand unit={10} className='text-foreground/15' />
           <p className='m-0 text-sm leading-5.5 text-muted-foreground'>In the myth, Pandora was given a jar, a <span className='text-foreground'>pithos</span>, and told never to open it. Out came everything, and one thing stayed inside: <span className='text-foreground'>Elpis</span>, hope. The themes are named after the story: <span className='text-foreground'>Pithos</span> the jar, <span className='text-foreground'>Elpis</span> hope, <span className='text-foreground'>Aphrodite</span> who gave her grace, <span className='text-foreground'>Hephaestus</span> who made her.</p>
         </div>
         {group(<>
-          {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={onTour}>Replay the tour<LearnChevron /></Button>)}
-          {row('First-run setup', 'The welcome and the three steps, once more. Your saves stay where they are.', <Button variant='outline' className='rounded-full' onClick={async () => { await api.setSetting('setupDone', false); location.reload(); }}>Replay setup<LearnChevron /></Button>)}
           {row('Nothing leaves the box', 'No accounts, no uploads. Plain files on this PC.', <span />)}
         </>)}
       </>;
@@ -290,7 +245,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
   };
 
   return (
-    <main className='pd-thin flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pb-14 pr-6 pt-10 [scrollbar-gutter:stable_both-edges]' aria-labelledby='st-title'>
+    <main ref={whole} className='pd-thin flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pb-14 pr-6 pt-10 [scrollbar-gutter:stable_both-edges]' aria-labelledby='st-title'>
       <div key={page} data-fold='mid' className='pd-section-in mx-auto flex w-full max-w-[720px] flex-none flex-col gap-6'>
         <header className='flex flex-col gap-0.5'>
           <h1 ref={head} id='st-title' tabIndex={-1} className='m-0 font-heading text-xl font-semibold leading-7 tracking-[-.5px] outline-none'>{current.name}</h1>
@@ -303,8 +258,6 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
 }
 
 const KEEPS: [number, string][] = [[24, '24 hours'], [168, '7 days'], [720, '30 days'], [0, 'Forever']];
-const KEY_NAMES: Record<ShortcutKey, string> = { copyShortcut: 'Save what’s selected', saveShortcut: 'Save what I copied', shortcut: 'Show or hide Bubble', mnemeShortcut: 'Open Shelf' };
-const keyName = (k: ShortcutKey, h?: Helper) => (h === 'none' && k === 'shortcut' ? 'Open Pandora' : KEY_NAMES[k]);
 
 // A big pick with a picture: a theme, or Pyxis / Mneme.
 function Choice({ on, name, note, onPick, children }: { on: boolean; name: string; note: string; onPick: () => void; children: React.ReactNode }) {
@@ -320,19 +273,7 @@ function Choice({ on, name, note, onPick, children }: { on: boolean; name: strin
   );
 }
 
-// Shared by Settings › Shortcuts and the ? sheet, so both always match.
-// One cap per key; two ways to do the same thing sit a little apart.
-const Combo = ({ k }: { k: string }) => <span className='flex gap-1 [&+&]:ml-2'>{k.split(' ').map((x) => <Kbd key={x}>{x}</Kbd>)}</span>;
 export type ShortcutInfo = Pick<Settings, 'shortcut' | 'copyShortcut' | 'saveShortcut' | 'mnemeShortcut' | 'helper'>;
-function shortcutGroups(s: ShortcutInfo): [string, [string, string[]][]][] {
-  return [
-    ['Anywhere', [...(s.copyShortcut ? [[keyName('copyShortcut', s.helper), [keys(s.copyShortcut)]] as [string, string[]]] : []), ...(s.saveShortcut ? [['Save what I copied', [keys(s.saveShortcut)]] as [string, string[]]] : []), ...(s.helper !== 'mneme' ? [[keyName('shortcut', s.helper), [keys(s.shortcut)]] as [string, string[]]] : s.mnemeShortcut ? [['Open Shelf', [keys(s.mnemeShortcut)]] as [string, string[]]] : []), ['Snip a screenshot (Windows)', ['Win Shift S']]]],
-    ['Gallery', [['Search', ['/']], ['Paste into this window', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Hide or show the sidebar', ['Ctrl B']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
-    ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
-    ['A save', [['Previous / next', ['←', '→']], ['Change collections', ['L']], ['Comment on a part', ['C']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
-    ...(s.helper === 'none' ? [] : [s.helper === 'mneme' ? ['Shelf', [['Save what you copied', ['Ctrl V']], ['Copy one of the first nine clips', ['Ctrl 1–9']], ['Preview a clip', ['Space']], ['Select several', ['Ctrl Click']], ['Close', ['Esc']]]] : ['Bubble', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]]] as [string, [string, string[]][]][]),
-  ];
-}
 
 // ---------------- library folder missing ----------------
 export function LibraryMissing({ path, onResolved }: { path: string; onResolved: () => void }) {
@@ -376,34 +317,6 @@ export function LibraryMissing({ path, onResolved }: { path: string; onResolved:
   );
 }
 
-// ---------------- keyboard shortcuts (press ?) ----------------
-export function ShortcutsSheet({ open, onOpenChange, keys: k }: { open: boolean; onOpenChange: (o: boolean) => void; keys: ShortcutInfo }) {
-  const groups = shortcutGroups(k);
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='sm:max-w-[min(720px,calc(100%-2rem))]'>
-        <DialogHeader>
-          <DialogTitle className='flex items-center gap-2.5 text-xl font-semibold'><KeyboardIcon className='size-5' />Keyboard shortcuts</DialogTitle>
-          <DialogDescription>Press <Kbd>?</Kbd> any time to bring this back.</DialogDescription>
-        </DialogHeader>
-        <div className='pd-chips-in pd-fit-grid [--pd-col:280px] [--pd-gap:2rem] gap-y-5'>
-          {groups.map(([g, rows]) => (
-            <section key={g} className='flex flex-col'>
-              <h3 className='m-0 pb-1.5 text-[13px] font-medium leading-5 text-muted-foreground'>{g}</h3>
-              {rows.map(([what, ks]) => (
-                <div key={what} className='flex min-h-9 items-center gap-3 border-b border-divider py-1.5 text-sm last:border-0'>
-                  <span className='min-w-0 flex-1'>{what}</span>
-                  <span className='flex flex-none gap-1'>{ks.map((k) => <Combo key={k} k={k} />)}</span>
-                </div>
-              ))}
-            </section>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 // ---------------- banners ----------------
 export function OfflineBanner({ onClose }: { onClose: () => void }) {
   return (
@@ -429,7 +342,7 @@ const tourFor = (k: ShortcutInfo): TourStep[] => [
     : k.helper === 'none' ? { sel: '[data-tour="widget"]', title: 'Your keys are your quick save', body: <>{k.copyShortcut ? <>Select something in any app and press <Kbd>{keys(k.copyShortcut)}</Kbd>. It’s copied and saved in one go. </> : null}{k.saveShortcut ? <><Kbd>{keys(k.saveShortcut)}</Kbd> saves what you already copied.</> : null}{!k.copyShortcut && !k.saveShortcut ? 'Pick them in Settings, Shortcuts.' : null}</> }
     : { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. {k.copyShortcut ? <>Select something and press <Kbd>{keys(k.copyShortcut)}</Kbd> to save it straight away. </> : k.saveShortcut ? <>Copy something and press <Kbd>{keys(k.saveShortcut)}</Kbd> to save it straight away. </> : null}Click the P to pick where it goes.</>, action: ['Show me the P', () => api.showWidget()] },
   { sel: '[aria-label="Add to Pandora"]', title: 'Or paste right here', body: <>Press <Kbd>Ctrl V</Kbd> anywhere in the gallery, paste a link below, or drop images in. With a collection open, saves go straight into it.</> },
-  { sel: '[data-pd="search"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
+  { sel: '[data-pd="search"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. {keysNow().search ? <>Press <Kbd>{said(keysNow().search)}</Kbd> to start, or filter</> : 'Filter'} by colour, app and collection.</> },
 ];
 
 const EDGE = 12; // nothing in the tour gets closer than this to the window edge
@@ -591,16 +504,17 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
   });
   const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
   const act = (fn: () => void) => () => { fn(); onClose(); };
+  const key = (id: string, always?: string) => { const k = shelf?.here && always ? always : keysNow()[id]; return k ? <Kbd>{said(k)}</Kbd> : null; }; // on the Shelf, Ctrl C always copies
   return (
     <motion.div ref={ref} role='menu' aria-label={`Actions for ${shown(it, it.title) || 'save'}`}
       variants={menu} initial='initial' animate='animate' exit='exit'
       style={{ left: pos.left, top: pos.top, transformOrigin: pos.origin }}
       className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover p-1 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
       <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span>{!shelf?.here && <Kbd>Enter</Kbd>}</button>
-      <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{set ? 'Copy all' : it.media ? `Copy ${it.media}` : it.image ? 'Copy image' : it.kind === 'note' ? 'Copy text' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
+      <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{set ? 'Copy all' : it.media ? `Copy ${it.media}` : it.image ? 'Copy image' : it.kind === 'note' ? 'Copy text' : 'Copy link'}</span>{key('copy', 'Ctrl+C')}</button>
       {!set && it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
       {shelf && <button type='button' role='menuitem' className={item} onClick={act(shelf.pin)}><StarIcon className={`size-4 text-muted-foreground ${shelf.on ? '[&_path]:fill-current' : ''}`} /><span className='flex-1 text-left'>{shelf.on ? 'Unpin from the Shelf' : 'Pin on the Shelf'}</span></button>}
-      {shelf?.off && <button type='button' role='menuitem' className={item} onClick={act(shelf.off)}><CloseIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Take off the Shelf</span>{shelf.here && <Kbd>Del</Kbd>}</button>}
+      {shelf?.off && <button type='button' role='menuitem' className={item} onClick={act(shelf.off)}><CloseIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Take off the Shelf</span>{shelf.here && key('shelfOff')}</button>}
       {!shelf && <button type='button' role='menuitem' className={item} onClick={act(onPin)}>{it.pinned ? <UnpinIcon className='size-4 text-muted-foreground' /> : <PinIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{it.pinned ? 'Unpin' : 'Pin to the top'}</span></button>}
       <div className='relative' onMouseEnter={() => { window.clearTimeout(grace.current); setSub(true); }} onMouseLeave={() => { grace.current = window.setTimeout(() => setSub(false), SUBMENU_GRACE); }}>
         <button type='button' role='menuitem' aria-haspopup='menu' aria-expanded={sub} className={item} onClick={() => setSub(!sub)} onKeyDown={(e) => { if (e.key === 'ArrowRight') { setSub(true); window.setTimeout(() => (ref.current?.querySelector('[role="menuitemcheckbox"]') as HTMLElement | null)?.focus(), 0); } }}>
@@ -629,7 +543,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       <button type='button' role='menuitem' className={item} onClick={act(() => { if (masked) askUnmask(its.map((i) => i.id)); else for (const i of its) void api.updateItem(i.id, { masked: true }); })}>{masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{masked ? 'Stop masking' : 'Mask'}</span></button>
       <button type='button' role='menuitem' className={item} onClick={act(onSelect)}><SelectIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Select</span><Kbd>Ctrl Click</Kbd></button>
       <Separator className='-mx-1 my-1 data-horizontal:w-auto' />
-      <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={act(onDelete)}><DeleteIcon className='size-4' /><span className='flex-1 text-left'>Delete</span>{!shelf?.here && <Kbd>Del</Kbd>}</button>
+      <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={act(onDelete)}><DeleteIcon className='size-4' /><span className='flex-1 text-left'>Delete</span>{!shelf?.here && key('remove')}</button>
     </motion.div>
   );
 }
@@ -662,7 +576,7 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
       </DropdownMenu>
       <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={onShelf ? (allPinned ? 'Unpin from the Shelf' : 'Pin on the Shelf') : allPinned ? 'Unpin' : 'Pin to the top'} onClick={onPin}>{allPinned ? <UnpinIcon data-icon='inline-start' /> : <PinIcon data-icon='inline-start' />}<span className='max-[1060px]:sr-only'>{allPinned ? 'Unpin' : 'Pin'}</span></Button>
       <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={allMasked ? 'Stop masking' : 'Mask'} onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}<span className='max-[1060px]:sr-only'>{allMasked ? 'Stop masking' : 'Mask'}</span></Button>
-      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Copy together (Ctrl C): pictures paste as files, words as text' onClick={onCopy}><CopyIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Copy</span></Button>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={`${tip('Copy together', 'copy')}: pictures paste as files, words as text`} onClick={onCopy}><CopyIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Copy</span></Button>
       <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Download' onClick={onDownload}><DownloadIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Download</span></Button>
       <Button className='rounded-full bg-destructive text-background hover:bg-destructive/85 max-[720px]:px-2.5!' title='Delete' onClick={onDelete}><DeleteIcon data-icon='inline-start' /><span className='max-[720px]:sr-only'>Delete</span></Button>
     </motion.div>

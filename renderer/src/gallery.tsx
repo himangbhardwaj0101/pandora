@@ -12,6 +12,7 @@ import {
   KeyboardIcon, PinIcon, ShelfIcon, BubbleIcon, StarIcon, TimerIcon, AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, SettingsIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
 } from './icons';
 import { helperIs, helperNow, pageOf, useHelper } from './helper';
+import { actionOf, hits, said, tip, useKeys } from './keymap';
 import { api, applyLibraryUpdate, collArt, COLOR_SWATCHES, errText, fileExt, infoOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type ShelfOwn, type Duplicate, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
@@ -20,7 +21,7 @@ import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './Hea
 import { SourceMark } from './SourceMark';
 import { MetalButton } from './components/metal-button';
 import {
-  SettingsView, SETTINGS_PAGES, type SettingsPage, type ShortcutInfo, LibraryMissing, ShortcutsSheet, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk, UnmaskAsk, RevealAsk, askUnmask,
+  SettingsView, type ShortcutInfo, LibraryMissing, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk, UnmaskAsk, RevealAsk, askUnmask,
 } from './screens';
 import { DropSave, tagOf, type DropRun } from './DropSave';
 import { collCount, memberOf, searchable, Thumb, type Toast } from './pieces';
@@ -31,6 +32,9 @@ import { PinMark, pinnedFirst, pinSaves } from './pins';
 import { Length, SoundFace } from './MediaPieces';
 import { clock, copiedFiles, dupeOf, fileKind, KEEPS, keeps, keepsType, letGo, saveFile, stopSound } from './media';
 import { SavePage } from './SavePage';
+import { SettingsSide, SETTINGS_PAGES, type SettingsPage, type Spot } from './settingsPages';
+import { ShortcutsSheet } from './shortcuts';
+import { applyMode, isLight } from './theme';
 import { Badges, CustomizeSidebar, Tally, useSidePrefs, type SideItem } from './CustomizeSidebar';
 import { CollectionPicker, CollDot, CollTile } from './CollectionPicker';
 import { CollectionCover, CollectionsPage, CollectionTools, SubCollections, useCollections } from './Collections';
@@ -152,11 +156,13 @@ function Gallery() {
   const [tourStep, setTourStep] = React.useState<number | null>(null);
   const [update, setUpdate] = React.useState<UpdateState | null>(null);
   const [updateLater, setUpdateLater] = React.useState(''); // "available 1.4.0" / "ready 1.4.0" once Later is pressed
+  const [spot, setSpot] = React.useState<Spot | null>(null);
   const [settingsAt, setSettingsAt] = React.useState<SettingsPage | null>(null); // the Settings page, when it's open
-  const showSettings = (p?: SettingsPage) => { setOpenId(null); setNoteNew(false); setSearchOpen(false); setSettingsAt(p || 'library'); if (!p && side.narrow) side.setOpen(true); /* the categories are in there */ };
+  const showSettings = (p?: SettingsPage) => { setOpenId(null); setNoteNew(false); setSearchOpen(false); setSpot(null); setSettingsAt(p || 'widget'); if (!p && side.narrow) side.setOpen(true); /* the categories are in there */ };
   const [offline, setOffline] = React.useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [missing, setMissing] = React.useState<string | null>(null);
   const [setup, setSetup] = React.useState(false); // first-run setup, new installs only
+  const kmap = useKeys(), quickKeys = kmap[({ mneme: 'mnemeShortcut', pyxis: 'shortcut', none: 'saveShortcut' } as const)[useHelper()]];
   const [keyInfo, setKeyInfo] = React.useState<ShortcutInfo>({ shortcut: 'Ctrl+Shift+P', copyShortcut: '', saveShortcut: '', mnemeShortcut: 'Ctrl+Alt+Down', helper: helperNow() });
   const [trashDays, setTrashDays] = React.useState(30);
   const tourDone = React.useRef(true); // main says whether this person has used Pandora before
@@ -190,11 +196,11 @@ function Gallery() {
       else if (n) showToast({ kind: 'bad', text: n === 'full' ? 'Your disk is full' : 'Couldn’t write to your library', sub: n === 'full' ? 'Free up some space, and Pandora saves your changes again.' : 'Pandora keeps your changes and tries again with the next one.', ms: 12000 });
     };
     api.onLibraryNotice?.(library); api.libraryNotice?.().then(library).catch(() => {});
-    api.onFocusItem((id) => { if (id.startsWith('settings')) { showSettings((id.split(':')[1] as SettingsPage) || 'library'); return; } setView('gallery'); if (id === 'note:new') { setOpenId(null); setNoteNew(true); return; } setNoteNew(false); setSettingsAt(null); setOpenId(id); });
+    api.onFocusItem((id) => { if (id.startsWith('settings')) { showSettings((id.split(':')[1] as SettingsPage) || 'widget'); return; } setView('gallery'); if (id === 'note:new') { setOpenId(null); setNoteNew(true); return; } setNoteNew(false); setSettingsAt(null); setOpenId(id); });
     api.getSettings?.().then((st) => {
       setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); helperIs(st.helper); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
 const plain = (k: string) => k.replace(/\+/g, ' ');
-      if (st.taken.length) showToast({ kind: 'bad', text: `${plain(st[st.taken[0]])} is taken by another app`, sub: st.taken[0] === 'saveShortcut' ? 'Pick other keys to save from any app.' : st.taken[0] === 'copyShortcut' ? 'Pick other keys to save what you selected.' : `Pick a new shortcut so ${st.helper === 'mneme' ? 'Shelf' : st.helper === 'none' ? 'Pandora' : 'Bubble'} opens from anywhere.`, action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
+      if (st.taken.length) showToast({ kind: 'bad', text: `${said(st.keys[st.taken[0]])} is taken by another app`, sub: `Pick other keys for “${actionOf(st.taken[0], st.helper).name}”.`, action: 'Pick another', act: () => showSettings('shortcuts'), ms: 10000 });
       else if (st.saveKeyNew && st.setupDone && !st.libraryMissing) {
         api.setSetting('saveKeyTold', true).catch(() => {});
         showToast({ kind: 'info', icon: 'keys', text: st.copyShortcut ? `New: ${plain(st.copyShortcut)} saves what you selected` : `New: ${plain(st.saveShortcut)} saves what you copied`, sub: st.copyShortcut ? `From any app. ${plain(st.saveShortcut)} saves what you already copied.` : 'From any app, straight into Pandora.', action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
@@ -406,7 +412,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   // How a save went is said on the "Add to Pandora" card, or in the corner while the sidebar is folded.
   const [addNews, setAddNews] = React.useState<AddNews | null>(null);
   const addSaid = React.useRef(0);
-  const sideNow = React.useRef(side.open); sideNow.current = side.open;
+  const sideNow = React.useRef(side.open); sideNow.current = side.open && !settingsAt;
   const saySave = (news: Omit<AddNews, 'n'>, toast: Toast) => { if (sideNow.current) setAddNews({ ...news, n: ++addSaid.current }); else showToast(toast); };
   const whenSaved = (d: Duplicate) => [new Date(d.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), d.collections[0] && `in ${d.collections[0]}`].filter(Boolean).join(', ');
   const quickLink = async (text: string) => {
@@ -470,16 +476,25 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       if (setup) return; // first-run setup has the keyboard
       const paged = !!openId || noteNew;
       const busy = paged || searchOpen || !!settingsAt || customOpen || keysOpen || tourStep !== null || !!folderAsk;
-      if (e.key === '/' && !typing() && !(busy && !paged && !(settingsAt && !searchOpen))) { e.preventDefault(); setView('gallery'); setSearchOpen(true); return; }
-      if (e.key === '?' && !typing() && !busy) { e.preventDefault(); setKeysOpen(true); return; }
-      if ((e.key === 'n' || e.key === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey && !typing() && !busy && !setup) { e.preventDefault(); setNoteNew(true); return; }
-      if ((e.key === 'b' || e.key === 'B') && e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); if (paged || settingsAt || !busy) side.setOpen(!side.open); return; }
-      if (e.key === ',' && e.ctrlKey) { e.preventDefault(); if (settingsAt) setSettingsAt(null); else showSettings(); return; }
+      const does = (id: string) => hits(e, id, typing()), go = (fn: () => void) => { e.preventDefault(); fn(); };
+      const stage = !searchOpen && !customOpen && !keysOpen && tourStep === null && !folderAsk && !document.querySelector('[role=dialog],[role=alertdialog],[role=menu],[role=listbox]'); // a page, with nothing in front of it
+      if (does('search') && !(busy && !paged && !(settingsAt && !searchOpen))) { go(() => { setView('gallery'); setSearchOpen(true); }); return; }
+      if (does('list') && !busy) { go(() => setKeysOpen(true)); return; }
+      if (does('note') && !busy) { go(() => setNoteNew(true)); return; }
+      if (does('sidebar')) { go(() => { if (paged || settingsAt || !busy) side.setOpen(!side.open); }); return; }
+      if (does('settings')) { go(() => { if (settingsAt) setSettingsAt(null); else showSettings(); }); return; }
+      if (does('light')) { go(() => applyMode(isLight() ? 'dark' : 'light')); return; }
+      if (stage) {
+        const to = (['goGallery', 'goNotes', 'goCollections', 'goQuick'] as const).find(does);
+        if (to) { const quick = helperNow(); go(() => { setOpenId(null); setNoteNew(false); setSettingsAt(null); if (to !== 'goQuick') goPage(to === 'goGallery' ? 'gallery' : to === 'goNotes' ? 'notes' : 'collections'); else if (quick !== 'none') goPage(quick === 'mneme' ? 'shelf' : 'bubble'); }); return; }
+        if (does('collection')) { go(() => colls.make()); return; }
+      }
       if (e.key === 'Escape' && settingsAt && !searchOpen && !keysOpen && !document.querySelector('[role=menu],[role=dialog],[role=listbox]')) { e.preventDefault(); setSettingsAt(null); return; }
       if (busy || typing()) return;
-      if ((e.key === 'a' || e.key === 'A') && e.ctrlKey && view === 'gallery' && visible.length) { e.preventDefault(); setSelected(visible.map((i) => i.id)); return; }
-      if ((e.key === 'c' || e.key === 'C') && e.ctrlKey && selected.length && !String(getSelection())) { e.preventDefault(); copySaves(selected); return; }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selected.length) { e.preventDefault(); deleteMany(selected); return; }
+      if (does('all') && view === 'gallery' && visible.length) { go(() => setSelected(visible.map((i) => i.id))); return; }
+      if (does('choose') && view === 'gallery') { go(() => { if (choosing || selected.length) { setSelected([]); setChoosing(false); } else setChoosing(true); }); return; }
+      if (does('copy') && selected.length && !String(getSelection())) { go(() => copySaves(selected)); return; }
+      if (does('remove') && selected.length) { go(() => deleteMany(selected)); return; }
       if (e.key === 'Escape') { if (ctx) setCtx(null); else if (side.narrow && side.open) side.setOpen(false); else if (selected.length || choosing) { setSelected([]); setChoosing(false); } else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); }
     };
     const onPaste = (e: ClipboardEvent) => {
@@ -737,19 +752,13 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       <Strip onHome={goHome} place={page} sideOpen={side.open} onSearch={() => setSearchOpen(true)} onCustomize={() => setCustomOpen(true)} onSettings={() => (settingsAt ? setSettingsAt(null) : showSettings())} onSide={() => side.setOpen(!side.open)} onGo={goPage} />
 
       {/* ---------------- sidebar ---------------- */}
-      <nav id='pd-sidebar' aria-label='Library' inert={!side.open} style={{ left: STRIP_W, width: SIDE_W }}
+      <nav id='pd-sidebar' aria-label={settingsAt ? 'Settings' : 'Library'} inert={!side.open} style={{ left: STRIP_W, width: SIDE_W }}
         className={`absolute inset-y-0 flex flex-col bg-sidebar text-sidebar-foreground transition-[opacity,translate,visibility] duration-[340ms] [transition-timing-function:var(--pd-fold)] ${side.narrow ? 'z-[9] border-r border-sidebar-border shadow-2xl' : ''} ${side.open ? '' : side.narrow ? 'invisible -translate-x-full' : 'invisible -translate-x-6 opacity-0'}`}>
+        {settingsAt ? <SettingsSide page={settingsAt} onBack={() => setSettingsAt(null)} onPage={(p, at) => { setSpot(at || null); setSettingsAt(p); if (side.narrow) side.setOpen(false); }} /> : <>
         <div className='drag flex h-16 flex-none items-center px-5 pt-2 font-heading text-[15px] font-semibold tracking-tight'>Pandora</div>
         <Badges.Provider value={sidePrefs.badge}>
         <div className='pd-side-list flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-6'>
-        {settingsAt && (
-        <Section id='settings' title='Settings' collapsed={collapsed} setCollapsed={setCollapsed}>
-          {SETTINGS_PAGES.map((p) => (
-            <SideRow key={p.id} on={settingsAt === p.id} label={p.name} icon={<span className='text-muted-foreground [&_svg]:size-4'>{p.icon}</span>} onClick={() => { setSettingsAt(p.id); side.narrow && side.setOpen(false); }} />
-          ))}
-        </Section>
-        )}
-        {!settingsAt && sidePrefs.rows(libRows).length > 0 && (
+        {sidePrefs.rows(libRows).length > 0 && (
         <Section id={onNotes ? 'kinds' : 'browse'} title={onNotes ? 'Notes' : 'Library'} collapsed={collapsed} setCollapsed={setCollapsed}>
           {sidePrefs.rows(libRows).map((r) => (
             <SideRow key={r.id} label={r.label} count={r.n} icon={<span className='text-muted-foreground [&_svg]:size-4'>{r.icon}</span>} onClick={() => openRow(r.id)}
@@ -758,7 +767,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         </Section>
         )}
 
-        {!settingsAt && sidePrefs.rows(secRows).map((r) => (r.id === 'colls' ? (
+        {sidePrefs.rows(secRows).map((r) => (r.id === 'colls' ? (
         <Section key='colls' id='colls' title='Collections' collapsed={collapsed} setCollapsed={setCollapsed}
           extra={<span className='flex items-center gap-0.5 text-muted-foreground'>
             <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='Filter collections' title='Filter collections' aria-expanded={collFind !== null} onClick={() => { setCollapsed((c) => ({ ...c, colls: false })); setCollFind(collFind === null ? '' : null); }}><SearchIcon /></Button>
@@ -851,13 +860,14 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         </div>
 
         </Badges.Provider>
+        </>}
 
         <div className='flex flex-none flex-col gap-2 px-3 pb-3'>
-          <AddCard into={intoColl} busy={drop && drop.phase !== 'done' ? { done: drop.done, total: drop.total } : saving ? { done: 0, total: 1 } : null} news={addNews} onClose={() => setAddNews(null)} onPaste={pasteCopied} onLink={quickLink} />
+          {!settingsAt && <AddCard into={intoColl} busy={drop && drop.phase !== 'done' ? { done: drop.done, total: drop.total } : saving ? { done: 0, total: 1 } : null} news={addNews} onClose={() => setAddNews(null)} onPaste={pasteCopied} onLink={quickLink} />}
 
           <div data-tour='widget' className='flex items-center gap-1.5 pl-2 pr-1 text-xs text-muted-foreground'>
-            <span className='flex-1'>{keyInfo.helper === 'mneme' ? 'Shelf' : keyInfo.helper === 'none' ? 'Save from any app' : 'Bubble'}</span>{(keyInfo.helper !== 'mneme' || keyInfo.mnemeShortcut) && <Kbd>{(keyInfo.helper === 'mneme' ? keyInfo.mnemeShortcut : keyInfo.helper === 'none' ? keyInfo.copyShortcut || keyInfo.saveShortcut || keyInfo.shortcut : keyInfo.shortcut).replace(/\+/g, ' ')}</Kbd>}
-            <Button variant='secondary' size='icon-xs' className='size-5 text-muted-foreground' aria-label='Keyboard shortcuts' title='Keyboard shortcuts (?)' onClick={() => setKeysOpen(true)}>?</Button>
+            <span className='flex-1'>{keyInfo.helper === 'mneme' ? 'Shelf' : keyInfo.helper === 'none' ? 'Save from any app' : 'Bubble'}</span>{quickKeys && <Kbd>{said(quickKeys)}</Kbd>}
+            <Button variant='secondary' size='icon-xs' className='size-5 text-muted-foreground' aria-label='Keyboard shortcuts' title={tip('Keyboard shortcuts', 'list')} onClick={() => setKeysOpen(true)}>?</Button>
           </div>
         </div>
       </nav>
@@ -879,14 +889,14 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
           <button type='button' ref={searchRef} onClick={() => setSearchOpen(true)} data-pd='search' aria-label={`Search saves: ${q || searchHint}`}
             className={`h-full min-w-0 flex-1 truncate px-1.5 text-left text-sm outline-none ${q ? 'text-foreground' : 'text-muted-foreground'}`}>{q || searchHint}</button>
           <InputGroupAddon align='inline-end'>
-            {q ? <InputGroupButton size='icon-xs' aria-label='Clear search' onClick={() => setQ('')}><CloseIcon /></InputGroupButton> : <Kbd>/</Kbd>}
+            {q ? <InputGroupButton size='icon-xs' aria-label='Clear search' onClick={() => setQ('')}><CloseIcon /></InputGroupButton> : kmap.search ? <Kbd>{said(kmap.search)}</Kbd> : null}
           </InputGroupAddon>
         </InputGroup>
       </header>
       <main className='pd-thin flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden pb-10 pr-3.5 pt-5 [scrollbar-gutter:stable] [&>*]:shrink-0'>
         <AnimatePresence initial={false}>
           {update && update.version && (update.phase === 'available' || update.phase === 'ready') && updateLater !== `${update.phase} ${update.version}` && !settingsAt && (
-            <UpdateBanner key='update' u={update} onSee={() => showSettings('about')} onRestart={() => api.restartToUpdate()} onLater={() => setUpdateLater(`${update.phase} ${update.version}`)} />
+            <UpdateBanner key='update' u={update} onSee={() => showSettings('updates')} onRestart={() => api.restartToUpdate()} onLater={() => setUpdateLater(`${update.phase} ${update.version}`)} />
           )}
           {offline && <OfflineBanner key='offline' onClose={() => setOffline(false)} />}
         </AnimatePresence>
@@ -1035,9 +1045,9 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       {settingsAt ? (
         <div key='settings' className='pd-page pd-section-in absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
           <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
-            <Crumbs icon={<SettingsIcon />} page='Settings' onPage={() => setSettingsAt('library')} here={SETTINGS_PAGES.find((p) => p.id === settingsAt)!.name} />
+            <Crumbs icon={<SettingsIcon />} page='Settings' onPage={() => { setSpot(null); setSettingsAt('widget'); }} here={SETTINGS_PAGES.find((p) => p.id === settingsAt)!.name} />
           </header>
-          <SettingsView page={settingsAt} onPage={setSettingsAt} showToast={showToast} onTour={() => { setSettingsAt(null); setView('gallery'); side.setOpen(true); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setKeyInfo(st); }} />
+          <SettingsView page={settingsAt} spot={spot} onPage={(p) => { setSpot(null); setSettingsAt(p); }} showToast={showToast} onTour={() => { setSettingsAt(null); setView('gallery'); side.setOpen(true); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setKeyInfo(st); }} />
         </div>
       ) : paged && (
         <div key={openItem?.id && openItem.kind === 'note' ? openItem.id : noteNew ? 'new' : 'save'} className='pd-page pd-section-in absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
@@ -1123,7 +1133,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       <CustomizeSidebar open={customOpen} onOpenChange={setCustomOpen} scope={onNotes ? 'notes' : 'gallery'} groups={[{ title: onNotes ? 'Notes' : 'Library', items: libRows }, { title: 'Sections', items: secRows }]} prefs={sidePrefs.prefs} onSave={sidePrefs.save} />
       <UnmaskAsk showToast={showToast} />
       <RevealAsk />
-      <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} keys={keyInfo} />
+      <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} helper={keyInfo.helper} onChange={() => { setKeysOpen(false); showSettings('shortcuts'); }} />
       {tourStep !== null && !missing && <Tour step={tourStep} keys={keyInfo} onStep={setTourStep} onDone={endTour} />}
 
       {fly && (
@@ -1761,13 +1771,13 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
 }
 
 function FirstRun({ keys }: { keys: ShortcutInfo }) {
-  const shelf = keys.helper === 'mneme', say = (k: string) => <Kbd>{k.replace(/\+/g, ' ')}</Kbd>, name = shelf ? 'Shelf' : 'Bubble';
+  const shelf = keys.helper === 'mneme', say = (k: string) => <Kbd>{said(k)}</Kbd>, name = shelf ? 'Shelf' : 'Bubble';
   const none = keys.helper === 'none', take = keys.copyShortcut;
-  const opens = none ? <>{say(keys.shortcut)} opens Pandora from anywhere. Search reads the words in your screenshots too.</> : shelf && !keys.mnemeShortcut ? <>Your Shelf is at the top of your screen: point at it to open it.</> : <>{say(shelf ? keys.mnemeShortcut : keys.shortcut)} opens {name} anywhere{shelf ? ', at the top of your screen' : ', or click the P in the corner of your screen'}.</>;
+  const opens = none ? <>{keys.shortcut ? <>{say(keys.shortcut)} opens Pandora from anywhere. </> : null} Search reads the words in your screenshots too.</> : shelf && !keys.mnemeShortcut ? <>Your Shelf is at the top of your screen: point at it to open it.</> : !shelf && !keys.shortcut ? <>Click the P in the corner of your screen.</> : <>{say(shelf ? keys.mnemeShortcut : keys.shortcut)} opens {name} anywhere{shelf ? ', at the top of your screen' : ', or click the P in the corner of your screen'}.</>;
   const steps: [string, React.ReactNode][] = [
     ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
-    take ? [`Press ${take.replace(/\+/g, ' ')}`, <>From any app. What you selected goes straight {none ? 'into this box' : <>into {name} and stays in this box</>}{keys.saveShortcut ? <>. {say(keys.saveShortcut)} saves what you already copied</> : null}.</>]
-      : keys.saveShortcut ? [`Press ${keys.saveShortcut.replace(/\+/g, ' ')}`, <>From any app. What you copied goes straight {none ? 'into this box' : <>into {name} and stays in this box</>}.</>] : ['Paste and save', <>{none ? 'Press' : <>Click {name}, or press</>} <Kbd>Ctrl V</Kbd> right here.</>],
+    take ? [`Press ${said(take)}`, <>From any app. What you selected goes straight {none ? 'into this box' : <>into {name} and stays in this box</>}{keys.saveShortcut ? <>. {say(keys.saveShortcut)} saves what you already copied</> : null}.</>]
+      : keys.saveShortcut ? [`Press ${said(keys.saveShortcut)}`, <>From any app. What you copied goes straight {none ? 'into this box' : <>into {name} and stays in this box</>}.</>] : ['Paste and save', <>{none ? 'Press' : <>Click {name}, or press</>} <Kbd>Ctrl V</Kbd> right here.</>],
     ['Find it again', opens],
   ];
   return (

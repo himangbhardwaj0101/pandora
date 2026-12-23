@@ -9,6 +9,7 @@
 import * as React from 'react';
 import { collArt, infoOf, UNSORTED } from './api';
 import { AddIcon, CheckIcon, FolderIcon, StackIcon } from './icons';
+import { keysNow, said } from './keymap';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Kbd } from '@/components/ui/kbd';
 
@@ -122,7 +123,7 @@ export function CollectionPicker({ open, onOpenChange, trigger, applied, collect
             role='combobox' aria-expanded='true' aria-controls={`${id}-list`} aria-activedescendant={rows.length ? `${id}-${at}` : undefined}
             aria-label={label} placeholder={`${label}…`}
             className='h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground' />
-          {!bare && <Kbd>L</Kbd>}
+          {!bare && keysNow().labels && <Kbd>{said(keysNow().labels)}</Kbd>}
         </div>
         <div ref={listRef} id={`${id}-list`} role='listbox' aria-multiselectable='true' aria-label='Collections' className='pd-thin flex min-h-0 flex-1 flex-col overflow-y-auto p-1'>
           {top.map((_, k) => row(rows[k], k))}

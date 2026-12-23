@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { HeatLogo } from './HeatLogo';
 import { SearchIcon, CustomizeIcon, ImageIcon, NoteIcon, FolderIcon, SettingsIcon, SidebarHideIcon, SidebarShowIcon, SunIcon, MoonIcon, ShelfIcon, BubbleIcon } from './icons';
+import { tip, useKeys } from './keymap';
 import { pageOf, useHelper } from './helper';
 import { isLite, applyMode, useMode } from './theme';
 
@@ -135,6 +136,7 @@ function StripButton({ title, on, onClick, children, ...rest }: { title: string;
 export function Strip({ place, sideOpen, onHome, onSearch, onGo, onSettings, onCustomize, onSide }: {
   place: Place; sideOpen: boolean; onHome: () => void; onSearch: () => void; onGo: (p: Place) => void; onSettings: () => void; onCustomize: () => void; onSide: () => void;
 }) {
+  useKeys(); // its tips name them
   const { light } = useMode(), quick = pageOf(useHelper()); // the one you chose, never both
   return (
     <nav aria-label='Pages' style={{ width: STRIP_W }} className='relative z-10 flex h-full flex-none flex-col items-center gap-1 border-r border-sidebar-border bg-sidebar pb-3'>
@@ -146,15 +148,15 @@ export function Strip({ place, sideOpen, onHome, onSearch, onGo, onSettings, onC
         <StripButton title={quick === 'shelf' ? 'Shelf' : 'Bubble'} on={place === quick} onClick={() => onGo(quick)}>{quick === 'shelf' ? <ShelfIcon /> : <BubbleIcon />}</StripButton>
         <span aria-hidden className='my-1 h-px w-6 flex-none bg-sidebar-border' />
       </>}
-      <StripButton title='Search (/)' onClick={onSearch}><SearchIcon /></StripButton>
+      <StripButton title={tip('Search', 'search')} onClick={onSearch}><SearchIcon /></StripButton>
       <StripButton title='Gallery' on={place === 'gallery'} onClick={() => onGo('gallery')}><ImageIcon /></StripButton>
       <StripButton title='Notes' on={place === 'notes'} onClick={() => onGo('notes')}><NoteIcon /></StripButton>
       <StripButton title='Collections' on={place === 'collections'} onClick={() => onGo('collections')}><FolderIcon /></StripButton>
       <span className='drag w-full flex-1' />
       <StripButton title={light ? 'Switch to dark' : 'Switch to light'} onClick={() => applyMode(light ? 'dark' : 'light')}>{light ? <MoonIcon /> : <SunIcon />}</StripButton>
       <StripButton title='Customize sidebar' onClick={onCustomize}><CustomizeIcon /></StripButton>
-      <StripButton title='Settings (Ctrl ,)' on={place === 'settings'} onClick={onSettings}><SettingsIcon /></StripButton>
-      <StripButton title={sideOpen ? 'Hide sidebar (Ctrl B)' : 'Show sidebar (Ctrl B)'} aria-expanded={sideOpen} aria-controls='pd-sidebar' className={`${SIZE} text-sidebar-foreground/65 hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-sidebar-foreground/65 aria-expanded:hover:bg-muted/50 aria-expanded:hover:text-foreground`} onClick={onSide}>
+      <StripButton title={tip('Settings', 'settings')} on={place === 'settings'} onClick={onSettings}><SettingsIcon /></StripButton>
+      <StripButton title={tip(sideOpen ? 'Hide sidebar' : 'Show sidebar', 'sidebar')} aria-expanded={sideOpen} aria-controls='pd-sidebar' className={`${SIZE} text-sidebar-foreground/65 hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-sidebar-foreground/65 aria-expanded:hover:bg-muted/50 aria-expanded:hover:text-foreground`} onClick={onSide}>
         {sideOpen ? <SidebarHideIcon /> : <SidebarShowIcon />}
       </StripButton>
     </nav>

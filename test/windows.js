@@ -230,7 +230,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
       const all = await app.evaluate(({ app: a, BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => /mneme\.html/.test(x.webContents.getURL())); return { all: a.getAppMetrics().map((m) => m.pid), GPU: a.getAppMetrics().find((m) => m.type === 'GPU').pid, Tab: w.webContents.getOSProcessId() }; });
       for (const pid of all.all) trim(get(0x1f0fff, false, pid)); // what Windows does with a program nobody used for long
       const b = await box(), wrong = [b.x + b.width / 2 - 550 + 80, b.y + 2], before = pixel(dc, ...wrong), h = who === 'none' ? 0 : get(0x1f0fff, false, all[who]), seen = new Set();
-      setPos(b.x + 80, b.y + 2); nudge(); await wait(300);
+      await move([b.x + 50, b.y + 2], [b.x + 80, b.y + 2], 100); await wait(200); // a hand moves; one lone move to the very pixel it left last can be dropped as a repeat
       if (h) stop(h); // asleep just as it is asked out, and awake again half a second later
       const t0 = Date.now(); while (Date.now() - t0 < 700) { seen.add(pixel(dc, ...wrong)); await wait(8); }
       if (h) go(h);

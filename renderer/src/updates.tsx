@@ -1,4 +1,4 @@
-// Updates: the panel in Settings › About, the banner over the gallery and
+// Updates: the panel in Settings › Updates, the banner over the gallery and
 // the patch notes both show. The state comes from main (lib/updater.js),
 // so all of them always say the same thing.
 import * as React from 'react';
@@ -95,7 +95,7 @@ function ReleaseNotes({ releases }: { releases: Release[] }) {
   );
 }
 
-// ---------------- Settings › About › Updates ----------------
+// ---------------- Settings › Updates ----------------
 export function UpdatePanel({ auto, onAuto }: { auto: boolean; onAuto: (v: boolean) => void }) {
   const [u, setU] = React.useState<UpdateState | null>(null);
   React.useEffect(() => {

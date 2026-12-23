@@ -22,7 +22,7 @@ const NEW: { title: string; lines: string[] }[] = [
   ] },
   { title: 'One key to know', lines: [
     'Copy with Ctrl C as always, then press Alt V to save it: to your Shelf or Bubble, or straight into Pandora.',
-    'Change the key in Settings, Shortcuts. There’s one there too that copies and saves in a single press, off until you turn it on.',
+    'Settings, Shortcuts has every key in Pandora. Click one and press your own. There’s one that copies and saves in a single press, if you give it keys.',
   ] },
   { title: 'Videos and sounds', lines: [
     'Drop them in, or copy them and press Alt V. Videos can be up to 200 MB, sounds up to 100 MB.',
@@ -37,7 +37,7 @@ const NEW: { title: string; lines: string[] }[] = [
     'Settings is a full page now, sorted by what you came to change.',
   ] },
   { title: 'Light mode', lines: [
-    'All four themes have a light side. Pull the cord in Settings, Look, or let Pandora match Windows.',
+    'All four themes have a light side. Pull the cord in Settings, Theme, or let Pandora match Windows.',
   ] },
   { title: 'Safe and quick', lines: [
     'If your library file is ever damaged, Pandora puts it aside, opens the last good copy and tells you.',
@@ -54,7 +54,7 @@ export function WhatsNew({ version }: { version: string }) {
         <h2 className='m-0 flex-1 font-heading text-sm font-semibold'>What’s new</h2>
         <span className='text-xs text-muted-foreground'>in this build{version ? `, ${version}` : ''}</span>
       </div>
-      <div tabIndex={0} role='region' aria-label='What is new, in full' className='pd-thin flex max-h-[260px] flex-col gap-4 overflow-y-auto rounded-md pr-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
+      <div role='region' aria-label='What is new, in full' className='pd-thin flex flex-col gap-4 rounded-md pr-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
         {NEW.map((g) => (
           <div key={g.title} className='flex flex-col gap-1.5'>
             <h3 className='m-0 text-[13px] font-medium text-muted-foreground'>{g.title}</h3>
