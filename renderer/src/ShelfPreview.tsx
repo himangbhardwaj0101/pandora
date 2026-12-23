@@ -20,7 +20,7 @@ import { ago, coloursIn, Face, hostOf, KIND_LABEL, kindOf, nameOf, Pic, type Car
 
 export const PREVIEW_W = 616, GAP = 12;
 /** A note being written takes what the window has. */
-export const previewHeight = (c: Card | null, writing = false) => (writing ? 372 : c && !c.set && c.its[0].media !== 'sound' && (c.its[0].image || c.its[0].media || long(c.its[0])) ? 348 : 264);
+export const previewHeight = (c: Card | null, writing = false) => (writing ? 372 : c && !c.set && c.its[0].media !== 'sound' && (c.its[0].image || c.its[0].media || long(c.its[0])) ? 348 : c && !c.set && c.its[0].media === 'sound' ? 304 : 264);
 const NotePage = React.lazy(() => import('./NotePage').then((m) => ({ default: m.NotePage }))); // only fetched when someone writes, so a resting Shelf stays small
 const long = (it: Item) => it.kind === 'note' && ((it.text || '').split('\n').length > 5 || (it.text || '').length > 420);
 const pill = 'pd-shelf-ctl';
@@ -122,7 +122,7 @@ export function ShelfPreview(p: Props) {
         </React.Suspense>}
         {!p.note && <>
         <header className='flex h-9 flex-none items-center gap-2 pl-1'>
-          <span className='flex min-w-0 flex-1 items-center gap-2'>{k && card && <><KindIcon className='size-4 flex-none text-[var(--kind)]' /><b className='flex-none font-semibold'>{k === 'text' ? 'Note' : KIND_LABEL[k]}</b><span className='truncate text-[13px] tabular-nums text-muted-foreground'>{detailOf(card)}</span></>}</span>
+          <span className='flex min-w-0 flex-1 items-center gap-2'>{k && card && <><KindIcon className='size-4 flex-none text-[var(--kind)]' /><b className='flex-none font-semibold'>{k === 'text' ? 'Note' : KIND_LABEL[k]}</b><span className='truncate text-[13px] tabular-nums text-muted-foreground'>{k === 'sound' && !veiled ? '' : detailOf(card)}</span></>}</span>
           {it && it.kind === 'note' && <Button variant='ghost' className={pill} title='Change what it says' onClick={() => p.onEdit(true)}><EditIcon data-icon='inline-start' />Edit</Button>}
           {it && <CollectionPicker bare open={menu === 'coll'} onOpenChange={setM('coll')} align='end' applied={it.collections.filter((c) => c !== UNSORTED)} collections={p.lib.collections} count={p.count}
             onToggle={(c, on) => { void api.setInCollection(it.id, c, on); }} onCreate={async (name) => { await api.setInCollection(it.id, await api.addCollection(name, true), true); }}
@@ -155,7 +155,7 @@ export function ShelfPreview(p: Props) {
 
         {card && <footer className='flex h-8 flex-none items-center gap-2 pl-1 text-[13px] text-muted-foreground'>
           {card.set ? <StackIcon className='size-4' /> : it && it.kind !== 'note' ? <SourceMark source={sourceOf(it)} size={16} className='rounded-[5px]!' /> : null}
-          <span className='min-w-0 flex-1 truncate'>{card.set ? '' : it!.kind === 'note' ? ((k === 'text' || k === 'mixed') && !it!.masked ? `${(it!.text || '').length} characters, ` : '') : `${sourceOf(it!)}, `}{it && (it.kind !== 'note' || ((k === 'text' || k === 'mixed') && !it.masked)) ? ago(card.at).toLowerCase() : ago(card.at)}{(k === 'picture' || it?.media) && it && it.title !== sourceOf(it) ? `. ${shown(it, it.title, seen)}` : ''}</span>
+          <span className='min-w-0 flex-1 truncate'>{card.set ? '' : it!.kind === 'note' ? ((k === 'text' || k === 'mixed') && !it!.masked ? `${(it!.text || '').length} characters, ` : '') : `${sourceOf(it!)}, `}{it && (it.kind !== 'note' || ((k === 'text' || k === 'mixed') && !it.masked)) ? ago(card.at).toLowerCase() : ago(card.at)}{(k === 'picture' || (it?.media && (k !== 'sound' || veiled))) && it && it.title !== sourceOf(it) ? `. ${shown(it, it.title, seen)}` : ''}</span>
           {it && it.masked && it.kind !== 'note' && <Button variant='ghost' size='sm' className={pill} onClick={() => (seen ? setSeen(false) : setAsk(() => () => setSeen(true)))}>{seen ? 'Hide' : <><ShowIcon data-icon='inline-start' />Show</>}</Button>}
           {it && !it.masked && !!it.sensitive?.length && <Button variant='ghost' size='sm' className={pill} title={`Looks like ${describe(it.sensitive)}`} onClick={() => api.updateItem(it.id, { masked: true })}><PadlockIcon data-icon='inline-start' />Mask it</Button>}
           {it && <Button variant='ghost' size='sm' className={pill} onClick={() => api.openGallery(it.id)}>Show in Pandora<ArrowUpRightIcon data-icon='inline-end' /></Button>}
@@ -164,8 +164,8 @@ export function ShelfPreview(p: Props) {
         </>}
       </div>
 
-      {(pic || cols.length > 0) && it && <div ref={hero} data-to={JSON.stringify(to)} className={`absolute overflow-hidden bg-card ${cols.length ? 'flex' : ''}`}>
-        {it.media && !veiled && !card?.set ? (open ? it.media === 'video' ? <VideoPlayer key={it.id} it={it} small /> : <SoundWide key={it.id} it={it} /> : <Face card={card!} />)
+      {(pic || cols.length > 0) && it && <div ref={hero} data-to={JSON.stringify(to)} className={`absolute overflow-hidden ${k === 'sound' && !veiled ? '' : 'bg-card'} ${cols.length ? 'flex' : ''}`}>
+        {it.media && !veiled && !card?.set ? (open ? it.media === 'video' ? <VideoPlayer key={it.id} it={it} small /> : <SoundWide key={it.id} it={it} reveal={seen} /> : <Face card={card!} />)
           : pic ? <><Pic it={it} full reveal={seen} />{veiled && <span className='absolute inset-0 flex items-center justify-center'><span className='flex h-8 items-center gap-1.5 rounded-full bg-black/80 pl-3 pr-4 font-medium text-white'><PadlockIcon className='size-3.5' />Masked</span></span>}</>
           : cols.map((c, n) => { const v = parseColour(c)!, on = n === ci && cols.length > 1; return <button key={n} type='button' tabIndex={cols.length > 1 ? 0 : -1} aria-label={c} aria-pressed={on} title={c} onClick={() => setCi(n)} className='flex min-w-0 flex-1 items-end p-3 text-left font-mono text-xs outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' style={{ background: cssOf(v), color: inkOn(v) }}>{on ? <CheckIcon className='size-4' /> : cols.length > 1 && cols.length < 6 ? <span className='truncate'>{c}</span> : null}</button>; })}
       </div>}

@@ -134,7 +134,7 @@ const told = new Set<() => void>();
 const say = (s: Partial<Playing>) => { state = { ...state, ...s }; told.forEach((f) => f()); };
 function player() {
   if (audio) return audio;
-  audio = new Audio(); audio.preload = 'auto';
+  audio = new Audio(); audio.preload = 'auto'; audio.defaultPlaybackRate = audio.playbackRate = rate;
   const len = () => (isFinite(audio!.duration) ? audio!.duration : 0);
   audio.addEventListener('timeupdate', () => say({ at: audio!.currentTime, length: len() }));
   audio.addEventListener('durationchange', () => say({ length: len() }));
@@ -158,4 +158,9 @@ export function seekSound(it: Item, part: number) {
 /** Its save went, or nobody can see it any more. */
 export function stopSound(unless?: (id: string) => boolean) { if (playing && !unless?.(playing)) { audio!.pause(); audio!.removeAttribute('src'); audio!.load(); playing = ''; say(still); } }
 export const useSound = (id: string) => React.useSyncExternalStore((f) => { told.add(f); return () => { told.delete(f); }; }, () => (playing === id ? state : still));
+/** How fast sounds play. It stays for the next sound too, until Pandora closes. */
+export const RATES = [1, 1.25, 1.5, 2, 0.75];
+let rate = 1;
+export function setRate(to: number) { rate = to; if (audio) audio.defaultPlaybackRate = audio.playbackRate = to; told.forEach((f) => f()); }
+export const useRate = () => React.useSyncExternalStore((f) => { told.add(f); return () => { told.delete(f); }; }, () => rate);
 export const openOutside = (it: Item, sayBad: (t: string) => void) => { hush(); api.playOutside(it.id).catch((e) => sayBad(errText(e))); };
