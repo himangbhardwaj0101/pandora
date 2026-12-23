@@ -73,6 +73,7 @@ contextBridge.exposeInMainWorld('pandora', {
     own: () => ipcRenderer.invoke('mneme:own'),
     add: (id) => ipcRenderer.invoke('mneme:add', id),
     drop: (id) => ipcRenderer.invoke('mneme:drop', id),
+    clear: (ids, on) => ipcRenderer.invoke('mneme:clear', ids, on),
     join: (ids) => ipcRenderer.invoke('mneme:join', ids),
     star: (id, on) => ipcRenderer.invoke('mneme:star', id, on),
     cats: (list) => ipcRenderer.invoke('mneme:cats', list),

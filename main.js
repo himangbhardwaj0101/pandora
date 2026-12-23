@@ -955,6 +955,13 @@ function registerIpc() {
   ipcMain.handle('mneme:add', (_e, id) => { mneme.add(String(id)); if (lib.came([String(id)], 'shelf')) broadcast(); return mnemeSend(); });
   // Off the Shelf, and off its page in Pandora. One of several kept as one card can go by itself.
   ipcMain.handle('mneme:drop', (_e, id) => { const ids = partsOf(String(id)); mneme.drop(String(id)); if (lib.came(ids, 'shelf', null)) broadcast(); return mnemeSend(); });
+  // Clear: off the Shelf and off its page, never out of Pandora. on = false is its Undo.
+  ipcMain.handle('mneme:clear', (_e, ids, on) => {
+    const moved = on === false ? mneme.unclear() : mneme.clear(ids); let news = false;
+    for (const c of moved) if (lib.came(c.parts || [c.id], 'shelf', on === false ? c.at : null)) news = true;
+    if (news) broadcast();
+    mnemeSend(); return moved.length;
+  });
   ipcMain.handle('mneme:join', (_e, ids) => { const id = mneme.join(ids); mnemeSend(); return id; });
   ipcMain.handle('mneme:star', (_e, id, on) => { mneme.star(String(id), !!on); return mnemeSend(); });
   ipcMain.handle('mneme:cats', (_e, list) => { mneme.setCats(list); return mnemeSend(); });

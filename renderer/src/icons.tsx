@@ -8,7 +8,7 @@ import {
   KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon, DeletePutBackIcon, Clock01Icon, Delete04Icon, PlayIcon as PlayI, Undo02Icon, ArrowMoveDownRightIcon,
   Sun03Icon as SunI, Moon02Icon as MoonI, Note01Icon, ViewIcon, PanelLeftCloseIcon, PanelLeftOpenIcon,
   ArrowLeft02Icon, ArrowUp02Icon, ArrowDown02Icon, SourceCodeIcon, CircleIcon as RoundIcon, DragDropVerticalIcon, PanelRightIcon, CopyPlusIcon, PreferenceHorizontalIcon, PinOffIcon as HugePinOffIcon, CommentAdd01Icon, ClipboardIcon as ClipIcon, BubblesIcon,
-  StarIcon as Star, NoteAddIcon as NoteAdd, ScanTextIcon as ScanText, PipetteIcon as Pipette, Alert02Icon as Alert,
+  HistoryIcon as History, Tag01Icon as Tag, StarIcon as Star, NoteAddIcon as NoteAdd, ScanTextIcon as ScanText, PipetteIcon as Pipette, Alert02Icon as Alert,
   PauseIcon as PauseI, Video01Icon, MusicNote03Icon, VolumeHighIcon, VolumeOffIcon, FullScreenIcon as FullI,
 } from '@hugeicons/core-free-icons';
 
@@ -111,6 +111,8 @@ export const ShelfIcon = make([
 export const BubbleIcon = make(BubblesIcon);
 
 // the Shelf's own buttons
+export const HistoryIcon = make(History);
+export const TagIcon = make(Tag);
 export const StarIcon = make(Star);
 export const NewNoteIcon = make(NoteAdd);
 export const GrabTextIcon = make(ScanText);

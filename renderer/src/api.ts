@@ -145,7 +145,7 @@ type Api = {
   onWidgetCopied(fn: (ok: boolean) => void): void;
   onWidgetQuick(fn: () => void): void;
   mneme: { get(): Promise<Clip[]>; own(): Promise<ShelfOwn>; add(id: string): Promise<Clip[]>; drop(id: string): Promise<Clip[]>; shape(s: 'rest' | 'full'): boolean; focus(): void;
-    join(ids: string[]): Promise<string | null>; star(id: string, on: boolean): Promise<Clip[]>; cats(list: string[]): Promise<Clip[]>; peek(): Promise<Peek | null>; wanted(): Promise<boolean>; copy(text: string): Promise<void>; drag(ids: string[]): void;
+    clear(ids: string[], on?: boolean): Promise<number>; join(ids: string[]): Promise<string | null>; star(id: string, on: boolean): Promise<Clip[]>; cats(list: string[]): Promise<Clip[]>; peek(): Promise<Peek | null>; wanted(): Promise<boolean>; copy(text: string): Promise<void>; drag(ids: string[]): void;
     grab(): Promise<string | null>; pick(): Promise<string | null>; screen(): Promise<{ src: string; kind: 'text' | 'colour' } | null>; shown(): void; drawn(): void; grabbed(got: [number, number, number, number] | string | null): void; solid(rects: [number, number, number, number][] | null): void; onOver(fn: (on: boolean) => void): void;
     onChange(fn: (l: Clip[], own: ShelfOwn) => void): void; onToggle(fn: () => void): void };
   backupLibrary(): Promise<{ path: string; count: number; bytes: number } | null>;

@@ -619,9 +619,16 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-view[data-view=open] { --wide: var(--vw); }
 .pd-shelf-ctl { background: var(--shelf-ctl); }
 .pd-on, .pd-on:hover { background: var(--primary) !important; color: var(--primary-foreground) !important; }
+.pd-shelf-types:hover { background: var(--shelf-ctl); }
+.pd-shelf-types button { display: flex; width: 32px; height: 28px; align-items: center; justify-content: center; border-radius: 999px; color: var(--muted-foreground); outline: none; transition: background-color 150ms, color 150ms; }
+.pd-shelf-types button:hover { color: var(--foreground); background: var(--shelf-hover); }
+.pd-shelf-types button[aria-pressed=true] { background: var(--primary); color: var(--primary-foreground); }
+.pd-shelf-types button:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent); }
 .pd-shelf-ctl:hover, .pd-shelf-ctl[aria-expanded=true] { background: var(--shelf-hover); }
-.pd-clip { position: relative; flex: none; width: 188px; height: 148px; overflow: hidden; border-radius: 16px; background: var(--shelf-card, var(--card)); transition: margin 380ms cubic-bezier(.22, 1, .36, 1), opacity 300ms, scale 380ms cubic-bezier(.22, 1, .36, 1);
-  @starting-style { margin-left: -198px; opacity: 0; scale: .92; } }
+.pd-clip { position: relative; flex: none; width: 208px; height: 186px; overflow: hidden; border-radius: 16px; background: var(--shelf-card, var(--card)); transition: margin 380ms cubic-bezier(.22, 1, .36, 1), opacity 300ms, scale 380ms cubic-bezier(.22, 1, .36, 1);
+  @starting-style { margin-left: -218px; opacity: 0; scale: .92; } }
+/* The picture in its own frame, with the name under it. */
+.pd-clip-pic { position: absolute; inset: 7px 7px 56px; overflow: hidden; border-radius: 10px; background: var(--shelf-small, var(--background)); }
 .pd-clip::after { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px var(--border); transition: box-shadow 250ms; }
 .pd-clip[data-hit]::after { box-shadow: inset 0 0 0 2px var(--glow-bright), inset 0 -40px 40px -20px var(--glow-deep); }
 .pd-clip[data-picked]::after { box-shadow: inset 0 0 0 2px var(--foreground); }

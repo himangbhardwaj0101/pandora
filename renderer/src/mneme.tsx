@@ -7,9 +7,9 @@
 // At rest the window is only as big as the bar and nothing runs.
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
-import { AddIcon, AlertIcon, AppsIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, DropIcon, DuplicateIcon, GrabTextIcon, NewNoteIcon, PadlockIcon, PipetteIcon, SearchIcon, StackIcon, StarIcon, UploadIcon } from './icons';
+import { AddIcon, AlertIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DropIcon, DuplicateIcon, GrabTextIcon, HistoryIcon, ImageIcon, LinkIcon, MoreIcon, NewNoteIcon, PadlockIcon, PaletteIcon, PipetteIcon, SearchIcon, SelectIcon, SettingsIcon, StackIcon, StarIcon, TagIcon, TextInIcon, UploadIcon, VideoIcon } from './icons';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { api, collArt, errText, sourceOf, takeLibrary, type Clip, type Item, type Library, type Pending } from './api';
 import { CollectionPicker } from './CollectionPicker';
 import { searchable } from './pieces';
@@ -35,9 +35,11 @@ export const KEPT: Record<number, string> = { 0: 'forever', 24: '24 hours', 168:
 const AGAIN: 'red' | 'theme' = 'red';
 
 type Mode = 'bar' | 'tab' | 'collect';
-type News = { n: number; kind: 'saving' | 'saved' | 'dupe' | 'fail' | 'none'; title: string; sub?: string; ids?: string[]; hit?: string; retry?: () => void; /** a save that looks private and isn't masked yet */ mask?: string; /** just put in Trash: Undo brings it back */ back?: string[] };
+type News = { n: number; kind: 'saving' | 'saved' | 'dupe' | 'fail' | 'none'; title: string; sub?: string; ids?: string[]; hit?: string; retry?: () => void; /** a save that looks private and isn't masked yet */ mask?: string; /** just put in Trash: Undo brings it back */ back?: string[]; /** just cleared: Undo puts them back */ uncleared?: boolean };
 /** Something in the tray, drawn like the clip it will be. */
 const notYet = (p: Pending) => ({ id: p.token, kind: p.kind, title: p.title || '', text: p.text, url: p.url, site: p.site, media: p.media, length: p.length, wave: p.wave, image: null, collections: [], createdAt: new Date().toISOString(), masked: p.sensitive?.length ? true : undefined } as unknown as Item);
+/** The round buttons at the front: everything, newest first, or one kind. */
+const TYPES: [string, React.ElementType, Group[]?][] = [['Everything', HistoryIcon], ['Text', TextInIcon, ['Text']], ['Links', LinkIcon, ['Links']], ['Pictures', ImageIcon, ['Pictures']], ['Videos and sounds', VideoIcon, ['Videos', 'Sounds']], ['Colours', PaletteIcon, ['Colours']]];
 type State = Mode | News['kind'] | 'open';
 const SIZE: Record<State, Size> = {
   bar: [148, 4, 4], tab: [349, 60, 26], saving: [300, 60, 26], saved: [333, 60, 26], dupe: [372, 60, 26], fail: [404, 60, 26], none: [349, 60, 26],
@@ -331,7 +333,7 @@ function Shelf() {
   const single = (i: Item): Card => ({ id: i.id, at: Date.parse(i.createdAt) || 0, its: [i], set: false });
   const base = view === 'all' ? cards : view === 'fav' ? fav.flatMap((id) => cards.find((c) => c.id === id) || (by.has(id) ? single(by.get(id)!) : [])) : lib.items.filter((i) => i.collections.includes(view.slice(1))).map(single);
   const find = q.trim().toLowerCase();
-  const app = (c: Card) => (c.set || c.its[0].kind === 'note' ? '' : sourceOf(c.its[0]));
+  const app = (c: Card) => (c.set || c.its[0].kind === 'note' || c.its[0].media ? '' : sourceOf(c.its[0]));
   const groups = kinds.filter((k) => !k.startsWith('@')), apps = kinds.filter((k) => k.startsWith('@')).map((k) => k.slice(1));
   const list = base.filter((c) => (!groups.length || groups.includes(groupOf(kindOf(c)))) && (!apps.length || apps.includes(app(c))) && (!find || c.its.some((i) => searchable(i).includes(find))));
   const cardOf = (id: string | null) => (id === null ? null : cards.find((c) => c.id === id) || base.find((c) => c.id === id) || (by.has(id) ? single(by.get(id)!) : null));
@@ -554,54 +556,69 @@ function Shelf() {
 
   function openView() {
     const slot = news?.kind === 'saving' || news?.kind === 'fail' ? news : null, shows = list.slice(0, many), appNames = [...new Set(base.map(app).filter(Boolean))];
-    const tab = (id: string, on: boolean) => ({ variant: 'ghost' as const, 'aria-pressed': on, className: `rounded-full ${on ? 'pd-on' : 'pd-shelf-ctl text-muted-foreground'}`, onClick: () => { setView(id); setPicks([]); } });
-    const round = 'size-9 rounded-full pd-shelf-ctl text-muted-foreground';
+    const selecting = picked.length > 0 || choosing, tagged = view.startsWith('#') ? view.slice(1) : apps[0] ? `From ${apps[0]}` : kinds.includes('Sets') ? 'Kept together' : '';
+    // Clear takes what is showing: all of it, or only the links while links are showing. A tag's page isn't the Shelf's to clear.
+    const off = view === 'all' ? list.filter((c) => !fav.includes(c.id)) : [];
+    const clearThem = async () => { const n = await api.mneme.clear(off.map((c) => c.id)); tell({ kind: 'none', title: `${n} off your Shelf, still in Pandora`, uncleared: true }, 7000); };
     return (
-      <div className='grid size-full grid-rows-[36px_32px_148px] content-start gap-3 overflow-hidden pl-4 pt-3'>
-        <div className='flex items-center gap-1.5 pr-4'>
-          <label data-kyma-still='' className='pd-shelf-ctl flex h-9 w-[300px] min-w-0 items-center gap-2 rounded-full px-3 text-sm text-muted-foreground focus-within:ring-1 focus-within:ring-foreground/20'>
-            <SearchIcon className='size-4 flex-none' /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label='Search your clips' placeholder='Search' className='min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground' />
-            {q && <button type='button' aria-label='Clear the search' onClick={() => { setQ(''); search.current?.focus(); }} className='flex size-5 items-center justify-center rounded-full hover:text-foreground'><CloseIcon className='size-3.5' /></button>}
-          </label>
-          <span className='flex-1' />
-          <Button variant='ghost' size='icon' className={round} aria-label='New note' title='New note' onClick={() => lookAt(null)}><NewNoteIcon /></Button>
-          <Button variant='ghost' size='icon' className={round} aria-label='Copy text from the screen' title='Copy text from the screen' onClick={grab}><GrabTextIcon /></Button>
-          <Button variant='ghost' size='icon' className={round} aria-label='Pick a colour' title='Pick a colour from the screen' onClick={colour}><PipetteIcon /></Button>
-          <Button variant='ghost' size='icon' className={round} aria-label='Collect copies' title='Collect several copies into one card' onClick={collect}><StackIcon /></Button>
-          <Button variant='ghost' size='icon' className={round} aria-label='Open Pandora' title='Open Pandora' onClick={() => { api.openGallery(); shut(); }}><ArrowUpRightIcon /></Button>
-        </div>
+      <div className='grid size-full grid-rows-[36px_186px] content-start gap-3 overflow-hidden pl-4 pt-3'>
         <div className='flex min-w-0 items-center gap-1.5 pr-4'>
-          {picked.length || choosing ? <>
-            <span className='min-w-20 pl-1 pr-1 text-sm font-medium tabular-nums'>{picked.length ? `${picked.length} selected` : 'Pick clips'}</span>
+          {selecting ? <>
+            <span className='min-w-20 flex-none pl-1 text-sm font-medium tabular-nums'>{picked.length ? `${picked.length} selected` : 'Pick clips'}</span>
             <Button className='rounded-full' disabled={!picked.length} title='Copy (Ctrl C). Pictures paste as files, words as text. You can also drag them out together.' onClick={() => { void copy(picked); }}>Copy</Button>
             <Button variant='ghost' className={x} disabled={picked.length < 2} onClick={joinPicks}>Keep as one card</Button>
             {picked.length < list.length && <Button variant='ghost' className={x} title='Select all (Ctrl A)' onClick={() => setPicks(list.map((c) => c.id))}>Select all</Button>}
-            <Button variant='ghost' className={`${x} text-muted-foreground`} onClick={doneChoosing}>Done</Button>
           </> : <>
-            <Button {...tab(view === 'fav' ? 'all' : 'fav', view === 'fav')} size='icon' aria-label='Pinned' title='Pinned'><StarIcon /></Button>
-            <DropdownMenu onOpenChange={menu}>
-              <DropdownMenuTrigger render={<Button variant='ghost' size='icon' className={`rounded-full ${kinds.length ? 'pd-on' : 'pd-shelf-ctl text-muted-foreground'}`} aria-label='Filter by type or app' title='Filter by type or app' />}><AppsIcon /></DropdownMenuTrigger>
-              <DropdownMenuContent align='start' className='w-44'>
-                {[...(['Pictures', 'Videos', 'Sounds', 'Links', 'Colours', 'Text', 'Sets'] as Group[]).map((g) => [g, g === 'Sets' ? 'Kept together' : g]), ...appNames.map((a) => [`@${a}`, `From ${a}`])].map(([k, n]) => <DropdownMenuCheckboxItem key={k} checked={kinds.includes(k)} onCheckedChange={(on) => setKinds((l) => (on ? [...l, k] : l.filter((o) => o !== k)))}>{n}</DropdownMenuCheckboxItem>)}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <span className='pd-shelf-row flex min-w-0 items-center gap-1.5 overflow-x-auto'>
-              <Button {...tab('all', view === 'all')}>All<span className='tabular-nums opacity-60'>{cards.length}</span></Button>
-              {cats.map((c) => <Button key={c} {...tab(`#${c}`, view === `#${c}`)}><i className='size-[7px] rounded-full' style={{ background: collArt(c) }} />{c}</Button>)}
+            <span role='group' aria-label='What to show' data-kyma-still='' className='pd-shelf-ctl pd-shelf-types flex h-9 flex-none items-center gap-0.5 rounded-full p-1'>
+              {TYPES.map(([t, Icon, g]) => { const on = g ? groups.join() === g.join() : view === 'all' && !kinds.length;
+                return <button key={t} type='button' aria-label={t} title={t} aria-pressed={on} onClick={() => { setPicks([]); if (!g) { setView('all'); setKinds([]); } else setKinds(on ? apps.map((o) => `@${o}`) : [...g, ...apps.map((o) => `@${o}`)]); }}><Icon className='size-4' /></button>; })}
             </span>
-<CollectionPicker bare open={adding} onOpenChange={(on) => { setAdding(on); menu(on); }} label='Find a tag, or name a new one' list='Your collections' applied={cats} collections={lib.collections} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
-              onToggle={(c, on) => { void api.mneme.cats(on ? [...cats, c] : cats.filter((o) => o !== c)); if (!on && view === `#${c}`) setView('all'); }}
-              onCreate={async (name) => { const c = await api.addCollection(name, true); await api.mneme.cats([...cats.filter((o) => o !== c), c]); }}
-              trigger={<Button variant='ghost' size='icon' className='pd-shelf-ctl flex-none rounded-full text-muted-foreground' aria-label='Tags on your Shelf' title='Make a tag, or choose which collections are tags here'><AddIcon /></Button>} />
+            <Button variant='ghost' size='icon' aria-pressed={view === 'fav'} className={`size-9 flex-none rounded-full ${view === 'fav' ? 'pd-on' : 'pd-shelf-ctl text-muted-foreground'}`} aria-label='Pinned' title='Pinned' onClick={() => { setPicks([]); setView(view === 'fav' ? 'all' : 'fav'); }}><StarIcon /></Button>
+            <span className='relative flex-none'>
+              <DropdownMenu onOpenChange={menu}>
+                <DropdownMenuTrigger render={<Button variant='ghost' className={`h-9 rounded-full ${tagged ? 'max-w-40 pd-on' : 'pd-shelf-ctl w-9 px-0 text-muted-foreground'}`} aria-label={tagged ? `Tags and apps: ${tagged}` : 'Tags and apps'} title='Tags and apps' />}>{tagged ? <><i className='size-[7px] flex-none rounded-full' style={{ background: view.startsWith('#') ? collArt(view.slice(1)) : 'currentColor' }} /><span className='truncate'>{tagged}</span></> : <TagIcon />}</DropdownMenuTrigger>
+                <DropdownMenuContent align='start' className='w-52'>
+                  {cats.map((c) => <DropdownMenuCheckboxItem key={c} checked={view === `#${c}`} onCheckedChange={(on) => { setPicks([]); setView(on ? `#${c}` : 'all'); }}><i className='size-[7px] flex-none rounded-full' style={{ background: collArt(c) }} /><span className='truncate'>{c}</span></DropdownMenuCheckboxItem>)}
+                  <DropdownMenuItem onClick={() => window.setTimeout(() => { setAdding(true); menu(true); }, 60)}><AddIcon />{cats.length ? 'Add or change tags' : 'Make a tag'}</DropdownMenuItem>
+                  {(appNames.length > 0 || base.some((c) => c.set)) && <DropdownMenuSeparator />}
+                  {base.some((c) => c.set) && <DropdownMenuCheckboxItem checked={kinds.includes('Sets')} onCheckedChange={(on) => setKinds(on ? ['Sets'] : [])}>Kept together</DropdownMenuCheckboxItem>}
+                  {appNames.map((a) => <DropdownMenuCheckboxItem key={a} checked={apps.includes(a)} onCheckedChange={(on) => setKinds((l) => [...l.filter((o) => !o.startsWith('@')), ...(on ? [`@${a}`] : [])])}>From {a}</DropdownMenuCheckboxItem>)}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <CollectionPicker bare open={adding} onOpenChange={(on) => { setAdding(on); menu(on); }} label='Find a tag, or name a new one' list='Your collections' applied={cats} collections={lib.collections} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
+                onToggle={(c, on) => { void api.mneme.cats(on ? [...cats, c] : cats.filter((o) => o !== c)); if (!on && view === `#${c}`) setView('all'); }}
+                onCreate={async (name) => { const c = await api.addCollection(name, true); await api.mneme.cats([...cats.filter((o) => o !== c), c]); }}
+                trigger={<button type='button' tabIndex={-1} aria-hidden className='pointer-events-none absolute! inset-0 opacity-0' />} />
+            </span>
           </>}
-          <span className='flex-1' />
+          <label data-kyma-still='' className='pd-shelf-ctl flex h-9 min-w-24 max-w-[380px] flex-1 items-center gap-2 rounded-full px-3 text-sm text-muted-foreground focus-within:ring-1 focus-within:ring-foreground/20'>
+            <SearchIcon className='size-4 flex-none' /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label='Search your clips' placeholder='Search' className='min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground' />
+            {q && <button type='button' aria-label='Clear the search' onClick={() => { setQ(''); search.current?.focus(); }} className='flex size-5 items-center justify-center rounded-full hover:text-foreground'><CloseIcon className='size-3.5' /></button>}
+          </label>
+          <span className='ml-auto' />
           {took ? <span className='flex flex-none items-center gap-1.5 pr-2 text-xs text-muted-foreground'><CheckIcon className='size-3.5' />{took} copied</span>
-            : picked.length || choosing ? null
-            : news?.kind === 'saved' && news.ids ? <Button variant='ghost' size='sm' className={x} onClick={undo}>Undo</Button>
-            : news?.back ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button variant='ghost' size='sm' className={x} onClick={() => putBack(news.back!)}>Undo</Button></>
-            : news?.mask ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button size='sm' className='rounded-full' onClick={maskIt}>Mask it</Button></>
+            : selecting ? <Button variant='ghost' className={`${x} h-9 flex-none`} onClick={doneChoosing}>Done</Button>
+            : news?.kind === 'saved' && news.ids ? <Button variant='ghost' className={`${x} h-9 flex-none`} onClick={undo}>Undo</Button>
+            : news?.back || news?.uncleared ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button variant='ghost' className={`${x} h-9 flex-none`} onClick={() => { if (news.back) void putBack(news.back); else { dismiss(); void api.mneme.clear([], false).then(() => announce('Back on your Shelf')); } }}>Undo</Button></>
+            : news?.mask ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button className='h-9 rounded-full' onClick={maskIt}>Mask it</Button></>
             : news && news.kind !== 'saving' && news.kind !== 'fail' ? <span className='flex-none pr-2 text-xs text-muted-foreground'>{news.title}</span>
-            : <><Button variant='ghost' size='sm' className='flex-none rounded-full text-xs font-normal text-muted-foreground' title='Change in Settings' onClick={() => { api.openGallery('settings:widget'); shut(); }}>Kept {KEPT[keep] || 'for a while'}</Button>{list.length > 1 && <Button variant='ghost' className={`${x} flex-none text-muted-foreground`} title='Select several clips to copy or drag together' onClick={() => setChoosing(true)}>Select</Button>}</>}
+            : <>
+              <span data-kyma-still='' className='pd-shelf-ctl flex h-9 min-w-9 flex-none items-center justify-center rounded-full px-2.5 text-sm font-medium tabular-nums' title={`${list.length} ${list.length === 1 ? 'clip' : 'clips'}, kept ${KEPT[keep] || 'for a while'}`}>{list.length}</span>
+              {off.length > 0 && <Button variant='ghost' className={`${x} h-9 flex-none text-muted-foreground`} title={`Take ${off.length === cards.length ? 'everything' : 'these'} off your Shelf. Pinned ones stay, and so does all of it in Pandora.`} onClick={clearThem}><DeleteIcon />Clear</Button>}
+            </>}
+          {!selecting && <DropdownMenu onOpenChange={menu}>
+            <DropdownMenuTrigger render={<Button variant='ghost' size='icon' className='pd-shelf-ctl size-9 flex-none rounded-full text-muted-foreground' aria-label='More' title='More' />}><MoreIcon /></DropdownMenuTrigger>
+            <DropdownMenuContent align='end' className='w-60'>
+              <DropdownMenuItem onClick={() => lookAt(null)}><NewNoteIcon />New note</DropdownMenuItem>
+              <DropdownMenuItem onClick={grab}><GrabTextIcon />Copy text from the screen</DropdownMenuItem>
+              <DropdownMenuItem onClick={colour}><PipetteIcon />Pick a colour</DropdownMenuItem>
+              <DropdownMenuItem onClick={collect}><StackIcon />Collect several copies</DropdownMenuItem>
+              {list.length > 1 && <DropdownMenuItem onClick={() => setChoosing(true)}><SelectIcon />Select several clips</DropdownMenuItem>}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => { api.openGallery(); shut(); }}><ArrowUpRightIcon />Open Pandora</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { api.openGallery('settings:widget'); shut(); }}><SettingsIcon />Settings<DropdownMenuShortcut className='tracking-normal'>Kept {KEPT[keep] || 'for a while'}</DropdownMenuShortcut></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>}
         </div>
         <div ref={row} data-kyma-still='' onScroll={measure} onWheel={(e) => { if (!e.deltaX && row.current) row.current.scrollLeft += e.deltaY; }} data-more={more || undefined} className='pd-shelf-row flex gap-2.5 overflow-x-auto pr-4'>
           {slot && <Spot key={`slot-${slot.n}`} slot={slot.kind === 'saving'
@@ -611,7 +628,7 @@ function Shelf() {
             onCopy={() => copy([c])} onPick={(range) => pick(c.id, range)} onLook={() => (look?.open && look.id === c.id ? unlook() : lookAt(c.id))} onStar={() => api.mneme.star(c.id, !fav.includes(c.id))} onDrop={() => dropClip(c.id)} onMenu={(x, y) => { window.clearTimeout(timer.current); setCtx({ id: c.id, x, y }); }} onDragStart={dragOut(c)} onDragEnd={dragDone} />)}
           {!list.length && !slot && <div className='flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-center text-sm'>
             <b className='font-semibold'>{find ? 'Nothing found' : view === 'fav' ? 'Nothing pinned yet' : view !== 'all' ? 'Nothing in here yet' : kinds.length ? 'Nothing like that' : 'Your Shelf is clear'}</b>
-            <span className='text-muted-foreground'>{find ? `Nothing here matches “${q.trim()}”.` : view === 'fav' ? 'Pin a clip with its star and it stays for good.' : view === 'all' && !kinds.length ? 'Copy something, then press Ctrl V here, or drop it in.' : 'Try All.'}</span>
+            <span className='text-muted-foreground'>{find ? `Nothing here matches “${q.trim()}”.` : view === 'fav' ? 'Pin a clip with its star and it stays for good.' : view === 'all' && !kinds.length ? 'Copy something, then press Ctrl V here, or drop it in.' : 'Press the clock to see everything again.'}</span>
           </div>}
         </div>
       </div>

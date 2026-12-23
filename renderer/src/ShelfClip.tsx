@@ -44,18 +44,18 @@ export function Pic({ it, full = false, reveal = false, fit = 'object-cover', cl
 
 const Dots = () => <span className='font-mono tracking-[.2em]'>••••••••</span>;
 function Lines({ b, alone }: { b: Block; alone: boolean }) {
-  if (b.kind === 'list') return <span className='flex flex-col gap-1.5'>{b.items.slice(0, alone ? 3 : 2).map((i, n) => <span key={n} className='flex min-w-0 items-center gap-2'><TickBox on={i.done} className='size-4!' /><span className={`truncate ${i.done ? 'line-through opacity-60' : ''}`}>{i.t}</span></span>)}</span>;
+  if (b.kind === 'list') return <span className='flex flex-col gap-1.5'>{b.items.slice(0, alone ? 5 : 2).map((i, n) => <span key={n} className='flex min-w-0 items-center gap-2'><TickBox on={i.done} className='size-4!' /><span className={`truncate ${i.done ? 'line-through opacity-60' : ''}`}>{i.t}</span></span>)}</span>;
   if (b.kind === 'code') return <span className='block overflow-hidden whitespace-pre font-mono text-[11px] leading-4'><Painted text={b.text.split('\n').slice(0, alone ? 6 : 2).join('\n')} lang={b.lang} /></span>;
   if (b.kind === 'colour') return <span className='flex h-6 gap-1 overflow-hidden rounded-lg'>{b.cols.slice(0, 6).map((c, n) => <i key={n} className='flex-1 rounded-[4px]' style={{ background: cssOf(parseColour(c)!) }} />)}</span>;
   if (b.kind === 'secret') return <span className='flex items-center gap-2'><PadlockIcon className='size-3.5 flex-none' /><Dots /></span>;
-  return <span className={`block whitespace-pre-line [overflow-wrap:anywhere] ${alone ? 'line-clamp-4' : 'line-clamp-2'}`}>{blockText(b, true).replace(/^https?:\/\/(www\.)?/, '')}</span>;
+  return <span className={`block whitespace-pre-line [overflow-wrap:anywhere] ${alone ? 'line-clamp-7' : 'line-clamp-3'}`}>{blockText(b, true).replace(/^https?:\/\/(www\.)?/, '')}</span>;
 }
 
 /** What a clip looks like, with nothing to press: on its card, small in a card of several, and in the tray. */
 export function Face({ card, small = false, live = false }: { card: Card; small?: boolean; live?: boolean }) {
   const k = kindOf(card), it = card.its[0];
   if (k === 'set') return (
-    <span className='grid h-[92px] grid-cols-3 gap-1.5 p-2.5 pb-0'>
+    <span className='grid size-full grid-cols-3 gap-1.5 p-2'>
       {card.its.slice(0, 3).map((x) => <span key={x.id} className='relative overflow-hidden rounded-[10px] bg-[var(--shelf-small,var(--background))]'><Face card={{ id: x.id, at: card.at, its: [x], set: false }} small /></span>)}
     </span>
   );
@@ -65,7 +65,7 @@ export function Face({ card, small = false, live = false }: { card: Card; small?
   if (k === 'colour') { const cols = coloursIn(it).slice(0, 8); return <span className='absolute inset-0 flex'>{cols.map((c, n) => <i key={n} className='flex-1' style={{ background: cssOf(parseColour(c)!) }} />)}</span>; }
   if (k === 'link') { const h = shown(it, hostOf(it.url)); return small ? <span className='flex size-full items-center justify-center text-sm font-semibold uppercase'>{h[0]}</span> : <span className='absolute left-3 top-3 flex size-9 items-center justify-center rounded-[10px] bg-foreground/10 text-sm font-semibold uppercase'>{h[0]}</span>; }
   const full = noteOf(it).blocks.filter(isFull);
-  return <span className={`block overflow-hidden text-left text-muted-foreground ${small ? 'p-1.5 text-[9px] leading-3' : 'h-[112px] px-3 pt-3 text-[13px] leading-[18px]'}`}>
+  return <span className={`block overflow-hidden text-left text-muted-foreground ${small ? 'p-1.5 text-[9px] leading-3' : 'h-[146px] px-3 pt-3 text-[13px] leading-[18px]'}`}>
     <span className='flex flex-col gap-2'>{full.slice(0, small ? 1 : 2).map((b, n) => <Lines key={n} b={b} alone={full.length === 1} />)}</span>
   </span>;
 }
@@ -77,24 +77,34 @@ type Props = {
 };
 export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onCopy, onPick, onLook, onStar, onDrop, onMenu, onDragStart, onDragEnd }: Props) {
   const k = kindOf(card), it = card.its[0], pic = !!it.image && (k === 'picture' || k === 'video' || k === 'link'), snd = k === 'sound', cols = k === 'colour' ? coloursIn(it) : [];
-  const over = pic || cols.length > 1, ink = over ? '#fff' : cols.length ? inkOn(parseColour(cols[0])!) : undefined, name = nameOf(card);
+  const name = nameOf(card);
   const title = pic || it.media || k === 'set' ? name : k === 'link' ? shown(it, hostOf(it.url)) : cols.length === 1 ? cols[0].toUpperCase() : cols.length ? `${cols.length} colours` : '';
+  // Something to look at sits in a frame of its own; words get the whole card. Under both: what it is, its name, and when.
+  const framed = pic || snd || k === 'video' || k === 'set' || cols.length > 0, link = k === 'link' && !pic, words = !framed && !link;
+  const what = it.media && !it.masked && it.length ? `${KIND_LABEL[k]}, ${clock(it.length)}` : card.set ? KIND_LABEL[k] : it.kind === 'note' ? KIND_NAME[noteOf(it).sum.label] : KIND_LABEL[k];
+  const when = done ? <span className='flex flex-none items-center gap-1 text-foreground'><CheckIcon className='size-3.5' />{done}</span> : <span className='flex-none'>{ago(card.at)}</span>;
+  const key = n < 10 && <span className='flex-none opacity-0 transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100'>Ctrl {n}</span>;
   return (
     <div data-kyma-still='' data-clip={card.id} data-hit={hit || undefined} data-picked={picked || looked || undefined} draggable onContextMenu={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); if (e.clientX || e.clientY) onMenu(e.clientX, e.clientY); else onMenu(r.left + 16, r.top + 40); }} onDragStart={onDragStart} onDragEnd={onDragEnd} className='pd-clip group/clip'>
-      <Face card={card} live={!picking} />
-      {over && <span aria-hidden className='absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-black/85 to-transparent' />}
-      <span className='pointer-events-none absolute inset-x-3 bottom-2.5 z-[1] flex flex-col gap-[3px] text-[13px] font-medium leading-[18px]' style={{ color: ink }}>
-        {title && <span className='truncate'>{title}</span>}
-        <span className={`flex h-4 items-center gap-1.5 text-xs font-normal leading-4 ${ink ? 'opacity-85' : 'text-muted-foreground'}`}>
-          {done ? <><CheckIcon className='size-3.5' />{done}</> : <>{card.set ? <StackIcon className='size-3.5' /> : it.kind !== 'note' ? <SourceMark source={sourceOf(it)} size={16} className='rounded-[5px]!' /> : null}<span className='truncate'>{it.kind === 'note' && !card.set && !title ? `${KIND_NAME[noteOf(it).sum.label]}, ${ago(card.at).toLowerCase()}` : `${snd && it.length && !it.masked ? `${clock(it.length)} · ` : ''}${ago(card.at)}`}</span></>}
-          {n < 10 && <span className='ml-auto flex-none'>Ctrl {n}</span>}
+      {framed && <span className='pd-clip-pic'><Face card={card} live={!picking} /></span>}
+      {words && <Face card={card} />}
+      {link && <span className='absolute inset-x-3 top-3 flex flex-col gap-1 text-[13px] leading-[18px]'>
+        <span className='mb-1 flex items-center gap-2 text-xs text-muted-foreground'><SourceMark source={sourceOf(it)} size={20} className='rounded-md!' /><span className='truncate'>{sourceOf(it)}</span></span>
+        <b className='line-clamp-2 text-sm font-semibold leading-5'>{name}</b>
+        <span className='line-clamp-2 text-xs leading-4 text-muted-foreground [overflow-wrap:anywhere]'>{shown(it, (it.url || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</span>
+      </span>}
+      <span className='pointer-events-none absolute inset-x-3 bottom-2.5 z-[1] flex flex-col gap-0.5 text-xs leading-4 text-muted-foreground'>
+        {framed && <span className='flex items-center gap-1.5'><span className='truncate'>{what}</span><span className='ml-auto' />{key}</span>}
+        <span className='flex items-center gap-2'>
+          {framed ? <span className='min-w-0 flex-1 truncate text-[13px] font-medium leading-[18px] text-foreground'>{title}</span> : <><span className='min-w-0 truncate leading-[18px]'>{link ? 'Link' : what}</span><span className='flex-1' />{key}</>}
+          {when}
         </span>
       </span>
       <button type='button' data-go='' aria-label={picking ? `${picked ? 'Unselect' : 'Select'} ${name}` : `Copy ${name}`} aria-pressed={picking ? picked : undefined}
         onClick={(e) => (picking || e.ctrlKey || e.metaKey || e.shiftKey ? onPick(e.shiftKey) : onCopy())} className='absolute! inset-0 z-[2] cursor-pointer rounded-[16px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' />
       {picking && <span aria-hidden className={`pointer-events-none absolute right-2.5 top-2.5 z-[2] flex size-5 items-center justify-center rounded-full ${picked ? 'bg-foreground text-background' : 'bg-black/55 ring-[1.5px] ring-inset ring-white/85'}`}>{picked && <CheckIcon className='size-3.5' />}</span>}
       {hit && !picked && <span className='absolute left-2.5 top-2.5 z-[2] flex h-7 items-center gap-1.5 rounded-full bg-black/90 pl-2 pr-3 text-xs font-semibold text-white transition-opacity group-hover/clip:opacity-0'><CopyIcon className='size-3.5 text-[var(--glow-bright)]' />Already here</span>}
-      {!picking && !pic && !snd && !cols.length && <span aria-hidden className='pointer-events-none absolute inset-x-0 top-0 z-[1] h-14 opacity-0 transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100' style={{ background: 'radial-gradient(150px 44px at calc(100% - 52px) 24px, var(--shelf-card, var(--card)) 62%, transparent)' }} />}
+      {!picking && !framed && <span aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 z-[1] ${link ? 'h-9' : 'h-14'} opacity-0 transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100`} style={{ background: 'radial-gradient(150px 44px at calc(100% - 52px) 24px, var(--shelf-card, var(--card)) 62%, transparent)' }} />}
       {!picking && <span className='absolute right-2 top-2 z-[4] flex gap-1 opacity-0 transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100'>
         <Button variant='ghost' size='icon-sm' className={dark} aria-label={`Preview ${name}`} title='Preview (Space)' onClick={onLook}><ShowIcon /></Button>
         <Button variant='ghost' size='icon-sm' className={`${dark} ${fav ? 'text-[var(--glow-bright)]! [&_path]:fill-current' : ''}`} aria-pressed={fav} aria-label={`${fav ? 'Unpin' : 'Pin'} ${name}`} title={fav ? 'Unpin' : 'Pin it: it stays for good'} onClick={onStar}><StarIcon /></Button>
