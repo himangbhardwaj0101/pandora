@@ -745,8 +745,17 @@ function mockFetch(routes) {
     assert.ok(!ours({ target: exe, icon: 'D:\\mine.ico' }, exe, icons)); assert.ok(!ours({ target: 'D:\\Old\\Pandora.exe', icon: '' }, exe, icons)); assert.ok(!ours({ target: '' }, exe, icons));
   });
 
+  // The same rules, as each system has them, whichever one this runs on.
+  const keysOn = (platform) => { const is = Object.getOwnPropertyDescriptor(process, 'platform'), id = require.resolve('../lib/keys'); delete require.cache[id]; Object.defineProperty(process, 'platform', { ...is, value: platform }); try { return require(id); } finally { Object.defineProperty(process, 'platform', is); delete require.cache[id]; } };
+  await t('keys on a Mac: Ctrl is ⌘, in words too, and macOS keeps its own', () => {
+    const k = keysOn('darwin'), map = k.keymap({});
+    for (const h of ['mneme', 'pyxis', 'none']) for (const a of k.active(h)) assert.strictEqual(k.wrong(a.keys, a.in), '', a.name);
+    assert.strictEqual(k.say('CommandOrControl+Alt+Down'), '⌘ ⌥ ↓'); assert.strictEqual(k.electron('Ctrl+Alt+Down'), 'CommandOrControl+Alt+Down');
+    assert.match(k.wrong('Ctrl+Space', 'win'), /^macOS keeps/); assert.match(k.wrong('N', 'win'), /⌘ or ⌥/); assert.match(k.wrong('Ctrl+Q', 'app'), /always/); assert.strictEqual(k.wrong('F12', 'win'), '');
+    assert.match(k.ask(map, 'grabShortcut', 'Ctrl+Shift+Z', 'mneme').warn, /^⌘ ⇧ Z redoes/);
+  });
   await t('keys: what a shortcut may be, whose keys they are, and trading them', () => {
-    const k = require('../lib/keys'), map = k.keymap({ mnemeShortcut: 'CommandOrControl+Alt+Down', shortcut: 'CommandOrControl+Shift+P', keys: { search: 'Ctrl+K', goNotes: '' } });
+    const k = keysOn('win32'), map = k.keymap({ mnemeShortcut: 'CommandOrControl+Alt+Down', shortcut: 'CommandOrControl+Shift+P', keys: { search: 'Ctrl+K', goNotes: '' } });
     assert.deepStrictEqual([map.mnemeShortcut, map.search, map.note, map.goNotes], ['Ctrl+Alt+Down', 'Ctrl+K', 'N', '']); assert.strictEqual(k.electron('Ctrl+Alt+Down'), 'CommandOrControl+Alt+Down');
     for (const h of ['mneme', 'pyxis', 'none']) { const d = k.keymap({}); for (const a of k.active(h)) { assert.strictEqual(k.wrong(a.keys, a.in), '', a.name); assert.strictEqual(k.clash(d, a.id, a.keys, h), null, a.name); } assert.strictEqual(new Set(k.active(h).map((a) => a.id)).size, k.active(h).length); }
     for (const [acc, place, ok] of [['K', 'win', 0], ['Shift+K', 'win', 0], ['F8', 'win', 1], ['F12', 'win', 0], ['Alt+F4', 'win', 0], ['Alt+V', 'win', 1], ['Ctrl+Alt+Down', 'win', 1], ['K', 'app', 1], ['Ctrl+V', 'app', 0], ['Enter', 'app', 0], ['K', 'shelf', 0], ['Space', 'shelf', 1], ['Ctrl+1', 'shelf', 0], ['Alt+Ctrl+K', 'app', 0], ['Escape', 'app', 0], ['toString', 'app', 0]]) assert.strictEqual(!k.wrong(acc, place), !!ok, `${acc} ${place}`);
