@@ -22,11 +22,11 @@ const t = async (name, f) => { try { await f(); console.log('  ✓', name); } ca
     app = await electron.launch({ executablePath: exe, env: { ...process.env, PANDORA_TEST_HOME: home } });
     app.on('window', (p) => p.on('pageerror', () => {})); await wait(7000);
   };
-  // The bottom strip of the screen, and how much of it is the jade logo or the purple one.
+  // The bottom strip of the screen, and how much of it is the pink logo's colour (the default one is too pale to count, jade too).
   const bar = async (name) => {
     await wait(2500); const f = path.join(home, `${name}.png`);
     ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,60; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,$s.Height-60,0,0,$b.Size); $b.Save('${f}')`);
-    const n = await app.evaluate(({ nativeImage }, at) => { const b = nativeImage.createFromPath(at).toBitmap(); let jade = 0, purple = 0; for (let i = 0; i < b.length; i += 4) { const [B, G, R] = [b[i], b[i + 1], b[i + 2]]; if (G > R + 50 && G > B + 15) jade++; if (B > G + 60 && R > G + 25) purple++; } return { jade, purple }; }, f);
+    const n = await app.evaluate(({ nativeImage }, at) => { const b = nativeImage.createFromPath(at).toBitmap(); let purple = 0; for (let i = 0; i < b.length; i += 4) { const [B, G, R] = [b[i], b[i + 1], b[i + 2]]; if (B > G + 60 && R > G + 25) purple++; } return { purple }; }, f);
     console.log(`     ${name}`, JSON.stringify(n)); if (process.env.PD_FRAMES) console.log(`FRAME ${name} ${fs.readFileSync(f, 'base64')}`);
     return n;
   };
@@ -37,7 +37,7 @@ const t = async (name, f) => { try { await f(); console.log('  ✓', name); } ca
   await start(); await open(); await wait(3000);
   const u = await bar('open');
   await t('a new theme reaches every shortcut', async () => { await theme('jade'); await wait(1500); console.log('     ', JSON.stringify(show())); assert.ok(links().length >= 2); for (const [f, i] of show()) assert.match(i, /icon-jade\.ico,0$/i, f); });
-  const v = await bar('open-jade'); await t('the button turns jade while Pandora is not pinned', () => assert.ok(v.jade > u.jade + 40, JSON.stringify([u, v])));
+  await bar('open-jade'); await theme('pink'); const v = await bar('open-pink'); await t('the button turns pink while Pandora is not pinned', () => assert.ok(v.purple > u.purple + 60, JSON.stringify([u, v])));
   await t('and back to purple', async () => { await theme('default'); await wait(1500); for (const [f, i] of show()) assert.match(i, /Pandora\.exe,0$/i, f); });
 
   // Pin it, the way a company's setup does (nothing else may pin), and let the taskbar start again.
@@ -47,9 +47,9 @@ const t = async (name, f) => { try { await f(); console.log('  ✓', name); } ca
   console.log('     pinned?', fs.existsSync(pinned) ? fs.readdirSync(pinned) : 'no folder');
   // As on a computer where it's installed for everyone: only the pin may be written.
   const others = links().filter((f) => !f.startsWith(pinned)); for (const f of others) fs.chmodSync(f, 0o444);
-  await open(); const a = await bar('pinned'); await theme('jade'); const c = await bar('pinned-jade'); console.log('     ', JSON.stringify(show())); await theme('pink'); await bar('pinned-pink'); await theme('jade'); await wait(1500);
+  await open(); const a = await bar('pinned'); await theme('jade'); await bar('pinned-jade'); console.log('     ', JSON.stringify(show())); await theme('pink'); const c = await bar('pinned-pink'); await theme('jade'); await wait(1500);
   for (const f of others) fs.chmodSync(f, 0o666);
-  await t('the pinned button turns jade, still one button', () => assert.ok(c.jade > a.jade + 40, JSON.stringify([a, c])));
+  await t('the pinned button turns pink, still one button', () => assert.ok(c.purple > a.purple + 60 && c.purple < 220, JSON.stringify([a, c])));
   await app.close(); await wait(1500);
 
   // Setup over it, as an update does, then taken off the computer.

@@ -80,10 +80,8 @@ function paintShortcuts() {
 // The Gallery is the one window with a taskbar button. Looked at again whenever it comes to the front, in case it was pinned meanwhile.
 function dressButton() {
   const s = shortcutsNow(); if (!s || !gallery || gallery.isDestroyed()) return;
-  const { isPinned, APP_ID, WINDOW_ID } = require('./lib/shortcuts'), appId = isPinned(s) ? APP_ID : WINDOW_ID, appIconPath = s.file || s.exe, as = `${appId} ${appIconPath}`;
-  if (gallery.dressedAs === as) return;
-  gallery.dressedAs = as;
-  gallery.setAppDetails({ appId, appIconPath, appIconIndex: 0, relaunchCommand: `"${s.exe}"`, relaunchDisplayName: 'Pandora' });
+  const { isPinned, APP_ID, WINDOW_ID } = require('./lib/shortcuts'), appId = isPinned(s) ? APP_ID : WINDOW_ID;
+  if (gallery.appId !== appId) { gallery.appId = appId; gallery.setAppDetails({ appId }); } // only the id: with an icon of its own here, Windows keeps showing the first one
   gallery.setIcon(appIcon());
 }
 // The tray P follows the theme: assets/tray-<theme>.png (+ @2x) when there is one, else the purple tray.png.
