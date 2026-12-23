@@ -163,14 +163,17 @@ function watchPointer(on) {
   if (widget && !widget.isDestroyed()) widget.setIgnoreMouseEvents(false);
 }
 // The Shelf's window changes size only out of sight. Windows shows the old picture in the new place for a moment
-// otherwise, which looks like a second Shelf beside the first. The page says when it has drawn itself again.
+// otherwise: the resting bar, but off to the left. The page says when it has drawn itself at the new size, and a pixel
+// read back says when that is on the screen. After a long rest both can take a while (Himang, 2026-12-23: "flicker to
+// wrong position then fixes itself"), so no clock decides; the timer is only there for a page that never answers.
 let resizing = 0;
 function shapeShelf(shape) {
   mnemeShape = shape; solid = undefined; watchPointer(shape === 'full');
   const n = ++resizing, w = widget, seen = () => { if (n !== resizing) return; resizing = 0; if (w === widget) seeWidget(); };
-  shelfDrawn = seen; seeWidget(); w.setBounds(mnemeBounds()); keepOnTop();
+  shelfDrawn = () => { if (n === resizing && !w.isDestroyed()) w.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 }).then(seen, seen); };
+  seeWidget(); w.setBounds(mnemeBounds()); keepOnTop();
   fitToBar();
-  setTimeout(seen, 200);
+  setTimeout(seen, 3000);
 }
 // Should Windows still pad the small window, only the bar in it is there for the mouse.
 let cut = false;

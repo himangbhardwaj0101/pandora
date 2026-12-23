@@ -118,8 +118,15 @@ function Shelf() {
 
   const menu = (on: boolean) => setMenus((n) => Math.max(0, n + (on ? 1 : -1)));
   // ---- the window: the bar's own at rest, one big one for everything else
-  const grow = () => { if (!full.current) { full.current = true; api.mneme.shape('full'); shape.current?.draw(); } };
-  const settle = () => { if (s.current.state !== 'bar') return; full.current = false; api.mneme.shape('rest'); };
+  const grow = () => { if (!full.current) { full.current = true; api.mneme.shape('full'); shape.current?.draw(); drawn(); } };
+  const settle = () => { if (s.current.state !== 'bar') return; full.current = false; api.mneme.shape('rest'); drawn(); };
+  // The window stays out of sight until this page has the new size and has drawn itself in it, however long that takes.
+  const drawing = React.useRef(0);
+  const drawn = () => {
+    cancelAnimationFrame(drawing.current);
+    const look = () => { drawing.current = requestAnimationFrame(innerWidth > 200 === full.current ? () => { shape.current?.draw(); drawing.current = requestAnimationFrame(() => api.mneme.drawn()); } : look); };
+    look();
+  };
   const load = () => {
     api.getSettings().then((x) => { setKeep(x.mnemeKeep); setKeys({ open: x.mnemeShortcut.replace(/\+/g, ' '), save: x.saveShortcut.replace(/\+/g, ' ') }); }).catch(() => {});
     api.mneme.get().then(setClips).catch(() => {});
@@ -427,7 +434,7 @@ function Shelf() {
   React.useLayoutEffect(() => {
     const x = shape.current = new ShelfShape({ it: it.current!, under: under.current!, over: over.current!, edge: edge.current!, desk: desk.current! });
     x.to(SIZE.bar);
-    const ro = new ResizeObserver(() => { if (s.current.state === 'open') x.to([openWidth(), OPEN_H, 32]); else x.draw(); sized(); requestAnimationFrame(() => requestAnimationFrame(() => api.mneme.drawn())); });
+    const ro = new ResizeObserver(() => { if (s.current.state === 'open') x.to([openWidth(), OPEN_H, 32]); else x.draw(); sized(); });
     ro.observe(desk.current!);
     // Another theme or mode: the same light in its colours.
     const mo = new MutationObserver(() => x.glow.redye(() => (it.current?.dataset.tone === 'red' ? 'red' : 'theme')));

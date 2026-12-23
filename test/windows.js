@@ -214,6 +214,24 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     const pull = shelf.locator('.pd-pull'); let p = await place(pull); setPos(...p); nudge(); await wait(200); button(false); await move(p, [p[0], p[1] + 170], 500); button(true); await wait(900); assert.strictEqual(await state(), 'open');
     p = await place(pull); setPos(...p); nudge(); await wait(200); button(false); await move(p, [p[0], p[1] - 190], 500); button(true); await wait(900); assert.notStrictEqual(await state(), 'open');
   });
+  await t('after a long rest: however late its first picture is, the old bar never shows in the wrong place', async () => {
+    const gdi = koffi.load('gdi32.dll'), kern = koffi.load('kernel32.dll'), nt = koffi.load('ntdll.dll'), dc = user.func('intptr_t __stdcall GetDC(intptr_t w)')(0), pixel = gdi.func('uint32_t __stdcall GetPixel(intptr_t dc, int x, int y)');
+    const get = kern.func('intptr_t __stdcall OpenProcess(uint32_t access, bool inherit, uint32_t pid)'), trim = kern.func('bool __stdcall K32EmptyWorkingSet(intptr_t p)'), stop = nt.func('int __stdcall NtSuspendProcess(intptr_t p)'), go = nt.func('int __stdcall NtResumeProcess(intptr_t p)');
+    for (const who of ['GPU', 'Tab', 'none']) {
+      setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar' && (await box()).width < 200, 15000); await wait(900);
+      const all = await app.evaluate(({ app: a, BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => /mneme\.html/.test(x.webContents.getURL())); return { all: a.getAppMetrics().map((m) => m.pid), GPU: a.getAppMetrics().find((m) => m.type === 'GPU').pid, Tab: w.webContents.getOSProcessId() }; });
+      for (const pid of all.all) trim(get(0x1f0fff, false, pid)); // what Windows does with a program nobody used for long
+      const b = await box(), wrong = [b.x + b.width / 2 - 550 + 80, b.y + 2], before = pixel(dc, ...wrong), h = who === 'none' ? 0 : get(0x1f0fff, false, all[who]), seen = new Set();
+      setPos(b.x + 80, b.y + 2); nudge(); await wait(300);
+      if (h) stop(h); // asleep just as it is asked out, and awake again half a second later
+      const t0 = Date.now(); while (Date.now() - t0 < 700) { seen.add(pixel(dc, ...wrong)); await wait(8); }
+      if (h) go(h);
+      for (const t1 = Date.now(); Date.now() - t1 < 900;) { seen.add(pixel(dc, ...wrong)); await wait(8); }
+      console.log('     ', who, before, JSON.stringify([...seen])); assert.deepStrictEqual([...seen], [before], `${who}: something showed off to the left`);
+      await until('the tab', async () => (await state()) === 'tab' && (await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => /mneme\.html/.test(x.webContents.getURL())).getOpacity())) === 1, 4000);
+    }
+    setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 15000);
+  });
   await t('one helper window, however often it is switched, opened and shut', async () => {
     const all = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL().split('/').pop().split('.')[0]).filter((n) => n !== 'gallery').sort());
     for (let i = 0; i < 6; i++) { await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await wait(i % 2 ? 90 : 260); }
