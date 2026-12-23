@@ -61,11 +61,13 @@ contextBridge.exposeInMainWorld('pandora', {
   onWidgetQuick: (fn) => ipcRenderer.on('widget:quick', () => fn()),
   mneme: {
     get: () => ipcRenderer.invoke('mneme:get'),
+    own: () => ipcRenderer.invoke('mneme:own'),
     add: (id) => ipcRenderer.invoke('mneme:add', id),
     drop: (id) => ipcRenderer.invoke('mneme:drop', id),
     join: (ids) => ipcRenderer.invoke('mneme:join', ids),
     star: (id, on) => ipcRenderer.invoke('mneme:star', id, on),
     cats: (list) => ipcRenderer.invoke('mneme:cats', list),
+    wanted: () => ipcRenderer.invoke('mneme:wanted'),
     peek: () => ipcRenderer.invoke('mneme:peek'),
     copy: (text) => ipcRenderer.invoke('mneme:copy', text),
     drag: (ids) => ipcRenderer.send('mneme:drag', ids),
@@ -81,7 +83,7 @@ contextBridge.exposeInMainWorld('pandora', {
     // Waits for the window, like growWidget.
     shape: (s) => ipcRenderer.sendSync('mneme:shape', s),
     focus: () => ipcRenderer.send('mneme:focus'),
-    onChange: (fn) => ipcRenderer.on('mneme:changed', (_e, l) => fn(l)),
+    onChange: (fn) => ipcRenderer.on('mneme:changed', (_e, l, own) => fn(l, own)),
     onToggle: (fn) => ipcRenderer.on('mneme:toggle', () => fn()),
   },
 

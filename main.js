@@ -114,7 +114,7 @@ function boundsFor(w, h) {
 // more. For everything else it gets one window big enough for its largest shape, so the shape can grow and shrink
 // inside it without the window ever changing size on the way. The empty part of that window lets clicks through:
 // main looks where the pointer is (`watchPointer`) and only holds the mouse over the shapes the page named.
-const SHELF = { rest: [160, 6], full: [1100, 640] };
+const SHELF = { rest: [160, 6], full: [1100, 690] };
 let mnemeShape = 'rest';
 function mnemeBounds() {
   const wa = screen.getPrimaryDisplay().workArea;
@@ -163,10 +163,12 @@ function fitToBar() {
 // The Shelf is never behind anything (Himang, 2026-12-22), the taskbar and other apps' "always on top" windows included.
 // Windows keeps those among themselves in the order they came to the front, so the Shelf steps forward again as it opens
 // and every few seconds. It takes no focus and draws nothing new.
+// A screenshot being taken covers the screen, with its own buttons at the top: the Shelf stays under it, and still.
+const snipping = () => /^(snippingtool|screenclippinghost|screensketch)\.exe$/i.test(winkeys.frontApp().exe);
 const ON_TOP = 'pop-up-menu'; // the first level above the taskbar
 let topTimer = null;
 function keepOnTop() {
-  if (settings.helper !== 'mneme' || grab || !widget || widget.isDestroyed() || !widget.isVisible()) return;
+  if (settings.helper !== 'mneme' || grab || !widget || widget.isDestroyed() || !widget.isVisible() || snipping()) return;
   if (!widget.isAlwaysOnTop()) widget.setAlwaysOnTop(true, ON_TOP);
   if (!winkeys.available) { widget.moveTop(); return; }
   // At rest it looks first whether its bar is covered. As it opens it is out of sight anyway, so it just steps forward.
@@ -652,11 +654,6 @@ async function copyTogether(ids) {
   const img = nativeImage.createFromPath(lib.imagePath(pics[0].image)); if (img.isEmpty()) return null;
   await clip.writeImage(img); return { pictures: 1, words: 0 };
 }
-/** Is this link or text on the Shelf already? Then it isn't offered again, wherever it was saved from. */
-function keptOnShelf(text) {
-  const url = normalizeUrl(text), it = url ? lib.findByUrl(url) : lib.data.items.find((i) => i.kind === 'note' && i.text === text.replace(/\r\n/g, '\n'));
-  return !!it && mneme.list(settings.mnemeKeep).some((c) => c.id === it.id || (c.parts || []).includes(it.id));
-}
 const PICTURE = /\.(png|jpe?g|gif|webp|bmp)$/i;
 async function copiedPictures() {
   const all = (await winkeys.files().catch(() => [])).filter((f) => PICTURE.test(f)).slice(0, 40);
@@ -738,41 +735,43 @@ function registerIpc() {
     throw new Error('Clipboard has no link, image or text');
   });
 
-  ipcMain.handle('save', (_e, token, collections, title, masked) => {
+  // Bubble's page lists what came in through Bubble. (The Shelf adds its own, in mneme:add.)
+  const byBubble = (e, item) => { if (settings.helper === 'pyxis' && widget && !widget.isDestroyed() && e.sender === widget.webContents) lib.came([item.id], 'bubble'); };
+  ipcMain.handle('save', (e, token, collections, title, masked) => {
     const p = pending.get(token);
     if (!p) throw new Error('Nothing to save. Paste it again');
     const item = lib.addItem({ ...p.meta, collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, ext: p.ext, ...(typeof masked === 'boolean' ? { masked } : {}) }, p.buffer, p.video);
     pending.delete(token);
-    afterSave(item);
+    byBubble(e, item); afterSave(item);
     return { item, total: lib.data.items.length };
   });
 
   // Gallery quick-save: paste straight into a collection, no preview step
-  ipcMain.handle('quicksave:image', (_e, bytes, ext, collection) => {
+  ipcMain.handle('quicksave:image', (e, bytes, ext, collection) => {
     const buf = Buffer.from(bytes);
     const prev = previewFromImage(buf, (ext || 'png').toLowerCase(), null);
     const p = pending.get(prev.token);
     const item = lib.addItem({ ...p.meta, collections: collection ? [collection] : [], ext: p.ext }, p.buffer);
-    pending.delete(prev.token); afterSave(item);
+    pending.delete(prev.token); byBubble(e, item); afterSave(item);
     return item;
   });
-  ipcMain.handle('quicksave:link', async (_e, text, collection) => {
+  ipcMain.handle('quicksave:link', async (e, text, collection) => {
     const r = await resolveLink(text, net.fetch.bind(net));
     let width, height, analysis = {};
     if (r.image) { const s = nativeImage.createFromBuffer(r.image.buffer); if (!s.isEmpty()) ({ width, height } = s.getSize()); analysis = analyzeImage(s); }
     const target = collection || suggestCollection(`${r.title} ${r.url}`, lib.data.collections) || null;
     const item = lib.addItem({ kind: 'link', url: r.url, site: r.site, title: r.title || r.site, width, height, ext: r.image && r.image.ext, isVideo: r.isVideo, collections: target ? [target] : [], ...analysis }, r.image && r.image.buffer, r.video);
-    afterSave(item);
+    byBubble(e, item); afterSave(item);
     return { item, warning: r.warning };
   });
 
   // A note written or pasted in the gallery (no preview step).
-  ipcMain.handle('quicksave:text', (_e, text, collection, title, masked) => {
+  ipcMain.handle('quicksave:text', (e, text, collection, title, masked) => {
     const body = String(text || '').replace(/\r\n/g, '\n').trim();
     if (!body) throw new Error('Write something first');
     const target = collection || suggestCollection(body, lib.data.collections) || null;
     const item = lib.addItem({ kind: 'note', title: String(title || '').trim() || noteTitle(body), text: body, site: 'Note', collections: target ? [target] : [], ...(typeof masked === 'boolean' ? { masked } : {}) });
-    broadcast();
+    byBubble(e, item); broadcast();
     return item;
   });
 
@@ -816,8 +815,8 @@ function registerIpc() {
   ipcMain.handle('open:external', (_e, url) => { if (/^https?:\/\//i.test(String(url))) shell.openExternal(url); });
 
   ipcMain.handle('collection:add', (_e, name, inWidget) => { const n = lib.addCollection(name, { inWidget: inWidget !== false }); broadcast(); return n; });
-  ipcMain.handle('collection:rename', (_e, from, to) => { lib.renameCollection(from, to); mneme.renamed(from, to); broadcast(); });
-  ipcMain.handle('collection:delete', (_e, name) => { const r = lib.deleteCollection(name); mneme.renamed(name, null); broadcast(); return r; });
+  ipcMain.handle('collection:rename', (_e, from, to) => { lib.renameCollection(from, to); mneme.renamed(from, to); broadcast(); mnemeSend(); });
+  ipcMain.handle('collection:delete', (_e, name) => { const r = lib.deleteCollection(name); mneme.renamed(name, null); broadcast(); mnemeSend(); return r; });
   ipcMain.handle('collection:restore', (_e, name, ids, index, inWidget, undo) => { lib.restoreCollection(name, ids, index, inWidget, undo); broadcast(); });
   ipcMain.handle('collection:info', (_e, name, patch) => { const r = lib.setCollectionInfo(name, patch || {}); broadcast(); return r; });
   // An uploaded cover is kept no bigger than it is ever shown.
@@ -842,21 +841,25 @@ function registerIpc() {
     if (shape !== mnemeShape) shapeShelf(shape);
     if (shape === 'rest' && (hideAfter || settings.widgetCorner === false)) { hideAfter = false; widget.hide(); }
   });
+  ipcMain.handle('mneme:wanted', () => !snipping()); // the mouse has waited at the bar
   ipcMain.on('mneme:drawn', () => shelfDrawn());
   ipcMain.on('mneme:solid', (_e, rects) => { solid = Array.isArray(rects) ? rects.filter((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)) : null; if (pointerTimer) lookAtPointer(); });
   ipcMain.on('mneme:focus', () => { if (widget && !widget.isDestroyed()) { widget.show(); widget.focus(); } });
   const mnemeSend = () => {
     const l = mneme.list(settings.mnemeKeep);
     if (settings.helper === 'mneme' && widget && !widget.isDestroyed()) widget.webContents.send('library:changed', forWidget()); // the saves behind the list, first
-    for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mneme:changed', l); return l; };
+    for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mneme:changed', l, mnemeOwn()); return l; };
+  const mnemeOwn = () => ({ fav: mneme.fav, cats: mneme.cats });
+  ipcMain.handle('mneme:own', mnemeOwn);
   ipcMain.handle('mneme:get', () => mneme.list(settings.mnemeKeep));
-  ipcMain.handle('mneme:add', (_e, id) => { mneme.add(String(id)); return mnemeSend(); });
-  ipcMain.handle('mneme:drop', (_e, id) => { mneme.drop(String(id)); return mnemeSend(); });
+  const partsOf = (id) => { const c = mneme.clips.find((x) => x.id === id); return (c && c.parts) || [id]; };
+  ipcMain.handle('mneme:add', (_e, id) => { mneme.add(String(id)); if (lib.came([String(id)], 'shelf')) broadcast(); return mnemeSend(); });
+  // Off the Shelf, and off its page in Pandora. One of several kept as one card can go by itself.
+  ipcMain.handle('mneme:drop', (_e, id) => { const ids = partsOf(String(id)); mneme.drop(String(id)); if (lib.came(ids, 'shelf', null)) broadcast(); return mnemeSend(); });
   ipcMain.handle('mneme:join', (_e, ids) => { const id = mneme.join(ids); mnemeSend(); return id; });
   ipcMain.handle('mneme:star', (_e, id, on) => { mneme.star(String(id), !!on); return mnemeSend(); });
   ipcMain.handle('mneme:cats', (_e, list) => { mneme.setCats(list); return mnemeSend(); });
-  // What is on the clipboard, to offer it. Asked only when someone comes to the Shelf, or while it collects copies;
-  // the Shelf never watches the clipboard by itself. Anything private is already dots here.
+  // What is on the clipboard. Asked only while the Shelf collects copies; it never watches the clipboard by itself. Anything private is already dots here.
   ipcMain.handle('mneme:peek', async () => {
     const sig = (b) => crypto.createHash('sha1').update(b).digest('hex');
     const img = await clip.readImage();
@@ -871,7 +874,7 @@ function registerIpc() {
     }
     const text = (await clip.readText()).trim();
     if (!text) return null;
-    return { sig: sig(text), kind: normalizeUrl(text) ? 'link' : 'text', text: maskText(text).slice(0, 300), secret: kindsIn(text).length > 0, kept: keptOnShelf(text) };
+    return { sig: sig(text), kind: normalizeUrl(text) ? 'link' : 'text', text: maskText(text).slice(0, 300), secret: kindsIn(text).length > 0 };
   });
   ipcMain.handle('mneme:copy', (_e, text) => clip.writeText(String(text || '')));
   // What is dragged out of the Shelf leaves as files: pictures as they are, and words that go with them as one text file.
@@ -1159,8 +1162,12 @@ app.whenReady().then(() => {
   // person sees it in the setup. Test builds had Ctrl Shift V; keys that somebody picked themselves stay.
   if (settings.saveShortcut === undefined || (settings.saveShortcut === 'CommandOrControl+Shift+V' && !settings.altV)) { settings.saveShortcut = 'Alt+V'; settings.saveKeyTold = !settings.setupDone; }
   if (!settings.altV) { settings.altV = true; saveSettings(); }
-  if (settings.copyShortcut === undefined) { settings.copyShortcut = Object.values(settings).includes('Alt+C') ? '' : 'Alt+C'; saveSettings(); } // Alt C, unless its keys are in use here already
+  // Alt C (copies and saves in one press) is off until someone turns it on (Himang, 2026-12-23). Test builds had it on by
+  // themselves, so it goes off once there too; other keys that somebody picked stay.
+  if (!settings.altCOff) { if (settings.copyShortcut === undefined || settings.copyShortcut === 'Alt+C') settings.copyShortcut = ''; settings.altCOff = true; saveSettings(); }
   mneme = new Mneme(path.join(app.getPath('userData'), 'mneme.json'));
+  // Saves didn't remember how they came in before 1.4: what the Shelf still keeps is where its page starts from.
+  for (const c of mneme.clips) lib.came((c.parts || [c.id]).filter((id) => { const i = lib.data.items.find((x) => x.id === id); return i && !(i.via && i.via.shelf); }), 'shelf', c.at);
   registerIpc();
   if (settings.helper !== 'none') createWidget();
   purgeTrash();

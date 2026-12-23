@@ -326,10 +326,11 @@ function Widget() {
     finally { setGrabbing(false); window.setTimeout(freeDropUrls, 1500); }
   };
   // Pictures copied as files, several at once too.
+  const stopDrop = React.useRef(false);
   const copiedFiles = async () => (await api.clipboardFiles().catch(() => [])).map((f) => new File([f.bytes], f.name, { type: f.type }));
   const takeFiles = async (files: File[]) => {
     try {
-      startDrop(files);
+      startDrop(files); stopDrop.current = false;
       let first: { id: string; preview: string | null } | null = null; const ids: string[] = []; let n = 0; let skipped = 0; let to: string | null = null;
       for (const f of files) {
         setDropRun((d) => d && { ...d, done: n + skipped, sub: f.name || undefined });
@@ -347,7 +348,10 @@ function Widget() {
         if (!first) first = { id: item.id, preview: p.preview };
         ids.push(item.id);
         n++;
+        if (stopDrop.current) break;
       }
+      // The cross takes the whole batch back, and only that.
+      if (stopDrop.current) { for (const id of ids) await api.deleteItem(id); if (ids.length) await api.deleteForever(ids); setDropRun(null); setSaved(null); setStep('idle'); return; }
       if (!first) { setSaveError(skipped > 1 ? `All ${skipped} were already saved` : 'That image is already saved'); finish('savefail'); return; }
       await landDrop(n, to || UNSORTED);
       setSaved({ id: first.id, ids, to: to || UNSORTED, thumb: first.preview, kind: 'image', count: n,
@@ -574,7 +578,7 @@ function Widget() {
   }
 
   if (step === 'dropping' && dropRun) {
-    return <DropSave bare run={dropRun} />;
+    return <DropSave bare run={dropRun} onCancel={dropRun.total > 1 ? () => { stopDrop.current = true; } : undefined} />;
   }
 
   if (step === 'quick') {

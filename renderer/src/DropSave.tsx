@@ -133,7 +133,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
 
       {/* actions */}
       {!done && many && onCancel && (
-        <Button variant='ghost' size='lg' className='relative z-[1] rounded-full px-3' onClick={onCancel}>Stop</Button>
+        <Button variant='ghost' size='lg' className='relative z-[1] rounded-full px-3' onClick={onCancel}>Cancel</Button>
       )}
       {done && !run.dupe && onUndo && (
         <Button variant='ghost' size='icon-lg' className='relative z-[1] rounded-full text-muted-foreground hover:text-foreground' aria-label={run.done > 1 ? 'Undo, take these out' : 'Undo, take it out'} title='Undo' onClick={onUndo}><UndoIcon /></Button>

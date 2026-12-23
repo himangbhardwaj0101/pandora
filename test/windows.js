@@ -14,7 +14,7 @@ const under = user.func('void *__stdcall WindowFromPoint(int64_t pt)'), top = us
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const key = async (vk, up) => { send(1, record(vk, up), 40); await wait(25); };
 const tap = async (mods, vk) => { for (const m of mods) await key(m, false); await key(vk, false); await key(vk, true); for (const m of [...mods].reverse()) await key(m, true); };
-const button = (up) => { const b = Buffer.alloc(40); b.writeUInt32LE(up ? 4 : 2, 20); send(1, b, 40); };
+const button = (up, right) => { const b = Buffer.alloc(40); b.writeUInt32LE((up ? 4 : 2) * (right ? 4 : 1), 20); send(1, b, 40); };
 const nudge = () => { const b = Buffer.alloc(40); b.writeUInt32LE(1, 20); send(1, b, 40); }; // a move of nothing, so the app sees the new place
 const move = async (from, to, ms) => { const n = Math.max(1, Math.round(ms / 20)); for (let i = 1; i <= n; i++) { setPos(Math.round(from[0] + (to[0] - from[0]) * i / n), Math.round(from[1] + (to[1] - from[1]) * i / n)); nudge(); await wait(20); } };
 const click = async (at) => { setPos(...at); nudge(); await wait(140); button(false); await wait(50); button(true); await wait(150); };
@@ -60,6 +60,12 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     const at = (y) => String(koffi.address(top(under((BigInt(y) << 32n) | BigInt(b.x + 80)), 2))); console.log('     ', JSON.stringify(b));
     assert.strictEqual(at(b.y + 3), hwnd, 'the bar is not there for the mouse'); assert.notStrictEqual(at(b.y + 20), hwnd, 'it takes clicks below its bar'); });
 
+  await t('Alt C is off until it is turned on: the keys go to the app in front', async () => {
+    await clip('before'); await tap([VK.LALT], VK.C); await wait(900);
+    assert.strictEqual(await clip(), 'before'); assert.strictEqual(saves().length, 0); assert.strictEqual(await state(), 'bar');
+    await shelf.evaluate(() => window.pandora.setSetting('copyShortcut', 'Alt+C')); await tap([], 0x1b); await wait(300);
+    const at = other; other = await target(pics[0]); at.kill(); await click([320, 432]);
+  });
   await t('Alt C: copied and saved in one press, nothing typed, no menu, even with V right behind it', async () => {
     await clip('before');
     await key(VK.LALT, false); await key(VK.C, false); await key(VK.C, true); await key(0x56, false); await key(0x56, true); await wait(80); await key(VK.LALT, true);
@@ -74,9 +80,31 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await wait(1500); await clip('Copied by hand'); await tap([VK.LALT], 0x56); await until('the save', () => saves().length === 2);
     await wait(300); assert.ok(!/menu|text:/.test(said()), `the other app noticed: ${said()}`);
   });
+  await t('a new copy brings nothing out, and the mouse passing by neither', async () => {
+    await until('rest', async () => (await state()) === 'bar', 12000); await wait(400); const n = saves().length, b = await box();
+    await clip('Something new'); await wait(1200); assert.strictEqual(await state(), 'bar', 'a copy brought it out');
+    setPos(b.x + 80, b.y + 2); nudge(); await wait(200); setPos(320, 432); nudge(); await wait(900); assert.strictEqual(await state(), 'bar', 'passing by brought it out');
+    setPos(b.x + 80, b.y + 2); nudge(); await until('the tab', async () => (await state()) === 'tab', 3000); setPos(320, 432); nudge(); assert.strictEqual(saves().length, n);
+  });
+  await t('collecting: the cross saves nothing, Save keeps them as one card', async () => {
+    const n = saves().length, go = async () => { await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700); await click(await place(shelf.getByRole('button', { name: 'Collect copies' }))); await until('the tray', async () => (await state()) === 'collect'); await wait(700); await click([320, 432]); };
+    const three = async () => { for (const x of ['one', 'two', 'three']) { await clip(`batch ${x}`); await wait(1500); } await shelf.getByRole('button', { name: 'Save 3' }).waitFor({ timeout: 4000 }); };
+    await go(); await three(); assert.strictEqual(saves().length, n, 'saved before anyone said so');
+    await click(await place(shelf.getByRole('button', { name: /^Cancel/ }))); await wait(1200); assert.strictEqual(saves().length, n, 'the cross saved them');
+    await wait(3000); await clip('between'); await go(); await three(); await click(await place(shelf.getByRole('button', { name: 'Save 3' }))); await until('three saves', () => saves().length === n + 3); await wait(5500);
+  });
+  await t('right click on a clip: the menu is there, whole, and the Shelf stays', async () => {
+    await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(900);
+    const c = await place(shelf.locator('[data-clip]').first()); setPos(...c); nudge(); await wait(200); button(false, true); await wait(60); button(true, true); await wait(700);
+    const m = await shelf.locator('[role=menu]').boundingBox(), v = await shelf.evaluate(() => [innerWidth, innerHeight]);
+    assert.ok(m && m.x >= 0 && m.y >= 0 && m.x + m.width <= v[0] && m.y + m.height <= v[1], JSON.stringify([m, v])); assert.strictEqual(await state(), 'open');
+    const n = saves().length; await click(await place(shelf.getByRole('menuitem', { name: 'Delete' }))); await until('Trash', () => saves().length === n - 1); assert.strictEqual(await state(), 'open');
+    await click(await place(shelf.getByRole('button', { name: 'Undo' }))); await until('back', () => saves().length === n); await click([320, 432]);
+  });
   await t('nothing selected: the clipboard stays as it was, and the Shelf says so', async () => {
+    const was = saves().length;
     await click([300, 505]); await clip('kept'); await tap([VK.LALT], VK.C);
-    await until('the message', async () => (await state()) === 'none'); assert.strictEqual(await clip(), 'kept'); assert.strictEqual(saves().length, 2, 'it saved the old copy again');
+    await until('the message', async () => (await state()) === 'none'); assert.strictEqual(await clip(), 'kept'); assert.strictEqual(saves().length, was, 'it saved the old copy again');
   });
   await t('a command in a terminal keeps running', async () => {
     const c = spawn('conhost.exe', ['cmd.exe', '/c', 'ping -n 60 127.0.0.1'], { windowsHide: false, detached: true }); let over = false; c.on('exit', () => { over = true; });
@@ -131,7 +159,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   await t('the resting Shelf opens over a full-size Gallery too', async () => {
     await app.evaluate(({ BrowserWindow }) => { const g = BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())); g.show(); g.maximize(); g.focus(); });
     setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 12000); await wait(800);
-    const b = await box(); await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => /tab|copied/.test(await state()), 3000); await wait(900);
+    const b = await box(); await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => /tab/.test(await state()), 3000); await wait(900);
     await click(await place(shelf.locator('.pd-pull'))); await until('the open Shelf', async () => (await state()) === 'open', 2000); await wait(500);
     await click([320, 500]); await until('closing', async () => (await state()) !== 'open', 2000);
   });
@@ -142,7 +170,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     const seen = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /grab/.test(w.webContents.getURL()) && w.isVisible()).length);
     await until('the picker', async () => (await seen()) === 1); await wait(400); await click([180, 590]); // the purple patch
     await until('the picker to go', async () => (await seen()) === 0); await wait(700);
-    assert.strictEqual(await clip(), '#800080'); assert.strictEqual(await state(), 'copied');
+    assert.strictEqual(await clip(), '#800080'); assert.strictEqual(await state(), 'tab');
   });
   await t('nothing stays in front of the Shelf', async () => {
     await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000);
@@ -167,9 +195,9 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await app.evaluate(async (_, x) => { await process.mainModule.require('./lib/winkeys').put(BigInt(x.own), x.more, ''); }, { own, more });
     await tap([VK.LALT], 0x56); await until('three saves', () => saves().length === was + 3, 15000);
   });
-  await t('pulling the tab opens the Shelf, pushing it shuts it', async () => {
+  await t('pulling the bar opens the Shelf, pushing it shuts it', async () => {
     await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000); await wait(600);
-    const b = await box(); setPos(b.x + 80, b.y + 2); nudge(); await until('the tab', async () => /tab|copied/.test(await state())); await wait(900);
+    const b = await box(); setPos(b.x + 80, b.y + 2); nudge(); await until('the tab', async () => /tab/.test(await state())); await wait(900);
     const pull = shelf.locator('.pd-pull'); let p = await place(pull); setPos(...p); nudge(); await wait(200); button(false); await move(p, [p[0], p[1] + 170], 500); button(true); await wait(900); assert.strictEqual(await state(), 'open');
     p = await place(pull); setPos(...p); nudge(); await wait(200); button(false); await move(p, [p[0], p[1] - 190], 500); button(true); await wait(900); assert.notStrictEqual(await state(), 'open');
   });

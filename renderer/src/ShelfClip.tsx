@@ -68,14 +68,14 @@ export function Face({ card, small = false }: { card: Card; small?: boolean }) {
 const dark = 'bg-black/90 text-white hover:bg-black hover:text-white';
 type Props = {
   card: Card; n: number; fav: boolean; picked: boolean; picking: boolean; hit: boolean; done: string; looked: boolean;
-  onCopy: () => void; onPick: (range?: boolean) => void; onLook: () => void; onStar: () => void; onDrop: () => void; onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
+  onCopy: () => void; onPick: (range?: boolean) => void; onLook: () => void; onStar: () => void; onDrop: () => void; onMenu: (x: number, y: number) => void; onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
 };
-export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onCopy, onPick, onLook, onStar, onDrop, onDragStart, onDragEnd }: Props) {
+export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onCopy, onPick, onLook, onStar, onDrop, onMenu, onDragStart, onDragEnd }: Props) {
   const k = kindOf(card), it = card.its[0], pic = k === 'picture' || (k === 'link' && !!it.image), cols = k === 'colour' ? coloursIn(it) : [];
   const over = pic || cols.length > 1, ink = over ? '#fff' : cols.length ? inkOn(parseColour(cols[0])!) : undefined, name = nameOf(card);
   const title = pic || k === 'set' ? name : k === 'link' ? shown(it, hostOf(it.url)) : cols.length === 1 ? cols[0].toUpperCase() : cols.length ? `${cols.length} colours` : '';
   return (
-    <div data-kyma-still='' data-clip={card.id} data-hit={hit || undefined} data-picked={picked || looked || undefined} draggable onDragStart={onDragStart} onDragEnd={onDragEnd} className='pd-clip group/clip'>
+    <div data-kyma-still='' data-clip={card.id} data-hit={hit || undefined} data-picked={picked || looked || undefined} draggable onContextMenu={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); if (e.clientX || e.clientY) onMenu(e.clientX, e.clientY); else onMenu(r.left + 16, r.top + 40); }} onDragStart={onDragStart} onDragEnd={onDragEnd} className='pd-clip group/clip'>
       <Face card={card} />
       {over && <span aria-hidden className='absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-black/85 to-transparent' />}
       <span className='pointer-events-none absolute inset-x-3 bottom-2.5 z-[1] flex flex-col gap-[3px] text-[13px] font-medium leading-[18px]' style={{ color: ink }}>
@@ -92,7 +92,7 @@ export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onC
       {!picking && !pic && !cols.length && <span aria-hidden className='pointer-events-none absolute inset-x-0 top-0 z-[1] h-14 opacity-0 transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100' style={{ background: 'radial-gradient(150px 44px at calc(100% - 52px) 24px, var(--shelf-card, var(--card)) 62%, transparent)' }} />}
       {!picking && <span className='absolute right-2 top-2 z-[4] flex gap-1 opacity-0 transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100'>
         <Button variant='ghost' size='icon-sm' className={dark} aria-label={`Preview ${name}`} title='Preview (Space)' onClick={onLook}><ShowIcon /></Button>
-        <Button variant='ghost' size='icon-sm' className={`${dark} ${fav ? 'text-[var(--glow-bright)]! [&_path]:fill-current' : ''}`} aria-pressed={fav} aria-label={`${fav ? 'Unstar' : 'Star'} ${name}`} title={fav ? 'Remove the star' : 'Star it: it stays for good'} onClick={onStar}><StarIcon /></Button>
+        <Button variant='ghost' size='icon-sm' className={`${dark} ${fav ? 'text-[var(--glow-bright)]! [&_path]:fill-current' : ''}`} aria-pressed={fav} aria-label={`${fav ? 'Unpin' : 'Pin'} ${name}`} title={fav ? 'Unpin' : 'Pin it: it stays for good'} onClick={onStar}><StarIcon /></Button>
         <Button variant='ghost' size='icon-sm' className={dark} aria-label={`Remove ${name} from Shelf`} title='Remove from Shelf. It stays in Pandora.' onClick={onDrop}><CloseIcon /></Button>
       </span>}
     </div>

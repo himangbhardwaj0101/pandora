@@ -1,11 +1,12 @@
-A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages for your notes, light mode, and two keys that save from any app.
+A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages for your notes, light mode, and one key that saves from any app.
 
 ## New
 - **A new Gallery.** Your saves come first: bigger pictures, calmer cards, and a sidebar that folds down to its icons.
-- **The Shelf.** A drawer at the top of your screen that keeps your latest copies close. Pull its tab to open it, drop things on it, or drag them out into any app. It can also pick a colour from anywhere on screen, grab the words out of a picture, and collect several copies into one card.
+- **The Shelf.** A drawer at the top of your screen that keeps your latest copies close. Pull it down by the bar on its edge, drop things on it, or drag them out into any app. It can also pick a colour from anywhere on screen, grab the words out of a picture, and collect several copies into one card, saved only when you say so. Right-click a clip for the same menu as in the Gallery.
+- **It stays out of your way.** The Shelf comes out when you point at it, pull it, drag something to it or press its keys, and never on its own.
+- **A page for each.** The two icons at the top of the sidebar show what you saved with the Shelf and with Bubble, from the last 24 hours, 7 days or all of it. On the Shelf’s page you can also pin saves, make tags and sort several at once.
 - **Bubble, Shelf, or neither.** Pyxis is now called Bubble. Choose what waits on your screen in Settings, Quick save. With None, your shortcuts still save, and nothing sits on your desktop.
-- **Alt C** takes what you’ve selected in any app and saves it, in one press.
-- **Alt V** saves what you’ve already copied. Both go to your Shelf or Bubble, or straight into Pandora. You can change the keys in Settings, Shortcuts.
+- **Alt V saves what you copied.** Ctrl C as always, then Alt V, in any app. It goes to your Shelf or Bubble, or straight into Pandora. You can change the key in Settings, Shortcuts, and turn on another that copies and saves in one press.
 - **Notes, with a page of their own.** Mix words, lists, colours, code, links and pictures in one note. Press / to add a piece, drag to reorder, or start from a template.
 - **Light mode**, in all four themes. Pull the cord in Settings, Look, or let Pandora match Windows.
 - **Collections** have their own page, and you can make a new one wherever you pick one.

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { HeatLogo } from './HeatLogo';
-import { SearchIcon, CustomizeIcon, ImageIcon, NoteIcon, FolderIcon, SettingsIcon, SidebarHideIcon, SidebarShowIcon, SunIcon, MoonIcon } from './icons';
+import { SearchIcon, CustomizeIcon, ImageIcon, NoteIcon, FolderIcon, SettingsIcon, SidebarHideIcon, SidebarShowIcon, SunIcon, MoonIcon, ShelfIcon, BubbleIcon } from './icons';
 import { isLite, applyMode, useMode } from './theme';
 
 export const STRIP_W = 60;
@@ -116,13 +116,16 @@ function useFold(panel: React.RefObject<HTMLElement | null>, left: number) {
   };
 }
 
-export type Place = 'gallery' | 'notes' | 'collections' | 'trash' | 'settings';
+export type Place = 'shelf' | 'bubble' | 'gallery' | 'notes' | 'collections' | 'trash' | 'settings';
+
+// In a short window the buttons are a little smaller, so all of them still fit.
+const SIZE = 'size-10 [@media(max-height:579px)]:size-8';
 
 function StripButton({ title, on, onClick, children, ...rest }: { title: string; on?: boolean; onClick: () => void; children: React.ReactNode } & Omit<React.ComponentProps<typeof Button>, 'title' | 'onClick'>) {
   return (
     <Button variant='ghost' size='icon' title={title} aria-label={title.replace(/\s+\([^()]+\)$/, '')} aria-current={on ? 'page' : undefined} data-tip-side='right'
       onClick={(e) => { onClick(); if (e.detail) e.currentTarget.blur(); }}
-      className={`size-10 ${on ? 'border-foreground/10 bg-sidebar-accent text-foreground' : 'text-sidebar-foreground/65 hover:text-foreground'}`} {...rest}>
+      className={`${SIZE} ${on ? 'border-foreground/10 bg-sidebar-accent text-foreground' : 'text-sidebar-foreground/65 hover:text-foreground'}`} {...rest}>
       {children}
     </Button>
   );
@@ -138,6 +141,9 @@ export function Strip({ place, sideOpen, onHome, onSearch, onGo, onSettings, onC
         <button type='button' title='Everything' aria-label='Pandora, show everything' data-tip-side='right' onClick={(e) => { onHome(); if (e.detail) e.currentTarget.blur(); }}
           className='no-drag grid size-10 cursor-pointer place-items-center rounded-full outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50'><HeatLogo size={24} /></button>
       </div>
+      <StripButton title='Shelf' on={place === 'shelf'} onClick={() => onGo('shelf')}><ShelfIcon /></StripButton>
+      <StripButton title='Bubble' on={place === 'bubble'} onClick={() => onGo('bubble')}><BubbleIcon /></StripButton>
+      <span aria-hidden className='my-1 h-px w-6 flex-none bg-sidebar-border' />
       <StripButton title='Search (/)' onClick={onSearch}><SearchIcon /></StripButton>
       <StripButton title='Gallery' on={place === 'gallery'} onClick={() => onGo('gallery')}><ImageIcon /></StripButton>
       <StripButton title='Notes' on={place === 'notes'} onClick={() => onGo('notes')}><NoteIcon /></StripButton>
@@ -146,7 +152,7 @@ export function Strip({ place, sideOpen, onHome, onSearch, onGo, onSettings, onC
       <StripButton title={light ? 'Switch to dark' : 'Switch to light'} onClick={() => applyMode(light ? 'dark' : 'light')}>{light ? <MoonIcon /> : <SunIcon />}</StripButton>
       <StripButton title='Customize sidebar' onClick={onCustomize}><CustomizeIcon /></StripButton>
       <StripButton title='Settings (Ctrl ,)' on={place === 'settings'} onClick={onSettings}><SettingsIcon /></StripButton>
-      <StripButton title={sideOpen ? 'Hide sidebar (Ctrl B)' : 'Show sidebar (Ctrl B)'} aria-expanded={sideOpen} aria-controls='pd-sidebar' className='size-10 text-sidebar-foreground/65 hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-sidebar-foreground/65 aria-expanded:hover:bg-muted/50 aria-expanded:hover:text-foreground' onClick={onSide}>
+      <StripButton title={sideOpen ? 'Hide sidebar (Ctrl B)' : 'Show sidebar (Ctrl B)'} aria-expanded={sideOpen} aria-controls='pd-sidebar' className={`${SIZE} text-sidebar-foreground/65 hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-sidebar-foreground/65 aria-expanded:hover:bg-muted/50 aria-expanded:hover:text-foreground`} onClick={onSide}>
         {sideOpen ? <SidebarHideIcon /> : <SidebarShowIcon />}
       </StripButton>
     </nav>

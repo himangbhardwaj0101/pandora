@@ -54,8 +54,14 @@ function bake(part: Part, z: GlowSize, c: Colours): Layer {
     spot(true, 0.82 * w, y(0.35), 0.34 * w, 0.9 * H, c.pale, 28 * u, 0.9); spot(true, 0.1 * w, y(0.76), 0.6 * w, 0.5 * H, c.soft, 20 * u, 0.85);
     spot(true, 0.52 * w, y(0.8), 0.38 * w, 0.4 * H, c.hot, 18 * u, 0.85); spot(false, -20, h - 5 * u, w + 40, 12 * u, c.hot, 12 * u, 1);
   } else if (part === 'spill') {
-    spot(true, 0.02 * w, 0.45 * h, 0.96 * w, 0.55 * h + 26 * u, c.deep, Math.min(PAD, 70 * u), 0.6); spot(true, 0.08 * w, h - 18 * u, 0.84 * w, 26 * u, c.bright, 30 * u, 0.52);
+    spot(true, 0.02 * w, 0.45 * h, 0.96 * w, 0.55 * h + 12 * u, c.deep, Math.min(64, 60 * u), 0.45); spot(true, 0.08 * w, h - 18 * u, 0.84 * w, 22 * u, c.bright, 26 * u, 0.32);
   } else spot(false, 8, h * 0.3, w - 16, h * 0.7 + 8, c.shade, 36, c.shadeOpacity);
+  // What falls outside the shape is gone before the picture ends, or it stops in a straight line there.
+  if (part === 'spill' || part === 'shade') for (const [x0, y0, x1, y1] of [[0, h + 2 * PAD, 0, h + PAD], [0, 0, PAD, 0], [w + 2 * PAD, 0, w + PAD, 0]]) {
+    const g = x.createLinearGradient(x0 * Q, y0 * Q, x1 * Q, y1 * Q);
+    for (let i = 0; i <= 8; i++) { const t = Math.max(0, (i / 8 - 0.06) / 0.94); g.addColorStop(i / 8, `rgb(0 0 0 / ${t * t * (3 - 2 * t)})`); }
+    x.save(); x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(0, 0, cv.width, cv.height); x.restore();
+  }
   cv.size = z; cv.part = part;
   return cv;
 }

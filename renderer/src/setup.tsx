@@ -35,7 +35,6 @@ export type SetupBackend = {
   helper?(): Promise<Helper>;                       // Bubble, Shelf or nothing
   setHelper?(h: Helper): Promise<void>;
   setShortcut(acc: string): Promise<void>;          // throws with a message when taken
-  setCopyShortcut?(acc: string): Promise<void>;     // Alt C, Windows only
   setSaveShortcut(acc: string): Promise<void>;      // the keys that save what you copied, '' for none; throws when taken
   onShortcutPressed(fn: (which: 'show' | 'save') => void): () => void; // a real global shortcut fired
   finish(o: { showP: boolean; onTop: boolean; login: boolean; skipped?: boolean }): Promise<void>;
@@ -317,14 +316,14 @@ function Paste({ helper, pick, setPick, acc, recording, err }: { helper: Helper;
   const none = helper === 'none', bad = err && <span role='alert' className='text-destructive'>{err}</span>;
   return (
     <div className='flex w-full flex-col gap-5'>
-      <StepHead n={5} title='Save without opening anything' body={`Select something in any app and press Alt C. It goes ${none ? 'into your box' : helper === 'mneme' ? 'onto your Shelf' : 'into Bubble'} in one go.`} />
+      <StepHead n={5} title='Save without opening anything' body={`Copy something in any app, then press Alt V. It goes ${none ? 'into your box' : helper === 'mneme' ? 'onto your Shelf' : 'into Bubble'} in one go.`} />
       <div role='radiogroup' aria-label='Shortcut for saving what you copied' className='flex flex-col gap-3'>
-        <Opt on={pick === 'keep'} onPick={() => setPick('keep')} title='Use Alt C and Alt V'>{(pick === 'keep' && bad) || <span>It saves what you already copied, to the same place. Some apps open their View menu with it, and Pandora takes over while it runs.</span>}</Opt>
-        <Opt on={pick === 'other'} onPick={() => setPick('other')} title='Pick other keys for Alt V'>
+        <Opt on={pick === 'keep'} onPick={() => setPick('keep')} title='Use Alt V'>{(pick === 'keep' && bad) || <span>Ctrl C, then Alt V. Some apps open their View menu with it, and Pandora takes over while it runs.</span>}</Opt>
+        <Opt on={pick === 'other'} onPick={() => setPick('other')} title='Pick other keys'>
           {pick === 'other' && (recording || acc) && <span className='flex items-center gap-1.5 py-1' aria-live='polite'>{recording ? <PressKeys /> : <Keys acc={acc} className='bg-background/70' />}</span>}
           {(pick === 'other' && bad) || <span>{pick === 'other' && acc && !recording ? 'Click to change them.' : 'Ctrl or Alt, plus a letter or number.'}</span>}
         </Opt>
-        <Opt on={pick === 'off'} onPick={() => setPick('off')} title='Leave both off'><span>You can turn them on later in Settings, under Shortcuts.</span></Opt>
+        <Opt on={pick === 'off'} onPick={() => setPick('off')} title='Leave it off'><span>You can turn it on later in Settings, under Shortcuts.</span></Opt>
       </div>
     </div>
   );
@@ -435,7 +434,6 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
     }
     if (step === 'paste') {
       if (pick === 'other' && (recording || !saveAcc)) { setRecording(true); setKeyErr('Press the keys you want first, or pick another answer.'); return; }
-      if (pick === 'off') await backend.setCopyShortcut?.('').catch(() => {});
       try { await backend.setSaveShortcut(pick === 'keep' ? SAVE_KEYS : pick === 'other' ? saveAcc : ''); } catch (e) { setKeyErr(why(e)); return; }
       await backend.finish(o).catch(() => {}); setStep('ready'); return;
     }

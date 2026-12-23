@@ -56,6 +56,7 @@ export class ShelfShape {
     const [w, h] = this.at, H = Math.max(1, h), s = this.el.it.style, x = (this.el.desk.clientWidth - w) / 2;
     const r = Math.max(0, Math.min(this.at[2], H, w / 2)), px = devicePixelRatio || 1;
     s.width = `${w}px`; s.height = `${H}px`; s.borderRadius = `0 0 ${r}px ${r}px`;
+    s.setProperty('--out', Math.max(0, (H - 60) / 218).toFixed(4)); // how far it is pulled out: the bar on its edge grows with it
     s.transform = `translate(${this.frame ? x : Math.round(x * px) / px}px, 0)`; // at rest on a whole pixel, so words are sharp
     for (const l of this.glow.layers) this.light(l);
   }

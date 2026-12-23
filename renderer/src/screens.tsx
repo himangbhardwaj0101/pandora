@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
   LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, ChevronDownIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
-  BubbleIcon, PinIcon, UnpinIcon, PaletteIcon, PowerOnIcon, ResetPositionIcon,
+  BubbleIcon, StarIcon, PinIcon, UnpinIcon, PaletteIcon, PowerOnIcon, ResetPositionIcon,
   PadlockIcon as MaskIcon, ShowIcon,
   PullCordIcon,
 } from './icons';
@@ -192,8 +192,8 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
             </DropdownMenu>)}
           {keyRow('mnemeShortcut', 'Works from any app.')}
         </>) : s.helper === 'none' ? group(<>
-          {s.canCopy && keyRow('copyShortcut', 'Saves what you selected in any app, in one press.')}
           {keyRow('saveShortcut', 'Saves what you already copied.')}
+          {s.canCopy && keyRow('copyShortcut', 'Saves what you selected in any app, in one press.')}
           {keyRow('shortcut', 'Works from any app.')}
         </>) : group(<>
           {row('Show Bubble in the corner', 'Off: drop or paste straight into this window.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
@@ -206,8 +206,8 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
       </>; }
       case 'shortcuts': return <>
         {group(<>
-          {s.canCopy && keyRow('copyShortcut', `Takes what you selected in any app and saves it ${s.helper === 'mneme' ? 'onto your Shelf and into Pandora' : s.helper === 'none' ? 'straight into Pandora' : 'into Bubble'}. Apps run as administrator don’t allow it.`)}
           {keyRow('saveShortcut', s.helper === 'mneme' ? 'Goes straight onto your Shelf and into Pandora, from any app.' : 'Goes straight into Pandora from any app. No card opens.')}
+          {s.canCopy && keyRow('copyShortcut', `Takes what you selected in any app and saves it ${s.helper === 'mneme' ? 'onto your Shelf and into Pandora' : s.helper === 'none' ? 'straight into Pandora' : 'into Bubble'}. Apps run as administrator don’t allow it.`)}
           {s.helper === 'mneme' ? keyRow('mnemeShortcut', 'Works from any app.') : keyRow('shortcut', 'Works from any app.')}
           <div className='flex h-12 items-center gap-3 px-4 text-sm font-medium'><span className='flex-1'>Snip a screenshot (Windows)</span><span className='flex gap-1'>{['Win', 'Shift', 'S'].map((k) => <Kbd key={k}>{k}</Kbd>)}</span></div>
         </>, 'Anywhere')}
@@ -422,7 +422,7 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
 // that people actually see, e.g. the whole search bar rather than its button.
 type TourStep = { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] };
 const tourFor = (k: ShortcutInfo): TourStep[] => [
-  k.helper === 'mneme' ? { sel: '[data-tour="widget"]', title: 'Shelf is your quick save', body: <>It waits at the top edge of your screen. {k.copyShortcut ? <>Select something and press <Kbd>{keys(k.copyShortcut)}</Kbd> to save it straight away. </> : k.saveShortcut ? <>Copy something and press <Kbd>{keys(k.saveShortcut)}</Kbd> to save it straight away. </> : 'Copy something, then click it to save. '}Your latest clips stay on it, ready to use again.</>, action: ['Show me Shelf', () => api.showWidget()] }
+  k.helper === 'mneme' ? { sel: '[data-tour="widget"]', title: 'Shelf is your quick save', body: <>It waits at the top edge of your screen. {k.copyShortcut ? <>Select something and press <Kbd>{keys(k.copyShortcut)}</Kbd> to save it straight away. </> : k.saveShortcut ? <>Copy something and press <Kbd>{keys(k.saveShortcut)}</Kbd> to save it straight away. </> : 'Pull it down and drop something on it. '}Your latest clips stay on it, ready to use again.</>, action: ['Show me Shelf', () => api.showWidget()] }
     : k.helper === 'none' ? { sel: '[data-tour="widget"]', title: 'Your keys are your quick save', body: <>{k.copyShortcut ? <>Select something in any app and press <Kbd>{keys(k.copyShortcut)}</Kbd>. It’s copied and saved in one go. </> : null}{k.saveShortcut ? <><Kbd>{keys(k.saveShortcut)}</Kbd> saves what you already copied.</> : null}{!k.copyShortcut && !k.saveShortcut ? 'Pick them in Settings, Shortcuts.' : null}</> }
     : { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. {k.copyShortcut ? <>Select something and press <Kbd>{keys(k.copyShortcut)}</Kbd> to save it straight away. </> : k.saveShortcut ? <>Copy something and press <Kbd>{keys(k.saveShortcut)}</Kbd> to save it straight away. </> : null}Click the P to pick where it goes.</>, action: ['Show me the P', () => api.showWidget()] },
   { sel: '[aria-label="Add to Pandora"]', title: 'Or paste right here', body: <>Press <Kbd>Ctrl V</Kbd> anywhere in the gallery, paste a link below, or drop images in. With a collection open, saves go straight into it.</> },
@@ -530,11 +530,14 @@ export function Tour({ step, keys: k, onStep, onDone }: { step: number; keys: Sh
 }
 
 // ---------------- right-click menu on a card ----------------
-export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onToggleColl, onDownload, onSelect, onPin, onDelete }: {
+export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onToggleColl, onDownload, onSelect, onPin, shelf, many, onDelete }: {
   it: Item; x: number; y: number; collections: string[]; onClose: () => void; onOpen: () => void; onCopy: () => void;
   onToggleColl: (name: string, on: boolean) => void; onDownload: () => void; onSelect: () => void; onPin: () => void; onDelete: () => void;
+  /** on the Shelf's page: pinning there, and taking it off the Shelf */ shelf?: { on: boolean; pin: () => void; off?: () => void; /** on the floating Shelf, where Enter copies and Del only takes it off */ here?: boolean };
+  /** a card of several: what applies to all of them */ many?: Item[];
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
+  const its = many || [it], set = its.length > 1, masked = its.every((i) => i.masked);
   const [back] = React.useState(() => document.activeElement as HTMLElement | null); // where focus was when it opened
   const [sub, setSub] = React.useState(false);
   const [pos, setPos] = React.useState({ left: x, top: y, origin: '0% 0%' });
@@ -580,8 +583,8 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       const to = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (k + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
       items[to]?.focus();
     };
-    document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', onKey); window.addEventListener('blur', onClose); window.addEventListener('scroll', onClose, true);
-    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', onKey); window.removeEventListener('blur', onClose); window.removeEventListener('scroll', onClose, true); };
+    document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', onKey); window.addEventListener('blur', onClose); window.addEventListener('scroll', away, true); // its own long list may scroll
+    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', onKey); window.removeEventListener('blur', onClose); window.removeEventListener('scroll', away, true); };
   });
   const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
   const act = (fn: () => void) => () => { fn(); onClose(); };
@@ -590,10 +593,12 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       variants={menu} initial='initial' animate='animate' exit='exit'
       style={{ left: pos.left, top: pos.top, transformOrigin: pos.origin }}
       className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover p-1 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
-      <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span><Kbd>Enter</Kbd></button>
-      <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{it.image ? 'Copy image' : it.kind === 'note' ? 'Copy text' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
-      {it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
-      <button type='button' role='menuitem' className={item} onClick={act(onPin)}>{it.pinned ? <UnpinIcon className='size-4 text-muted-foreground' /> : <PinIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{it.pinned ? 'Unpin' : 'Pin to the top'}</span></button>
+      <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span>{!shelf?.here && <Kbd>Enter</Kbd>}</button>
+      <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{set ? 'Copy all' : it.image ? 'Copy image' : it.kind === 'note' ? 'Copy text' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
+      {!set && it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
+      {shelf && <button type='button' role='menuitem' className={item} onClick={act(shelf.pin)}><StarIcon className={`size-4 text-muted-foreground ${shelf.on ? '[&_path]:fill-current' : ''}`} /><span className='flex-1 text-left'>{shelf.on ? 'Unpin from the Shelf' : 'Pin on the Shelf'}</span></button>}
+      {shelf?.off && <button type='button' role='menuitem' className={item} onClick={act(shelf.off)}><CloseIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Take off the Shelf</span>{shelf.here && <Kbd>Del</Kbd>}</button>}
+      {!shelf && <button type='button' role='menuitem' className={item} onClick={act(onPin)}>{it.pinned ? <UnpinIcon className='size-4 text-muted-foreground' /> : <PinIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{it.pinned ? 'Unpin' : 'Pin to the top'}</span></button>}
       <div className='relative' onMouseEnter={() => { window.clearTimeout(grace.current); setSub(true); }} onMouseLeave={() => { grace.current = window.setTimeout(() => setSub(false), SUBMENU_GRACE); }}>
         <button type='button' role='menuitem' aria-haspopup='menu' aria-expanded={sub} className={item} onClick={() => setSub(!sub)} onKeyDown={(e) => { if (e.key === 'ArrowRight') { setSub(true); window.setTimeout(() => (ref.current?.querySelector('[role="menuitemcheckbox"]') as HTMLElement | null)?.focus(), 0); } }}>
           <FolderIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Move to</span><ChevronRightIcon className='size-4 text-muted-foreground' />
@@ -605,7 +610,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
               className={`pd-thin absolute top-[-5px] flex w-52 flex-col overflow-y-auto [&>*]:flex-none rounded-2xl bg-popover p-1 shadow-xl border ring-1 ring-black/50 border-foreground/10  ${subFit.left ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
               onKeyDown={(e) => { if (e.key === 'ArrowLeft') { setSub(false); (ref.current?.querySelector('[aria-haspopup]') as HTMLElement | null)?.focus(); } }}>
               {collections.map((c) => {
-                const on = it.collections.includes(c);
+                const on = its.every((i) => i.collections.includes(c));
                 return (
                   <button key={c} type='button' role='menuitemcheckbox' aria-checked={on} className={item} onClick={() => onToggleColl(c, !on)}>
                     <CollTile name={c} /><span className='min-w-0 flex-1 truncate text-left'>{c}</span>{on && <CheckIcon className='size-4 flex-none' />}
@@ -616,20 +621,20 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
           )}
         </AnimatePresence>
       </div>
-      {it.image && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
-      {it.image && <button type='button' role='menuitem' className={item} onClick={act(() => api.revealItem(it.id))}><FolderOpenIcon2 className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Show in folder</span></button>}
-      <button type='button' role='menuitem' className={item} onClick={act(() => { if (it.masked) askUnmask([it.id]); else api.updateItem(it.id, { masked: true }); })}>{it.masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{it.masked ? 'Stop masking' : 'Mask'}</span></button>
+      {!set && it.image && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
+      {!set && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => api.revealItem(it.id))}><FolderOpenIcon2 className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Show in folder</span></button>}
+      <button type='button' role='menuitem' className={item} onClick={act(() => { if (masked) askUnmask(its.map((i) => i.id)); else for (const i of its) void api.updateItem(i.id, { masked: true }); })}>{masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{masked ? 'Stop masking' : 'Mask'}</span></button>
       <button type='button' role='menuitem' className={item} onClick={act(onSelect)}><SelectIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Select</span><Kbd>Ctrl Click</Kbd></button>
       <Separator className='-mx-1 my-1 data-horizontal:w-auto' />
-      <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={act(onDelete)}><DeleteIcon className='size-4' /><span className='flex-1 text-left'>Delete</span><Kbd>Del</Kbd></button>
+      <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={act(onDelete)}><DeleteIcon className='size-4' /><span className='flex-1 text-left'>Delete</span>{!shelf?.here && <Kbd>Del</Kbd>}</button>
     </motion.div>
   );
 }
 
 // ---------------- several selected ----------------
 // In the middle of the whole window, like dialogs and toasts; the width keeps it off the icon strip.
-export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onCopy, onDownload, onDelete, onAll, onClear, allPinned, onPin }: {
-  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onCopy: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void; allPinned: boolean; onPin: () => void;
+export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onCopy, onDownload, onDelete, onAll, onClear, allPinned, onPin, onShelf }: {
+  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onCopy: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void; allPinned: boolean; onPin: () => void; /** on the Shelf's page: collections are tags, and pins are the Shelf's */ onShelf?: boolean;
 }) {
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
@@ -640,7 +645,7 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
       {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}>Select all {total}</Button>}
       <Separator orientation='vertical' className='mx-1 h-6' />
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title='Move to' />}><FolderIcon data-icon='inline-start' /><span className='max-[860px]:sr-only'>Move to</span></DropdownMenuTrigger>
+        <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title={onShelf ? 'Tag them' : 'Move to'} />}><FolderIcon data-icon='inline-start' /><span className='max-[860px]:sr-only'>{onShelf ? 'Tag' : 'Move to'}</span></DropdownMenuTrigger>
         <DropdownMenuContent align='center' side='top' className='w-52'>
           <DropdownMenuGroup>
             <DropdownMenuLabel>Add {count} to</DropdownMenuLabel>
@@ -652,7 +657,7 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title={allPinned ? 'Unpin' : 'Pin to the top'} onClick={onPin}>{allPinned ? <UnpinIcon data-icon='inline-start' /> : <PinIcon data-icon='inline-start' />}<span className='max-[860px]:sr-only'>{allPinned ? 'Unpin' : 'Pin'}</span></Button>
+      <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title={onShelf ? (allPinned ? 'Unpin from the Shelf' : 'Pin on the Shelf') : allPinned ? 'Unpin' : 'Pin to the top'} onClick={onPin}>{allPinned ? <UnpinIcon data-icon='inline-start' /> : <PinIcon data-icon='inline-start' />}<span className='max-[860px]:sr-only'>{allPinned ? 'Unpin' : 'Pin'}</span></Button>
       <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title={allMasked ? 'Stop masking' : 'Mask'} onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}<span className='max-[860px]:sr-only'>{allMasked ? 'Stop masking' : 'Mask'}</span></Button>
       <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title='Copy together (Ctrl C): pictures paste as files, words as text' onClick={onCopy}><CopyIcon data-icon='inline-start' /><span className='max-[860px]:sr-only'>Copy</span></Button>
       <Button variant='secondary' className='rounded-full max-[860px]:px-2.5!' title='Download' onClick={onDownload}><DownloadIcon data-icon='inline-start' /><span className='max-[860px]:sr-only'>Download</span></Button>
@@ -667,8 +672,9 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
 let unmaskListener: ((ids: string[]) => void) | null = null;
 export function askUnmask(ids: string[]) { if (ids.length) unmaskListener?.(ids); }
 
-export function UnmaskAsk({ showToast }: { showToast: ToastFn }) {
+export function UnmaskAsk({ showToast, onOpen }: { showToast: ToastFn; onOpen?: (on: boolean) => void }) {
   const [ids, setIds] = React.useState<string[] | null>(null);
+  React.useEffect(() => { if (!ids) return; onOpen?.(true); return () => onOpen?.(false); }, [!!ids]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => { unmaskListener = setIds; return () => { if (unmaskListener === setIds) unmaskListener = null; }; }, []);
   const n = ids?.length || 0;
   const yes = async () => {

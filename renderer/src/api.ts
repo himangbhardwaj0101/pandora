@@ -6,8 +6,11 @@ export type Item = {
   palette: string[]; tone: 'light' | 'dark' | null; color: string | null; createdAt: string;
   video?: string | null; isVideo?: boolean; deletedAt?: string;
   /** what looks private in it (set by main); masked: true = hidden behind dots, false = kept visible, absent = not asked */
+  /** when it came in through the Shelf or Bubble, if it did */ via?: { shelf?: number; bubble?: number };
   sensitive?: SecretKind[]; masked?: boolean; /** when it was pinned to the top of its list */ pinned?: string; noteKind?: 'plain' | 'link' | 'colour' | 'list';
 };
+/** What's pinned on the Shelf, and the collections it shows as tags. */
+export type ShelfOwn = { fav: string[]; cats: string[] };
 export type SecretKind = 'password' | 'key' | 'card';
 export type Trashed = Item & { deletedAt: string };
 export type CollInfo = { parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
@@ -130,10 +133,10 @@ type Api = {
   /** Alt C was pressed: whether something new was copied. */
   onWidgetCopied(fn: (ok: boolean) => void): void;
   onWidgetQuick(fn: () => void): void;
-  mneme: { get(): Promise<Clip[]>; add(id: string): Promise<Clip[]>; drop(id: string): Promise<Clip[]>; shape(s: 'rest' | 'full'): boolean; focus(): void;
-    join(ids: string[]): Promise<string | null>; star(id: string, on: boolean): Promise<Clip[]>; cats(list: string[]): Promise<Clip[]>; peek(): Promise<Peek | null>; copy(text: string): Promise<void>; drag(ids: string[]): void;
+  mneme: { get(): Promise<Clip[]>; own(): Promise<ShelfOwn>; add(id: string): Promise<Clip[]>; drop(id: string): Promise<Clip[]>; shape(s: 'rest' | 'full'): boolean; focus(): void;
+    join(ids: string[]): Promise<string | null>; star(id: string, on: boolean): Promise<Clip[]>; cats(list: string[]): Promise<Clip[]>; peek(): Promise<Peek | null>; wanted(): Promise<boolean>; copy(text: string): Promise<void>; drag(ids: string[]): void;
     grab(): Promise<string | null>; pick(): Promise<string | null>; screen(): Promise<{ src: string; kind: 'text' | 'colour' } | null>; shown(): void; drawn(): void; grabbed(got: [number, number, number, number] | string | null): void; solid(rects: [number, number, number, number][] | null): void; onOver(fn: (on: boolean) => void): void;
-    onChange(fn: (l: Clip[]) => void): void; onToggle(fn: () => void): void };
+    onChange(fn: (l: Clip[], own: ShelfOwn) => void): void; onToggle(fn: () => void): void };
   backupLibrary(): Promise<{ path: string; count: number; bytes: number } | null>;
   restoreLibrary(): Promise<{ count: number; keptAt: string | null } | null>;
   downloadItems(ids: string[]): Promise<number>;
@@ -151,7 +154,7 @@ export type ShortcutKey = 'copyShortcut' | 'shortcut' | 'saveShortcut' | 'mnemeS
 /** A save Mneme keeps close, and since when. */
 export type Clip = { id: string; at: number; /** several saves kept together as one card */ parts?: string[] };
 /** What is on the clipboard, for the Shelf to offer. Private parts are already dots. */
-export type Peek = { sig: string; kind: 'image' | 'link' | 'text'; text: string; thumb?: string; secret?: boolean; count?: number; /** already on the Shelf */ kept?: boolean };
+export type Peek = { sig: string; kind: 'image' | 'link' | 'text'; text: string; thumb?: string; secret?: boolean; count?: number };
 /** What rests on the screen: Bubble, Shelf, or nothing. */
 export type Helper = 'pyxis' | 'mneme' | 'none';
 export type Settings = { libraryPath: string; shortcut: string; canCopy: boolean; copyShortcut: string; saveShortcut: string; mnemeShortcut: string; taken: ShortcutKey[]; saveKeyNew: boolean; helper: Helper; mnemeKeep: number; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
