@@ -5,7 +5,7 @@
 // to the empty gallery and the first-save tour.
 // The design preview (startup.html) renders the same component with a pretend backend.
 import * as React from 'react';
-import { keysPressed } from './keyOf';
+import { pressed } from './keymap';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -461,8 +461,9 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault(); e.stopPropagation();
       if (e.key === 'Escape') { setRecording(false); setKeyErr(''); if (step === 'paste' && !saveAcc) setPick0('keep'); return; }
-      const { acc, wrong } = keysPressed(e) || {};
-      if (!acc) { if (wrong) setKeyErr(wrong); return; }
+      const acc = pressed(e);
+      if (acc === null) return;
+      if (!/^(Ctrl|Alt)\+/.test(acc)) { setKeyErr('Use Ctrl or Alt, plus another key'); return; }
       if (step === 'paste' && acc === keyName) { setKeyErr(OPENS(helper)); return; }
       (step === 'paste' ? backend.setSaveShortcut(acc).then(() => setSaveAcc(acc)) : backend.setShortcut(acc).then(() => { setKeyName(acc); setTried(false); }))
         .then(() => { setKeyErr(''); setRecording(false); }, (err) => setKeyErr(why(err)));

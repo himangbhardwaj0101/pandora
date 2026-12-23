@@ -8,6 +8,7 @@
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { AddIcon, AlertIcon, AppsIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, DropIcon, DuplicateIcon, GrabTextIcon, NewNoteIcon, PadlockIcon, PipetteIcon, SearchIcon, StackIcon, StarIcon, UploadIcon } from './icons';
+import { hits, said as sayKeys, tip, useKeys } from './keymap';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { api, collArt, errText, sourceOf, takeLibrary, type Clip, type Item, type Library, type Pending } from './api';
@@ -85,7 +86,7 @@ function Shelf() {
   const [pulling, setPulling] = React.useState(false);
   const [hot, setHot] = React.useState(false);
   const [keep, setKeep] = React.useState(24);
-  const [keys, setKeys] = React.useState({ open: 'Ctrl Alt Down', save: '' });
+  const kmap = useKeys(), keys = { open: sayKeys(kmap.mnemeShortcut), save: sayKeys(kmap.saveShortcut) };
   // the open Shelf
   const [q, setQ] = React.useState('');
   const [view, setView] = React.useState('all'); // all, fav, or a collection's name with # in front
@@ -128,7 +129,7 @@ function Shelf() {
     look();
   };
   const load = () => {
-    api.getSettings().then((x) => { setKeep(x.mnemeKeep); setKeys({ open: x.mnemeShortcut.replace(/\+/g, ' '), save: x.saveShortcut.replace(/\+/g, ' ') }); }).catch(() => {});
+    api.getSettings().then((x) => { setKeep(x.mnemeKeep); }).catch(() => {});
     api.mneme.get().then(setClips).catch(() => {});
   };
   const rest = () => { window.clearTimeout(leaving.current); setMode('bar'); };
@@ -151,11 +152,12 @@ function Shelf() {
   };
   const flashHit = (id: string) => { setHit(id); window.setTimeout(() => setHit((h) => (h === id ? '' : h)), 4200); };
 
-  const act = React.useRef({ openShelf, shut, quick: () => {}, reveal, load, hover: (_on: boolean) => {}, keys: (_e: KeyboardEvent) => {} });
+  const act = React.useRef({ openShelf, shut, quick: () => {}, reveal, load, hover: (_on: boolean) => {}, keys: (_e: KeyboardEvent) => {}, take: (_what: 'grab' | 'colour') => {} });
   React.useEffect(() => {
     api.onLibrary((l) => { if (!('patch' in l)) setLib(takeLibrary(l)); }); // main always sends this window a whole (small) one
     api.getLibrary().then((l) => setLib(takeLibrary(l)));
     api.mneme.onChange((l) => { setClips(l); api.getSettings().then((x) => setKeep(x.mnemeKeep)).catch(() => {}); });
+    api.mneme.onDo((what) => act.current.take(what));
     api.mneme.onToggle(() => (s.current.open ? act.current.shut() : act.current.openShelf()));
     api.mneme.onOver((on) => act.current.hover(on));
     api.onWidgetOpen(() => act.current.openShelf());
@@ -407,6 +409,7 @@ function Shelf() {
   const unlook = () => { setLook((l) => (l ? { ...l, open: false } : l)); search.current?.focus({ preventScroll: true }); };
 
   act.current.openShelf = openShelf; act.current.shut = shut; act.current.reveal = reveal;
+  act.current.take = (what) => { if (!away.current) void (what === 'grab' ? grab() : colour()); }; // their own keys, from any app
   act.current.keys = (e) => {
     if (s.current.state === 'collect' && e.key === 'Escape') { e.preventDefault(); stopCollect(false); return; }
     if (!s.current.open || s.current.menus || e.defaultPrevented) return;
@@ -422,15 +425,19 @@ function Shelf() {
     if (cmd && e.key.toLowerCase() === 'a' && !writing) { e.preventDefault(); setChoosing(true); setPicks(list.map((c) => c.id)); return; }
     if (cmd && e.key.toLowerCase() === 'c' && !String(getSelection())) { const c = picked.length ? picked : list.filter((x) => x.id === on); if (c.length) { e.preventDefault(); void copy(c); } return; }
     if (cmd && e.key.toLowerCase() === 'v' && !writing) { e.preventDefault(); quick(); return; }
-    if (cmd || e.altKey) return;
+    const does = (id: string) => hits(e, id, writing);
     const go = [...(row.current?.querySelectorAll<HTMLElement>('[data-go]') || [])], at = go.findIndex((b) => b === document.activeElement);
+    if (does('shelfLook') && on) { e.preventDefault(); if (look?.open && look.id === on) unlook(); else lookAt(on); return; }
+    if (does('shelfOff') && on && at >= 0) { e.preventDefault(); (go[at + 1] || go[at - 1])?.focus(); void dropClip(on); return; }
+    if (does('shelfPin') && (on || look?.id)) { e.preventDefault(); const id = on || look!.id!; void api.mneme.star(id, !fav.includes(id)); return; }
+    if (does('shelfNote')) { e.preventDefault(); lookAt(null); return; }
+    if (does('shelfCollect')) { e.preventDefault(); void collect(); return; }
+    if (cmd || e.altKey) return;
     if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !writing) {
       const n = go[at < 0 ? 0 : Math.max(0, Math.min(go.length - 1, at + (e.key === 'ArrowRight' ? 1 : -1)))];
       if (n && !(at < 0 && el.closest('[role=dialog]'))) { e.preventDefault(); n.focus(); if (look?.open) lookAt((n.closest('[data-clip]') as HTMLElement).dataset.clip!); }
     } else if (e.key === 'ArrowDown' && el === search.current) { e.preventDefault(); go[0]?.focus(); }
     else if (e.key === 'ArrowUp' && at >= 0) { e.preventDefault(); search.current?.focus(); }
-    else if (e.key === ' ' && on) { e.preventDefault(); if (look?.open && look.id === on) unlook(); else lookAt(on); }
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && on && at >= 0) { e.preventDefault(); (go[at + 1] || go[at - 1])?.focus(); void dropClip(on); }
     else if (e.key.length === 1 && e.key !== ' ' && el.tagName !== 'INPUT' && !el.closest('[role=dialog]')) search.current?.focus(); // typing searches
   };
 
@@ -564,7 +571,7 @@ function Shelf() {
             {q && <button type='button' aria-label='Clear the search' onClick={() => { setQ(''); search.current?.focus(); }} className='flex size-5 items-center justify-center rounded-full hover:text-foreground'><CloseIcon className='size-3.5' /></button>}
           </label>
           <span className='flex-1' />
-          <Button variant='ghost' size='icon' className={round} aria-label='New note' title='New note' onClick={() => lookAt(null)}><NewNoteIcon /></Button>
+          <Button variant='ghost' size='icon' className={round} aria-label='New note' title={tip('New note', 'shelfNote')} onClick={() => lookAt(null)}><NewNoteIcon /></Button>
           <Button variant='ghost' size='icon' className={round} aria-label='Copy text from the screen' title='Copy text from the screen' onClick={grab}><GrabTextIcon /></Button>
           <Button variant='ghost' size='icon' className={round} aria-label='Pick a colour' title='Pick a colour from the screen' onClick={colour}><PipetteIcon /></Button>
           <Button variant='ghost' size='icon' className={round} aria-label='Collect copies' title='Collect several copies into one card' onClick={collect}><StackIcon /></Button>

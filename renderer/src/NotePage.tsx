@@ -11,6 +11,7 @@ import {
   AddIcon, ArrowUpRightIcon, BackIcon, CheckIcon, ChevronDownIcon, CloseIcon, CodeIcon, CopyIcon, DeleteIcon, DetailsIcon, DownIcon, DuplicateIcon,
   ExternalIcon, GripIcon, HideIcon, LinkIcon, PadlockIcon, PinIcon, PaletteIcon, SelectIcon, TextInIcon, UpIcon,
 } from './icons';
+import { hits } from './keymap';
 import { pinSaves } from './pins';
 import { ItemAside, setMasked, useDetails } from './ItemAside';
 import { Painted, SecretRow, TickBox, Words } from './NoteCard';
@@ -249,7 +250,8 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
       const el = document.activeElement as HTMLElement | null, typing = !!el && /^(INPUT|TEXTAREA)$/.test(el.tagName);
       if (e.key === 'Escape') { if (details.narrow && details.open) details.setOpen(false); else onBack(); }
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !(el?.id === 'note-input')) { e.preventDefault(); onBack(); }
-      if ((e.key === 'l' || e.key === 'L') && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && it) { e.preventDefault(); if (!details.open) details.setOpen(true); window.setTimeout(() => pick.current?.()); }
+      if (it && document.activeElement === document.body && hits(e, 'remove')) { e.preventDefault(); onDelete(it); return; }
+      if (it && hits(e, 'labels', typing)) { e.preventDefault(); if (!details.open) details.setOpen(true); window.setTimeout(() => pick.current?.()); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);

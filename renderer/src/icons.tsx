@@ -61,6 +61,7 @@ export const PowerOnIcon = make(PowerIcon);
 export const PadlockIcon = make(LockIcon);
 export const KeyboardIcon = make(KbIcon);
 export const ZipIcon = make(FileZipIcon);
+export const BackupIcon = ZipIcon;
 export const OfflineIcon = make(WifiOff01Icon);
 export const LocateIcon = make(FolderSearchIcon);
 export const FolderOpenIcon2 = make(FolderOpenIcon);

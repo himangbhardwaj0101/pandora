@@ -44,8 +44,8 @@ const showSide = async (p) => { const b = p.getByRole('button', { name: 'Show si
 const sidebar = async (p, label) => { await showSide(p); await openSections(p); await settle(p, 500); await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: label }).first().click(); await settle(p, 900); };
 // a page on the icon strip: Gallery, Notes, Collections
 const strip = async (p, label) => { await p.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: label, exact: true }).click(); await settle(p, 900); };
-const PAGES = { library: 'Library', backup: 'Backup & Trash', widget: 'Quick save', shortcuts: 'Shortcuts', look: 'Look', windows: 'Windows', about: 'About' };
-const settingsPage = async (p, page) => { await btn(p, 'Settings', true).click(); await settle(p, 900); if (page) { await showSide(p); await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: PAGES[page], exact: true }).click(); await settle(p, 700); } };
+const PAGES = { library: 'Folder', backup: 'Backup', trash: 'Trash', widget: 'Quick save', shortcuts: 'Shortcuts', look: 'Theme', effects: 'Contrast & effects', windows: 'Start-up', updates: 'Updates', tour: 'Tour & setup', about: 'About' };
+const settingsPage = async (p, page) => { await btn(p, 'Settings', true).click(); await settle(p, 900); if (page) { await showSide(p); await p.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: PAGES[page], exact: true }).click(); await settle(p, 700); } };
 const still = (p) => p.evaluate(async () => { for (const v of document.querySelectorAll('video')) { v.pause(); if (v.readyState) { v.currentTime = 0; await new Promise((r) => { v.onseeked = r; setTimeout(r, 800); }); } } });
 const T0 = '2026-12-01T10:00:00.000Z';
 const RELEASES = [
@@ -144,20 +144,20 @@ const GALLERY = [
   { name: 'settings-look', sizes: 'all', go: (p) => settingsPage(p, 'look') },
   { name: 'settings-windows', sizes: 'all', go: (p) => settingsPage(p, 'windows') },
   { name: 'settings-about', sizes: 'all', go: (p) => settingsPage(p, 'about') },
-  { name: 'settings-about-checking', sizes: 'half', go: async (p, c) => { await settingsPage(p, 'about'); await c.sendUpdate(upd('checking')); await settle(p); } },
-  { name: 'settings-about-up-to-date', sizes: 'half', go: async (p, c) => { await settingsPage(p, 'about'); await c.sendUpdate(upd('none', { releases: [] })); await settle(p); } },
-  { name: 'settings-about-available', sizes: 'all', go: async (p, c) => { await settingsPage(p, 'about'); await c.sendUpdate(upd('available', { version: '1.4.0', date: T0, releases: RELEASES, installable: true, url: RELEASES[0].url })); await settle(p, 900); } },
-  { name: 'settings-about-downloading', sizes: 'half', go: async (p, c) => { await settingsPage(p, 'about'); await c.sendUpdate(upd('downloading', { version: '1.4.0', date: T0, releases: RELEASES, installable: true, percent: 42 })); await settle(p); } },
-  { name: 'settings-about-ready', sizes: 'half', go: async (p, c) => { await settingsPage(p, 'about'); await c.sendUpdate(upd('ready', { version: '1.4.0', date: T0, releases: RELEASES, installable: true })); await settle(p); } },
-  { name: 'settings-about-error', sizes: 'half', go: async (p, c) => { await settingsPage(p, 'about'); await c.sendUpdate(upd('error', { error: 'Couldn’t reach GitHub. Check your connection and try again.', during: 'check' })); await settle(p); } },
+  { name: 'settings-about-checking', sizes: 'half', go: async (p, c) => { await settingsPage(p, 'updates'); await c.sendUpdate(upd('checking')); await settle(p); } },
+  { name: 'settings-about-up-to-date', sizes: 'half', go: async (p, c) => { await settingsPage(p, 'updates'); await c.sendUpdate(upd('none', { releases: [] })); await settle(p); } },
+  { name: 'settings-about-available', sizes: 'all', go: async (p, c) => { await settingsPage(p, 'updates'); await c.sendUpdate(upd('available', { version: '1.4.0', date: T0, releases: RELEASES, installable: true, url: RELEASES[0].url })); await settle(p, 900); } },
+  { name: 'settings-about-downloading', sizes: 'half', go: async (p, c) => { await settingsPage(p, 'updates'); await c.sendUpdate(upd('downloading', { version: '1.4.0', date: T0, releases: RELEASES, installable: true, percent: 42 })); await settle(p); } },
+  { name: 'settings-about-ready', sizes: 'half', go: async (p, c) => { await settingsPage(p, 'updates'); await c.sendUpdate(upd('ready', { version: '1.4.0', date: T0, releases: RELEASES, installable: true })); await settle(p); } },
+  { name: 'settings-about-error', sizes: 'half', go: async (p, c) => { await settingsPage(p, 'updates'); await c.sendUpdate(upd('error', { error: 'Couldn’t reach GitHub. Check your connection and try again.', during: 'check' })); await settle(p); } },
   { name: 'update-banner', sizes: 'all', go: async (p, c) => { await c.sendUpdate(upd('available', { version: '1.4.0', date: T0, releases: RELEASES, installable: true })); await settle(p, 1200); } },
   { name: 'update-banner-ready', sizes: 'half', go: async (p, c) => { await c.sendUpdate(upd('ready', { version: '1.4.0', date: T0, releases: RELEASES, installable: true })); await settle(p, 1200); } },
   { name: 'shortcuts-sheet', sizes: 'all', go: async (p) => { await p.mouse.click(5, 300); await p.keyboard.press('Shift+?'); await settle(p, 900); } },
   { name: 'toast-copied', sizes: 'half', go: async (p) => { await bring(p, 'Pricing table snippet'); const a = article(p, 'Pricing table snippet'); await a.hover(); await settle(p, 400); await a.getByRole('button', { name: /^Copy/ }).first().click(); await settle(p, 900); } },
   { name: 'offline-banner', sizes: 'all', go: async (p) => { await p.evaluate(() => window.dispatchEvent(new Event('offline'))); await settle(p, 900); } },
-  { name: 'tour-1', sizes: 'all', go: async (p) => { await settingsPage(p, 'about'); await clickBtn(p, 'Replay the tour'); await settle(p, 900); } },
-  { name: 'tour-2', sizes: 'half', go: async (p) => { await settingsPage(p, 'about'); await clickBtn(p, 'Replay the tour'); await settle(p, 600); await clickBtn(p, 'Next', true); await settle(p, 600); } },
-  { name: 'tour-3', sizes: 'half', go: async (p) => { await settingsPage(p, 'about'); await clickBtn(p, 'Replay the tour'); await settle(p, 600); await clickBtn(p, 'Next', true); await clickBtn(p, 'Next', true); await settle(p, 600); } },
+  { name: 'tour-1', sizes: 'all', go: async (p) => { await settingsPage(p, 'tour'); await clickBtn(p, 'Replay the tour'); await settle(p, 900); } },
+  { name: 'tour-2', sizes: 'half', go: async (p) => { await settingsPage(p, 'tour'); await clickBtn(p, 'Replay the tour'); await settle(p, 600); await clickBtn(p, 'Next', true); await settle(p, 600); } },
+  { name: 'tour-3', sizes: 'half', go: async (p) => { await settingsPage(p, 'tour'); await clickBtn(p, 'Replay the tour'); await settle(p, 600); await clickBtn(p, 'Next', true); await clickBtn(p, 'Next', true); await settle(p, 600); } },
   { name: 'trash-emptied-wave', sizes: 'half', dirty: true, go: async (p) => { await sidebar(p, 'Trash'); await p.getByRole('button', { name: 'Empty Trash' }).first().click(); await settle(p, 500); await p.getByRole('dialog').getByRole('button', { name: 'Empty Trash' }).click(); await settle(p, 500); } },
 ];
 

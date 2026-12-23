@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { api, errText, shortDate, sourceOf, type Item, type Library } from './api';
 import { AddIcon, ArrowUpIcon, CheckIcon, CopyIcon, EditIcon, HideIcon, LinkIcon, MoreIcon, PadlockIcon, ShowIcon } from './icons';
+import { tip } from './keymap';
 import { CommentList, useComments, type Comments } from './Comments';
 import { CollectionPicker, CollDot } from './CollectionPicker';
 import { Orb, Shimmer } from './kit';
@@ -198,8 +199,8 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
                 count={(c) => all.filter((v) => v.collections.includes(c)).length}
                 onToggle={(c, on) => api.setInCollection(it.id, c, on)} onCreate={createAndAdd}
                 trigger={it.collections.length
-                  ? <Button variant='secondary' size='icon-sm' className='size-7 rounded-full text-muted-foreground' aria-label='Change collections' title='Change collections (L)'><MoreIcon /></Button>
-                  : <Button variant='outline' size='sm' className='rounded-full border-dashed text-muted-foreground' title='Add to a collection (L)'><AddIcon data-icon='inline-start' />Add to collection</Button>} />
+                  ? <Button variant='secondary' size='icon-sm' className='size-7 rounded-full text-muted-foreground' aria-label='Change collections' title={tip('Change collections', 'labels')}><MoreIcon /></Button>
+                  : <Button variant='outline' size='sm' className='rounded-full border-dashed text-muted-foreground' title={tip('Add to a collection', 'labels')}><AddIcon data-icon='inline-start' />Add to collection</Button>} />
             </div>
           </div>
 

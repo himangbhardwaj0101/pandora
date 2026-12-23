@@ -7,10 +7,12 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **It stays out of your way.** The Shelf comes out when you point at it, pull it, drag something to it or press Ctrl Alt Down, and never on its own.
 - **A page of its own.** The icon at the top of the sidebar shows what you saved with your Shelf or Bubble, whichever you use, from the last 24 hours, 7 days or all of it. On the Shelf’s page you can also pin saves, make tags and sort several at once.
 - **Bubble, Shelf, or neither.** Pyxis is now called Bubble. Choose one in Settings, Quick save, and only that one shows in Pandora. Switch whenever you like: your pins and tags wait for you. With None, your shortcuts still save, and nothing sits on your desktop.
-- **Alt V saves what you copied.** Ctrl C as always, then Alt V, in any app. It goes to your Shelf or Bubble, or straight into Pandora. You can change the key in Settings, Shortcuts, and turn on another that copies and saves in one press.
+- **Alt V saves what you copied.** Ctrl C as always, then Alt V, in any app. It goes to your Shelf or Bubble, or straight into Pandora. There’s another that copies and saves in one press, if you give it keys.
+- **Your own shortcuts.** Settings, Shortcuts lists everything Pandora does with a key. Click one and press the keys you like. If they’re taken, Pandora says by what and offers to swap, and you can reset one or all.
+- **Settings, easier to find your way in.** Pages sit under headings, and the search finds any single setting.
 - **Videos and sounds.** Drop them in, or copy them and press Alt V: MP4, MOV and WebM, and MP3, WAV, M4A, OGG and FLAC. A video shows a still and its length, a sound shows its shape, and both play right in Pandora, one at a time. Videos can be up to 200 MB and sounds up to 100 MB.
 - **Notes, with a page of their own.** Mix words, lists, colours, code, links and pictures in one note. Press / to add a piece, drag to reorder, or start from a template.
-- **Light mode**, in all four themes. Pull the cord in Settings, Look, or let Pandora match Windows.
+- **Light mode**, in all four themes. Pull the cord in Settings, Theme, or let Pandora match Windows.
 - **The taskbar follows your theme.** Pick a theme, and Pandora's icon on the taskbar changes with it.
 - **Collections** have their own page, and you can make a new one wherever you pick one.
 - **Settings** is a full page now, sorted by what you came to change.

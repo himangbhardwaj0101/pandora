@@ -16,6 +16,7 @@ const { Library, suggestCollection } = require('./lib/library');
 const { kindsIn, maskText } = require('./lib/sensitive');
 const { noteTitle, copyText } = require('./lib/notes');
 const { Mneme, KEEPS } = require('./lib/mneme');
+const keys = require('./lib/keys');
 const winkeys = require('./lib/winkeys');
 const { analyzeBitmap } = require('./lib/analyze');
 const ocr = require('./lib/ocr');
@@ -48,8 +49,8 @@ let widgetSize = { w: 56, h: 56 };
 let moveStart = null;
 // Updates: one state, sent to every window and reflected in the tray.
 const updates = createUpdater({ broadcast: (st) => { for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('update:state', st); refreshTray(); } });
-// Opens Settings › About and looks for a newer box there.
-function checkForUpdatesFromTray() { openGallery('settings:about'); updates.check(); }
+// Opens Settings › Updates and looks for a newer box there.
+function checkForUpdatesFromTray() { openGallery('settings:updates'); updates.check(); }
 
 function loadSettings() {
   try { settings = { ...settings, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch {}
@@ -445,18 +446,47 @@ async function grabText() {
 }
 
 // The shortcuts that work from any app. Only the chosen helper's own one is held, so the other stays free.
-const KEYS = {
-  shortcut: { get name() { return settings.helper === 'none' ? 'Open Pandora' : 'Show or hide Bubble'; }, run: () => toggleWidget(), on: () => settings.helper !== 'mneme' },
-  mnemeShortcut: { name: 'Open Shelf', run: () => toggleMneme(), on: () => settings.helper === 'mneme' },
-  copyShortcut: { name: 'Save what’s selected', run: () => copySelected(), on: () => winkeys.available },
-  saveShortcut: { name: 'Save what I copied', run: () => saveCopied(), on: () => true },
+const RUN = {
+  saveShortcut: () => saveCopied(), copyShortcut: () => copySelected(), mnemeShortcut: () => toggleMneme(), shortcut: () => toggleWidget(),
+  galleryShortcut: () => openGallery(), noteShortcut: () => openGallery('note:new'), grabShortcut: () => takeByKey('grab'), pickShortcut: () => takeByKey('colour'),
 };
+const winKeys = () => keys.active(settings.helper).filter((a) => a.in === 'win' && (a.id !== 'copyShortcut' || winkeys.available));
 const taken = {}; // held by another app
+let keysOff = false; // Settings is listening for new ones, so they must reach the page
 function bindKeys() {
   globalShortcut.unregisterAll();
-  for (const [k, d] of Object.entries(KEYS)) taken[k] = !!(d.on() && settings[k]) && !globalShortcut.register(settings[k], d.run);
+  if (keysOff) return;
+  const map = keys.keymap(settings);
+  for (const k of Object.keys(RUN)) taken[k] = false;
+  for (const { id } of winKeys()) if (map[id]) { try { taken[id] = !globalShortcut.register(keys.electron(map[id]), RUN[id]); } catch { taken[id] = true; } }
 }
-const sayKeys = (acc) => String(acc || '').replace('CommandOrControl', 'Ctrl');
+const sayKeys = keys.plain;
+/** Changes keys, all or none: { id: 'Ctrl+K' }. Another app holding one of them puts everything back. */
+function setKeys(changes) {
+  const next = keys.check(keys.keymap(settings), changes, settings.helper), was = {}, wasIn = { ...settings.keys };
+  settings.keys = { ...settings.keys };
+  for (const id of Object.keys(changes)) {
+    if (RUN[id]) { was[id] = settings[id]; settings[id] = keys.electron(next[id]); }
+    else if (next[id] === keys.ACTIONS.find((a) => a.id === id).keys) delete settings.keys[id]; else settings.keys[id] = next[id];
+  }
+  const off = keysOff; keysOff = false; bindKeys();
+  const lost = Object.keys(was).find((id) => taken[id] && next[id]);
+  if (lost) { Object.assign(settings, was); settings.keys = wasIn; }
+  keysOff = off; bindKeys();
+  if (lost) throw new Error('Another app already uses those keys');
+  if ('saveShortcut' in was) settings.saveKeyTold = true;
+  saveSettings(); refreshTray();
+  for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('keys', keys.keymap(settings));
+}
+/** Words or a colour off the screen, by their own keys. The Shelf does it its own way; without it, a notice says it's copied. */
+async function takeByKey(what) {
+  if (settings.helper === 'mneme') { withWidget((w) => w.webContents.send('mneme:do', what)); return; }
+  const say = (title, body) => { if (Notification.isSupported()) new Notification({ title, body, icon: appIcon(), silent: true }).show(); };
+  try {
+    const got = await (what === 'grab' ? grabText() : pickColour());
+    if (got) { clip.writeText(got); say(what === 'grab' ? 'Words copied' : `${got} copied`, 'Paste it anywhere.'); } else if (got === '') say('No words there', 'Try a little more around them.');
+  } catch (e) { say('Couldn’t read the screen', e.message); }
+}
 
 // Ctrl+Shift+P: opens the card if the widget is hidden or resting as the star;
 // pressed again while the card has focus, it hides the widget.
@@ -478,7 +508,7 @@ function refreshTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open gallery', click: () => openGallery() },
     settings.helper === 'mneme' ? { label: 'Open Shelf', ...(settings.mnemeShortcut ? { accelerator: settings.mnemeShortcut } : {}), click: toggleMneme }
-      : settings.helper === 'none' ? null : { label: widget && widget.isVisible() ? 'Hide Bubble' : 'Show Bubble', accelerator: settings.shortcut, click: toggleWidget },
+      : settings.helper === 'none' ? null : { label: widget && widget.isVisible() ? 'Hide Bubble' : 'Show Bubble', ...(settings.shortcut ? { accelerator: settings.shortcut } : {}), click: toggleWidget },
     { label: 'Save what I copied', ...(settings.saveShortcut ? { accelerator: settings.saveShortcut } : {}), click: saveCopied },
     { type: 'separator' },
     settings.helper !== 'pyxis' ? null : { label: 'Keep Bubble on top' /* the Shelf always is */, type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
@@ -494,7 +524,7 @@ function refreshTray() {
 function updateTrayItem() {
   const u = updates.get();
   if (u.phase === 'ready') return { label: `Restart to update to ${u.version}`, click: () => updates.install() };
-  if (u.phase === 'available') return { label: `See what's new in ${u.version}…`, click: () => openGallery('settings:about') };
+  if (u.phase === 'available') return { label: `See what's new in ${u.version}…`, click: () => openGallery('settings:updates') };
   if (u.phase === 'downloading') return { label: `Downloading ${u.version}… ${u.percent || 0}%`, enabled: false };
   return { label: 'Check for updates…', click: checkForUpdatesFromTray };
 }
@@ -1001,7 +1031,7 @@ function registerIpc() {
       { label: 'Keep on top', type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
       { type: 'separator' },
       ...(['available', 'ready'].includes(updates.get().phase) ? [updateTrayItem(), { type: 'separator' }] : []),
-      { label: 'Hide Bubble', accelerator: settings.shortcut, click: () => { widget.hide(); refreshTray(); } }
+      { label: 'Hide Bubble', ...(settings.shortcut ? { accelerator: settings.shortcut } : {}), click: () => { widget.hide(); refreshTray(); } }
     ]).popup({ window: widget });
   });
   // Dragging the resting icon moves the widget; the new spot is remembered.
@@ -1020,12 +1050,20 @@ function registerIpc() {
   // ---- settings screen ----
   const settingsSnap = () => ({
     libraryPath: lib.root, shortcut: sayKeys(settings.shortcut), canCopy: winkeys.available || !!TEST_HOME, copyShortcut: winkeys.available || TEST_HOME ? sayKeys(settings.copyShortcut) : '', saveShortcut: sayKeys(settings.saveShortcut), mnemeShortcut: sayKeys(settings.mnemeShortcut),
-    taken: Object.keys(KEYS).filter((k) => taken[k]), saveKeyNew: settings.saveKeyTold === false, helper: settings.helper, mnemeKeep: settings.mnemeKeep, alwaysOnTop: settings.alwaysOnTop,
+    keys: keys.keymap(settings), taken: Object.keys(taken).filter((k) => taken[k]), saveKeyNew: settings.saveKeyTold === false, helper: settings.helper, mnemeKeep: settings.mnemeKeep, alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: startup.get(), version: app.getVersion(), libraryMissing,
     autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
     trashDays: settings.trashDays, theme: settings.theme, mode: settings.mode, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false,
   });
   ipcMain.handle('settings:get', () => settingsSnap());
+  ipcMain.handle('keys:set', (_e, changes) => { setKeys(Object(changes)); return settingsSnap(); });
+  ipcMain.handle('keys:ask', (_e, id, acc) => keys.ask(keys.keymap(settings), String(id), String(acc), settings.helper));
+  // While Settings waits for new keys, the ones Pandora holds reach it like any other.
+  ipcMain.on('keys:listen', (e, on) => {
+    if (NO_KEYS || keysOff === !!on) return;
+    keysOff = !!on; bindKeys();
+    if (on) e.sender.once('destroyed', () => { if (keysOff) { keysOff = false; bindKeys(); } });
+  });
   ipcMain.handle('app:graphics', () => { try { const f = app.getGPUFeatureStatus(); return { hardware: f.gpu_compositing === 'enabled' || f.gpu_compositing === 'enabled_on', webgl: f.webgl2 || f.webgl || 'unknown', compositing: f.gpu_compositing }; } catch { return null; } });
   ipcMain.handle('update:get', () => updates.get());
   ipcMain.handle('update:check', () => updates.check());
@@ -1069,17 +1107,7 @@ function registerIpc() {
       }
     }
     else if (key === 'openAtLogin') { startup.set(!!value); refreshTray(); }
-    else if (KEYS[key]) {
-      const acc = String(value || '').replace(/^Ctrl\b/, 'CommandOrControl');
-      if (!acc && key === 'shortcut') throw new Error('Pick some keys');
-      if (acc && !/^(CommandOrControl|Alt|Shift)(\+(CommandOrControl|Alt|Shift))*\+[A-Z0-9]$/.test(acc) && !/^CommandOrControl\+Alt(\+Shift)?\+(Up|Down|Left|Right)$/.test(acc)) throw new Error('Use Ctrl or Alt, plus a letter, a number or an arrow');
-      const clash = acc && Object.keys(KEYS).find((k) => k !== key && settings[k] === acc);
-      if (clash) throw new Error(KEYS[clash].on && !KEYS[clash].on() ? 'Pandora already uses those keys' : `Already used for “${KEYS[clash].name}”`); // never by a name you don't see
-      const was = settings[key]; settings[key] = acc; bindKeys();
-      if (taken[key]) { settings[key] = was; bindKeys(); throw new Error('Another app already uses those keys'); }
-      if (key === 'saveShortcut') settings.saveKeyTold = true;
-      saveSettings(); refreshTray();
-    }
+    else if (RUN[key]) setKeys({ [key]: sayKeys(value) });
     return settingsSnap();
   });
   ipcMain.handle('widget:resetPosition', () => { settings.widgetAnchor = null; saveSettings(); sizeWidget(widgetSize.w, widgetSize.h); if (onScreen()) showWidget(false); });
@@ -1294,7 +1322,7 @@ app.whenReady().then(() => {
 
   // If another app already owns a shortcut, say so instead of failing quietly.
   if (!NO_KEYS) bindKeys();
-  const lost = Object.keys(KEYS).filter((k) => taken[k]);
+  const lost = Object.keys(RUN).filter((k) => taken[k]);
   if (lost.length && Notification.isSupported()) {
     const n = new Notification({ title: `${sayKeys(settings[lost[0]]).replace(/\+/g, ' ')} is taken`, body: 'Another app already uses this shortcut. Click to pick a new one in Pandora\'s settings.', icon: appIcon() });
     n.on('click', () => openGallery('settings:shortcuts')); n.show();
