@@ -3,6 +3,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 ## New
 - **A new Gallery.** Your saves come first: bigger pictures, calmer cards, and a sidebar that folds down to its icons.
 - **The Shelf.** A drawer at the top of your screen that keeps your latest copies close. Pull it down by the bar on its edge, drop things on it, or drag them out into any app. It can also pick a colour from anywhere on screen, grab the words out of a picture, and collect several copies into one card, saved only when you say so. Right-click a clip for the same menu as in the Gallery.
+- **See what you just saved.** A small preview appears under “Saved to Shelf” and leaves with it. Click it to open your Shelf. Private things stay hidden.
 - **It stays out of your way.** The Shelf comes out when you point at it, pull it, drag something to it or press its keys, and never on its own.
 - **A page of its own.** The icon at the top of the sidebar shows what you saved with your Shelf or Bubble, whichever you use, from the last 24 hours, 7 days or all of it. On the Shelf’s page you can also pin saves, make tags and sort several at once.
 - **Bubble, Shelf, or neither.** Pyxis is now called Bubble. Choose one in Settings, Quick save, and only that one shows in Pandora. Switch whenever you like: your pins and tags wait for you. With None, your shortcuts still save, and nothing sits on your desktop.
