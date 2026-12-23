@@ -178,7 +178,6 @@ function keepOnTop() {
 }
 let shelfDrawn = () => {};
 function seeWidget() { if (widget && !widget.isDestroyed()) widget.setOpacity(resizing || (grab && !grab.shot) ? 0 : 1); }
-const helperName = () => (settings.helper === 'mneme' ? 'Shelf' : 'Bubble');
 // Nothing rests on the screen with None (Settings, Quick save). Bubble's window still says what a shortcut saved, then goes.
 const onScreen = () => settings.helper !== 'none' && settings.widgetCorner !== false;
 
@@ -238,10 +237,10 @@ function createWidget() {
   else if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
   widget.loadFile(path.join(__dirname, 'dist-renderer', settings.helper === 'mneme' ? 'mneme.html' : 'widget.html'));
   // During first-run setup the P waits: it appears when setup finishes (or the shortcut is tried).
-  widget.once('ready-to-show', () => { if (!process.argv.includes('--gallery')) finishSplash(); if (onScreen() && settings.setupDone) widget.showInactive(); /* at sign-in too, so Start with Windows visibly brings the P back */ refreshTray(); });
+  const w = widget;
+  w.once('ready-to-show', () => { if (!process.argv.includes('--gallery')) finishSplash(); if (w !== widget) return; if (onScreen() && settings.setupDone) w.showInactive(); /* at sign-in too, so Start with Windows visibly brings the P back */ refreshTray(); });
   cut = false; fitToBar();
   widget.on('blur', () => leftHelper());
-  const w = widget;
   w.on('hide', () => { if (settings.helper === 'none') setTimeout(() => { if (settings.helper === 'none' && !w.isDestroyed() && !w.isVisible()) w.destroy(); }, 120 * 1000).unref(); }); // gives its memory back
   widget.on('close', (e) => { if (!app.isQuitting) { e.preventDefault(); widget.hide(); } });
 }
@@ -286,7 +285,7 @@ function openGallery(focusId) {
     backgroundColor: lightNow() ? '#FAFAFC' : '#0F0F0F', icon: appIcon(), title: 'Pandora', autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
-  gallery.loadFile(path.join(__dirname, 'dist-renderer', 'gallery.html'));
+  gallery.loadFile(path.join(__dirname, 'dist-renderer', 'gallery.html'), { query: { helper: settings.helper } });
   gallery.once('ready-to-show', () => { finishSplash(); if (settings.galleryMaximized) gallery.maximize(); gallery.show(); if (focusId) gallery.webContents.send('gallery:focus', focusId); });
   const keep = () => {
     if (!gallery || gallery.isDestroyed()) return;
@@ -459,7 +458,7 @@ function refreshTray() {
       : settings.helper === 'none' ? null : { label: widget && widget.isVisible() ? 'Hide Bubble' : 'Show Bubble', accelerator: settings.shortcut, click: toggleWidget },
     { label: 'Save what I copied', ...(settings.saveShortcut ? { accelerator: settings.saveShortcut } : {}), click: saveCopied },
     { type: 'separator' },
-    settings.helper === 'none' ? null : { label: `Keep ${helperName()} on top`, type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
+    settings.helper !== 'pyxis' ? null : { label: 'Keep Bubble on top' /* the Shelf always is */, type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
     { label: 'Start with Windows', type: 'checkbox', checked: login, click: (m) => { startup.set(m.checked); refreshTray(); } },
     { label: 'Open library folder', click: () => shell.openPath(lib.root) },
     { type: 'separator' },
@@ -1035,7 +1034,8 @@ function registerIpc() {
       if (!['pyxis', 'mneme', 'none'].includes(value)) throw new Error('Pick Bubble, Shelf or None');
       if (value !== settings.helper) {
         settings.helper = value; widgetSize = { w: 56, h: 56 }; saveSettings();
-        if (widget && !widget.isDestroyed()) widget.destroy();
+        if (widget && !widget.isDestroyed()) widget.destroy(); // the old one is gone before the new one is made
+        if (gallery && !gallery.isDestroyed()) gallery.webContents.send('helper:is', value);
         widget = null; pyxisAside = false; if (value !== 'none') createWidget();
         bindKeys(); refreshTray();
       }
@@ -1046,7 +1046,7 @@ function registerIpc() {
       if (!acc && key !== 'saveShortcut' && key !== 'copyShortcut') throw new Error('Pick some keys');
       if (acc && !/^(CommandOrControl|Alt|Shift)(\+(CommandOrControl|Alt|Shift))*\+[A-Z0-9]$/.test(acc)) throw new Error('Use Ctrl, Alt or Shift plus a letter or number');
       const clash = acc && Object.keys(KEYS).find((k) => k !== key && settings[k] === acc);
-      if (clash) throw new Error(`Already used for “${KEYS[clash].name}”`);
+      if (clash) throw new Error(KEYS[clash].on && !KEYS[clash].on() ? 'Pandora already uses those keys' : `Already used for “${KEYS[clash].name}”`); // never by a name you don't see
       const was = settings[key]; settings[key] = acc; bindKeys();
       if (taken[key]) { settings[key] = was; bindKeys(); throw new Error('Another app already uses those keys'); }
       if (key === 'saveShortcut') settings.saveKeyTold = true;

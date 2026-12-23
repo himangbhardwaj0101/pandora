@@ -11,6 +11,7 @@ import { AddCard, type AddNews } from './AddCard';
 import {
   KeyboardIcon, PinIcon, ShelfIcon, BubbleIcon, StarIcon, TimerIcon, AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, SettingsIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
 } from './icons';
+import { helperIs, helperNow, pageOf, useHelper } from './helper';
 import { api, applyLibraryUpdate, collArt, COLOR_SWATCHES, errText, fileExt, infoOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type ShelfOwn, type Duplicate, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
@@ -156,7 +157,7 @@ function Gallery() {
   const [offline, setOffline] = React.useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [missing, setMissing] = React.useState<string | null>(null);
   const [setup, setSetup] = React.useState(false); // first-run setup, new installs only
-  const [keyInfo, setKeyInfo] = React.useState<ShortcutInfo>({ shortcut: 'Ctrl+Shift+P', copyShortcut: '', saveShortcut: '', mnemeShortcut: 'Ctrl+Shift+M', helper: 'pyxis' });
+  const [keyInfo, setKeyInfo] = React.useState<ShortcutInfo>({ shortcut: 'Ctrl+Shift+P', copyShortcut: '', saveShortcut: '', mnemeShortcut: 'Ctrl+Shift+M', helper: helperNow() });
   const [trashDays, setTrashDays] = React.useState(30);
   const tourDone = React.useRef(true); // main says whether this person has used Pandora before
   // the drop-to-save pill (DropSave): what was dropped, how far it's got
@@ -191,7 +192,7 @@ function Gallery() {
     api.onLibraryNotice?.(library); api.libraryNotice?.().then(library).catch(() => {});
     api.onFocusItem((id) => { if (id.startsWith('settings')) { showSettings((id.split(':')[1] as SettingsPage) || 'library'); return; } setView('gallery'); if (id === 'note:new') { setOpenId(null); setNoteNew(true); return; } setNoteNew(false); setSettingsAt(null); setOpenId(id); });
     api.getSettings?.().then((st) => {
-      setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
+      setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); helperIs(st.helper); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
 const plain = (k: string) => k.replace(/\+/g, ' ');
       if (st.taken.length) showToast({ kind: 'bad', text: `${plain(st[st.taken[0]])} is taken by another app`, sub: st.taken[0] === 'saveShortcut' ? 'Pick other keys to save from any app.' : st.taken[0] === 'copyShortcut' ? 'Pick other keys to save what you selected.' : `Pick a new shortcut so ${st.helper === 'mneme' ? 'Shelf' : st.helper === 'none' ? 'Pandora' : 'Bubble'} opens from anywhere.`, action: 'Change', act: () => showSettings('shortcuts'), ms: 12000 });
       else if (st.saveKeyNew && st.setupDone && !st.libraryMissing) {
@@ -201,6 +202,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     }).catch(() => {});
     api.mneme?.onChange((l, own) => { setClips(l); setShelf(own); });
     api.mneme?.get().then(setClips).catch(() => {}); api.mneme?.own().then(setShelf).catch(() => {});
+    api.onHelper?.((h) => { helperIs(h); setKeyInfo((k) => ({ ...k, helper: h })); });
     api.onSaveCopied?.(() => pasteNow.current());
     api.onUpdate?.(setUpdate);
     api.getUpdate?.().then(setUpdate).catch(() => {});
@@ -244,7 +246,8 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-save="${id}"]`)?.focus({ preventScroll: true }));
   };
   // Going anywhere in the sidebar or the strip leaves the open save or note, and Settings.
-  React.useEffect(() => { setOpenId(null); setNoteNew(false); setSettingsAt(null); }, [f, view]);
+  const stay = React.useRef(false); // the page behind Settings changed, not the one you're on
+  React.useEffect(() => { setOpenId(null); setNoteNew(false); if (!stay.current) setSettingsAt(null); stay.current = false; }, [f, view]);
   React.useEffect(() => { if (openId || noteNew) setSettingsAt(null); }, [openId, noteNew]);
   const closeSearch = () => { setSearchLeaving(true); window.setTimeout(() => { setSearchOpen(false); setSearchLeaving(false); }, 150); };
 
@@ -301,7 +304,10 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const nameQ = q.trim().toLowerCase();
 
   // The Shelf's and Bubble's own pages. A tag there is a collection: all of it, whichever way it came in.
-  const box = view === 'gallery' && (f.browse === 'shelf' || f.browse === 'bubble') ? f.browse : null;
+  // The page of the one you didn't choose is not there. What belongs to it is kept, and comes back with it.
+  const helper = useHelper(), away = (f.browse === 'shelf' || f.browse === 'bubble') && f.browse !== pageOf(helper);
+  React.useLayoutEffect(() => { if (!away) return; stay.current = true; setF((x) => ({ ...NO_FILTERS, days: x.days })); }, [away]);
+  const box = !away && view === 'gallery' && (f.browse === 'shelf' || f.browse === 'bubble') ? f.browse : null;
   const favs = React.useMemo(() => new Set(shelf.fav.flatMap((id) => clips.find((c) => c.id === id)?.parts || [id])), [shelf.fav, clips]);
   const inBox = (i: Item, b: 'shelf' | 'bubble') => (f.fav ? favs.has(i.id) : !!f.coll || (!!i.via?.[b] && (!f.days || Date.now() - i.via[b]! < f.days * DAY)));
 

@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { HeatLogo } from './HeatLogo';
 import { SearchIcon, CustomizeIcon, ImageIcon, NoteIcon, FolderIcon, SettingsIcon, SidebarHideIcon, SidebarShowIcon, SunIcon, MoonIcon, ShelfIcon, BubbleIcon } from './icons';
+import { pageOf, useHelper } from './helper';
 import { isLite, applyMode, useMode } from './theme';
 
 export const STRIP_W = 60;
@@ -134,16 +135,17 @@ function StripButton({ title, on, onClick, children, ...rest }: { title: string;
 export function Strip({ place, sideOpen, onHome, onSearch, onGo, onSettings, onCustomize, onSide }: {
   place: Place; sideOpen: boolean; onHome: () => void; onSearch: () => void; onGo: (p: Place) => void; onSettings: () => void; onCustomize: () => void; onSide: () => void;
 }) {
-  const { light } = useMode();
+  const { light } = useMode(), quick = pageOf(useHelper()); // the one you chose, never both
   return (
     <nav aria-label='Pages' style={{ width: STRIP_W }} className='relative z-10 flex h-full flex-none flex-col items-center gap-1 border-r border-sidebar-border bg-sidebar pb-3'>
       <div className='drag flex h-16 w-full flex-none items-center justify-center pt-2'>
         <button type='button' title='Everything' aria-label='Pandora, show everything' data-tip-side='right' onClick={(e) => { onHome(); if (e.detail) e.currentTarget.blur(); }}
           className='no-drag grid size-10 cursor-pointer place-items-center rounded-full outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50'><HeatLogo size={24} /></button>
       </div>
-      <StripButton title='Shelf' on={place === 'shelf'} onClick={() => onGo('shelf')}><ShelfIcon /></StripButton>
-      <StripButton title='Bubble' on={place === 'bubble'} onClick={() => onGo('bubble')}><BubbleIcon /></StripButton>
-      <span aria-hidden className='my-1 h-px w-6 flex-none bg-sidebar-border' />
+      {quick && <>
+        <StripButton title={quick === 'shelf' ? 'Shelf' : 'Bubble'} on={place === quick} onClick={() => onGo(quick)}>{quick === 'shelf' ? <ShelfIcon /> : <BubbleIcon />}</StripButton>
+        <span aria-hidden className='my-1 h-px w-6 flex-none bg-sidebar-border' />
+      </>}
       <StripButton title='Search (/)' onClick={onSearch}><SearchIcon /></StripButton>
       <StripButton title='Gallery' on={place === 'gallery'} onClick={() => onGo('gallery')}><ImageIcon /></StripButton>
       <StripButton title='Notes' on={place === 'notes'} onClick={() => onGo('notes')}><NoteIcon /></StripButton>

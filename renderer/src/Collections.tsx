@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { api, collArt, errText, fileExt, HUES, imgSrc, infoOf, thumbSrc, UNSORTED, type Item, type Library } from './api';
 import { AddIcon, CheckIcon, PinIcon, UnpinIcon, CloseIcon, DeleteIcon, EditIcon, FolderIcon, FolderOpenIcon2, MoreIcon, SearchIcon, UploadIcon, ZipIcon } from './icons';
 import { PinMark, pinCollection } from './pins';
+import { useHelper } from './helper';
 import { CollDot } from './CollectionPicker';
 import { COVERS } from './covers';
 import { Mark } from './Mark';
@@ -85,6 +86,7 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted }: {
       act: () => { api.restoreCollection(c, ids, undo?.index ?? lib.collections.length, shownInPyxis, undo); }, ms: 6000 });
   };
 
+  const bubble = useHelper() === 'pyxis'; // its list of collections matters only then
   const menu = (name: string) => {
     const { parent } = infoOf(name);
     const kids = kidsOf(lib, name).length;
@@ -104,7 +106,7 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted }: {
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         )}
-        <DropdownMenuItem onClick={() => api.setCollectionInWidget(name, !inPyxis(lib, name))}><Mark size={16} />{inPyxis(lib, name) ? 'Remove from Bubble' : 'Show in Bubble'}</DropdownMenuItem>
+        {bubble && <DropdownMenuItem onClick={() => api.setCollectionInWidget(name, !inPyxis(lib, name))}><Mark size={16} />{inPyxis(lib, name) ? 'Remove from Bubble' : 'Show in Bubble'}</DropdownMenuItem>}
         <DropdownMenuItem disabled={!images} onClick={() => exportAs(name, 'folder')}><FolderOpenIcon2 />Export as folder…</DropdownMenuItem>
         <DropdownMenuItem disabled={!images} onClick={() => exportAs(name, 'zip')}><ZipIcon />Export as .zip…</DropdownMenuItem>
         <DropdownMenuItem variant='destructive' onClick={() => open({ mode: 'delete', name })}><DeleteIcon />Delete collection…</DropdownMenuItem>
@@ -135,6 +137,7 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted }: {
 }
 
 function DeleteAsk({ name, lib, all, onNo, onYes }: { name: string; lib: Library; all: Item[]; onNo: () => void; onYes: () => void }) {
+  const bubble = useHelper() === 'pyxis';
   // Counted once: while the window closes the collection is already gone.
   const [n, only, kids, pyxis, src, pics] = React.useMemo(() => {
     const inside = all.filter((i) => i.collections.includes(name));
@@ -154,7 +157,7 @@ function DeleteAsk({ name, lib, all, onNo, onYes }: { name: string; lib: Library
         <Line>{n === 0 ? 'Nothing to move: it has no saves.' : only ? `${saves(only)} that ${only === 1 ? 'is' : 'are'} only here ${only === 1 ? 'moves' : 'move'} to Unsorted.` : 'Its saves are all in other collections too, so nothing moves.'}</Line>
         <Line>No images are deleted.</Line>
         {kids.length > 0 && <Line>{kids.length === 1 ? <>“{kids[0]}” becomes a main collection.</> : `Its ${kids.length} sub-collections become main collections.`}</Line>}
-        {pyxis && <Line icon={<span className='mt-0.5 flex-none text-highlight'><Mark size={16} /></span>}>It’s removed from Bubble’s list.</Line>}
+        {pyxis && bubble && <Line icon={<span className='mt-0.5 flex-none text-highlight'><Mark size={16} /></span>}>It’s removed from Bubble’s list.</Line>}
       </div>
       <DialogFooter>
         <Button variant='outline' size='lg' onClick={onNo}>Cancel</Button>
@@ -184,6 +187,7 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
   const [tags, setTags] = React.useState<string[]>(now.tags ?? []);
   const [tag, setTag] = React.useState('');
   const [color, setColor] = React.useState<string>(() => (edit ? collArt(edit) : HUES.find(([, h]) => !lib.collections.some((c) => collArt(c) === h))?.[1] ?? HUES[lib.collections.length % HUES.length][1]));
+  const bubble = useHelper() === 'pyxis';
   const [pyxis, setPyxis] = React.useState(edit ? inPyxis(lib, edit) : true);
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => () => { if (file) URL.revokeObjectURL(file.url); }, [file]);
@@ -301,10 +305,10 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
             </div>
           )}
 
-          <div className='flex items-center gap-4'>
+          {bubble && <div className='flex items-center gap-4'>
             <label htmlFor='c-pyxis' className='flex flex-1 flex-col gap-0.5'><span className={label}>Show in Bubble</span><span className='text-sm leading-5 text-muted-foreground'>So you can save straight into it.</span></label>
             <Switch id='c-pyxis' checked={pyxis} onCheckedChange={setPyxis} />
-          </div>
+          </div>}
         </div>
       </div>
       <DialogFooter>
@@ -315,7 +319,7 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
   );
 }
 
-const PyxisBadge = () => <Badge variant='secondary' title='Shows in Bubble, so you can save straight into it' className='absolute right-2 top-2 h-6 gap-1.5 bg-background/85 pl-2 pr-2.5 text-foreground'><span className='text-highlight'><Mark size={12} /></span>In Bubble</Badge>;
+const PyxisBadge = () => useHelper() !== 'pyxis' ? null : <Badge variant='secondary' title='Shows in Bubble, so you can save straight into it' className='absolute right-2 top-2 h-6 gap-1.5 bg-background/85 pl-2 pr-2.5 text-foreground'><span className='text-highlight'><Mark size={12} /></span>In Bubble</Badge>;
 
 function Caption({ name, color, line, tags = [] }: { name: string; color: string; line: string; tags?: string[] }) {
   return (

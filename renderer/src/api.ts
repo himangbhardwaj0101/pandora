@@ -140,7 +140,7 @@ type Api = {
   changeLibrary(): Promise<Settings | null>;
   freshLibrary(): Promise<string>;
   onShortcutPressed(fn: (which: 'show' | 'save') => void): () => void;
-  onSaveCopied(fn: () => void): void;
+  onSaveCopied(fn: () => void): void; /** Shelf, Bubble or None was just picked */ onHelper?(fn: (h: Helper) => void): void;
   /** Alt C was pressed: whether something new was copied. */
   onWidgetCopied(fn: (ok: boolean) => void): void;
   onWidgetQuick(fn: () => void): void;

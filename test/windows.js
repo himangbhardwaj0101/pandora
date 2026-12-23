@@ -49,14 +49,14 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   const state = () => shelf.evaluate(() => document.documentElement.dataset.shelf);
   const saves = () => { const f = path.join(home, 'Documents', 'Pandora', 'pandora.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).items : []; };
   const clip = (x) => app.evaluate(({ clipboard }, v) => (v === undefined ? clipboard.readText() : clipboard.writeText(v)), x);
-  const box = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme/.test(w.webContents.getURL())).getBounds());
+  const box = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme\.html/.test(w.webContents.getURL())).getBounds());
   const place = async (l) => { const b = await box(), r = await l.boundingBox(); return [Math.round(b.x + r.x + r.width / 2), Math.round(b.y + r.y + r.height / 2)]; };
   await shelf.evaluate(() => { const h = document.documentElement, l = window.trail = []; new MutationObserver(() => l.push(`${Math.round(performance.now())} ${h.dataset.shelf}`)).observe(h, { attributes: true, attributeFilter: ['data-shelf'] });
     for (const k of ['dragenter', 'drop', 'pointerdown', 'click', 'blur', 'visibilitychange']) window.addEventListener(k, (e) => l.push(`${Math.round(performance.now())} ${k} ${e.target && e.target.closest ? (e.target.closest('button') || e.target).getAttribute('aria-label') || '' : document.visibilityState}`), true); });
   trail = async () => JSON.stringify([await shelf.evaluate(() => [Math.round(performance.now()), ...window.trail.slice(-18)]), said().trim().split('\n').slice(-4), await box(), saves().map((x) => x.title)]);
   await click([320, 432]);
   await t('at rest it covers only its own bar', async () => { await until('rest', async () => (await state()) === 'bar', 12000); await wait(500);
-    const b = await box(), hwnd = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme/.test(w.webContents.getURL())).getNativeWindowHandle().readBigUInt64LE().toString());
+    const b = await box(), hwnd = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme\.html/.test(w.webContents.getURL())).getNativeWindowHandle().readBigUInt64LE().toString());
     const at = (y) => String(koffi.address(top(under((BigInt(y) << 32n) | BigInt(b.x + 80)), 2))); console.log('     ', JSON.stringify(b));
     assert.strictEqual(at(b.y + 3), hwnd, 'the bar is not there for the mouse'); assert.notStrictEqual(at(b.y + 20), hwnd, 'it takes clicks below its bar'); });
 
@@ -139,8 +139,8 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   });
 
   await t('one Gallery window, however it is opened', async () => {
-    const G = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /gallery/.test(w.webContents.getURL())).map((w) => ({ id: w.id, seen: w.isVisible() && !w.isMinimized(), front: w.isFocused(), max: w.isMaximized() })));
-    const set = (what) => app.evaluate(({ BrowserWindow }, x) => BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL()))[x](), what);
+    const G = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /gallery\.html/.test(w.webContents.getURL())).map((w) => ({ id: w.id, seen: w.isVisible() && !w.isMinimized(), front: w.isFocused(), max: w.isMaximized() })));
+    const set = (what) => app.evaluate(({ BrowserWindow }, x) => BrowserWindow.getAllWindows().find((w) => /gallery\.html/.test(w.webContents.getURL()))[x](), what);
     const viaShelf = async (twice) => {
       if ((await state()) !== 'open') await tap([VK.LCTRL, VK.LSHIFT], 0x4d);
       await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
@@ -159,14 +159,14 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   });
 
   await t('the resting Shelf opens over a full-size Gallery too', async () => {
-    await app.evaluate(({ BrowserWindow }) => { const g = BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())); g.show(); g.maximize(); g.focus(); });
+    await app.evaluate(({ BrowserWindow }) => { const g = BrowserWindow.getAllWindows().find((w) => /gallery\.html/.test(w.webContents.getURL())); g.show(); g.maximize(); g.focus(); });
     setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 12000); await wait(800);
     const b = await box(); await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => /tab/.test(await state()), 3000); await wait(900);
     await click(await place(shelf.locator('.pd-pull'))); await until('the open Shelf', async () => (await state()) === 'open', 2000); await wait(500);
     await click([320, 500]); await until('closing', async () => (await state()) !== 'open', 2000);
   });
   await t('the colour picker: the Shelf folds, a click takes the colour, the Shelf comes back with it', async () => {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /gallery/.test(w.webContents.getURL())).forEach((w) => w.close())); await wait(600);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /gallery\.html/.test(w.webContents.getURL())).forEach((w) => w.close())); await wait(600);
     await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000); await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
     await click(await place(shelf.getByRole('button', { name: /colour/i }).first()));
     const seen = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /grab/.test(w.webContents.getURL()) && w.isVisible()).length);
@@ -176,7 +176,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   });
   await t('nothing stays in front of the Shelf', async () => {
     await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000);
-    const hwnd = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme/.test(w.webContents.getURL())).getNativeWindowHandle().readBigUInt64LE().toString());
+    const hwnd = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme\.html/.test(w.webContents.getURL())).getNativeWindowHandle().readBigUInt64LE().toString());
     const b = await box(), above = () => { const o = inOrder(); return o.indexOf(hwnd) < o.indexOf(cover); };
     const cover = await app.evaluate(({ BrowserWindow }, b) => { const w = global.cover = new BrowserWindow({ x: b.x - 100, y: 0, width: 500, height: 200, frame: false, alwaysOnTop: true, title: 'cover' }); w.setAlwaysOnTop(true, 'screen-saver'); w.moveTop(); return w.getNativeWindowHandle().readBigUInt64LE().toString(); }, b);
     try {
@@ -224,7 +224,9 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
       await wait(150); await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await wait(1300); await tap([VK.LCTRL, VK.LSHIFT], 0x4d);
       for (const [at, b] of await film) console.log(`FRAME ${at} ${b}`);
     }
+    await app.evaluate(({ BrowserWindow }) => { globalThis.pdMost = 0; setInterval(() => { const n = BrowserWindow.getAllWindows().filter((w) => /(mneme|widget)\.html/.test(w.webContents.getURL())).length; if (n > globalThis.pdMost) globalThis.pdMost = n; }, 4).unref(); });
     for (const h of ['pyxis', 'mneme', 'none']) { const w = app.windows().find((x) => /gallery|mneme|widget/.test(x.url())); await w.evaluate((v) => { window.pandora.setSetting('helper', v); }, h).catch(() => {}); await wait(350); if (h === 'none') { assert.deepStrictEqual(await all(), []); } else assert.strictEqual((await all()).length, 1); }
+    assert.strictEqual(await app.evaluate(() => globalThis.pdMost), 1, 'the Shelf and Bubble were there together');
   });
 
   other.kill();
