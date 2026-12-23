@@ -135,7 +135,7 @@ function boundsFor(w, h) {
 // more. For everything else it gets one window big enough for its largest shape, so the shape can grow and shrink
 // inside it without the window ever changing size on the way. The empty part of that window lets clicks through:
 // main looks where the pointer is (`watchPointer`) and only holds the mouse over the shapes the page named.
-const SHELF = { rest: [160, 6], full: [1160, 784] };
+const SHELF = { rest: [184, 8], full: [1160, 784] };
 let mnemeShape = 'rest';
 function mnemeBounds() {
   const wa = screen.getPrimaryDisplay().workArea;
@@ -149,7 +149,8 @@ function lookAtPointer() {
   if (solid === undefined) return; // it has just grown, and the page hasn't said what is where yet
   const p = screen.getCursorScreenPoint(), b = widget.getBounds(), x = p.x - b.x, y = p.y - b.y;
   const inside = x >= 0 && y >= 0 && x < b.width && y < b.height;
-  const now = inside && (!solid || solid.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h));
+  const now = (inside && (!solid || solid.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h)))
+    || (!solid && over && winkeys.mouseHeld()); // held, and pulled past the window's edge: still in the hand
   // Said again twice a second: the page also has its own idea, from drags, and a missed "it left" would keep it out for good.
   if (now === over && ++told < 10) return;
   told = 0;
@@ -200,6 +201,13 @@ function keepOnTop() {
   if (at || resizing) winkeys.raise(widget.getNativeWindowHandle().readBigInt64LE(), at);
 }
 let shelfDrawn = () => {};
+// Another screen, size, scaling or taskbar: the Shelf goes where the top middle is now. Also looked at every few seconds.
+// Windows may give it a height of its own at rest, so that isn't compared.
+function placeShelf() {
+  if (settings.helper !== 'mneme' || resizing || !widget || widget.isDestroyed()) return;
+  const b = mnemeBounds(), is = widget.getBounds();
+  if ([is.x - b.x, is.y - b.y, is.width - b.width].some((d) => Math.abs(d) > 2)) { widget.setBounds(b); fitToBar(); }
+}
 function seeWidget() { if (widget && !widget.isDestroyed()) widget.setOpacity(resizing || (grab && !grab.shot) ? 0 : 1); }
 // Nothing rests on the screen with None (Settings, Quick save). Bubble's window still says what a shortcut saved, then goes.
 const onScreen = () => settings.helper !== 'none' && settings.widgetCorner !== false;
@@ -245,6 +253,7 @@ function finishSplash() {
   }, wait);
 }
 
+let lastCrash = 0;
 function createWidget() {
   mnemeShape = 'rest'; resizing = 0; hideAfter = false; solid = []; watchPointer(false);
   widget = new BrowserWindow({
@@ -256,7 +265,7 @@ function createWidget() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   clearInterval(topTimer); topTimer = null;
-  if (settings.helper === 'mneme') { widget.setAlwaysOnTop(true, ON_TOP); topTimer = setInterval(keepOnTop, 2500); widget.on('show', keepOnTop); widget.on('always-on-top-changed', (_e, on) => { if (!on) setImmediate(keepOnTop); }); }
+  if (settings.helper === 'mneme') { widget.setAlwaysOnTop(true, ON_TOP); topTimer = setInterval(() => { placeShelf(); keepOnTop(); }, 2500); widget.on('show', keepOnTop); widget.on('always-on-top-changed', (_e, on) => { if (!on) setImmediate(keepOnTop); }); }
   else if (settings.alwaysOnTop) widget.setAlwaysOnTop(true, 'floating');
   widget.loadFile(path.join(__dirname, 'dist-renderer', settings.helper === 'mneme' ? 'mneme.html' : 'widget.html'));
   // During first-run setup the P waits: it appears when setup finishes (or the shortcut is tried).
@@ -265,7 +274,14 @@ function createWidget() {
   cut = false; fitToBar();
   widget.on('blur', () => leftHelper());
   w.on('hide', () => { if (settings.helper === 'none') setTimeout(() => { if (settings.helper === 'none' && !w.isDestroyed() && !w.isVisible()) w.destroy(); }, 120 * 1000).unref(); }); // gives its memory back
-  widget.on('close', (e) => { if (!app.isQuitting) { e.preventDefault(); widget.hide(); } });
+  // Alt F4 on the open Shelf shuts it. Its bar stays, or there would be nothing left to point at.
+  w.on('close', (e) => { if (app.isQuitting) return; e.preventDefault(); if (settings.helper === 'mneme' && onScreen()) w.webContents.send('widget:blur'); else w.hide(); });
+  // Its page crashed: a fresh one takes its place, unless that keeps happening.
+  w.webContents.on('render-process-gone', (_e, d) => {
+    if (app.isQuitting || w !== widget || d.reason === 'clean-exit') return;
+    if (Date.now() - lastCrash < 10000) return;
+    lastCrash = Date.now(); w.destroy(); createWidget();
+  });
 }
 
 // Clicking anywhere else closes the open Bubble or Shelf. The Shelf waits while the mouse button is still down, because

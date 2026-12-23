@@ -68,3 +68,8 @@ jobs:
         shell: pwsh
         env: { PD_FRAMES: 1 }
         run: node test/windows.js
+      - name: Pulling the Shelf down at 125%
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env: { PD_SCALE: 1.25, PD_ONLY: pull }
+        run: node test/windows.js

@@ -608,6 +608,9 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-pull[data-out] { visibility: visible; opacity: 1; transition: opacity 220ms 80ms, visibility 0s; }
 /* Under a message it leaves room for the button and the preview. */
 .pd-pull[data-short] { bottom: -10px; width: 140px; height: 28px; margin-left: -70px; }
+/* A small one can be pulled from anywhere on it, and from a little around it (REACH in mneme.tsx). */
+.pd-reach { position: absolute; inset: 0 -14px -14px; cursor: grab; touch-action: none; }
+.pd-reach[data-short] { bottom: -10px; }
 /* The glow of a save goes nearly white right behind it, so it brings its own edge. */
 .pd-pull[data-short] i { margin-bottom: -2px; background: var(--foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--background) 45%, transparent), 0 0 7px 1px color-mix(in srgb, var(--background) 70%, transparent); }
 .pd-pull i { position: absolute; left: 50%; bottom: calc(17px + min(var(--out, 0), 1) * 5px); width: calc(28px + var(--out, 0) * 132px); height: 4px; border-radius: 2px; translate: -50% 0; background: color-mix(in oklch, var(--foreground) 60%, transparent); transition: background-color 200ms; }
