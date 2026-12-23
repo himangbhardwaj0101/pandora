@@ -608,7 +608,7 @@ function Shelf() {
   const size = SIZE[state];
   return (
     <div ref={desk} className='pointer-events-none fixed inset-0 overflow-hidden text-foreground' onMouseMove={() => { if (!full.current && !dwell.current) dwell.current = window.setTimeout(() => { void api.mneme.wanted().then((ok) => { const on = !!dwell.current; dwell.current = 0; if (ok && on && !full.current) act.current.hover(true); }); }, 350); }} onMouseLeave={() => { window.clearTimeout(dwell.current); dwell.current = 0; }}>
-      <div className='pd-shelf'><AnimatePresence>{fresh.length > 0 && <SavedLook key={news!.n} its={fresh} w={SIZE[state][0]} onOpen={() => openShelf(state === 'dupe' ? news!.hit : fresh[0].id)} />}</AnimatePresence></div>
+      <div className='pd-shelf'><AnimatePresence>{fresh.length > 0 && <SavedLook key={news!.n} its={fresh} w={SIZE[state][0]} onOpen={() => openShelf(state === 'dupe' ? news!.hit : undefined)} />}</AnimatePresence></div>
       <section ref={it} aria-label='Shelf' data-tone={tone === 'red' ? 'red' : undefined} className='pd-lit pd-shelf pointer-events-auto left-0 top-0'
         onMouseDown={() => { if (state === 'bar') reveal(); }}
         onDragEnter={(e) => { e.preventDefault(); if (dragging.current) return; setHot(true); act.current.hover(true); }} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = dragging.current ? 'none' : 'copy'; }}
