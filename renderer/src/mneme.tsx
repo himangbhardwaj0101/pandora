@@ -85,7 +85,7 @@ function Shelf() {
   const [pulling, setPulling] = React.useState(false);
   const [hot, setHot] = React.useState(false);
   const [keep, setKeep] = React.useState(24);
-  const [keys, setKeys] = React.useState({ open: 'Ctrl Shift M', save: '' });
+  const [keys, setKeys] = React.useState({ open: 'Ctrl Alt Down', save: '' });
   // the open Shelf
   const [q, setQ] = React.useState('');
   const [view, setView] = React.useState('all'); // all, fav, or a collection's name with # in front
@@ -522,9 +522,9 @@ function Shelf() {
   const x = 'rounded-full pd-shelf-ctl', stop = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn(); };
   let node: React.ReactNode = null;
   if (state === 'tab') node = (
-    <button type='button' tabIndex={-1} aria-hidden title={`Open Shelf (${keys.open})`} onClick={() => openShelf()} className={`${ROW} pd-plain cursor-pointer rounded-b-[26px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring`}>
+    <button type='button' tabIndex={-1} aria-hidden title={keys.open ? `Open Shelf (${keys.open})` : 'Open Shelf'} onClick={() => openShelf()} className={`${ROW} pd-plain cursor-pointer rounded-b-[26px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring`}>
       <span data-src='' className='flex size-9 flex-none items-center justify-center'><Mark size={26} heat={heat} /></span>
-      <Say b={hot ? 'Drop it here' : 'Pandora'} sub={hot ? 'It goes on your Shelf' : 'Active'} />{hot ? <DropIcon className='size-[18px] text-muted-foreground' /> : <KeyPill>{keys.save || keys.open}</KeyPill>}
+      <Say b={hot ? 'Drop it here' : 'Pandora'} sub={hot ? 'It goes on your Shelf' : 'Active'} />{hot ? <DropIcon className='size-[18px] text-muted-foreground' /> : (keys.save || keys.open) && <KeyPill>{keys.save || keys.open}</KeyPill>}
     </button>);
   else if (state === 'saving') node = <div className={ROW}><Sign icon={UploadIcon} on={false} /><Say b={news!.title} /></div>;
   else if (state === 'none') node = <div className={ROW}><Sign icon={news!.mask ? PadlockIcon : CopyIcon} on={false} /><Say b={news!.title} sub={news!.sub} />{news!.mask && <Button className='rounded-full' onClick={maskIt}>Mask</Button>}</div>;
@@ -621,7 +621,7 @@ function Shelf() {
         onDragEnter={(e) => { e.preventDefault(); if (dragging.current) return; setHot(true); act.current.hover(true); }} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = dragging.current ? 'none' : 'copy'; }}
         onDragLeave={(e) => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node)) { setHot(false); } }} onDrop={drop}>
         <div ref={under} aria-hidden className='pd-glow-fill' /><div aria-hidden className='pd-shelf-hair' />
-        <button type='button' className='pd-pull' data-out={handle || undefined} data-kyma-still='' tabIndex={handle ? 0 : -1} aria-label={open ? 'Shut Shelf' : 'Open Shelf'} aria-expanded={open} title={open ? 'Push up to shut it' : `Pull down to open it (${keys.open})`} {...onPull}><i /></button>
+        <button type='button' className='pd-pull' data-out={handle || undefined} data-kyma-still='' tabIndex={handle ? 0 : -1} aria-label={open ? 'Shut Shelf' : 'Open Shelf'} aria-expanded={open} title={open ? 'Push up to shut it' : `Pull down to open it${keys.open ? ` (${keys.open})` : ''}`} {...onPull}><i /></button>
         <div className='pd-lit-clip'><div ref={face} className='pd-lit-face'>
           <div ref={words} className='pd-shelf-words'><Views now={node ? { key: state, w: state === 'open' ? openWidth() : size[0], h: size[1], node } : null} /></div>
           <div ref={over} data-dw-skip='' aria-hidden className='pd-lit-over' />

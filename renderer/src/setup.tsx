@@ -5,6 +5,7 @@
 // to the empty gallery and the first-save tour.
 // The design preview (startup.html) renders the same component with a pretend backend.
 import * as React from 'react';
+import { keysPressed } from './keyOf';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -460,10 +461,8 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault(); e.stopPropagation();
       if (e.key === 'Escape') { setRecording(false); setKeyErr(''); if (step === 'paste' && !saveAcc) setPick0('keep'); return; }
-      if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
-      const k = e.key.length === 1 ? e.key.toUpperCase() : '';
-      if (!k || !/[A-Z0-9]/.test(k) || !(e.ctrlKey || e.altKey)) { setKeyErr('Use Ctrl or Alt, plus a letter or number'); return; }
-      const acc = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+');
+      const { acc, wrong } = keysPressed(e) || {};
+      if (!acc) { if (wrong) setKeyErr(wrong); return; }
       if (step === 'paste' && acc === keyName) { setKeyErr(OPENS(helper)); return; }
       (step === 'paste' ? backend.setSaveShortcut(acc).then(() => setSaveAcc(acc)) : backend.setShortcut(acc).then(() => { setKeyName(acc); setTried(false); }))
         .then(() => { setKeyErr(''); setRecording(false); }, (err) => setKeyErr(why(err)));

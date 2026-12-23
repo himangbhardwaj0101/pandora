@@ -87,14 +87,14 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => (await state()) === 'tab', 3000); setPos(320, 432); nudge(); assert.strictEqual(saves().length, n);
   });
   await t('collecting: the cross saves nothing, Save keeps them as one card', async () => {
-    const n = saves().length, go = async () => { await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700); await click(await place(shelf.getByRole('button', { name: 'Collect copies' }))); await until('the tray', async () => (await state()) === 'collect'); await wait(700); await click([320, 432]); };
+    const n = saves().length, go = async () => { await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700); await click(await place(shelf.getByRole('button', { name: 'Collect copies' }))); await until('the tray', async () => (await state()) === 'collect'); await wait(700); await click([320, 432]); };
     const three = async () => { for (const x of ['one', 'two', 'three']) { await clip(`batch ${x}`); await wait(1500); } await shelf.getByRole('button', { name: 'Save 3' }).waitFor({ timeout: 4000 }); };
     await go(); await three(); assert.strictEqual(saves().length, n, 'saved before anyone said so');
     await click(await place(shelf.getByRole('button', { name: /^Cancel/ }))); await wait(1200); assert.strictEqual(saves().length, n, 'the cross saved them');
     await wait(3000); await clip('between'); await go(); await three(); await click(await place(shelf.getByRole('button', { name: 'Save 3' }))); await until('three saves', () => saves().length === n + 3); await wait(5500);
   });
   await t('right click on a clip: the menu is there, whole, and the Shelf stays', async () => {
-    await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(900);
+    await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(900);
     const c = await place(shelf.locator('[data-clip]').first()); setPos(...c); nudge(); await wait(200); button(false, true); await wait(60); button(true, true); await wait(700);
     const m = await shelf.locator('[role=menu]').boundingBox(), v = await shelf.evaluate(() => [innerWidth, innerHeight]);
     assert.ok(m && m.x >= 0 && m.y >= 0 && m.x + m.width <= v[0] && m.y + m.height <= v[1], JSON.stringify([m, v])); assert.strictEqual(await state(), 'open');
@@ -115,7 +115,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   });
 
   await t('dragging a picture onto the open Shelf: it stays, saves, and closes at the next click elsewhere', async () => {
-    await wait(3500); await click([320, 432]); await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
+    await wait(3500); await click([320, 432]); await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
     const n = saves().length, b = await box(), from = [130, 590], to = [b.x + Math.round(b.width / 2), b.y + 150];
     setPos(...from); nudge(); await wait(100); button(false); await wait(250);
     await move(from, [from[0] + 40, from[1] - 20], 900); assert.strictEqual(await state(), 'open', 'closed as the drag began');
@@ -125,7 +125,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await click([320, 432]); await until('closing', async () => (await state()) !== 'open', 3000);
   });
   await t('a click elsewhere closes the open Shelf', async () => {
-    await wait(1500); await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(500);
+    await wait(1500); await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(500);
     await click([320, 432]); await until('closing', async () => (await state()) !== 'open', 1500);
   });
   await t('dragging to the resting bar opens it and saves', async () => {
@@ -142,7 +142,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     const G = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /gallery\.html/.test(w.webContents.getURL())).map((w) => ({ id: w.id, seen: w.isVisible() && !w.isMinimized(), front: w.isFocused(), max: w.isMaximized() })));
     const set = (what) => app.evaluate(({ BrowserWindow }, x) => BrowserWindow.getAllWindows().find((w) => /gallery\.html/.test(w.webContents.getURL()))[x](), what);
     const viaShelf = async (twice) => {
-      if ((await state()) !== 'open') await tap([VK.LCTRL, VK.LSHIFT], 0x4d);
+      if ((await state()) !== 'open') await tap([VK.LCTRL, VK.LALT], VK.DOWN);
       await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
       const at = await place(shelf.getByRole('button', { name: 'Open Pandora', exact: true })); await click(at); if (twice) await click(at); await wait(1500);
     };
@@ -152,7 +152,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await set('minimize'); await wait(600); await viaShelf(); await same('minimised');
     await set('maximize'); await wait(600); await viaShelf(); assert.ok((await same('maximised')).max, 'it lost its size');
     await set('minimize'); await wait(600); await viaShelf(); assert.ok((await same('maximised, then minimised')).max, 'it lost its size');
-    await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await wait(900); await shelf.locator('[data-clip]').first().locator('[data-go]').focus(); await shelf.keyboard.press(' '); await wait(900);
+    await tap([VK.LCTRL, VK.LALT], VK.DOWN); await wait(900); await shelf.locator('[data-clip]').first().locator('[data-go]').focus(); await shelf.keyboard.press(' '); await wait(900);
     await click(await place(shelf.getByRole('button', { name: /Show in Pandora/ }))); await wait(1000); await same('Show in Pandora');
     const again = spawn(require('electron'), [REPO], { env: { ...process.env, PANDORA_TEST_HOME: home, PANDORA_TEST_KEYS: '1' } }); await new Promise((r) => { again.on('exit', r); setTimeout(r, 15000); }); await wait(4500);
     assert.strictEqual((await G()).length, 1, 'starting Pandora again made another window');
@@ -167,7 +167,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   });
   await t('the colour picker: the Shelf folds, a click takes the colour, the Shelf comes back with it', async () => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /gallery\.html/.test(w.webContents.getURL())).forEach((w) => w.close())); await wait(600);
-    await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000); await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
+    await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000); await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
     await click(await place(shelf.getByRole('button', { name: /colour/i }).first()));
     const seen = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /grab/.test(w.webContents.getURL()) && w.isVisible()).length);
     await until('the picker', async () => (await seen()) === 1); await wait(400); await click([180, 590]); // the purple patch
@@ -182,12 +182,12 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     try {
       console.log('     ', above() ? 'never covered' : 'covered, waiting'); await until('the Shelf in front again', above, 4000);
       const hit = (y) => String(koffi.address(top(under((BigInt(b.y + y) << 32n) | BigInt(b.x + 80)), 2))) === hwnd; console.log('     ', 'there for the mouse at', [0, 1, 2, 3, 4, 5, 6, 20].filter(hit).join(' '));
-      await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700); assert.ok(above(), 'open, it is behind');
+      await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700); assert.ok(above(), 'open, it is behind');
     } finally { await app.evaluate(() => { global.cover.destroy(); }); await click([320, 432]); }
   });
   await t('several at once: pictures as files and words as text, and several files save in one press', async () => {
     const winkeys = require('../lib/winkeys');
-    await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
+    await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
     await tap([VK.LCTRL], 0x41); await wait(300); const n = await shelf.locator('[data-clip][data-picked]').count(); console.log('     ', JSON.stringify(await shelf.evaluate(async () => [(await window.pandora.mneme.get()).length, [...document.querySelectorAll('[data-view=open] [data-clip]')].map((c) => c.innerText.slice(0, 30) + (c.dataset.picked ? '*' : ''))]))); await tap([VK.LCTRL], VK.C); await wait(800);
     const f = await winkeys.files(), words = await clip(); console.log('     ', n, f.length, JSON.stringify(words).slice(0, 160));
     assert.ok(n > 2 && f.length >= 1 && f.every((x) => fs.existsSync(x)), 'the pictures are not there as files'); assert.match(words, /Copied by hand/);
@@ -234,12 +234,12 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   });
   await t('one helper window, however often it is switched, opened and shut', async () => {
     const all = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL().split('/').pop().split('.')[0]).filter((n) => n !== 'gallery').sort());
-    for (let i = 0; i < 6; i++) { await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await wait(i % 2 ? 90 : 260); }
+    for (let i = 0; i < 6; i++) { await tap([VK.LCTRL, VK.LALT], VK.DOWN); await wait(i % 2 ? 90 : 260); }
     assert.deepStrictEqual(await all(), ['mneme']);
     if (process.env.PD_FRAMES) { // what is on the screen while it opens and shuts
       await wait(6000); await app.evaluate(() => { globalThis.pdShots = []; });
       const film = app.evaluate(async ({ desktopCapturer }) => { const end = Date.now() + 2600; while (Date.now() < end) { const t = Date.now(), [x] = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1024, height: 768 } }); globalThis.pdShots.push([t, x.thumbnail]); } return globalThis.pdShots.map(([t, i]) => [t, i.crop({ x: 0, y: 0, width: 1024, height: 680 }).resize({ width: 360 }).toJPEG(45).toString('base64')]); });
-      await wait(150); await tap([VK.LCTRL, VK.LSHIFT], 0x4d); await wait(1300); await tap([VK.LCTRL, VK.LSHIFT], 0x4d);
+      await wait(150); await tap([VK.LCTRL, VK.LALT], VK.DOWN); await wait(1300); await tap([VK.LCTRL, VK.LALT], VK.DOWN);
       for (const [at, b] of await film) console.log(`FRAME ${at} ${b}`);
     }
     await app.evaluate(({ BrowserWindow }) => { globalThis.pdMost = 0; setInterval(() => { const n = BrowserWindow.getAllWindows().filter((w) => /(mneme|widget)\.html/.test(w.webContents.getURL())).length; if (n > globalThis.pdMost) globalThis.pdMost = n; }, 4).unref(); });

@@ -2,6 +2,7 @@
 // recovery screen, keyboard shortcuts, update and offline banners, the
 // first-save tour, the card right-click menu and the multi-select bar.
 import * as React from 'react';
+import { keysPressed } from './keyOf';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
@@ -89,10 +90,8 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault(); e.stopPropagation();
       if (e.key === 'Escape') { setRecording(null); return; }
-      if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
-      const k = e.key.length === 1 ? e.key.toUpperCase() : '';
-      if (!k || !/[A-Z0-9]/.test(k) || !(e.ctrlKey || e.altKey)) { setKeyErr('Use Ctrl or Alt, plus a letter or number'); return; }
-      const acc = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+');
+      const { acc, wrong } = keysPressed(e) || {};
+      if (!acc) { if (wrong) setKeyErr(wrong); return; }
       set(recording, acc).then((ok) => { if (ok) { setRecording(null); showToast({ kind: 'ok', text: `${keyName(recording, s?.helper)}: ${keys(acc)}`, ms: 2600 }); } });
     };
     window.addEventListener('keydown', onKey, true);
@@ -123,7 +122,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
     return row(keyName(k, s?.helper),
       live && keyErr ? <span className='text-destructive'>{keyErr}</span> : live ? 'Press the new keys. Esc to cancel.' : s?.taken.includes(k) ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : note,
       <span className='flex flex-none items-center gap-1'>
-        {live && (k === 'saveShortcut' || k === 'copyShortcut') && s?.[k] && <Button variant='ghost' className='rounded-full' onClick={() => { setRecording(null); set(k, ''); }}>Turn off</Button>}
+        {live && k !== 'shortcut' && s?.[k] && <Button variant='ghost' className='rounded-full' onClick={() => { setRecording(null); set(k, ''); }}>Turn off</Button>}
         <button type='button' aria-live='polite' title='Click, then press the new keys'
           onClick={() => { setRecording(live ? null : k); setKeyErr(''); }}
           className={`flex h-9 flex-none items-center gap-1 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${live ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-muted'}`}>
@@ -194,7 +193,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
                 {KEEPS.map(([h, label]) => <DropdownMenuCheckboxItem key={h} checked={h === s.mnemeKeep} onCheckedChange={() => { setKeepOpen(false); set('mnemeKeep', h); }}>{label}</DropdownMenuCheckboxItem>)}
               </DropdownMenuGroup></DropdownMenuContent>
             </DropdownMenu>)}
-          {keyRow('mnemeShortcut', 'Works from any app.')}
+          {keyRow('mnemeShortcut', 'Works from any app. The same keys close it.')}
         </>) : s.helper === 'none' ? group(<>
           {keyRow('saveShortcut', 'Saves what you already copied.')}
           {s.canCopy && keyRow('copyShortcut', 'Saves what you selected in any app, in one press.')}
@@ -212,7 +211,7 @@ export function SettingsView({ page, onPage, showToast, onTour, onChanged }: {
         {group(<>
           {keyRow('saveShortcut', s.helper === 'mneme' ? 'Goes straight onto your Shelf and into Pandora, from any app.' : 'Goes straight into Pandora from any app. No card opens.')}
           {s.canCopy && keyRow('copyShortcut', `Takes what you selected in any app and saves it ${s.helper === 'mneme' ? 'onto your Shelf and into Pandora' : s.helper === 'none' ? 'straight into Pandora' : 'into Bubble'}. Apps run as administrator don’t allow it.`)}
-          {s.helper === 'mneme' ? keyRow('mnemeShortcut', 'Works from any app.') : keyRow('shortcut', 'Works from any app.')}
+          {s.helper === 'mneme' ? keyRow('mnemeShortcut', 'Works from any app. The same keys close it.') : keyRow('shortcut', 'Works from any app.')}
           <div className='flex h-12 items-center gap-3 px-4 text-sm font-medium'><span className='flex-1'>Snip a screenshot (Windows)</span><span className='flex gap-1'>{['Win', 'Shift', 'S'].map((k) => <Kbd key={k}>{k}</Kbd>)}</span></div>
         </>, 'Anywhere')}
         {shortcutGroups(s).slice(1).map(([g, rows]) => (
@@ -327,7 +326,7 @@ const Combo = ({ k }: { k: string }) => <span className='flex gap-1 [&+&]:ml-2'>
 export type ShortcutInfo = Pick<Settings, 'shortcut' | 'copyShortcut' | 'saveShortcut' | 'mnemeShortcut' | 'helper'>;
 function shortcutGroups(s: ShortcutInfo): [string, [string, string[]][]][] {
   return [
-    ['Anywhere', [...(s.copyShortcut ? [[keyName('copyShortcut', s.helper), [keys(s.copyShortcut)]] as [string, string[]]] : []), ...(s.saveShortcut ? [['Save what I copied', [keys(s.saveShortcut)]] as [string, string[]]] : []), s.helper === 'mneme' ? ['Open Shelf', [keys(s.mnemeShortcut)]] : [keyName('shortcut', s.helper), [keys(s.shortcut)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
+    ['Anywhere', [...(s.copyShortcut ? [[keyName('copyShortcut', s.helper), [keys(s.copyShortcut)]] as [string, string[]]] : []), ...(s.saveShortcut ? [['Save what I copied', [keys(s.saveShortcut)]] as [string, string[]]] : []), ...(s.helper !== 'mneme' ? [[keyName('shortcut', s.helper), [keys(s.shortcut)]] as [string, string[]]] : s.mnemeShortcut ? [['Open Shelf', [keys(s.mnemeShortcut)]] as [string, string[]]] : []), ['Snip a screenshot (Windows)', ['Win Shift S']]]],
     ['Gallery', [['Search', ['/']], ['Paste into this window', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Hide or show the sidebar', ['Ctrl B']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
     ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
     ['A save', [['Previous / next', ['←', '→']], ['Change collections', ['L']], ['Comment on a part', ['C']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],

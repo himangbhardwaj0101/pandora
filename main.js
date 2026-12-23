@@ -41,7 +41,7 @@ let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', mode: 'dark', highContrast: false, tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true, autoUpdate: true, setupDone: undefined,
-  helper: 'pyxis', copyShortcut: undefined, saveShortcut: undefined, saveKeyTold: undefined, mnemeShortcut: 'CommandOrControl+Shift+M', mnemeKeep: 24 };
+  helper: 'pyxis', copyShortcut: undefined, saveShortcut: undefined, saveKeyTold: undefined, mnemeShortcut: 'CommandOrControl+Alt+Down', mnemeKeep: 24 };
 let mneme;
 let libraryMissing = null; // the folder Pandora expected but couldn't find
 let widgetSize = { w: 56, h: 56 };
@@ -395,7 +395,7 @@ async function copySelected() {
     w.webContents.send('widget:copied', false);
   });
 }
-// Ctrl+Shift+M: Mneme's drawer, open or shut.
+// Ctrl+Alt+Down: Mneme's drawer, open or shut.
 function toggleMneme() { tryingIt(); withWidget((w) => { if (!w.isVisible()) hideAfter = settings.widgetCorner === false || pyxisAside; w.webContents.send('mneme:toggle'); }); }
 
 // The screen as it is now, held still in a window of its own, to take something from: a colour under a magnifier, or the
@@ -477,7 +477,7 @@ function refreshTray() {
   const login = startup.get();
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open gallery', click: () => openGallery() },
-    settings.helper === 'mneme' ? { label: 'Open Shelf', accelerator: settings.mnemeShortcut, click: toggleMneme }
+    settings.helper === 'mneme' ? { label: 'Open Shelf', ...(settings.mnemeShortcut ? { accelerator: settings.mnemeShortcut } : {}), click: toggleMneme }
       : settings.helper === 'none' ? null : { label: widget && widget.isVisible() ? 'Hide Bubble' : 'Show Bubble', accelerator: settings.shortcut, click: toggleWidget },
     { label: 'Save what I copied', ...(settings.saveShortcut ? { accelerator: settings.saveShortcut } : {}), click: saveCopied },
     { type: 'separator' },
@@ -1066,8 +1066,8 @@ function registerIpc() {
     else if (key === 'openAtLogin') { startup.set(!!value); refreshTray(); }
     else if (KEYS[key]) {
       const acc = String(value || '').replace(/^Ctrl\b/, 'CommandOrControl');
-      if (!acc && key !== 'saveShortcut' && key !== 'copyShortcut') throw new Error('Pick some keys');
-      if (acc && !/^(CommandOrControl|Alt|Shift)(\+(CommandOrControl|Alt|Shift))*\+[A-Z0-9]$/.test(acc)) throw new Error('Use Ctrl, Alt or Shift plus a letter or number');
+      if (!acc && key === 'shortcut') throw new Error('Pick some keys');
+      if (acc && !/^(CommandOrControl|Alt|Shift)(\+(CommandOrControl|Alt|Shift))*\+[A-Z0-9]$/.test(acc) && !/^CommandOrControl\+Alt(\+Shift)?\+(Up|Down|Left|Right)$/.test(acc)) throw new Error('Use Ctrl or Alt, plus a letter, a number or an arrow');
       const clash = acc && Object.keys(KEYS).find((k) => k !== key && settings[k] === acc);
       if (clash) throw new Error(KEYS[clash].on && !KEYS[clash].on() ? 'Pandora already uses those keys' : `Already used for “${KEYS[clash].name}”`); // never by a name you don't see
       const was = settings[key]; settings[key] = acc; bindKeys();
@@ -1262,6 +1262,8 @@ app.whenReady().then(() => {
   // Alt C (copies and saves in one press) is off until someone turns it on (Himang, 2026-12-23). Test builds had it on by
   // themselves, so it goes off once there too; other keys that somebody picked stay.
   if (!settings.altCOff) { if (settings.copyShortcut === undefined || settings.copyShortcut === 'Alt+C') settings.copyShortcut = ''; settings.altCOff = true; saveSettings(); }
+  // Ctrl Alt Down opens the Shelf (Himang, 2026-12-24); it was Ctrl Shift M. Keys that somebody picked stay.
+  if (!settings.shelfDown) { if (settings.mnemeShortcut === 'CommandOrControl+Shift+M') settings.mnemeShortcut = 'CommandOrControl+Alt+Down'; settings.shelfDown = true; saveSettings(); }
   mneme = new Mneme(path.join(app.getPath('userData'), 'mneme.json'));
   // Saves didn't remember how they came in before 1.4: what the Shelf still keeps is where its page starts from.
   for (const c of mneme.clips) lib.came((c.parts || [c.id]).filter((id) => { const i = lib.data.items.find((x) => x.id === id); return i && !(i.via && i.via.shelf); }), 'shelf', c.at);

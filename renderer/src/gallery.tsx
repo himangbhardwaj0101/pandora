@@ -157,7 +157,7 @@ function Gallery() {
   const [offline, setOffline] = React.useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [missing, setMissing] = React.useState<string | null>(null);
   const [setup, setSetup] = React.useState(false); // first-run setup, new installs only
-  const [keyInfo, setKeyInfo] = React.useState<ShortcutInfo>({ shortcut: 'Ctrl+Shift+P', copyShortcut: '', saveShortcut: '', mnemeShortcut: 'Ctrl+Shift+M', helper: helperNow() });
+  const [keyInfo, setKeyInfo] = React.useState<ShortcutInfo>({ shortcut: 'Ctrl+Shift+P', copyShortcut: '', saveShortcut: '', mnemeShortcut: 'Ctrl+Alt+Down', helper: helperNow() });
   const [trashDays, setTrashDays] = React.useState(30);
   const tourDone = React.useRef(true); // main says whether this person has used Pandora before
   // the drop-to-save pill (DropSave): what was dropped, how far it's got
@@ -856,7 +856,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
           <AddCard into={intoColl} busy={drop && drop.phase !== 'done' ? { done: drop.done, total: drop.total } : saving ? { done: 0, total: 1 } : null} news={addNews} onClose={() => setAddNews(null)} onPaste={pasteCopied} onLink={quickLink} />
 
           <div data-tour='widget' className='flex items-center gap-1.5 pl-2 pr-1 text-xs text-muted-foreground'>
-            <span className='flex-1'>{keyInfo.helper === 'mneme' ? 'Shelf' : keyInfo.helper === 'none' ? 'Save from any app' : 'Bubble'}</span><Kbd>{(keyInfo.helper === 'mneme' ? keyInfo.mnemeShortcut : keyInfo.helper === 'none' ? keyInfo.copyShortcut || keyInfo.saveShortcut || keyInfo.shortcut : keyInfo.shortcut).replace(/\+/g, ' ')}</Kbd>
+            <span className='flex-1'>{keyInfo.helper === 'mneme' ? 'Shelf' : keyInfo.helper === 'none' ? 'Save from any app' : 'Bubble'}</span>{(keyInfo.helper !== 'mneme' || keyInfo.mnemeShortcut) && <Kbd>{(keyInfo.helper === 'mneme' ? keyInfo.mnemeShortcut : keyInfo.helper === 'none' ? keyInfo.copyShortcut || keyInfo.saveShortcut || keyInfo.shortcut : keyInfo.shortcut).replace(/\+/g, ' ')}</Kbd>}
             <Button variant='secondary' size='icon-xs' className='size-5 text-muted-foreground' aria-label='Keyboard shortcuts' title='Keyboard shortcuts (?)' onClick={() => setKeysOpen(true)}>?</Button>
           </div>
         </div>
@@ -1763,7 +1763,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
 function FirstRun({ keys }: { keys: ShortcutInfo }) {
   const shelf = keys.helper === 'mneme', say = (k: string) => <Kbd>{k.replace(/\+/g, ' ')}</Kbd>, name = shelf ? 'Shelf' : 'Bubble';
   const none = keys.helper === 'none', take = keys.copyShortcut;
-  const opens = none ? <>{say(keys.shortcut)} opens Pandora from anywhere. Search reads the words in your screenshots too.</> : <>{say(shelf ? keys.mnemeShortcut : keys.shortcut)} opens {name} anywhere{shelf ? ', at the top of your screen' : ', or click the P in the corner of your screen'}.</>;
+  const opens = none ? <>{say(keys.shortcut)} opens Pandora from anywhere. Search reads the words in your screenshots too.</> : shelf && !keys.mnemeShortcut ? <>Your Shelf is at the top of your screen: point at it to open it.</> : <>{say(shelf ? keys.mnemeShortcut : keys.shortcut)} opens {name} anywhere{shelf ? ', at the top of your screen' : ', or click the P in the corner of your screen'}.</>;
   const steps: [string, React.ReactNode][] = [
     ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
     take ? [`Press ${take.replace(/\+/g, ' ')}`, <>From any app. What you selected goes straight {none ? 'into this box' : <>into {name} and stays in this box</>}{keys.saveShortcut ? <>. {say(keys.saveShortcut)} saves what you already copied</> : null}.</>]
