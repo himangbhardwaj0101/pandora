@@ -89,6 +89,14 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await wait(1500); await clip('Copied by hand'); await tap([VK.LALT], 0x56); await until('the save', () => saves().length === 2);
     await wait(300); assert.ok(!/menu|text:/.test(said()), `the other app noticed: ${said()}`);
   });
+  await t('a comment right after saving: it stays while someone types, and goes on that save', async () => {
+    const n = saves().length; await clip('Something to talk about'); await tap([VK.LALT], 0x56); await until('the save', () => saves().length === n + 1);
+    await until('saved', async () => (await state()) === 'saved'); await wait(700); await click(await place(shelf.locator('[data-saved-look] input'))); await wait(300);
+    await tap([], 0x48); await tap([], 0x49); await wait(6000);
+    assert.strictEqual(await shelf.locator('[data-saved-look] input').inputValue(), 'hi', 'it went, or the keys went elsewhere');
+    await tap([], 0x0d); await until('the comment', () => saves().some((x) => /Something to talk about/.test(JSON.stringify(x)) && x.comments?.[0]?.text === 'hi'));
+    await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000);
+  });
   await t('a new copy brings nothing out, and the mouse passing by neither', async () => {
     await until('rest', async () => (await state()) === 'bar', 12000); const b = await until('the small window', async () => { const x = await box(); return x.width < 200 && x; }), n = saves().length; await wait(400);
     await clip('Something new'); await wait(1200); assert.strictEqual(await state(), 'bar', 'a copy brought it out');

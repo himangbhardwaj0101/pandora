@@ -7,7 +7,7 @@ import { Mark } from './Mark';
 const NEW: { title: string; lines: string[] }[] = [
   { title: 'A new Gallery', lines: [
     'Your saves come first now: bigger pictures, calmer cards, and a sidebar that folds down to its icons.',
-    'Pin what matters and it stays at the top.',
+    'Pin what matters, right from its card, and it stays at the top.',
     'Search looks through titles, notes and the words inside pictures, and the filters sit right beside it: app, collection, colour, light or dark.',
     'Select several saves and copy them together. Pictures, videos and sounds paste as files, words as text.',
   ] },
@@ -16,7 +16,7 @@ const NEW: { title: string; lines: string[] }[] = [
     'Search your clips, or show only your pins, one type, one app or one tag.',
     'It picks a colour from anywhere, grabs the words out of a picture, and collects several copies into one card, saved only when you say so.',
     'Right-click a clip for everything the Gallery’s menu does: open, move, mask, select, delete.',
-    'When you save something, a small preview of it shows for a moment under the message.',
+    'When you save something, a small preview of it shows for a moment under the message. You can add a comment to it there.',
     'Something lives in its corner: eyes, a moody box, a little box, a flame or the time. Choose in Settings, Quick save, or switch it off.',
     'It comes out only when you ask for it, never on its own.',
     'The one you use has a page at the top of the sidebar: what you saved with it lately, and on the Shelf’s, your pins and tags.',
@@ -35,7 +35,7 @@ const NEW: { title: string; lines: string[] }[] = [
     'Start from a template, or from a blank page.',
   ] },
   { title: 'Collections and Settings', lines: [
-    'Collections have their own page, and you can make a new one wherever you pick one.',
+    'Collections have their own page, and you can make a new one wherever you pick one. Give it any colour you like.',
     'Settings is a full page now, sorted by what you came to change.',
   ] },
   { title: 'Light mode', lines: [
