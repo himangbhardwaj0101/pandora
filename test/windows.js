@@ -90,7 +90,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await wait(300); assert.ok(!/menu|text:/.test(said()), `the other app noticed: ${said()}`);
   });
   await t('a comment right after saving: it stays while someone types, and goes on that save', async () => {
-    const n = saves().length; await clip('Something to talk about'); await tap([VK.LALT], 0x56); await until('the save', () => saves().length === n + 1);
+    await wait(1500); const n = saves().length; await clip('Something to talk about'); await tap([VK.LALT], 0x56); await until('the save', () => saves().length === n + 1);
     await until('saved', async () => (await state()) === 'saved'); await wait(700); await click(await place(shelf.locator('[data-saved-look] input'))); await wait(300);
     await tap([], 0x48); await tap([], 0x49); await wait(6000);
     assert.strictEqual(await shelf.locator('[data-saved-look] input').inputValue(), 'hi', 'it went, or the keys went elsewhere');
