@@ -22,11 +22,15 @@ on:
         description: Only start the Shelf this many times, on four machines, and look for a freeze
         default: ''
 
+      only:
+        description: Only try the Shelf among other windows, and there only what matches these words
+        default: ''
+
 permissions:
   contents: read
 
 concurrency:
-  group: package-${{ github.ref }}-${{ inputs.starts && 'freeze' }}
+  group: package-${{ github.ref }}-${{ (inputs.starts || inputs.only) && 'freeze' }}
   cancel-in-progress: true
 
 jobs:
@@ -43,8 +47,21 @@ jobs:
       - run: npx install-electron --no
       - run: npm run build:ui
       - run: node test/freeze.js ${{ inputs.starts }}
+  only:
+    if: ${{ inputs.only }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron --no
+      - run: npm run build:ui
+      - run: node test/windows.js
+        env: { PD_ONLY: '${{ inputs.only }}' }
   windows:
-    if: ${{ !inputs.starts }}
+    if: ${{ !inputs.starts && !inputs.only }}
     runs-on: windows-latest
     timeout-minutes: 20
     steps:

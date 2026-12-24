@@ -57,7 +57,12 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   await shelf.evaluate(() => { const h = document.documentElement, l = window.trail = []; new MutationObserver(() => l.push(`${Math.round(performance.now())} ${h.dataset.shelf}`)).observe(h, { attributes: true, attributeFilter: ['data-shelf'] });
     for (const k of ['dragenter', 'drop', 'pointerdown', 'click', 'blur', 'visibilitychange']) window.addEventListener(k, (e) => l.push(`${Math.round(performance.now())} ${k} ${e.target && e.target.closest ? (e.target.closest('button') || e.target).getAttribute('aria-label') || '' : document.visibilityState}`), true);
     for (const k of ['mouseenter', 'mouseleave']) document.documentElement.addEventListener(k, () => l.push(`${Math.round(performance.now())} ${k}`)); });
-  trail = async () => JSON.stringify([await shelf.evaluate(() => [Math.round(performance.now()), ...window.trail.slice(-18)]), said().trim().split('\n').slice(-4), await box(), saves().map((x) => x.title)]);
+  // When its window was out of sight, changed size, and was told that the mouse is there: the last few, by the page's clock.
+  await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => /mneme\.html/.test(x.webContents.getURL())), l = globalThis.windowTrail = [], c = w.webContents; let last;
+    for (const [o, k, say] of [[w, 'setOpacity', (v) => (v ? 'seen' : 'hidden')], [w, 'setBounds', (b) => b.width], [w, 'setIgnoreMouseEvents', (v) => (v ? 'through' : 'solid')], [c, 'send', (n, v) => (n === 'mneme:over' && v !== last ? `over ${last = v}` : '')], [c, 'capturePage', () => 'capture']]) {
+      const was = o[k].bind(o); o[k] = (...a) => { const t = say(...a); if (t) l.push([Date.now(), t]); return was(...a); }; } });
+  const windowTrail = async () => { const zero = await shelf.evaluate(() => performance.timeOrigin); return (await app.evaluate(() => globalThis.windowTrail.slice(-24))).map(([t, x]) => `${Math.round(t - zero)} ${x}`); };
+  trail = async () => JSON.stringify([await windowTrail(), await shelf.evaluate(() => [Math.round(performance.now()), ...window.trail.slice(-18)]), said().trim().split('\n').slice(-4), await box(), saves().map((x) => x.title)]);
   await click([320, 432]);
   await t('at rest it covers only its own bar', async () => { await until('rest', async () => (await state()) === 'bar', 12000); await wait(500);
     const b = await box(), hwnd = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme\.html/.test(w.webContents.getURL())).getNativeWindowHandle().readBigUInt64LE().toString());
