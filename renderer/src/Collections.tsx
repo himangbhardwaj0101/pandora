@@ -5,6 +5,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { shown } from './secrets';
 import { api, collArt, errText, fileExt, HUES, imgSrc, infoOf, thumbSrc, UNSORTED, type Item, type Library } from './api';
 import { AddIcon, CheckIcon, PinIcon, UnpinIcon, CloseIcon, DeleteIcon, EditIcon, FolderIcon, FolderOpenIcon2, MoreIcon, SearchIcon, UploadIcon, ZipIcon } from './icons';
+import { ColourPick } from './ColourPick';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { PinMark, pinCollection } from './pins';
 import { useHelper } from './helper';
 import { CollDot } from './CollectionPicker';
@@ -188,6 +190,7 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
   const [tags, setTags] = React.useState<string[]>(now.tags ?? []);
   const [tag, setTag] = React.useState('');
   const [color, setColor] = React.useState<string>(() => (edit ? collArt(edit) : HUES.find(([, h]) => !lib.collections.some((c) => collArt(c) === h))?.[1] ?? HUES[lib.collections.length % HUES.length][1]));
+  const mine = !HUES.some(([, h]) => h.toLowerCase() === color.toLowerCase()); // not one of the eight
   const bubble = useHelper() === 'pyxis';
   const [pyxis, setPyxis] = React.useState(edit ? inPyxis(lib, edit) : true);
   const [busy, setBusy] = React.useState(false);
@@ -302,6 +305,10 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
                     <span className='size-5 rounded-full' style={{ background: h }} />
                   </button>
                 ))}
+                <Popover>
+                  <PopoverTrigger render={<button type='button' aria-label={mine ? `Your own colour, ${color}` : 'Any other colour'} title='Any other colour' data-on={mine ? '' : undefined} className='flex size-8 items-center justify-center rounded-full outline-none ring-foreground/70 focus-visible:ring-3 focus-visible:ring-ring/50 data-on:ring-2 data-on:ring-inset'><span className={`size-5 rounded-full ${mine ? '' : 'pd-cp-any'}`} style={mine ? { background: color } : undefined} /></button>} />
+                  <PopoverContent align='end' className='w-[272px]' aria-label='Any other colour'><ColourPick value={color} onValue={setColor} ready={HUES} fromScreen={api.mneme?.pick} /></PopoverContent>
+                </Popover>
               </div>
             </div>
           )}

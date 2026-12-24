@@ -2,7 +2,8 @@
 // hidden; a narrow window opens it over the page instead of beside it.
 import * as React from 'react';
 import { api, errText, shortDate, sourceOf, type Item, type Library } from './api';
-import { AddIcon, ArrowUpIcon, CheckIcon, CopyIcon, EditIcon, HideIcon, LinkIcon, MoreIcon, PadlockIcon, ShowIcon } from './icons';
+import { Eye } from './Reveal';
+import { AddIcon, ArrowUpIcon, CheckIcon, CopyIcon, EditIcon, LinkIcon, MoreIcon, PadlockIcon } from './icons';
 import { tip } from './keymap';
 import { CommentList, useComments, type Comments } from './Comments';
 import { CollectionPicker, CollDot } from './CollectionPicker';
@@ -113,7 +114,7 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
             </div>
             <div className='flex flex-wrap gap-2'>
               {it.masked ? <>
-                {it.kind !== 'note' && <Button variant='secondary' size='sm' className='rounded-full' onClick={onReveal}>{reveal ? <><HideIcon data-icon='inline-start' />Hide</> : <><ShowIcon data-icon='inline-start' />Show</>}</Button>}
+                {it.kind !== 'note' && <Button variant='secondary' size='sm' className='rounded-full' onClick={onReveal}><Eye open={!!reveal} />{reveal ? 'Hide' : 'Show'}</Button>}
                 <Button variant={it.kind === 'note' ? 'secondary' : 'ghost'} size='sm' className='rounded-full' onClick={() => mask(false)}>Stop masking</Button>
               </> : it.masked === false ? (
                 <Button variant='secondary' size='sm' className='rounded-full' onClick={() => mask(true)}><PadlockIcon data-icon='inline-start' />Mask it</Button>

@@ -3,7 +3,8 @@
 // these, and several clips kept together. It grows out of the clip and goes back into it (Lift).
 import * as React from 'react';
 import { api, collArt, sourceOf, UNSORTED, type Item, type Library } from './api';
-import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, EditIcon, ExternalIcon, PadlockIcon, ShowIcon, StackIcon, StarIcon } from './icons';
+import { PinButton } from './PinButton';
+import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, EditIcon, ExternalIcon, PadlockIcon, ShowIcon, StackIcon } from './icons';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { CollectionPicker } from './CollectionPicker';
@@ -127,7 +128,7 @@ export function ShelfPreview(p: Props) {
           {it && <CollectionPicker bare open={menu === 'coll'} onOpenChange={setM('coll')} align='end' applied={it.collections.filter((c) => c !== UNSORTED)} collections={p.lib.collections} count={p.count}
             onToggle={(c, on) => { void api.setInCollection(it.id, c, on); }} onCreate={async (name) => { await api.setInCollection(it.id, await api.addCollection(name, true), true); }}
             trigger={<Button variant='ghost' className={`${pill} max-w-44`} title='Which collection it is in'><i className='size-[7px] flex-none rounded-full' style={{ background: collArt(own) }} /><span className='truncate'>{own}</span><ChevronDownIcon data-icon='inline-end' /></Button>} />}
-          {card && <Button variant='ghost' size='icon' className={`${pill} ${p.fav ? 'text-[var(--glow-bright)] [&_path]:fill-current' : ''}`} aria-pressed={p.fav} aria-label={p.fav ? 'Unpin' : 'Pin it'} title={p.fav ? 'Unpin' : 'Pin it: it stays for good'} onClick={p.onStar}><StarIcon /></Button>}
+          {card && <PinButton star className={`${pill} aria-pressed:text-[var(--glow-bright)]!`} on={p.fav} label='Pin it' title={p.fav ? 'Unpin' : 'Pin it: it stays for good'} onChange={p.onStar} />}
           {card ? <span className='flex'>
             <Button className={ways.length > 1 ? 'rounded-r-none pr-2' : ''} onClick={() => { ways[0]?.go(); setCopied(true); }}>{copied ? <CheckIcon data-icon='inline-start' /> : <CopyIcon data-icon='inline-start' />}{copied ? 'Copied' : 'Copy'}</Button>
             {ways.length > 1 && <DropdownMenu open={menu === 'copy'} onOpenChange={setM('copy')}>

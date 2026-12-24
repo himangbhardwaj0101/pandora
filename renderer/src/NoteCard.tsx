@@ -3,6 +3,7 @@
 // with their own Show and Copy. A note that mixes these shows a short version
 // of each. Only the ticks and small buttons take clicks; the rest of the card
 // belongs to the card (it opens the note).
+import { Eye, RevealText } from './Reveal';
 import * as React from 'react';
 import { api, type Item } from './api';
 import { CheckIcon, CodeIcon, ExternalIcon, LinkIcon, NoteIcon, PadlockIcon, PaletteIcon, SelectIcon } from './icons';
@@ -39,8 +40,8 @@ export function SecretRow({ label, value, small = false, ask = true, onAsked }: 
     <span className='flex min-w-0 flex-col gap-1.5'>
       <span className='truncate text-xs text-muted-foreground first-letter:uppercase'>{label}</span>
       <span className={`flex min-w-0 items-center gap-0.5 rounded-[18px] border border-foreground/10 bg-background ${small ? 'min-h-8 pl-3 pr-1' : 'min-h-10 pl-4 pr-1.5'}`}>
-        <span className={`min-w-0 flex-1 font-mono text-[13px] ${on ? (small ? 'truncate' : 'whitespace-pre-wrap py-2 [overflow-wrap:anywhere]') : 'overflow-hidden whitespace-nowrap tracking-[.2em]'}`}>{on ? value : '••••••••'}</span>
-        <button type='button' className={btn} aria-label={`${on ? 'Hide' : 'Show'} ${label}`} onClick={flip}>{on ? 'Hide' : 'Show'}</button>
+        <span className={`min-w-0 flex-1 font-mono text-[13px] ${on ? (small ? 'truncate' : 'whitespace-pre-wrap py-2 [overflow-wrap:anywhere]') : 'overflow-hidden whitespace-nowrap tracking-[.2em]'}`}><RevealText value={value} on={on} /></span>
+        <button type='button' className={`${btn} px-2`} aria-label={`${on ? 'Hide' : 'Show'} ${label}`} title={on ? 'Hide' : 'Show for 30 seconds'} onClick={flip}><Eye open={on} /></button>
         <button type='button' className={btn} aria-label={`Copy ${label}`} onClick={() => { navigator.clipboard.writeText(value).catch(() => {}); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
       </span>
     </span>

@@ -9,7 +9,7 @@ import { warmUp } from './warm';
 import { kymaRing } from './kyma';
 import { AddCard, type AddNews } from './AddCard';
 import {
-  KeyboardIcon, PinIcon, ShelfIcon, BubbleIcon, StarIcon, TimerIcon, AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, DownloadIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, SettingsIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
+  KeyboardIcon, PinIcon, ShelfIcon, BubbleIcon, StarIcon, TimerIcon, AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, SettingsIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
 } from './icons';
 import { helperIs, helperNow, pageOf, useHelper } from './helper';
 import { actionOf, hits, said, tip, useKeys } from './keymap';
@@ -28,6 +28,7 @@ import { collCount, memberOf, searchable, Thumb, type Toast } from './pieces';
 import { NoteFace, noteHeight, noteWords, KIND_ICON } from './NoteCard';
 import { noteOf } from './notes';
 import { NotePage } from './NotePage';
+import { PinButton } from './PinButton';
 import { PinMark, pinnedFirst, pinSaves } from './pins';
 import { Length, SoundFace } from './MediaPieces';
 import { clock, copiedFiles, dupeOf, fileKind, KEEPS, keeps, keepsType, letGo, saveFile, stopSound } from './media';
@@ -660,6 +661,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     open: (it, e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || choosing || selected.length) toggleSel(it.id, e.shiftKey); else setOpenId(it.id); },
     menu: (it, e) => { e.preventDefault(); let x = e.clientX, y = e.clientY; if (!x && !y) { const r = e.currentTarget.getBoundingClientRect(); x = r.left + 16; y = r.top + 48; } setCtx({ id: it.id, x, y }); },
     copy: (it) => { copyOne(it.id); },
+    pin: (it, to) => { if (box === 'shelf') pinOnShelf([it.id], to); else pinSaves([it], to, showToast); },
     toggleColl: (it, name, on) => { api.setInCollection(it.id, name, on); },
     count: countColl,
     dragStart: (it, e) => { e.dataTransfer.setData('text/plain', it.title); e.dataTransfer.effectAllowed = 'copy'; dragFrom.current = { rect: e.currentTarget.getBoundingClientRect(), src: thumbSrc(it) }; setDragId(it.id); },
@@ -667,7 +669,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   };
   const cardNow = React.useRef(cardDo); cardNow.current = cardDo;
   const [cardOn] = React.useState<CardActions>(() => ({
-    open: (it, e) => cardNow.current.open(it, e), menu: (it, e) => cardNow.current.menu(it, e), copy: (it) => cardNow.current.copy(it),
+    open: (it, e) => cardNow.current.open(it, e), menu: (it, e) => cardNow.current.menu(it, e), copy: (it) => cardNow.current.copy(it), pin: (it, to) => cardNow.current.pin(it, to),
     toggleColl: (it, name, on) => cardNow.current.toggleColl(it, name, on), count: (name) => cardNow.current.count(name),
     dragStart: (it, e) => cardNow.current.dragStart(it, e), dragEnd: () => cardNow.current.dragEnd(),
   }));
@@ -1204,7 +1206,7 @@ function SideRow({ on, label, count, icon, onClick, toggle = false }: { on: bool
 const genericTitle = (t?: string | null) => !t || /^(screenshot|image|untitled|pasted)\b/i.test(t.trim());
 
 interface CardActions {
-  open: (it: Item, e: React.MouseEvent) => void; menu: (it: Item, e: React.MouseEvent) => void; copy: (it: Item) => void;
+  open: (it: Item, e: React.MouseEvent) => void; menu: (it: Item, e: React.MouseEvent) => void; copy: (it: Item) => void; pin: (it: Item, to: boolean) => void;
   toggleColl: (it: Item, name: string, on: boolean) => void; count: (name: string) => number;
   dragStart: (it: Item, e: React.DragEvent) => void; dragEnd: () => void;
 }
@@ -1284,10 +1286,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
         ) : named ? (
           <span className='min-w-0 truncate pb-1 pl-1 text-sm font-medium text-white [text-shadow:0_1px_2px_rgb(0_0_0/60%)]'>{title}</span>
         ) : <span />}
-        {(it.image || it.media) && (
-          <Button variant='ghost' size='icon' aria-label='Download' className={`pointer-events-auto size-9 flex-none ${chip} px-0`}
-            onClick={async () => { await api.downloadItem(it.id); }}><DownloadIcon className='size-4' /></Button>
-        )}
+        <PinButton on={star ?? !!it.pinned} star={star !== undefined} label={star === undefined ? 'Pin to the top' : 'Pin on your Shelf'} className={`pointer-events-auto size-9 flex-none ${chip} px-0`} onChange={(to) => on.pin(it, to)} />
       </div>
     </article>
   );
