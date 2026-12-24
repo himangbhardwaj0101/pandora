@@ -419,10 +419,11 @@ function mockFetch(routes) {
 
   await t('sensitive text: an old save recognised only now is hidden, and one kept visible stays visible', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-late-')), lib = new Library(dir), text = 'ana@example.com\nSunrise@4821';
+    const pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')); lib.setMeta(pic.id, { text });
     const a = lib.addItem({ kind: 'note', title: 'a', text }), b = lib.addItem({ kind: 'note', title: 'b', text }), c = lib.addItem({ kind: 'note', title: 'c', text }); lib.updateItem(b.id, { masked: false });
     const file = path.join(dir, 'pandora.json'), d = JSON.parse(fs.readFileSync(file, 'utf8')); for (const i of d.items) if (i.id !== c.id) delete i.sensitive; fs.writeFileSync(file, JSON.stringify(d));
     const now = Object.fromEntries(new Library(dir).data.items.map((i) => [i.id, i]));
-    assert.strictEqual(now[a.id].masked, true); assert.strictEqual(now[b.id].masked, false); assert.strictEqual(now[c.id].masked, undefined); assert.strictEqual(now[a.id].text, text);
+    assert.strictEqual(now[a.id].masked, true); assert.strictEqual(now[b.id].masked, false); assert.strictEqual(now[c.id].masked, undefined); assert.strictEqual(now[a.id].text, text); assert.strictEqual(now[pic.id].masked, undefined); assert.deepStrictEqual(now[pic.id].sensitive, ['password']);
   });
 
   await t('notes: text saves, flagged when they look private, masked by choice, kept across restarts', () => {

@@ -905,8 +905,10 @@ html[data-mode='light'] { --pd-guide: oklch(0.72 0.03 var(--pd-t-h)); }
 .pd-open[data-snug] .pd-bar-find { height: 36px; }
 .pd-bar { gap: 4px; }
 .pd-bar > button { height: 36px; }
+.pd-bar > .pd-bar-open { height: 42px; margin-left: 4px; padding-inline: 14px 17px; gap: 8px; } /* as tall as the search beside it */
+.pd-open[data-snug] .pd-bar > .pd-bar-open { height: 36px; }
 .pd-bar > button[aria-label='More'] { width: 36px; margin-right: -10px; }
-.pd-bar .pd-shelf-ctl:not(:hover, [aria-expanded=true]) { background: none; }
+.pd-bar .pd-shelf-ctl:not(:hover, [aria-expanded=true], .pd-bar-open) { background: none; }
 .pd-bar-find { height: 42px; margin-right: 6px; padding: 0 17px; gap: 10px; border-radius: 999px; background: var(--shelf-ctl); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); transition: box-shadow 150ms; }
 .pd-bar-find:hover { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 18%, transparent); }
 .pd-bar-find:focus-within { color: var(--foreground); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 34%, transparent); }

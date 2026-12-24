@@ -166,11 +166,11 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     const viaShelf = async (twice) => {
       if ((await state()) !== 'open') await tap([VK.LCTRL, VK.LALT], VK.DOWN);
       await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
-      const at = await more('Open Pandora'); if (twice) await click(at); await wait(1500);
+      const at = await place(shelf.getByRole('button', { name: 'Open Pandora', exact: true })); await click(at); if (twice) await click(at); await wait(1500);
     };
     await viaShelf(true); const first = await until('the Gallery', async () => { const g = await G(); return g.length && g[0].seen && g; }, 15000); assert.strictEqual(first.length, 1);
     const same = async (how) => { const g = await G(); console.log('     ', how, JSON.stringify(g)); assert.deepStrictEqual(g.map((x) => x.id), [first[0].id], how); assert.ok(g[0].seen && g[0].front, `${how}: not in front`); return g[0]; };
-    await click([320, 432]); await viaShelf(); await same('behind another app');
+    await same('opened for the first time'); await click([320, 432]); await viaShelf(); await same('behind another app');
     await set('minimize'); await wait(600); await viaShelf(); await same('minimised');
     await set('maximize'); await wait(600); await viaShelf(); assert.ok((await same('maximised')).max, 'it lost its size');
     await set('minimize'); await wait(600); await viaShelf(); assert.ok((await same('maximised, then minimised')).max, 'it lost its size');

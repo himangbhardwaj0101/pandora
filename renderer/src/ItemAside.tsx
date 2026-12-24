@@ -221,7 +221,7 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
             <div className='flex items-center'><span className='flex-1 text-xs text-muted-foreground'>Similar saves</span><span className='text-xs text-muted-foreground'>by colour and collection</span></div>
             <div className='grid grid-cols-3 gap-2'>
               {similar.map((v) => (
-                <button key={v.id} type='button' onClick={() => onOpen?.(v.id)} title={v.title} aria-label={`Open ${v.title}`} className='aspect-square overflow-hidden rounded-xl bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><Thumb it={v} /></button>
+                <button key={v.id} type='button' onClick={() => onOpen?.(v.id)} title={shown(v, v.title)} aria-label={`Open ${shown(v, v.title)}${v.masked ? `, ${v.isVideo ? 'Masked video' : 'Masked'}` : ''}`} className='aspect-square overflow-hidden rounded-xl bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><Thumb it={v} /></button>
               ))}
             </div>
           </div>

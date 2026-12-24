@@ -341,7 +341,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     setHidden((h) => [...h, it.id]);
     if (openId === it.id) setOpenId(null);
     deleteTimers.current[it.id] = window.setTimeout(() => { api.deleteItem(it.id); delete deleteTimers.current[it.id]; }, 5200);
-    showToast({ kind: 'info', text: `Deleted “${it.title || 'Untitled'}”`, sub: `Moved to Trash. It stays there for ${trashDays} days.`, action: 'Undo',
+    showToast({ kind: 'info', text: `Deleted “${shown(it, it.title) || 'Untitled'}”`, sub: `Moved to Trash. It stays there for ${trashDays} days.`, action: 'Undo',
       act: () => { window.clearTimeout(deleteTimers.current[it.id]); delete deleteTimers.current[it.id]; setHidden((h) => h.filter((x) => x !== it.id)); } });
   };
   // Several at once: pictures go as files and words as text, so each app takes the kind it knows.
@@ -396,7 +396,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     if (name === UNSORTED) { await api.updateItem(id, { collections: [] }); return; }
     await api.setInCollection(id, name, true);
     const it = lib.items.find((i) => i.id === id);
-    showToast({ kind: 'ok', text: `Added to ${name}`, sub: it?.title, action: 'Undo', act: () => { api.setInCollection(id, name, false); } });
+    showToast({ kind: 'ok', text: `Added to ${name}`, sub: it && shown(it, it.title), action: 'Undo', act: () => { api.setInCollection(id, name, false); } });
   };
 
   const intoColl = f.coll && f.coll !== UNSORTED ? f.coll : null;
@@ -1230,7 +1230,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
     <article draggable onDragStart={(e) => on.dragStart(it, e)} onDragEnd={on.dragEnd} onContextMenu={(e) => on.menu(it, e)}
       style={{ '--d': `${Math.min(index, 12) * 10}ms` } as React.CSSProperties}
       className={`pd-card pd-card-img block size-full min-w-0 ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-picked' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
-      <button type='button' data-grid-cell data-save={it.id} onClick={onOpen} aria-pressed={selecting ? selected : undefined} aria-label={`${selecting ? 'Select' : 'Open'} ${title || 'save'}${thumbSrc(it) ? '' : `, ${it.site || 'Link'}`}`} title={named ? title : undefined}
+      <button type='button' data-grid-cell data-save={it.id} onClick={onOpen} aria-pressed={selecting ? selected : undefined} aria-label={`${selecting ? 'Select' : 'Open'} ${title || 'save'}${thumbSrc(it) ? '' : `, ${it.site || 'Link'}`}${it.masked ? `, ${it.isVideo ? 'Masked video' : 'Masked'}` : ''}`} title={named ? title : undefined}
         className={`absolute inset-0 block size-full outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'}`}>
         <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className={`size-full overflow-hidden ${wide ? 'bg-muted/40' : ''}`}><Thumb it={it} fit={wide ? 'contain' : 'cover'} /></motion.div>
       </button>
@@ -1633,7 +1633,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                         return (
                           <button key={i.id} type='button' onClick={() => { remember(q); onOpenItem(i.id); }} className='flex min-w-0 flex-col gap-1.5 rounded-2xl p-1 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'>
                             <span className='block aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted'><Thumb it={i} /></span>
-                            <span className='line-clamp-2 px-0.5 text-sm font-medium [overflow-wrap:anywhere]' title={i.title || undefined}>{i.title || 'Untitled'}</span>
+                            <span className='line-clamp-2 px-0.5 text-sm font-medium [overflow-wrap:anywhere]' title={shown(i, i.title) || undefined}>{shown(i, i.title) || 'Untitled'}</span>
                             {w && <span className='truncate px-0.5 text-xs text-muted-foreground'><span className='text-highlight'>{w.label}</span> · {w.text}</span>}
                           </button>
                         );
