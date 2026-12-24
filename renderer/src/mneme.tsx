@@ -7,7 +7,7 @@
 // At rest the window is only as big as the bar and nothing runs.
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
-import { AddIcon, AlertIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DropIcon, DuplicateIcon, GrabTextIcon, GlobeIcon, GridIcon, ImageIcon, LinkIcon, MoreIcon, NewNoteIcon, PadlockIcon, PaletteIcon, PipetteIcon, SearchIcon, SelectIcon, SettingsIcon, StackIcon, StarIcon, TextInIcon, UploadIcon, VideoIcon } from './icons';
+import { AddIcon, AlertIcon, CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DropIcon, DuplicateIcon, GrabTextIcon, GlobeIcon, GridIcon, ImageIcon, LinkIcon, MoreIcon, NewNoteIcon, PadlockIcon, PaletteIcon, PipetteIcon, SearchIcon, SelectIcon, SettingsIcon, StackIcon, StarIcon, TextInIcon, UploadIcon, VideoIcon } from './icons';
 import { hits, said as sayKeys, useKeys } from './keymap';
 import { Button } from '@/components/ui/button';
 import { SourceMark } from './SourceMark';
@@ -611,6 +611,7 @@ function Shelf() {
             : news?.mask ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button className='h-9 rounded-full' onClick={maskIt}>Mask it</Button></>
             : news && news.kind !== 'saving' && news.kind !== 'fail' ? <span className='flex-none pr-2 text-xs text-muted-foreground'>{news.title}</span>
             : off.length > 0 && !selecting ? <Button variant='ghost' className={`${x} h-9 flex-none text-muted-foreground`} title={`Take ${off.length === cards.length ? 'everything' : 'these'} off your Shelf. Pinned ones stay, and so does all of it in Pandora.`} onClick={clearThem}><DeleteIcon />Clear</Button> : null}
+          <Button variant='ghost' className={`${x} pd-bar-open h-9 flex-none`} title='Open everything you saved' onClick={() => { api.openGallery(); shut(); }}><Mark size={16} heat={heat} />Open Pandora</Button>
           <DropdownMenu onOpenChange={menu}>
             <DropdownMenuTrigger render={<Button variant='ghost' size='icon' className='pd-shelf-ctl w-8 flex-none rounded-full text-muted-foreground' aria-label='More' title='More' />}><MoreIcon /></DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-60'>
@@ -620,7 +621,6 @@ function Shelf() {
               <DropdownMenuItem onClick={collect}><StackIcon />Collect several copies{hint('shelfCollect')}</DropdownMenuItem>
               {list.length > 1 && <DropdownMenuItem onClick={() => setChoosing(true)}><SelectIcon />Select several clips</DropdownMenuItem>}
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => { api.openGallery(); shut(); }}><ArrowUpRightIcon />Open Pandora</DropdownMenuItem>
               <DropdownMenuItem onClick={() => { api.openGallery('settings:widget'); shut(); }}><SettingsIcon />Settings<DropdownMenuShortcut className='tracking-normal'>Kept {KEPT[keep] || 'for a while'}</DropdownMenuShortcut></DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
