@@ -20,7 +20,7 @@ export function RevealText({ value, on, className = '' }: { value: string; on: b
     const t = window.setTimeout(() => setStep(on ? 'shown' : 'hidden'), n * (on ? IN : OUT) + (on ? TAKES : 170));
     return () => window.clearTimeout(t);
   }, [on, n]);
-  if (step === 'hidden') return <span className={`${className} pd-reveal`} aria-label='Hidden'><Dots /></span>;
+  if (step === 'hidden') return <span className={`${className} pd-reveal`}><span className='sr-only'>Hidden</span><Dots /></span>;
   if (step === 'shown') return <span className={className}>{value}</span>; // plain words again, so they select and wrap as words
   const gap = step === 'in' ? IN : OUT;
   return (
