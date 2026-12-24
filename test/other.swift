@@ -24,6 +24,20 @@ words.font = .systemFont(ofSize: 18)
 words.string = "Words from another app"
 words.drawsBackground = true
 window.contentView!.addSubview(words)
+
+// The strip along the bottom is dragged out as words, the way a browser hands them over.
+final class Strip: NSView, NSDraggingSource {
+    override func draw(_ r: NSRect) { NSColor.systemOrange.setFill(); bounds.fill(); ("Drag these words" as NSString).draw(at: NSPoint(x: 12, y: 10)) }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseDragged(with event: NSEvent) {
+        let item = NSDraggingItem(pasteboardWriter: "Dragged from another app" as NSString)
+        item.setDraggingFrame(NSRect(x: 12, y: 0, width: 200, height: 36), contents: NSImage(size: NSSize(width: 200, height: 36), flipped: false) { r in NSColor.systemOrange.setFill(); r.fill(); return true })
+        beginDraggingSession(with: [item], event: event, source: self)
+    }
+    func draggingSession(_ s: NSDraggingSession, sourceOperationMaskFor c: NSDraggingContext) -> NSDragOperation { .copy }
+}
+window.contentView!.addSubview(Strip(frame: NSRect(x: 0, y: 0, width: window.contentView!.bounds.width, height: 36)))
 window.makeKeyAndOrderFront(nil)
 window.makeFirstResponder(words)
 app.activate(ignoringOtherApps: true)

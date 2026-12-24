@@ -101,9 +101,9 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
   });
   await t('words dragged from another app onto the bar are saved', async () => {
     await other(); await rest(); await wait(500); const n = saves().length, b = await box(), info = BOX;
-    const from = [info.x + 40, info.y + 41], to = [b.x + 90, b.y + 3]; at(5, from); await wait(200); at(1, from); await wait(700); await move(from, [from[0] + 30, from[1] + 20], 400, true); await move([from[0] + 30, from[1] + 20], to, 900, true); await wait(300);
+    const from = [info.x + 40, info.y + info.height - 16], to = [b.x + 90, b.y + 3]; at(5, from); await wait(200); at(1, from); await wait(700); await move(from, [from[0] + 30, from[1] + 20], 400, true); await move([from[0] + 30, from[1] + 20], to, 900, true); await wait(300);
     for (let i = 0; i < 25; i++) { at(6, [to[0] + (i % 2), to[1]]); await wait(30); } assert.notStrictEqual(await state(), 'bar', 'the bar did not open'); const w = await box(); await move(to, [w.x + w.width / 2, w.y + 40], 300, true); await wait(400); picture('09-dragging'); at(2, [w.x + w.width / 2, w.y + 40]);
-    await until('the save or "already there"', async () => saves().length === n + 1 || (await shelf.evaluate(() => window.trail.slice(-6))).some((x) => /saved|dupe/.test(x)));
+    await until('the save or "already there"', async () => saves().length === n + 1 || (await shelf.evaluate(() => window.trail.slice(-6))).some((x) => /saved|dupe/.test(x))); assert.match(JSON.stringify(saves()[0]), /Dragged from another app/);
   });
 
   await t('files copied in Finder and files copied from Pandora', async () => {
@@ -139,7 +139,7 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
   });
   await t('every page of Settings speaks Mac', async () => {
     const nav = g.getByRole('navigation', { name: 'Settings' }), left = []; const all = (await nav.getByRole('button').allInnerTexts()).map((x) => x.trim()).filter((x) => x && !/^(Saving|Library|Look|Pandora)$/.test(x));
-    for (const p of all) { await nav.getByRole('button', { name: p, exact: true }).first().click({ timeout: 2000 }).catch(() => {}); await wait(450); const m = (await g.evaluate(() => document.querySelector('main').innerText)).match(/.*(\bCtrl\b|Windows|\bPC\b|\btray\b|OneDrive|Recycle).*/g); if (m) left.push(`${p}: ${m.join(' / ')}`); }
+    for (const p of all) { await nav.getByRole('button', { name: p, exact: true }).first().click({ timeout: 2000 }).catch(() => {}); await wait(450); const m = (await g.evaluate(() => document.querySelector('main').innerText)).match(/.*(\bCtrl\b|Windows|\bPC\b|\btray\b|OneDrive|Recycle|administrator|taskbar).*/g); if (m) left.push(`${p}: ${m.join(' / ')}`); }
     assert.deepStrictEqual(left, []); return `${all.length} pages`;
   });
   await t('themes and light mode, the Dock icon with them', async () => {

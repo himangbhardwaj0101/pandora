@@ -22,6 +22,7 @@ jobs:
       matrix:
         include:
           - { chip: Apple-silicon, arch: arm64, on: macos-15 }
+          - { chip: Apple-silicon-on-26, arch: arm64, on: macos-26 }
           - { chip: Intel, arch: x64, on: macos-26-intel }
     name: Pandora for ${{ matrix.chip }}
     runs-on: ${{ matrix.on }}
@@ -63,7 +64,7 @@ jobs:
               for bin in "$(which node)" "$(readlink -f "$(which node)")"; do sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('$s','$bin',1,2,4,1,'UNUSED',0);" || true; done
             done
           done
-          sudo killall tccd || true; csrutil status || true
+          killall Dock || true; sudo killall tccd || true; csrutil status || true
       - name: The installed app reads a picture
         run: |
           cp test/fixture-pricing.png /tmp/pricing.png; mkdir -p /tmp/ocr-home

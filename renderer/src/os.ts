@@ -4,6 +4,7 @@
 export const MAC = typeof navigator !== 'undefined' && /^Mac/.test(navigator.platform);
 const WORDS: [RegExp, string][] = [
   [/Some apps open their View menu with it/g, 'In other apps it types √'],
+  [/Apps run as administrator don’t allow it/g, 'The first time, macOS asks for your permission'],
   [/Win Shift S/g, '⌃ ⇧ ⌘ 4'], [/Start with Windows/g, 'Open at login'], [/when you sign in/g, 'when you log in'], [/as soon as you sign in/g, 'as soon as you log in'],
   [/the Recycle Bin/g, 'the Trash'], [/File Explorer|Explorer/g, 'Finder'], [/OneDrive/g, 'iCloud Drive'], [/Documents\\Pandora/g, 'Documents/Pandora'],
   [/\btaskbar\b/g, 'Dock'], [/\btray\b/g, 'menu bar'], [/\bPC\b/g, 'Mac'], [/\bWindows\b/g, 'macOS'],
