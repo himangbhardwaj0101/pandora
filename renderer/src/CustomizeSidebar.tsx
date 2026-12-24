@@ -110,7 +110,7 @@ function Row({ it, show, badge, onShow, onShift }: { it: SideItem; show: Show; b
       <button type='button' aria-label={`Move ${it.label}. Use the up and down arrow keys.`} title='Drag to reorder' onPointerDown={(e) => drag.start(e)}
         onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); onShift(e.key === 'ArrowUp' ? -1 : 1); } }}
         className='flex size-8 flex-none cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing [&_svg]:size-4'><GripIcon /></button>
-      <span className={`flex min-w-0 flex-1 items-center gap-2.5 text-sm ${show === 'hide' ? 'text-muted-foreground/70' : ''} [&_svg]:size-4 [&_svg]:flex-none`}>{it.icon}<span className='truncate'>{it.label}</span></span>
+      <span className={`flex min-w-0 flex-1 items-center gap-2.5 text-sm ${show === 'hide' ? 'text-muted-foreground/80' : ''} [&_svg]:size-4 [&_svg]:flex-none`}>{it.icon}<span className='truncate'>{it.label}</span></span>
       {show !== 'hide' && <Badges.Provider value={badge}><Tally n={it.n} /></Badges.Provider>}
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant='secondary' size='sm' className='w-[176px] flex-none justify-between rounded-full pl-3.5 pr-2.5 font-normal text-muted-foreground aria-expanded:text-foreground' aria-label={`${it.label}: ${NAME[show]}`} />}>{NAME[show]}<ChevronDownIcon data-icon='inline-end' /></DropdownMenuTrigger>
