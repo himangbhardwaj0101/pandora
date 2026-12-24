@@ -16,10 +16,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (what, f, ms = 8000) => { for (let t = Date.now(); ;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw new Error(`waited for ${what}`); await wait(50); } };
 const K = { C: 8, V: 9, A: 0, N: 45, W: 13, DOWN: 125, ESC: 53 }, MODS = { cmd: [55, 0x100000], alt: [58, 0x80000], shift: [56, 0x20000], ctrl: [59, 0x40000] };
 const key = async (code, down, flags) => { const e = keyEvent(null, code, down); setFlags(e, flags); post(0, e); await wait(25); };
-const tap = async (mods, code) => { let f = 0; for (const m of mods) { f |= MODS[m][1]; await key(MODS[m][0], true, f); } await key(code, true, f); await key(code, false, f); for (const m of [...mods].reverse()) { f &= ~MODS[m][1]; await key(MODS[m][0], false, f); } };
+const tap = async (mods, code) => { let f = 0; for (const m of mods) { f |= MODS[m][1]; await key(MODS[m][0], true, f); } const own = code >= 123 && code <= 126 ? ARROWS : 0; await key(code, true, f | own); await key(code, false, f | own); for (const m of [...mods].reverse()) { f &= ~MODS[m][1]; await key(MODS[m][0], false, f); } };
 const at = (type, [x, y], button = 0, clicks = 1) => { const e = mouse(null, type, { x, y }, button); setField(e, 1, clicks); post(0, e); };
 const move = async (from, to, ms, dragging) => { const n = Math.max(1, Math.round(ms / 16)); for (let i = 1; i <= n; i++) { at(dragging ? 6 : 5, [from[0] + (to[0] - from[0]) * i / n, from[1] + (to[1] - from[1]) * i / n]); await wait(16); } };
 const click = async (p, right) => { at(5, p); await wait(120); at(right ? 3 : 1, p, right ? 1 : 0); await wait(50); at(right ? 4 : 2, p, right ? 1 : 0); await wait(150); };
+const ARROWS = 0xa00000; // an arrow key also says it is on the keypad and among the function keys
 const sh = (cmd, ...args) => { try { return execFileSync(cmd, args, { encoding: 'utf8', timeout: 15000 }).trim(); } catch (e) { return `(${String(e.message).split('\n')[0]})`; } };
 const picture = (name) => sh('screencapture', '-x', path.join(OUT, `${name}.png`));
 const front = () => sh('lsappinfo', 'info', '-only', 'name', sh('lsappinfo', 'front'));
@@ -52,10 +53,11 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
   const more = async (name) => { await click(await place(shelf.getByRole('button', { name: 'More', exact: true }))); await wait(500); await click(await place(shelf.getByRole('menuitem', { name: new RegExp(`^${name}`) }))); };
   const rest = () => until('rest', async () => (await state()) === 'bar' && (await box()).width < 200, 14000);
   const other = async () => { sh('open', '-a', 'TextEdit', words); await until('the other app in front', () => /TextEdit/.test(front()), 20000); await wait(900); await click(away); await tap(['cmd'], K.A); await wait(250); };
-  trail = async () => JSON.stringify([await state(), await box(), front(), saves().map((x) => x.title)]);
+  trail = async () => JSON.stringify([await state(), await box(), front(), saves().map((x) => x.title), await shelf.evaluate(() => window.trail.slice(-8))]);
   await shelf.evaluate(() => { window.trail = []; new MutationObserver(() => window.trail.push(document.documentElement.dataset.shelf)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-shelf'] }); });
   const D = await app.evaluate(({ screen }) => { const d = screen.getPrimaryDisplay(); return { b: d.bounds, w: d.workArea, k: d.scaleFactor }; }); console.log('      screen', JSON.stringify(D));
 
+  console.log('      the app may', JSON.stringify(await app.evaluate(({ systemPreferences, app }) => ({ press: systemPreferences.isTrustedAccessibilityClient(false), see: systemPreferences.getMediaAccessStatus('screen'), packaged: app.isPackaged }))));
   await t('at rest: a bar under the menu bar, in the middle, on top, and no Dock icon', async () => {
     await rest(); const b = await box(); picture('02-rest');
     assert.strictEqual(b.y, D.w.y); assert.ok(Math.abs(b.x + b.width / 2 - (D.w.x + D.w.width / 2)) <= 1); assert.ok(b.seen && b.opacity === 1 && b.top, JSON.stringify(b));

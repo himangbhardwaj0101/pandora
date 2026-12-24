@@ -71,11 +71,12 @@ jobs:
         env: { PD_OUT: mac-out }
         timeout-minutes: 8
         run: node test/perf/rest.js /Applications/Pandora.app
-      - name: Would lzma make the download smaller?
-        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 5
-        run: hdiutil create -srcfolder /Applications/Pandora.app -format ULMO -fs APFS /tmp/try.dmg; ls -la /tmp/try.dmg
+      - name: What macOS said about permissions
+        if: failure()
+        run: log show --last 12m --style compact --predicate 'process == "tccd"' 2>/dev/null | grep -iE 'pandora' | grep -iE 'result|denied|deny|prompt|csreq|mismatch|AUTHREQ_RESULT' | tail -25 | cut -c1-400
+      - name: The pictures, small, in this log too
+        if: always()
+        run: cd mac-out && for f in *.png; do sips -Z 1024 -s format jpeg -s formatOptions 45 "$f" --out /tmp/p.jpg >/dev/null; echo "PIC $f"; base64 -b 3000 -i /tmp/p.jpg; echo "END"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'looks-${{ matrix.arch }}', path: mac-out, retention-days: 30 }
