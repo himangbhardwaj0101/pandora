@@ -13,6 +13,7 @@ import { SourceMark } from './SourceMark';
 import { SoundWide, VideoPlayer } from './MediaPieces';
 import { Painted, SecretRow, TickBox, Words } from './NoteCard';
 import { blockText, colourRows, copyText, cssOf, inkOn, isFull, noteOf, parseColour, secretRows, toText, type Block } from './notes';
+import { QuickComment } from './QuickComment';
 import { askRevealWith } from './screens';
 import { describe, shown } from './secrets';
 import { detailOf, KIND_ICON, KIND_TINT, pageName, siteName, tintOf } from './ShelfFace';
@@ -21,7 +22,8 @@ import { ago, coloursIn, Face, hostOf, KIND_LABEL, kindOf, nameOf, Pic, type Car
 
 export const PREVIEW_W = 616, GAP = 12;
 /** A note being written takes what the window has. */
-export const previewHeight = (c: Card | null, writing = false) => (writing ? 372 : c && !c.set && c.its[0].media !== 'sound' && (c.its[0].image || c.its[0].media || long(c.its[0])) ? 348 : c && !c.set && c.its[0].media === 'sound' ? 304 : 264);
+const SAY = 48; // the comment line
+export const previewHeight = (c: Card | null, writing = false) => (!writing && c && !c.set ? SAY : 0) + (writing ? 372 : c && !c.set && c.its[0].media !== 'sound' && (c.its[0].image || c.its[0].media || long(c.its[0])) ? 348 : c && !c.set && c.its[0].media === 'sound' ? 304 : 264);
 const NotePage = React.lazy(() => import('./NotePage').then((m) => ({ default: m.NotePage }))); // only fetched when someone writes, so a resting Shelf stays small
 const long = (it: Item) => it.kind === 'note' && ((it.text || '').split('\n').length > 5 || (it.text || '').length > 420);
 const pill = 'pd-shelf-ctl';
@@ -108,7 +110,7 @@ export function ShelfPreview(p: Props) {
   const W = Math.min(PREVIEW_W, innerWidth - 24), inner = W - 24;
 
   // Where the picture or the colour ends up. A picture keeps its own shape.
-  const area = pic ? [12, 60, k === 'link' ? Math.round(inner * 0.46) : inner, H - 60 - 52] : [12, 60, inner, H - 60 - 60 - 52];
+  const line = it ? SAY : 0, notes = it?.comments || [], area = pic ? [12, 60, k === 'link' ? Math.round(inner * 0.46) : inner, H - 60 - 52 - line] : [12, 60, inner, H - 60 - 60 - 52 - line];
   const ratio = it?.width && it?.height && !veiled && !it.media ? it.width / it.height : area[2] / area[3];
   const pw = Math.min(area[2], area[3] * ratio), ph = pw / ratio;
   const to = pic ? [area[0] + (k === 'link' ? 0 : (area[2] - pw) / 2), area[1] + (area[3] - ph) / 2, pw, ph] : area;
@@ -153,6 +155,12 @@ export function ShelfPreview(p: Props) {
             {card.its.map((x) => <button key={x.id} type='button' title='Copy only this one' onClick={() => p.copyAll({ id: x.id, at: card.at, its: [x], set: false })} className='relative overflow-hidden rounded-[14px] bg-card outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring'><span className='absolute inset-x-0 bottom-7 top-0'><Face card={{ id: x.id, at: card.at, its: [x], set: false }} /></span><span className='absolute inset-x-2.5 bottom-1.5 truncate text-left text-xs leading-4'>{nameOf({ id: x.id, at: card.at, its: [x], set: false })}</span></button>)}
           </div>}
         </div>
+
+        {it && <div className='flex h-9 flex-none items-center gap-2'>
+          {notes.length > 0 && <button type='button' title='See every comment in Pandora' onClick={() => api.openGallery(it.id)} className={`${pill} flex h-9 min-w-0 max-w-[45%] items-center gap-2 rounded-full px-3.5 text-[13px] outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}>
+            <span className='truncate'>{veiled ? 'Comments' : notes[notes.length - 1].text}</span>{(veiled || notes.length > 1) && <span className='flex-none tabular-nums text-muted-foreground'>{veiled ? notes.length : `+${notes.length - 1}`}</span>}</button>}
+          <QuickComment key={it.id} its={[it]} />
+        </div>}
 
         {card && <footer className='flex h-8 flex-none items-center gap-2 pl-1 text-[13px] text-muted-foreground'>
           {card.set ? <StackIcon className='size-4' /> : it && it.kind !== 'note' ? <SourceMark source={sourceOf(it)} size={16} className='rounded-[5px]!' /> : null}

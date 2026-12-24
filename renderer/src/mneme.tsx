@@ -212,6 +212,8 @@ function Shelf() {
       if (!s.current.open) { setMode('tab'); tuck(s.current.hov ? 1e4 : 60); }
     }, ms);
   };
+  // A comment being written under the message holds it there; whatever else there is to say waits its turn.
+  const [noting, setNoting] = React.useState(false);
   const dismiss = () => { window.clearTimeout(timer.current); setNews(null); if (!s.current.open) { setMode('tab'); tuck(900); } };
   type Put = { id: string; had: '' | 'pandora' | 'shelf'; at: number };
   const put = async (p: Pending): Promise<Put> => {
@@ -295,11 +297,11 @@ function Shelf() {
   const recent = React.useRef(new Map<string, number>());
   React.useEffect(() => {
     const i = lib.items.find((x) => recent.current.has(x.id) && x.sensitive?.length && x.masked === undefined);
-    if (!i || news?.kind === 'saving' || state === 'bar') return;
+    if (!i || noting || news?.kind === 'saving' || state === 'bar') return;
     const late = Date.now() - recent.current.get(i.id)! > 60000;
     recent.current.delete(i.id);
     if (!late) tell({ kind: 'none', title: `Looks like ${describe(i.sensitive)}`, sub: 'Mask it?', mask: i.id }, 9000);
-  }, [lib.items, state === 'bar']); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lib.items, state === 'bar', noting]); // eslint-disable-line react-hooks/exhaustive-deps
   const maskIt = async () => { const id = news?.mask; dismiss(); if (id) { await api.updateItem(id, { masked: true }); announce('Masked'); } };
 
   // ---- collecting: every copy, until the tick, which keeps them as one card
@@ -678,7 +680,8 @@ function Shelf() {
   const size = SIZE[state];
   return (
     <div ref={desk} className='pointer-events-none fixed inset-0 overflow-hidden text-foreground' onMouseMove={() => { if (!full.current && !dwell.current) dwell.current = window.setTimeout(() => { void api.mneme.wanted().then((ok) => { dwell.current = 0; if (ok && !full.current) act.current.hover(true); }, () => { dwell.current = 0; }); }, 350); }}>
-      <div className='pd-shelf'><AnimatePresence>{fresh.length > 0 && !pulling && <SavedLook key={news!.n} its={fresh} w={SIZE[state][0]} onOpen={() => openShelf(state === 'dupe' ? news!.hit : undefined)} />}</AnimatePresence></div>
+      <div className='pd-shelf'><AnimatePresence>{fresh.length > 0 && !pulling && <SavedLook key={news!.n} its={fresh} w={SIZE[state][0]} onOpen={() => openShelf(state === 'dupe' ? news!.hit : undefined)}
+        onNear={() => { if (!noting) leave(news!.n, 4800); }} onBusy={(on) => { setNoting(on); if (on) window.clearTimeout(timer.current); else leave(news!.n, 2600); }} />}</AnimatePresence></div>
       <section ref={it} aria-label='Shelf' data-tone={tone === 'red' ? 'red' : undefined} className='pd-lit pd-shelf pointer-events-auto left-0 top-0'
         {...onPull}
         onDragEnter={(e) => { e.preventDefault(); if (dragging.current) return; setHot(true); act.current.hover(true); }} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = dragging.current ? 'none' : 'copy'; }}

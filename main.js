@@ -136,7 +136,7 @@ function boundsFor(w, h) {
 // more. For everything else it gets one window big enough for its largest shape, so the shape can grow and shrink
 // inside it without the window ever changing size on the way. The empty part of that window lets clicks through:
 // main looks where the pointer is (`watchPointer`) and only holds the mouse over the shapes the page named.
-const SHELF = { rest: [184, 8], full: [1160, 784] };
+const SHELF = { rest: [184, 8], full: [1160, 832] };
 let mnemeShape = 'rest';
 function mnemeBounds() {
   const wa = screen.getPrimaryDisplay().workArea;
