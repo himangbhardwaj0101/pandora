@@ -170,9 +170,16 @@ function watchPointer(on) {
 // read back says when that is on the screen. After a long rest both can take a while (Himang, 2026-12-23: "flicker to
 // wrong position then fixes itself"), so no clock decides; the timer is only there for a page that never answers.
 let resizing = 0;
+// While it is out of sight the mouse goes straight through it. Someone who came to the bar just then and lies still there
+// would wait for nothing, so it looks once, and once more a moment later: passing by still brings nothing out.
+const atShelf = () => { const p = screen.getCursorScreenPoint(), b = mnemeBounds(); return p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height && !snipping(); };
+function cameEarly() {
+  if (!atShelf()) return;
+  setTimeout(() => { if (mnemeShape === 'rest' && !resizing && settings.helper === 'mneme' && widget && !widget.isDestroyed() && widget.isVisible() && atShelf()) widget.webContents.send('mneme:over', true); }, 350);
+}
 function shapeShelf(shape) {
   mnemeShape = shape; solid = undefined; watchPointer(shape === 'full');
-  const n = ++resizing, w = widget, seen = () => { if (n !== resizing) return; resizing = 0; if (w === widget) seeWidget(); };
+  const n = ++resizing, w = widget, seen = () => { if (n !== resizing) return; resizing = 0; if (w === widget) { seeWidget(); if (shape === 'rest') cameEarly(); } };
   shelfDrawn = () => { if (n === resizing && !w.isDestroyed()) w.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 }).then(seen, seen); };
   seeWidget(); w.setBounds(mnemeBounds()); keepOnTop();
   fitToBar();
@@ -984,10 +991,7 @@ function registerIpc() {
   });
   // A moment after the mouse came to the bar: is it still there? Asked of Windows, because the page can be told "it left"
   // when it didn't, and with the mouse lying still no second move would come to put that right.
-  ipcMain.handle('mneme:wanted', () => {
-    const p = screen.getCursorScreenPoint(), b = mnemeBounds();
-    return p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height && !snipping();
-  });
+  ipcMain.handle('mneme:wanted', () => atShelf());
   ipcMain.on('mneme:drawn', () => shelfDrawn());
   ipcMain.on('mneme:solid', (_e, rects) => { solid = Array.isArray(rects) ? rects.filter((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)) : null; if (pointerTimer) lookAtPointer(); });
   ipcMain.on('mneme:focus', () => { if (widget && !widget.isDestroyed()) { widget.show(); widget.focus(); } });

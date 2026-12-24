@@ -92,7 +92,8 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   });
   await t('who lives in the corner: awake with the mouse, gone at rest, and changed or off in Settings', async () => {
     const pal = () => shelf.evaluate(() => document.querySelector('.pd-pal')?.dataset.pal + ' ' + document.querySelector('.pd-pal')?.dataset.mood), moving = () => shelf.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
-    const come = async () => { const b = await until('the small window', async () => { const x = await box(); return x.width < 200 && x; }, 12000); await wait(400); await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => (await state()) === 'tab', 3000); await wait(400); };
+    let early = 0; // every other time the mouse comes and lies still while the bar is only just folding
+    const come = async () => { const b = await until('the small window', async () => { const x = await box(); return x.width < 200 && x; }, 12000); await wait(early); early = early ? 0 : 400; await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => (await state()) === 'tab', 3000); await wait(400); };
     const leave = async () => { setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 12000); await wait(500); };
     assert.strictEqual((await shelf.evaluate(() => window.pandora.getSettings())).mnemePal, 'eyes');
     for (const k of ['eyes', 'words', 'box', 'flame', 'time', 'off']) {
