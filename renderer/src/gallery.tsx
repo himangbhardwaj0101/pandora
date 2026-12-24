@@ -1382,7 +1382,7 @@ function NoteCard({ it, index, width, fresh, dragging, collections, selected, se
 // skips its entrance, so after a save or a delete the gallery stays put instead of fading in from black.
 function Place({ still, ...rest }: { still: boolean } & React.ComponentProps<typeof motion.div>) {
   const [stay] = React.useState(still);
-  return <motion.div {...rest} className={`pd-place min-w-0 flex-none ${stay ? 'pd-still' : ''}`} />;
+  return <motion.div {...rest} className={`pd-place ${stay ? 'pd-still' : ''}`} />;
 }
 
 function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items: T[]; render: (it: T, index: number, width: number) => React.ReactNode; lead?: { node: React.ReactNode; h: number }[]; cols: number; left: number }) {
@@ -1422,7 +1422,8 @@ function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items
   }, [items, n, colW, dealW, gap, leadH]);
 
   // Every card's place is known, so only the cards near the screen are in the page (a screen above and below).
-  // The rest is empty space of the right height: the scrollbar and the layout are as if they were all there.
+  // The rest is empty space of the right height: the scrollbar and the layout are as if they were all there. Each card
+  // stands at its own place, so one coming or going never moves the others, not even for a frame.
   // The band moves in half-screen steps, so scrolling draws again a few times a second at most.
   // Only a handful is drawn whole. Every card drawn costs again on each page change and each opened save.
   const whole = items.length <= 40;
@@ -1451,13 +1452,13 @@ function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items
   React.useLayoutEffect(() => { if (drawn.current !== band) drawn.current = band; else measure.current(); });
 
   const draw = (k: number, h: number, top: number) => {
-    if (k < 0) { const l = lead![lead!.length + k]; return <div key={`lead${lead!.length + k}`} data-fold='card' className='min-w-0 flex-none' style={{ height: h }}>{l.node}</div>; }
+    if (k < 0) { const l = lead![lead!.length + k]; return <div key={`lead${lead!.length + k}`} data-fold='card' className='absolute inset-x-0' style={{ top, height: h }}>{l.node}</div>; }
     const it = items[k];
-    return <Place key={it.id} data-fold='card' style={{ height: h }} still={shownIds.current.has(it.id) || top > innerHeight /* below the screen: nobody sees it arrive */} variants={cardOut(it.id)} animate='here' exit='gone'>{render(it, k, Math.round(colW))}</Place>;
+    return <Place key={it.id} data-fold='card' style={{ top, height: h }} still={shownIds.current.has(it.id) || top > innerHeight /* below the screen: nobody sees it arrive */} variants={cardOut(it.id)} animate='here' exit='gone'>{render(it, k, Math.round(colW))}</Place>;
   };
   const cols = deal.map(({ full, tops }) => {
     const near = whole ? tops : tops.filter((t) => t.top < band[1] && t.top + t.h > band[0]);
-    return { full, from: near.length ? near[0].top : 0, nodes: near.map((t) => draw(t.k, t.h, t.top)) };
+    return { full, nodes: near.map((t) => draw(t.k, t.h, t.top)) };
   });
   // A card that only moved to another column just hands over to its twin;
   // a card that left the list (deleted, filtered out) shrinks away.
@@ -1465,7 +1466,7 @@ function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items
   return (
     <div ref={ref} className='grid w-full min-w-0 items-start' style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, columnGap: gap }}>
       <LayoutGroup>
-        {cols.map((c, k) => <div key={k} className='flex min-w-0 flex-col' style={{ rowGap: gap, ...(whole ? {} : { paddingTop: c.from, height: Math.max(0, c.full - gap) }) }}><AnimatePresence mode='popLayout' initial={false} custom={ids}>{c.nodes}</AnimatePresence></div>)}
+        {cols.map((c, k) => <div key={k} className='relative min-w-0' style={{ height: Math.max(0, c.full - gap) }}><AnimatePresence initial={false} custom={ids}>{c.nodes}</AnimatePresence></div>)}
       </LayoutGroup>
     </div>
   );
