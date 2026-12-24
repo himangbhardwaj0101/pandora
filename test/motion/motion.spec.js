@@ -26,7 +26,7 @@ function writePage() {
     + rows.map((r) => `<section><h2>${esc(r.name)}</h2><p>stops after ${r.settle} ms (may take ${r.limit}${r.why ? `, ${esc(r.why)}` : ''})</p>${r.bad.map((b) => `<p class=bad>${esc(b)}</p>`).join('')}<div>${r.shots.map((s) => `<figure><img loading=lazy src="${s.file}"><figcaption>${s.t} ms</figcaption></figure>`).join('')}</div></section>`).join(''));
 }
 
-for (const [name, moments] of Object.entries(MOMENTS)) {
+for (const [name, moments] of Object.entries(MOMENTS).filter((_, i) => !process.env.PD_HALF || i % 2 === Number(process.env.PD_HALF))) {
   const group = GROUPS.find((g) => g.name === name), errors = [];
   let cdp = null, app = null;
   const shots = moments.map((m) => ({ st: { ...m, go: (p, c) => m.before?.(p, c), keepMouse: true }, size: 'half', name: m.name, m })).filter((x) => want(x.name));
