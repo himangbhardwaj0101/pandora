@@ -29,6 +29,7 @@ import { NoteFace, noteHeight, noteWords, KIND_ICON } from './NoteCard';
 import { noteOf } from './notes';
 import { NotePage } from './NotePage';
 import { PinButton } from './PinButton';
+import { IconName, IconRow, Name } from './IconName';
 import { PinMark, pinnedFirst, pinSaves } from './pins';
 import { Length, SoundFace } from './MediaPieces';
 import { clock, copiedFiles, dupeOf, fileKind, KEEPS, keeps, keepsType, letGo, saveFile, stopSound } from './media';
@@ -1573,14 +1574,14 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
       <motion.div ref={dlg} role='dialog' aria-label='Search Pandora'
         initial={{ opacity: 0, scale: 0.9, y: -12 }} animate={leaving ? { opacity: 0, scale: 0.96, y: -8, transition: quick } : { opacity: 1, scale: 1, y: 0, transition: soft }}
         className={`relative flex h-[min(700px,calc(100vh-124px))] w-[800px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10`}>
-        <div className='flex flex-none items-center gap-2 pb-1.5 pl-6 pr-5 pt-4'>
+        <div className='relative z-[1] flex flex-none items-center gap-2 pb-3.5 pl-6 pr-5 pt-4'>
           <SearchIcon className='size-4.5 flex-none text-muted-foreground' />
           <label htmlFor='sq' className='sr-only'>Search your saves</label>
           <input id='sq' autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }}
             placeholder={type === 'notes' ? 'Search notes…' : 'Search titles, notes, text in screenshots…'} className='h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground' />
           <ToggleGroup aria-label='Kind' value={[type]} onValueChange={(v: string[]) => { if (v[0]) setType(v[0] as Browse); }} spacing={0.5} pill='rounded-full bg-muted' className='flex-none'>
             {([['all', 'Everything', GridIcon], ['images', 'Screenshots', ImageIcon], ...(all.some((i) => i.media === 'video') ? [['videos', 'Videos', VideoIcon]] : []), ...(all.some((i) => i.media === 'sound') ? [['sounds', 'Sounds', SoundIcon]] : []), ['links', 'Links', LinkIcon], ['notes', 'Notes', NoteIcon]] as [Browse, string, React.ElementType][]).map(([k, label, Icon]) => (
-              <ToggleGroupItem key={k} value={k} size='sm' aria-label={label} title={label} className='size-8 rounded-full! px-0 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground'><Icon className='size-4.5' /></ToggleGroupItem>
+              <ToggleGroupItem key={k} value={k} size='sm' aria-label={label} className='pd-named size-8 rounded-full! px-0 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground'><Icon className='size-4.5' /><Name>{label}</Name></ToggleGroupItem>
             ))}
           </ToggleGroup>
         </div>
@@ -1657,14 +1658,14 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
             ) : (
               <>
                 {notes && kinds.length > 0 && (
-                  <section className='flex flex-wrap gap-2 pt-1.5'>
-                    {kinds.map(({ k, label, Icon, n }) => <Button key={k} variant='secondary' size='lg' className={chipLg} onClick={() => pick({ note: k })}><Icon data-icon='inline-start' />{label}<span className='text-xs text-muted-foreground'>{n}</span></Button>)}
-                  </section>
+                  <IconRow label='Kinds'>
+                    {kinds.map(({ k, label, Icon, n }) => <IconName key={k} name={label} n={n} onClick={() => pick({ note: k })}><span className='flex size-[52px] items-center justify-center rounded-2xl bg-muted'><Icon className='size-5.5' /></span></IconName>)}
+                  </IconRow>
                 )}
                 {!notes && sources.length > 0 && (
-                  <section className='flex flex-wrap gap-2.5 pt-1.5'>
-                    {sources.map(({ s, n }) => <SourceChip key={s} source={s} n={n} on={false} onClick={() => onFilter({ source: s })} />)}
-                  </section>
+                  <IconRow label='Sources'>
+                    {sources.map(({ s, n }) => <IconName key={s} name={s} n={n} onClick={() => onFilter({ source: s })}><SourceMark source={s} size={52} className='rounded-2xl!' /></IconName>)}
+                  </IconRow>
                 )}
                 {lib.collections.length > 0 && (
                   <section>
@@ -1711,9 +1712,9 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                 {!notes && colours.length > 0 && (
                   <section>
                     {head('Colours')}
-                    <div className='flex flex-wrap gap-2'>
-                      {colours.map(({ n, hex }) => <Button key={n} variant='secondary' size='lg' className={`${chipLg} pl-3.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full ring-1 ring-foreground/15' style={{ background: hex }} />{n}</Button>)}
-                    </div>
+                    <IconRow label='Colours' tight>
+                      {colours.map(({ n, hex, c }) => <IconName key={n} name={n} n={c} onClick={() => onFilter({ color: n })}><span className='size-9 rounded-full ring-1 ring-foreground/15' style={{ background: hex }} /></IconName>)}
+                    </IconRow>
                   </section>
                 )}
               </>

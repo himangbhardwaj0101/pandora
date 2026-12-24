@@ -81,3 +81,25 @@
 @media (prefers-reduced-motion: reduce) {
   .pd-pinner *, .pd-cp *, .pd-eye g { animation: none !important; transition: none !important; }
 }
+
+/* Icons that say their name (IconName.tsx). The room for the name is always there, so nothing around it moves. */
+.pd-names { display: flex; flex-wrap: wrap; gap: 4px 2px; margin-inline: -4px; }
+.pd-names[data-tight] { margin-inline: -6px; }
+.pd-names[data-tight] .pd-name { width: 48px; }
+.pd-names[data-tight] .pd-name-word { bottom: 5px; }
+.pd-name { position: relative; display: flex; flex: none; justify-content: center; width: 60px; height: 74px; border-radius: 18px; outline: none; }
+.pd-name-icon { display: flex; width: 52px; height: 52px; align-items: center; justify-content: center; translate: 0 11px; }
+.pd-name-icon, .pd-named > svg { transition: translate 320ms cubic-bezier(.3, 1.5, .5, 1), scale 160ms; }
+.pd-name-word { position: absolute; left: 50%; bottom: 1px; z-index: 1; font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; color: var(--foreground); pointer-events: none; opacity: 0; translate: -50% 7px; transition: translate 280ms cubic-bezier(.2, .9, .3, 1), opacity 120ms; }
+.pd-name:is(:hover, :focus-visible) .pd-name-icon { translate: 0 1px; }
+.pd-name:active .pd-name-icon { scale: .94; }
+:is(.pd-name, .pd-named):is(:hover, :focus-visible) > .pd-name-word { opacity: 1; translate: -50% 0; transition-delay: 40ms; }
+/* The ring goes round the icon, so the name never crosses it. */
+.pd-name-icon > * { transition: box-shadow 120ms; }
+.pd-name:focus-visible .pd-name-icon > * { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 60%, transparent); }
+/* One name at a time: the mouse wins over where the keyboard was left. */
+.pd-names:has(.pd-name:hover) .pd-name:focus-visible:not(:hover) .pd-name-word { opacity: 0; }
+.pd-named { position: relative; overflow: visible; }
+.pd-named > .pd-name-word { top: calc(100% + 5px); bottom: auto; }
+.pd-named:is(:hover, :focus-visible) > svg { translate: 0 -2px; }
+@media (prefers-reduced-motion: reduce) { .pd-name-icon, .pd-named > svg, .pd-name-word { transition: opacity 100ms !important; } .pd-name-word { translate: -50% 0; } .pd-name:is(:hover, :focus-visible) .pd-name-icon { transition: none !important; } }
