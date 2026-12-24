@@ -162,6 +162,12 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
     const m = saves().length; await other(); await clip('Without a helper'); await tap(['alt'], K.V); await until('the save', () => saves().length === m + 1);
   });
   await t('opening at login can be switched on and off', async () => { const r = await app.evaluate(({ app }) => { app.setLoginItemSettings({ openAtLogin: true }); const on = app.getLoginItemSettings(); app.setLoginItemSettings({ openAtLogin: false }); return [on.openAtLogin, on.status, app.getLoginItemSettings().openAtLogin]; }); assert.deepStrictEqual([r[0], r[2]], [true, false], JSON.stringify(r)); });
+  await t('the very first opening shows the setup', async () => {
+    const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-first-')); fs.mkdirSync(path.join(fresh, 'userData')); fs.mkdirSync(path.join(fresh, 'Documents'));
+    const b = await electron.launch({ ...(APP ? { executablePath: path.join(APP, 'Contents/MacOS/Pandora'), args: [] } : { args: [REPO], cwd: REPO }), env: { ...process.env, PANDORA_TEST_HOME: fresh } });
+    try { const p = await until('the setup', () => b.windows().find((w) => w.url().includes('/gallery.html')), 20000); await wait(6000); picture('23-first-setup'); const says = await p.evaluate(() => document.body.innerText); assert.ok(says.length > 40, `it is empty: ${says}`); assert.ok(!/Ctrl|\bWindows\b|\bPC\b/.test(says)); }
+    finally { await b.evaluate(({ app }) => app.exit(0)).catch(() => {}); }
+  });
   fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 1));
   await app.evaluate(({ app }) => { app.isQuitting = true; setTimeout(() => app.exit(0), 50); }).catch(() => {}); await app.close().catch(() => {}); app2?.kill();
   console.log(`${results.filter((r) => r[0]).length} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

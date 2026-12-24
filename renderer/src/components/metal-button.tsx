@@ -1,10 +1,11 @@
 // Pandora's key-moment button: metal-fx's liquid metal ring (MIT, Jakub Antalik;
 // shader from Paper Shaders, Apache-2.0, see node_modules/metal-fx/NOTICE) around
 // a solid pill, in a shade per theme. Replaces the Chromatic Button.
-// Without WebGL2 metal-fx renders the plain pill. Reduced motion holds one still frame.
+// Without WebGL2 metal-fx throws and takes the whole page with it, so there it is the plain pill. Reduced motion holds one still frame.
 import * as React from 'react';
 import { MetalFx, PRESETS, setSharedPresetMode, type PresetMode } from 'metal-fx';
 import { getTheme, useLite, type ThemeName } from '../theme';
+import { hasGl } from '../heatText';
 import './metal-button.css';
 
 // Each theme's shade comes from its P logo colours (logoPalettes.ts): the ring is
@@ -31,7 +32,7 @@ function useShade(): Shade {
     return () => window.removeEventListener('pd-theme', on);
   }, []);
   const s = METAL_SHADES[t] || METAL_SHADES.default;
-  React.useEffect(() => { setSharedPresetMode(mode(s)); }, [s]);
+  React.useEffect(() => { if (hasGl()) setSharedPresetMode(mode(s)); }, [s]);
   return s;
 }
 function useReducedMotion() {
@@ -52,8 +53,8 @@ export function MetalButton({ children, className = '', type = 'button', ...prop
   // search window it would otherwise redraw for as long as the results are read.
   const [near, setNear] = React.useState(false), [fresh, setFresh] = React.useState(true);
   React.useEffect(() => { const t = window.setTimeout(() => setFresh(false), 2500); return () => window.clearTimeout(t); }, []);
-  // Light mode: the same pill in its face colour, no shader.
-  if (useLite()) return <button {...props} type={type} className={`pd-metal-btn ${className}`.trim()} style={{ background: s.face, color: s.text, borderRadius: 999, boxShadow: `inset 0 0 0 1.5px ${s.tint}99` }}>{children}</button>;
+  // Light mode, or no WebGL2: the same pill in its face colour, no shader.
+  if (useLite() || !hasGl()) return <button {...props} type={type} className={`pd-metal-btn ${className}`.trim()} style={{ background: s.face, color: s.text, borderRadius: 999, boxShadow: `inset 0 0 0 1.5px ${s.tint}99` }}>{children}</button>;
   return (
     <MetalFx variant='button' theme='dark' strength={1} glowGain={1} innerShadow ringCssPx={1.5} paused={still || !(fresh || near)}
       onPointerEnter={() => setNear(true)} onPointerLeave={() => setNear(false)} className='pd-metal' style={{ background: s.face, color: s.text, borderRadius: 999 }}>

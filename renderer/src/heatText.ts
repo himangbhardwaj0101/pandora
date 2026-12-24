@@ -79,14 +79,18 @@ function rgb(c: string): [number, number, number] {
 }
 
 let support: boolean | null = null;
-export function heatTextCan() {
-  if (document.documentElement.dataset.lite !== undefined) return false; // Light mode: plain text
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+/** Can this computer draw WebGL2 at all? Asked once. */
+export function hasGl() {
   if (support === null) {
     try { const c = document.createElement('canvas'); const gl = c.getContext('webgl2'); support = !!gl; gl?.getExtension('WEBGL_lose_context')?.loseContext(); }
     catch { support = false; }
   }
   return support;
+}
+export function heatTextCan() {
+  if (document.documentElement.dataset.lite !== undefined) return false; // Light mode: plain text
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  return hasGl();
 }
 
 // Box blur, three passes ≈ gaussian. Works on one channel of a small Float32 image.
