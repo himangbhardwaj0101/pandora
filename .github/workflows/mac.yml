@@ -96,7 +96,7 @@ jobs:
       matrix: { part: [1/4, 2/4, 3/4, 4/4] }
     name: Every screen ${{ matrix.part }}
     runs-on: macos-15-intel # the version before, so both are tried
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -105,7 +105,7 @@ jobs:
       - run: npx install-electron --no
       - run: npm run build:ui
       - run: npx playwright test --update-snapshots=all
-        env: { PD_SCALES: '1', PD_PART: '${{ matrix.part }}' }
+        env: { PD_SCALES: '1', PD_PART: '${{ matrix.part }}', PD_ONLY: "${{ contains(github.event.head_commit.message, '[first screens]') && 'setup|empty|missing|search|drop|saved' || '' }}" }
       - run: echo "name=screens-$(echo '${{ matrix.part }}' | tr / -)" >> "$GITHUB_OUTPUT"
         if: always()
         id: n
@@ -123,7 +123,7 @@ jobs:
       matrix: { half: [0, 1] }
     name: Every animation, half ${{ matrix.half }}
     runs-on: macos-15-intel # the version before, so both are tried
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
