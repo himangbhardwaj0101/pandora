@@ -22,7 +22,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 
 ## Better
 - **Search and filters** sit side by side: app, collection, colour, light or dark.
-- **Private things stay private** on the Shelf too: passwords and keys show as dots until you ask.
+- **Private things stay private** on the Shelf too: passwords and keys show as dots until you ask. It now also spots a password kept under an email address, with no label on it.
 - **Your library is safer.** If its file is ever damaged, Pandora puts it aside, opens the last good copy and tells you.
 - **Quicker and lighter.** Big boxes open fast, even with 10,000 saves, and Pandora rests when you do.
 

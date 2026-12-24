@@ -234,7 +234,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   // Himang, 2026-12-24: "try to pull the shelf down". Only a strip on the tab's edge took hold; from anywhere else the pull shut it.
   await t('a pull opens it from anywhere on the resting bar and the tab, and beside them', async () => {
     const go = (x, y) => { setPos(Math.round(x * SCALE), Math.round(y * SCALE)); nudge(); }, bad = [];
-    for (const [what, dx, y] of [['bar', 0, 3], ['bar', -80, 3], ['tab', 0, 34], ['tab', 60, 46], ['tab', -60, 52], ['tab', 0, 68], ['tab', 182, 30]]) {
+    for (const [what, dx, y] of [['bar', 0, 3], ['bar', -80, 3], ['tab', 0, 34], ['tab', 60, 46], ['tab', -60, 52], ['tab', 0, 68], ['tab', 182, 30], ['bar', 86, 3], ['tab', 80, 30], ['tab', -80, 30]]) {
       go(256, 700); await until('rest', async () => (await state()) === 'bar' && (await box()).width < 200, 15000); await wait(700);
       const b = await box(), x = b.x + b.width / 2;
       if (what === 'tab') { go(x, b.y + 2); await until('the tab', async () => (await state()) === 'tab'); await wait(800); }
