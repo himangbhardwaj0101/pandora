@@ -20,7 +20,7 @@ import { copyText as noteOut } from './notes';
 import { Mark } from './Mark';
 import { useLogoPalette } from './logoPalette';
 import { ShelfShape, type Size } from './shelfShape';
-import { ShelfPal, type PalPick } from './ShelfPal';
+import { ShelfPal, type PalPick } from './ShelfCorner';
 import { copiedFiles, KEEPS, keeps, stopSound, take } from './media';
 import { ClipCard, Face, ago, groupOf, kindOf, type Card, type Group } from './ShelfClip';
 import { AnimatePresence } from 'motion/react';

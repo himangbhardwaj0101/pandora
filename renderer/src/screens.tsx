@@ -22,7 +22,7 @@ import { TimerPicker } from './trash';
 import { UpdatePanel } from './updates';
 import { WhatsNew } from './whatsNew';
 import { HelperCards } from './HelperClip';
-import { PalCards } from './ShelfPal';
+import { PalCards } from './ShelfCorner';
 import { Kyma } from './kyma';
 export { UpdateBanner } from './updates';
 import { Mark } from './Mark';
