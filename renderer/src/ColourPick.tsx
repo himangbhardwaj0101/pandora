@@ -58,7 +58,13 @@ export function ColourPick({ value, onValue, ready = [], alpha = false, fromScre
   const told = React.useRef(value);
   // Changed from outside: follow it, but not our own words coming back.
   React.useEffect(() => { if (same(value, told.current)) return; told.current = value; const v = parseColour(value); if (v) setC((o) => toHsv(v, o[0], o[1])); }, [value]);
-  const put = (n: Hsva) => { setC(n); const h = hexOf(toRgb(n)); if (!same(h, told.current)) { told.current = h; onValue(h); } };
+  // While a colour is being dragged only the picker follows. Whoever asked for the colour hears it once the hand
+  // rests or lets go, so a whole window isn't drawn again for every pixel.
+  const tell = React.useRef(onValue); tell.current = onValue;
+  const wait = React.useRef(0);
+  const say = () => { window.clearTimeout(wait.current); wait.current = 0; tell.current(told.current); };
+  React.useEffect(() => () => { if (wait.current) say(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const put = (n: Hsva) => { setC(n); const h = hexOf(toRgb(n)); if (!same(h, told.current)) { told.current = h; window.clearTimeout(wait.current); wait.current = window.setTimeout(say, 90); } };
   const take = (s: string) => { const v = parseColour(s); if (v) put(toHsv(alpha ? v : [v[0], v[1], v[2], 1], c[0], c[1])); return !!v; };
   const [h, s, v, a] = c;
   const nums: [string, number, number][] = way === 'RGB' ? [['Red', rgb[0], 255], ['Green', rgb[1], 255], ['Blue', rgb[2], 255]] : (([x, y, z]) => [['Hue', x, 359], ['Saturation', y, 100], ['Lightness', z, 100]] as [string, number, number][])(toHsl(c));
@@ -69,7 +75,7 @@ export function ColourPick({ value, onValue, ready = [], alpha = false, fromScre
   };
   const next = WAYS[(WAYS.indexOf(way) + 1) % WAYS.length];
   return (
-    <div className='pd-cp' style={{ '--hue': `hsl(${h} 100% 50%)`, '--now': cssOf(rgb), '--full': `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]})` } as React.CSSProperties}>
+    <div className='pd-cp' onPointerUp={() => { if (wait.current) say(); }} style={{ '--hue': `hsl(${h} 100% 50%)`, '--now': cssOf(rgb), '--full': `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]})` } as React.CSSProperties}>
       <div role='slider' tabIndex={0} aria-label='Colour' aria-valuenow={Math.round(s * 100)} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`Saturation ${Math.round(s * 100)}%, brightness ${Math.round(v * 100)}%`} className='pd-cp-field' style={{ '--x': s, '--y': 1 - v } as React.CSSProperties}
         {...follow((x, y) => put([h, x, 1 - y, a]))}
         onKeyDown={(e) => {

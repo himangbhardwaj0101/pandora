@@ -49,15 +49,16 @@
 
 .pd-cp { display: flex; flex-direction: column; gap: 14px; }
 .pd-cp-field, .pd-cp-slide { position: relative; outline: none; cursor: pointer; touch-action: none; }
+.pd-cp-field, .pd-cp-slide { container-type: size; }
 .pd-cp-field { height: 148px; border-radius: 18px; background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), var(--hue); box-shadow: inset 0 0 0 1px rgb(127 127 127 / .22); }
 .pd-cp-slide { height: 14px; border-radius: 999px; }
 .pd-cp-slide::before { content: ''; position: absolute; inset: -6px 0; }
 .pd-cp-hue { background: linear-gradient(to right, #f00, #ff0 16.7%, #0f0 33.3%, #0ff 50%, #00f 66.7%, #f0f 83.3%, #f00); }
 .pd-cp-alpha { background: linear-gradient(to right, transparent, var(--full)), repeating-conic-gradient(#b8b8bd 0 25%, #fff 0 50%) 0 0 / 10px 10px; }
-.pd-cp-thumb { position: absolute; width: 18px; height: 18px; border-radius: 999px; left: calc(9px + var(--x) * (100% - 18px)); top: 50%; translate: -50% -50%; border: 3px solid #fff; background: var(--full); box-shadow: 0 1px 5px rgb(0 0 0 / .45), 0 0 0 .5px rgb(0 0 0 / .3); pointer-events: none; transition: scale 200ms cubic-bezier(.3, 1.6, .5, 1), left 260ms cubic-bezier(.3, 1.25, .5, 1), top 260ms cubic-bezier(.3, 1.25, .5, 1); }
-.pd-cp-field .pd-cp-thumb { width: 20px; height: 20px; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); }
+.pd-cp-thumb { position: absolute; width: 18px; height: 18px; border-radius: 999px; left: 0; top: calc(50% - 9px); translate: calc(var(--x) * (100cqw - 18px)); border: 3px solid #fff; background: var(--full); box-shadow: 0 1px 5px rgb(0 0 0 / .45), 0 0 0 .5px rgb(0 0 0 / .3); pointer-events: none; transition: scale 200ms cubic-bezier(.3, 1.6, .5, 1), translate 260ms cubic-bezier(.3, 1.25, .5, 1); }
+.pd-cp-field .pd-cp-thumb { width: 20px; height: 20px; top: 0; translate: calc(var(--x) * 100cqw - 10px) calc(var(--y) * 100cqh - 10px); }
 .pd-cp-hue .pd-cp-thumb { background: var(--hue); }
-[data-held] > .pd-cp-thumb { scale: 1.28; transition: scale 200ms cubic-bezier(.3, 1.6, .5, 1); }
+[data-held] > .pd-cp-thumb { will-change: translate; scale: 1.28; transition: scale 200ms cubic-bezier(.3, 1.6, .5, 1); }
 .pd-cp-field:focus-visible, .pd-cp-slide:focus-visible, .pd-cp-way:focus-visible, .pd-cp-ready:focus-visible { outline: 3px solid color-mix(in oklab, var(--ring) 60%, transparent); outline-offset: 2px; }
 .pd-cp-way, .pd-cp-code { height: 36px; border-radius: 999px; border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); background: var(--background); font-size: 13px; }
 .pd-cp-way { flex: none; width: 52px; overflow: hidden; font-weight: 500; font-size: 12px; color: var(--muted-foreground); transition: color 150ms; }
