@@ -145,10 +145,6 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
   await t('themes and light mode, the Dock icon with them', async () => {
     for (const [k, v] of [['theme', 'jade'], ['mode', 'light']]) await shelf.evaluate(([k, v]) => window.pandora.setSetting(k, v), [k, v]); await wait(1500); picture('16-elpis-light'); for (const [k, v] of [['theme', 'default'], ['mode', 'dark']]) await shelf.evaluate(([k, v]) => window.pandora.setSetting(k, v), [k, v]);
   });
-  await t('over an app that fills the screen the Shelf is still there', async () => {
-    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).setFullScreen(true); }); await until('it fills the screen', () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).isFullScreen()), 15000); await wait(2500); await tap(['cmd', 'alt'], K.DOWN); await until('open', async () => (await state()) === 'open'); await wait(900); picture('17-full-screen'); await tap(['cmd', 'alt'], K.DOWN);
-    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).setFullScreen(false); }); await until('it is a window again', () => app.evaluate(({ BrowserWindow }) => !BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).isFullScreen()), 15000); await wait(2500);
-  });
   await t('⌘W closes the Gallery: no Dock icon, Pandora goes on', async () => {
     await g.locator('body').click({ position: { x: 5, y: 400 } }).catch(() => {}); await tap(['cmd'], K.W); await until('closed', () => !win('gallery'), 5000); await wait(800); if (APP) assert.strictEqual(await app.evaluate(({ app }) => app.dock.isVisible()), false); assert.ok((await box()).seen, 'the Shelf went with it'); picture('18-closed');
     await other(); await clip('Still here'); const n = saves().length; await tap(['alt'], K.V); await until('the save', () => saves().length === n + 1);
@@ -162,6 +158,12 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
     const m = saves().length; await other(); await clip('Without a helper'); await tap(['alt'], K.V); await until('the save', () => saves().length === m + 1);
   });
   await t('opening at login can be switched on and off', async () => { const r = await app.evaluate(({ app }) => { app.setLoginItemSettings({ openAtLogin: true }); const on = app.getLoginItemSettings(); app.setLoginItemSettings({ openAtLogin: false }); return [on.openAtLogin, on.status, app.getLoginItemSettings().openAtLogin]; }); assert.deepStrictEqual([r[0], r[2]], [true, false], JSON.stringify(r)); });
+  await t('over an app that fills the screen the Shelf is still there', async () => { // late, because GitHub's Intel Macs never come back from full screen
+    const any = app.windows().find((p) => /widget|mneme|gallery/.test(p.url())); await any.evaluate(() => { void window.pandora.setSetting('helper', 'mneme'); }).catch(() => {}); await until('the Shelf', () => win('mneme'), 10000); await wait(5000);
+    const sh2 = win('mneme'), is = () => sh2.evaluate(() => document.documentElement.dataset.shelf); await sh2.evaluate(() => window.pandora.openGallery()); await until('the Gallery', () => win('gallery'), 10000); await wait(2000);
+    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).setFullScreen(true); }); await until('it fills the screen', () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).isFullScreen()), 15000); await wait(2500); await tap(['cmd', 'alt'], K.DOWN); await until('open', async () => (await is()) === 'open'); await wait(900); picture('17-full-screen'); await tap(['cmd', 'alt'], K.DOWN);
+    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).setFullScreen(false); }); await until('it is a window again', () => app.evaluate(({ BrowserWindow }) => !BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).isFullScreen()), 15000); await wait(2500);
+  });
   await t('the very first opening shows the setup', async () => {
     const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-first-')); fs.mkdirSync(path.join(fresh, 'userData')); fs.mkdirSync(path.join(fresh, 'Documents'));
     const b = await electron.launch({ ...(APP ? { executablePath: path.join(APP, 'Contents/MacOS/Pandora'), args: [] } : { args: [REPO], cwd: REPO }), env: { ...process.env, PANDORA_TEST_HOME: fresh } });
