@@ -2,6 +2,8 @@
 
 **Which download?** Apple menu, About This Mac. "Chip: Apple M…" takes the *Apple-silicon* one (`arm64`), "Processor: Intel" the *Intel* one (`x64`). macOS 13 or newer.
 
+**What looks different.** Pandora's icon sits in the menu bar at the top, in one colour. Its Dock icon shows only while the Gallery is open. ⌘ stands in for Ctrl and ⌥ for Alt.
+
 **The first time you open it.** Pandora isn't signed by Apple, so macOS stops it once.
 
 1. Open the `.dmg` and drag Pandora onto Applications.
