@@ -87,7 +87,7 @@ function dressButton() {
   gallery.setIcon(appIcon());
 }
 // The tray P follows the theme: assets/tray-<theme>.png (+ @2x) when there is one, else the purple tray.png.
-const trayIcon = () => { const own = path.join(__dirname, 'assets', `tray-${settings.theme}.png`); return nativeImage.createFromPath(settings.theme !== 'default' && fs.existsSync(own) ? own : path.join(__dirname, 'assets', 'tray.png')); };
+const trayIcon = () => { if (mac) return mac.menuBarIcon(); const own = path.join(__dirname, 'assets', `tray-${settings.theme}.png`); return nativeImage.createFromPath(settings.theme !== 'default' && fs.existsSync(own) ? own : path.join(__dirname, 'assets', 'tray.png')); };
 
 // The gallery gets the whole library; the widget only needs the collections,
 // so it isn't sent megabytes of saves on every change. Sending copies the data

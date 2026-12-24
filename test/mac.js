@@ -30,7 +30,7 @@ fs.mkdirSync(path.join(home, 'userData'), { recursive: true }); fs.mkdirSync(pat
 fs.writeFileSync(path.join(home, 'userData', 'settings.json'), JSON.stringify({ welcomed: true, setupDone: true, tourDone: true, helper: 'mneme' }));
 const words = path.join(home, 'Other app.txt'); fs.writeFileSync(words, 'Words from another app');
 const beside = path.join(home, 'OtherApp'); execFileSync('swiftc', [path.join(__dirname, 'other.swift'), '-o', beside]);
-const away = [200, 760], BOX = { x: 60, y: 330, width: 700, height: 500 }; // the other app's window, and a place in it away from Pandora
+const away = [200, 640], BOX = { x: 60, y: 330, width: 700, height: 360 }; // the other app's window, and a place in it away from Pandora
 let failed = 0; const results = [];
 const only = process.env.PD_ONLY && new RegExp(process.env.PD_ONLY);
 let trail = async () => '';
@@ -139,7 +139,7 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
   });
   await t('every page of Settings speaks Mac', async () => {
     const nav = g.getByRole('navigation', { name: 'Settings' }), left = []; const all = (await nav.getByRole('button').allInnerTexts()).map((x) => x.trim()).filter((x) => x && !/^(Saving|Library|Look|Pandora)$/.test(x));
-    for (const p of all) { await nav.getByRole('button', { name: p, exact: true }).first().click({ timeout: 2000 }).catch(() => {}); await wait(450); const m = (await g.evaluate(() => document.querySelector('main').innerText)).match(/.*(\bCtrl\b|Windows|\bPC\b|\btray\b|OneDrive|Recycle|administrator|taskbar).*/g); if (m) left.push(`${p}: ${m.join(' / ')}`); }
+    for (const p of all) { await nav.getByRole('button', { name: p, exact: true }).first().click({ timeout: 2000 }).catch(() => {}); await wait(450); const m = (await g.evaluate(() => document.body.innerText)).match(/.*(\bCtrl\b|Windows|\bPC\b|\btray\b|OneDrive|Recycle|administrator|taskbar).*/g); if (m) left.push(`${p}: ${m.join(' / ')}`); }
     assert.deepStrictEqual(left, []); return `${all.length} pages`;
   });
   await t('themes and light mode, the Dock icon with them', async () => {

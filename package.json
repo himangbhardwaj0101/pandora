@@ -122,7 +122,8 @@
           "from": "assets/mac",
           "to": "mac",
           "filter": [
-            "dock*.png"
+            "dock*.png",
+            "tray*.png"
           ]
         }
       ],

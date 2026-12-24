@@ -5,7 +5,7 @@
 // to the empty gallery and the first-save tour.
 // The design preview (startup.html) renders the same component with a pretend backend.
 import * as React from 'react';
-import { os } from './os';
+import { MAC, os } from './os';
 import { pressed } from './keymap';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
@@ -373,9 +373,11 @@ function Bar({ win }: { win: SetupBackend['win'] }) {
   const c = 'flex h-full w-[46px] items-center justify-center text-muted-foreground outline-none transition-colors duration-150 focus-visible:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring';
   return (
     <header style={drag} onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button')) win('toggle-max'); }} className='fixed inset-x-0 top-0 z-[70] flex h-11 select-none justify-end'>
-      <button type='button' style={noDrag} aria-label='Minimise' title='Minimise' onClick={() => win('min')} className={`${c} hover:bg-foreground/[0.07] hover:text-foreground`}><G d={<path d='M0 5.5h10' />} /></button>
-      <button type='button' style={noDrag} aria-label='Maximise' title='Maximise' onClick={() => win('toggle-max')} className={`${c} hover:bg-foreground/[0.07] hover:text-foreground`}><G d={<rect x='0.5' y='0.5' width='9' height='9' rx='1.5' />} /></button>
-      <button type='button' style={noDrag} aria-label='Close' title='Close' onClick={() => win('close')} className={`${c} hover:bg-[#c42b1c] hover:text-white`}><G d={<path d='M.5.5l9 9M9.5.5l-9 9' />} /></button>
+      {!MAC && <>
+        <button type='button' style={noDrag} aria-label='Minimise' title='Minimise' onClick={() => win('min')} className={`${c} hover:bg-foreground/[0.07] hover:text-foreground`}><G d={<path d='M0 5.5h10' />} /></button>
+        <button type='button' style={noDrag} aria-label='Maximise' title='Maximise' onClick={() => win('toggle-max')} className={`${c} hover:bg-foreground/[0.07] hover:text-foreground`}><G d={<rect x='0.5' y='0.5' width='9' height='9' rx='1.5' />} /></button>
+        <button type='button' style={noDrag} aria-label='Close' title='Close' onClick={() => win('close')} className={`${c} hover:bg-[#c42b1c] hover:text-white`}><G d={<path d='M.5.5l9 9M9.5.5l-9 9' />} /></button>
+      </>}
     </header>
   );
 }

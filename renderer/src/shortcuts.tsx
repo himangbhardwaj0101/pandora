@@ -86,7 +86,7 @@ export function KeyRow({ id, note, s, live, onLive, onSettings, showToast }: {
           : live && ask ? <span className='text-pretty text-sm leading-5 text-foreground'>{ask.text}</span>
           : live ? <span className='text-sm leading-5 text-muted-foreground'>Press the new keys. Esc to cancel.</span>
           : taken ? <span className='text-sm leading-5 text-destructive'>Another app already uses these. Pick others.</span>
-          : note || a.note ? <span className='text-pretty text-sm leading-5 text-muted-foreground'>{note || a.note}</span> : null}
+          : note || a.note ? <span className='text-pretty text-sm leading-5 text-muted-foreground'>{note || os(a.note || '')}</span> : null}
       </span>
       <span className='flex flex-none items-center gap-1'>
         {live && ask ? <>
@@ -110,7 +110,7 @@ export function ShortcutsPage({ s, onSettings, showToast }: { s: Settings; onSet
   const map = useKeys(), [q, setQ] = React.useState(''), [live, setLive] = React.useState<string | null>(null);
   const mine = actionsFor(s.helper).filter((a) => a.id !== 'copyShortcut' || s.canCopy), changed = mine.filter((a) => map[a.id] !== a.keys);
   const words = q.trim().toLowerCase().split(/[\s+]+/).filter(Boolean), has = (...t: (string | undefined)[]) => { const x = t.join(' ').toLowerCase(); return words.every((w) => x.includes(w)); };
-  const shown = groupsFor(s.helper).map((g) => ({ ...g, acts: g.acts.filter((a) => mine.includes(a) && has(a.name, a.note, g.name, said(map[a.id] || ''))), fixed: g.fixed.filter(([n, l]) => has(n, g.name, ...l)) })).filter((g) => g.acts.length || g.fixed.length);
+  const shown = groupsFor(s.helper).map((g) => ({ ...g, acts: g.acts.filter((a) => mine.includes(a) && has(a.name, os(a.note || ''), g.name, said(map[a.id] || ''))), fixed: g.fixed.filter(([n, l]) => has(n, g.name, ...l)) })).filter((g) => g.acts.length || g.fixed.length);
   const resetAll = async () => {
     setLive(null);
     const was = Object.fromEntries(changed.map((a) => [a.id, map[a.id]])), to = (l: Action[]) => Object.fromEntries(l.map((a) => [a.id, a.keys]));
