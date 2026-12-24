@@ -6,7 +6,7 @@
 // The design preview (startup.html) renders the same component with a pretend backend.
 import * as React from 'react';
 import { MAC, os } from './os';
-import { pressed } from './keymap';
+import { caps, pressed } from './keymap';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -171,7 +171,7 @@ const tile = (icon: React.ReactNode) => <span className='flex size-10 flex-none 
 const shortDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 // "C:\Users\x\Documents\Pandora" → "Documents\Pandora"
-const shortPath = (p: string) => { const parts = p.split(/[\\/]/).filter(Boolean); return parts.slice(-2).join('\\'); };
+const shortPath = (p: string) => { const parts = p.split(/[\\/]/).filter(Boolean); return parts.slice(-2).join(MAC ? '/' : '\\'); };
 
 // One answer in a short list of them.
 function Opt({ on, onPick, title, children }: { on: boolean; onPick: () => void; title: string; children: React.ReactNode }) {
@@ -249,7 +249,7 @@ function Theme({ theme, setTheme }: { theme: ThemeName; setTheme: (t: ThemeName)
 }
 
 const PressKeys = () => <span className='pd-pulse flex h-8 items-center rounded-xl bg-primary px-3 text-sm text-primary-foreground'>Press the new keys…</span>;
-const Keys = ({ acc, className = '' }: { acc: string; className?: string }) => <>{acc.split('+').map((k) => <Kbd key={k} className={`h-8 min-w-8 rounded-xl px-2.5 text-sm text-foreground ${className}`}>{k}</Kbd>)}</>;
+const Keys = ({ acc, className = '' }: { acc: string; className?: string }) => <>{(MAC ? caps(acc) : acc.split('+')).map((k) => <Kbd key={k} className={`h-8 min-w-8 rounded-xl px-2.5 text-sm text-foreground ${className}`}>{k}</Kbd>)}</>;
 
 type Toggles = { showP: boolean; onTop: boolean; login: boolean };
 function ShortcutStep({ helper, tried, keyName, recording, setRecording, keyErr, o, set }: {
