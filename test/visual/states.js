@@ -60,7 +60,7 @@ const GALLERY = [
   { name: 'gallery-scrolled-end', sizes: 'all', go: async (p) => { await p.evaluate(() => { const s = [...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)); const m = s.sort((a, b) => b.clientWidth - a.clientWidth)[0] || document.scrollingElement; m.scrollTop = m.scrollHeight; window.scrollTo(0, document.body.scrollHeight); }); await settle(p, 1200); } },
   { name: 'card-hover', sizes: 'all', go: async (p) => { await bring(p, 'Full landing page, scrolled to the very bottom'); await article(p, 'Full landing page, scrolled to the very bottom').hover({ position: { x: 60, y: 60 } }); await settle(p, 500); }, keepMouse: true },
   { name: 'card-menu', sizes: 'all', go: async (p) => { await rightClick(p, 'Saved everywhere'); } },
-  { name: 'card-menu-move', sizes: 'half', go: async (p) => { await rightClick(p, 'Saved everywhere'); await p.getByRole('menuitem', { name: 'Move to' }).click(); await settle(p); } },
+  { name: 'card-menu-move', sizes: 'half', keepMouse: true, go: async (p) => { await rightClick(p, 'Saved everywhere'); const to = p.getByRole('menuitem', { name: 'Move to' }); await to.hover(); await settle(p, 300); await to.click(); await settle(p); await p.getByRole('menu', { name: 'Collections' }).waitFor({ timeout: 1000 }); } },
   { name: 'sort-menu', sizes: 'half', go: async (p) => { await clickBtn(p, 'Recent'); } },
   { name: 'filters', sizes: 'all', go: async (p) => { await clickBtn(p, 'Filters', true); } },
   { name: 'filters-colour', sizes: 'half', go: async (p) => { await clickBtn(p, 'Filters', true); await clickBtn(p, 'By colour'); } },
