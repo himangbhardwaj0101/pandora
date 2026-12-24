@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { chip: Apple-silicon, arch: arm64, on: macos-26 }
+          - { chip: Apple-silicon, arch: arm64, on: macos-15 }
           - { chip: Intel, arch: x64, on: macos-26-intel }
     name: Pandora for ${{ matrix.chip }}
     runs-on: ${{ matrix.on }}
@@ -33,6 +33,7 @@ jobs:
       - run: npx install-electron --no # npm ci doesn't download it (Electron 42)
       - run: npm test
       - run: npm run dist:mac -- --${{ matrix.arch }}
+        timeout-minutes: 12
       - uses: actions/upload-artifact@v4
         with:
           name: Pandora-for-Mac-${{ matrix.chip }}
@@ -70,6 +71,11 @@ jobs:
         env: { PD_OUT: mac-out }
         timeout-minutes: 8
         run: node test/perf/rest.js /Applications/Pandora.app
+      - name: Would lzma make the download smaller?
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: hdiutil create -srcfolder /Applications/Pandora.app -format ULMO -fs APFS /tmp/try.dmg; ls -la /tmp/try.dmg
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'looks-${{ matrix.arch }}', path: mac-out, retention-days: 30 }
@@ -80,7 +86,7 @@ jobs:
       fail-fast: false
       matrix: { part: [1/3, 2/3, 3/3] }
     name: Every screen ${{ matrix.part }}
-    runs-on: macos-26
+    runs-on: macos-15 # the version before, so both are tried
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -101,7 +107,7 @@ jobs:
   animations:
     if: ${{ !contains(github.event.head_commit.message, '[build only]') }}
     name: Every animation
-    runs-on: macos-26
+    runs-on: macos-15 # the version before, so both are tried
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

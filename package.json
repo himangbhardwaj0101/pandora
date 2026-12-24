@@ -135,7 +135,7 @@
     },
     "dmg": {
       "title": "Pandora ${version}",
-      "format": "ULFO",
+      "format": "UDBZ",
       "contents": [
         {
           "x": 140,
@@ -168,7 +168,6 @@
     ],
     "releaseInfo": {
       "releaseNotesFile": "release-notes.md"
-    },
-    "afterAllArtifactBuild": "scripts/mac-dmg.js"
+    }
   }
 }
