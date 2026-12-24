@@ -281,7 +281,7 @@ const savedText = (t) => async (w, c) => { await copyText(c, t); await quick(w, 
 const shelfMore = async (w, name) => { await w.getByRole('button', { name: 'More', exact: true }).click(); await w.getByRole('menuitem', { name: new RegExp(`^${name}`) }).click(); };
 const SHELF = [
   { name: 'shelf-rest', go: async () => {} },
-  { name: 'shelf-tab', go: async (w, c) => { await w.evaluate(() => document.querySelector('section[aria-label=Shelf]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))); await shelfIs(w, 'tab'); await lit(w, c); } },
+  { name: 'shelf-tab', go: async (w, c) => { await w.evaluate(() => document.querySelector('section[aria-label=Shelf]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, buttons: 1 }))); await w.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup'))); await shelfIs(w, 'tab'); await lit(w, c); } },
   { name: 'shelf-tab-drop', go: async (w, c) => { await w.evaluate(() => document.querySelector('section[aria-label=Shelf]').dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }))); await shelfIs(w, 'tab'); await lit(w, c); } },
   { name: 'shelf-saving', dirty: true, go: async (w, c) => { await c.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('save'); ipcMain.handle('save', () => new Promise(() => {})); }); await copyText(c, 'Something slow'); await quick(w, c, 'saving'); } },
   { name: 'shelf-fail', dirty: true, go: async (w, c) => { await c.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('save'); ipcMain.handle('save', () => { throw new Error('The disk is full'); }); }); await copyText(c, 'Something that fails'); await quick(w, c, 'fail'); } },
