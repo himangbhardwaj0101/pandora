@@ -227,7 +227,7 @@ body.pd-widget ::-webkit-scrollbar { width: 6px; }
 .pd-card:hover { transform: translateY(-3px); }
 /* The shadow under the pointer's card fades as a finished picture behind it. Growing the card's own shadow
    painted the page again for every frame. */
-.pd-place { position: relative; isolation: isolate; }
+.pd-place { position: absolute; inset-inline: 0; isolation: isolate; }
 .pd-place::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--radius-2xl); pointer-events: none; opacity: 0;
   box-shadow: var(--pd-lift, 0 14px 30px rgba(0, 0, 0, .45)); transition: opacity var(--pd-med) var(--pd-ease), transform var(--pd-med) var(--pd-ease); }
 .pd-place:hover::before { opacity: 1; transform: translateY(-3px); }
