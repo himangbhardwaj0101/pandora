@@ -688,6 +688,18 @@ function mockFetch(routes) {
     fs.writeFileSync(f, 'not json'); assert.deepStrictEqual(new Mneme(f).list(24), []);
   });
 
+  await t('without its Windows helper Pandora carries on: nothing throws, and it stops counting on it', async () => {
+    const file = require.resolve('../lib/winkeys'), was = Object.getOwnPropertyDescriptor(process, 'platform'), say = console.error;
+    delete require.cache[file]; Object.defineProperty(process, 'platform', { ...was, value: 'win32' }); console.error = () => {};
+    const Module = require('module'), load = Module._load; Module._load = (id, ...a) => { if (id === 'koffi') throw new Error('blocked'); return load(id, ...a); };
+    try {
+      const w = require('../lib/winkeys'); assert.ok(w.available);
+      assert.deepStrictEqual(w.frontApp(), { cls: '', exe: '' }); assert.ok(!w.available);
+      w.raise(1n); w.maskMenu(); assert.strictEqual(w.mouseHeld(), false);
+      assert.deepStrictEqual([await w.copy(), await w.files(), await w.put(1n, ['a'], '')], [false, [], false]);
+    } finally { Module._load = load; console.error = say; Object.defineProperty(process, 'platform', was); delete require.cache[file]; }
+  });
+
   await t('Alt C: lifts the keys that are held, copies, puts them back, and never sends Ctrl C to a terminal', () => {
     const { copyPresses, isTerminal, record, VK } = require('../lib/winkeys');
     const say = (l) => l.map(([k, up]) => (up ? '-' : '+') + Object.keys(VK).find((n) => VK[n] === k)).join(' ');
