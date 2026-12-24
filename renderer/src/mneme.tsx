@@ -160,6 +160,8 @@ function Shelf() {
     setLook((l) => (l ? { ...l, open: false } : l)); setOpen(false); stopSound(); setNews((n) => (n?.kind === 'saving' ? n : null)); setHit(''); setMenus(0); setCtx(null);
     tuck(900);
   };
+  const had = React.useRef(false);
+  React.useEffect(() => { if (had.current && !open) api.mneme.left?.(); had.current = open; }, [open]); // on a Mac the app you were in gets the keyboard back
   const flashHit = (id: string) => { setHit(id); window.setTimeout(() => setHit((h) => (h === id ? '' : h)), 4200); };
 
   const act = React.useRef({ openShelf, shut, quick: () => {}, reveal, load, hover: (_on: boolean) => {}, keys: (_e: KeyboardEvent) => {}, take: (_what: 'grab' | 'colour') => {} });

@@ -200,7 +200,7 @@ function Gallery() {
     api.onFocusItem((id) => { if (id.startsWith('settings')) { showSettings((id.split(':')[1] as SettingsPage) || 'widget'); return; } setView('gallery'); if (id === 'note:new') { setOpenId(null); setNoteNew(true); return; } setNoteNew(false); setSettingsAt(null); setOpenId(id); });
     api.getSettings?.().then((st) => {
       setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); helperIs(st.helper); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
-const plain = (k: string) => k.replace(/\+/g, ' ');
+const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
       if (st.taken.length) showToast({ kind: 'bad', text: `${said(st.keys[st.taken[0]])} is taken by another app`, sub: `Pick other keys for “${actionOf(st.taken[0], st.helper).name}”.`, action: 'Pick another', act: () => showSettings('shortcuts'), ms: 10000 });
       else if (st.saveKeyNew && st.setupDone && !st.libraryMissing) {
         api.setSetting('saveKeyTold', true).catch(() => {});

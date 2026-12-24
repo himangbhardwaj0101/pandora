@@ -93,6 +93,7 @@ contextBridge.exposeInMainWorld('pandora', {
     // Waits for the window, like growWidget.
     shape: (s) => ipcRenderer.sendSync('mneme:shape', s),
     focus: () => ipcRenderer.send('mneme:focus'),
+    left: () => ipcRenderer.send('mneme:left'),
     onChange: (fn) => ipcRenderer.on('mneme:changed', (_e, l, own) => fn(l, own)),
     onToggle: (fn) => ipcRenderer.on('mneme:toggle', () => fn()),
     onDo: (fn) => ipcRenderer.on('mneme:do', (_e, what) => fn(what)),

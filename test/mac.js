@@ -29,7 +29,12 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-mac-'));
 fs.mkdirSync(path.join(home, 'userData'), { recursive: true }); fs.mkdirSync(path.join(home, 'Documents'));
 fs.writeFileSync(path.join(home, 'userData', 'settings.json'), JSON.stringify({ welcomed: true, setupDone: true, tourDone: true, helper: 'mneme' }));
 const words = path.join(home, 'Other app.txt'); fs.writeFileSync(words, 'Words from another app');
-const away = [300, 560]; // somewhere in the other app's window, away from Pandora
+const away = [200, 760], BOX = { x: 60, y: 330, width: 700, height: 500 }; // the other app's window, and a place in it away from Pandora
+const ax = { app: cg.func('void *AXUIElementCreateApplication(int pid)'), get: cg.func('int AXUIElementCopyAttributeValue(void *el, void *name, _Out_ void **v)'), set: cg.func('int AXUIElementSetAttributeValue(void *el, void *name, void *v)'), value: cg.func('void *AXValueCreate(uint32_t type, void *v)') };
+const cfs = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation').func('void *CFStringCreateWithCString(void *a, const char *s, uint32_t e)');
+/** Puts the other app's window where the tests look for it. */
+const settle = () => { const el = ax.app(Number(sh('pgrep', '-x', 'TextEdit'))), v = [null]; if (ax.get(el, cfs(null, 'AXMainWindow', 0x08000100), v) !== 0) return false; const pair = (type, a, b) => { const m = Buffer.alloc(16); m.writeDoubleLE(a, 0); m.writeDoubleLE(b, 8); return ax.value(type, m); };
+  return ax.set(v[0], cfs(null, 'AXPosition', 0x08000100), pair(1, BOX.x, BOX.y)) === 0 && ax.set(v[0], cfs(null, 'AXSize', 0x08000100), pair(2, BOX.width, BOX.height)) === 0; };
 let failed = 0; const results = [];
 const only = process.env.PD_ONLY && new RegExp(process.env.PD_ONLY);
 let trail = async () => '';
@@ -51,8 +56,8 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
   const box = () => info('mneme');
   const place = async (l) => { const b = await box(), r = await l.boundingBox(); return [Math.round(b.x + r.x + r.width / 2), Math.round(b.y + r.y + r.height / 2)]; };
   const more = async (name) => { await click(await place(shelf.getByRole('button', { name: 'More', exact: true }))); await wait(500); await click(await place(shelf.getByRole('menuitem', { name: new RegExp(`^${name}`) }))); };
-  const rest = () => until('rest', async () => (await state()) === 'bar' && (await box()).width < 200, 14000);
-  const other = async () => { sh('open', '-a', 'TextEdit', words); await until('the other app in front', () => /TextEdit/.test(front()), 20000); await wait(900); await click(away); await tap(['cmd'], K.A); await wait(250); };
+  const rest = () => at(5, away) || until('rest', async () => (await state()) === 'bar' && (await box()).width < 200, 14000);
+  const other = async () => { sh('open', '-a', 'TextEdit', words); await until('the other app in front', () => /TextEdit/.test(front()), 20000); await until('its window', () => settle(), 20000); await wait(900); await click(away); await tap(['cmd'], K.A); await wait(250); };
   trail = async () => JSON.stringify([await state(), await box(), front(), saves().map((x) => x.title), await shelf.evaluate(() => window.trail.slice(-8))]);
   await shelf.evaluate(() => { window.trail = []; new MutationObserver(() => window.trail.push(document.documentElement.dataset.shelf)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-shelf'] }); });
   const D = await app.evaluate(({ screen }) => { const d = screen.getPrimaryDisplay(); return { b: d.bounds, w: d.workArea, k: d.scaleFactor }; }); console.log('      screen', JSON.stringify(D));
@@ -83,7 +88,7 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
   await t('a click elsewhere closes it', async () => { await click(away); await until('closing', async () => (await state()) !== 'open', 2500); });
   await t('⌘⌥↓ opens and closes it, quickly', async () => {
     await rest(); await wait(1500); const s = Date.now(); await tap(['cmd', 'alt'], K.DOWN); await until('open', async () => (await state()) === 'open'); await until('seen', async () => (await box()).opacity === 1); const took = Date.now() - s;
-    await wait(900); const f = await box(); assert.ok(f.focused, 'it has no keyboard'); await tap(['cmd', 'alt'], K.DOWN); await until('shut', async () => (await state()) !== 'open'); assert.ok(took < 1500, `took ${took} ms`); return `${took} ms`;
+    await wait(900); const f = await box(); assert.ok(f.focused, 'it has no keyboard'); await tap(['cmd', 'alt'], K.DOWN); assert.match(front(), /TextEdit/, 'Pandora came in front'); await until('shut', async () => (await state()) !== 'open'); await wait(400); assert.ok(!(await box()).focused, 'the Shelf kept the keyboard'); assert.match(front(), /TextEdit/); await clip('before'); await tap(['cmd'], K.A); await tap(['cmd'], K.C); await wait(300); assert.match(await clip(), /Words from/, 'the other app did not get the keyboard back'); assert.ok(took < 1500, `took ${took} ms`); return `${took} ms`;
   });
   await t('⌘1 copies the first clip, typing searches', async () => {
     await rest(); await clip('x'); await tap(['cmd', 'alt'], K.DOWN); await until('open', async () => (await state()) === 'open'); await wait(900); await tap([], K.V); await wait(400);
@@ -99,7 +104,7 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
     assert.ok(await shelf.locator('[role=menu]').isVisible()); assert.strictEqual(await state(), 'open'); await tap([], K.ESC); await wait(300); await click(away);
   });
   await t('words dragged from another app onto the bar are saved', async () => {
-    await other(); await rest(); await wait(500); const n = saves().length, b = await box(), info = JSON.parse(sh('osascript', '-l', 'JavaScript', '-e', 'const w=Application("TextEdit").windows[0].bounds();JSON.stringify(w)') || '{}');
+    await other(); await rest(); await wait(500); const n = saves().length, b = await box(), info = BOX;
     const from = [info.x + 40, info.y + 66], to = [b.x + 90, b.y + 3]; at(5, from); await wait(200); at(1, from); await wait(700); await move(from, [from[0] + 30, from[1] + 20], 400, true); await move([from[0] + 30, from[1] + 20], to, 900, true); await wait(300);
     for (let i = 0; i < 25; i++) { at(6, [to[0] + (i % 2), to[1]]); await wait(30); } assert.notStrictEqual(await state(), 'bar', 'the bar did not open'); const w = await box(); await move(to, [w.x + w.width / 2, w.y + 40], 300, true); await wait(400); picture('09-dragging'); at(2, [w.x + w.width / 2, w.y + 40]);
     await until('the save or "already there"', async () => saves().length === n + 1 || (await shelf.evaluate(() => window.trail.slice(-6))).some((x) => /saved|dupe/.test(x)));
@@ -114,7 +119,7 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
   await t('words from the screen', async () => {
     await other(); await rest(); const going = shelf.evaluate(() => window.pandora.mneme.grab()); const g = await until('the held screen', () => win('grab'), 8000); await until('it shows', async () => (await info('grab')).seen, 8000); await wait(700); picture('10-grab');
     const gi = await info('grab'); assert.deepStrictEqual([gi.x, gi.y, gi.width, gi.height], [D.b.x, D.b.y, D.b.width, D.b.height]);
-    const b = JSON.parse(sh('osascript', '-l', 'JavaScript', '-e', 'const w=Application("TextEdit").windows[0].bounds();JSON.stringify(w)')); const a = [b.x + 4, b.y + 54], z = [b.x + 260, b.y + 84]; at(5, a); await wait(100); at(1, a); await wait(80); await move(a, z, 300, true); at(2, z);
+    const b = BOX; const a = [b.x + 4, b.y + 54], z = [b.x + 260, b.y + 84]; at(5, a); await wait(100); at(1, a); await wait(80); await move(a, z, 300, true); at(2, z);
     const got = await Promise.race([going, wait(20000).then(() => '(nothing came)')]); assert.match(String(got), /Words from another/i, `read: ${got}`); return got;
   });
   await t('a colour from the screen', async () => {
@@ -132,12 +137,12 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
     const n = saves().length; await clip('Pasted into the Gallery'); await tap(['cmd'], K.V); await until('the save', () => saves().length === n + 1); await wait(800); await tap(['cmd'], 43); await until('Settings', () => g.evaluate(() => /Quick save/.test(document.body.innerText))); await wait(900); picture('13-settings');
   });
   await t('Settings, Shortcuts shows and records Mac keys', async () => {
-    await g.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: 'Shortcuts', exact: true }).click(); await wait(900); picture('14-shortcuts'); const seen = await g.evaluate(() => document.body.innerText); assert.match(seen, /⌘/); assert.match(seen, /⌥/); assert.ok(!/Ctrl|Windows|\bPC\b/.test(seen), 'Windows words are left');
+    await g.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: 'Shortcuts', exact: true }).click(); await wait(900); picture('14-shortcuts'); const seen = await g.evaluate(() => document.body.innerText); assert.match(seen, /⌘/); assert.match(seen, /⌥/); assert.ok(!/Ctrl|Windows|\bPC\b/.test(seen), 'Windows words are left');
     const row = g.locator('[data-key=mnemeShortcut]'); await row.getByRole('button').last().click(); await wait(300); await tap(['cmd', 'alt'], K.N); await wait(700); assert.strictEqual((await shelf.evaluate(() => window.pandora.getSettings())).mnemeShortcut, 'Ctrl+Alt+N'); picture('15-new-keys');
     await shelf.evaluate(() => window.pandora.setKeys({ mnemeShortcut: 'Ctrl+Alt+Down' }));
   });
   await t('every page of Settings speaks Mac', async () => {
-    const nav = g.getByRole('navigation', { name: 'Library' }), left = []; const all = (await nav.getByRole('button').allInnerTexts()).map((x) => x.trim()).filter((x) => x && !/^(Saving|Library|Look|Pandora)$/.test(x));
+    const nav = g.getByRole('navigation', { name: 'Settings' }), left = []; const all = (await nav.getByRole('button').allInnerTexts()).map((x) => x.trim()).filter((x) => x && !/^(Saving|Library|Look|Pandora)$/.test(x));
     for (const p of all) { await nav.getByRole('button', { name: p, exact: true }).first().click({ timeout: 2000 }).catch(() => {}); await wait(450); const m = (await g.evaluate(() => document.querySelector('main').innerText)).match(/.*(\bCtrl\b|Windows|\bPC\b|\btray\b|OneDrive|Recycle).*/g); if (m) left.push(`${p}: ${m.join(' / ')}`); }
     assert.deepStrictEqual(left, []); return `${all.length} pages`;
   });
@@ -145,8 +150,8 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
     for (const [k, v] of [['theme', 'jade'], ['mode', 'light']]) await shelf.evaluate(([k, v]) => window.pandora.setSetting(k, v), [k, v]); await wait(1500); picture('16-elpis-light'); for (const [k, v] of [['theme', 'default'], ['mode', 'dark']]) await shelf.evaluate(([k, v]) => window.pandora.setSetting(k, v), [k, v]);
   });
   await t('over an app that fills the screen the Shelf is still there', async () => {
-    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).setFullScreen(true); }); await wait(2500); await tap(['cmd', 'alt'], K.DOWN); await until('open', async () => (await state()) === 'open'); await wait(900); picture('17-full-screen'); await tap(['cmd', 'alt'], K.DOWN);
-    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).setFullScreen(false); }); await wait(2500);
+    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).setFullScreen(true); }); await until('it fills the screen', () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).isFullScreen()), 15000); await wait(2500); await tap(['cmd', 'alt'], K.DOWN); await until('open', async () => (await state()) === 'open'); await wait(900); picture('17-full-screen'); await tap(['cmd', 'alt'], K.DOWN);
+    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).setFullScreen(false); }); await until('it is a window again', () => app.evaluate(({ BrowserWindow }) => !BrowserWindow.getAllWindows().find((w) => /gallery/.test(w.webContents.getURL())).isFullScreen()), 15000); await wait(2500);
   });
   await t('⌘W closes the Gallery: no Dock icon, Pandora goes on', async () => {
     await g.locator('body').click({ position: { x: 5, y: 400 } }).catch(() => {}); await tap(['cmd'], K.W); await until('closed', () => !win('gallery'), 5000); await wait(800); if (APP) assert.strictEqual(await app.evaluate(({ app }) => app.dock.isVisible()), false); assert.ok((await box()).seen, 'the Shelf went with it'); picture('18-closed');

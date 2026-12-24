@@ -33,8 +33,13 @@ jobs:
       - run: npx install-electron --no # npm ci doesn't download it (Electron 42)
       - run: npm test
       - run: npm run dist:mac -- --${{ matrix.arch }}
+        if: ${{ !contains(github.event.head_commit.message, '[try]') }}
         timeout-minutes: 12
+      - name: The app alone, for a quick try
+        if: ${{ contains(github.event.head_commit.message, '[try]') }}
+        run: npm run build:ui && npx electron-builder --mac dir --publish never --${{ matrix.arch }} && cp -R dist/mac*/Pandora.app /Applications/
       - uses: actions/upload-artifact@v4
+        if: ${{ !contains(github.event.head_commit.message, '[try]') }}
         with:
           name: Pandora-for-Mac-${{ matrix.chip }}
           path: dist/*.dmg
@@ -42,6 +47,7 @@ jobs:
           retention-days: 90
       - name: Install it from the download, and look at it as macOS does
         id: app
+        if: ${{ !contains(github.event.head_commit.message, '[try]') }}
         run: |
           ls -la dist/*.dmg; hdiutil attach dist/*.dmg -mountpoint /tmp/dmg -nobrowse -quiet; cp -R /tmp/dmg/Pandora.app /Applications/; hdiutil detach /tmp/dmg -quiet
           du -sh /Applications/Pandora.app; du -sh /Applications/Pandora.app/Contents/Resources/* | sort -h | tail -8; lipo -archs /Applications/Pandora.app/Contents/MacOS/Pandora
@@ -63,7 +69,7 @@ jobs:
           PANDORA_TEST_HOME=/tmp/ocr-home PANDORA_OCR_SELFTEST=/tmp/pricing.png /Applications/Pandora.app/Contents/MacOS/Pandora & p=$!; for i in $(seq 60); do [ -f /tmp/pricing.png.txt ] && break; sleep 1; done; cat /tmp/pricing.png.txt; ! grep -q '^ERR' /tmp/pricing.png.txt; kill $p 2>/dev/null || true
       - run: npx electron test/clipboard.js
       - name: Among other Mac apps, with real keys and a real mouse
-        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        if: ${{ !cancelled() }}
         timeout-minutes: 11
         run: node test/mac.js /Applications/Pandora.app
       - name: What it costs at rest
@@ -82,7 +88,7 @@ jobs:
         with: { name: 'looks-${{ matrix.arch }}', path: mac-out, retention-days: 30 }
 
   screens:
-    if: ${{ !contains(github.event.head_commit.message, '[build only]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[build only]') && !contains(github.event.head_commit.message, '[try]') }}
     strategy:
       fail-fast: false
       matrix: { part: [1/3, 2/3, 3/3] }
@@ -104,9 +110,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: '${{ steps.n.outputs.name }}', path: "test/visual/__screenshots__/darwin", retention-days: 14 }
+      - name: The pictures, small, in this log too
+        if: always()
+        run: cd test/visual/__screenshots__/darwin && find . -name '*.png' | sed 's|^\./||' | while read -r f; do sips -Z 640 -s format jpeg -s formatOptions 40 "$f" --out /tmp/p.jpg >/dev/null; echo "PIC $(echo "$f" | tr / _)"; base64 -b 3000 -i /tmp/p.jpg; echo "END"; done
 
   animations:
-    if: ${{ !contains(github.event.head_commit.message, '[build only]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[build only]') && !contains(github.event.head_commit.message, '[try]') }}
     name: Every animation
     runs-on: macos-15 # the version before, so both are tried
     timeout-minutes: 45
@@ -123,7 +132,7 @@ jobs:
         with: { name: animations, path: motion-out, retention-days: 14 }
 
   windows-figures:
-    if: ${{ !contains(github.event.head_commit.message, '[build only]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[build only]') && !contains(github.event.head_commit.message, '[try]') }}
     name: The same figures on Windows
     runs-on: windows-latest
     timeout-minutes: 20

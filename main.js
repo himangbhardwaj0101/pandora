@@ -372,6 +372,7 @@ function syncPyxisWithGallery() {
 function showWidget(open = true) {
   if (settings.helper === 'none') { openGallery(); return; }
   if (!widget || widget.isDestroyed()) createWidget();
+  if (mac) mac.takesKeys();
   widget.show(); widget.focus();
   if (open) widget.webContents.send('widget:open');
   refreshTray();
@@ -981,6 +982,8 @@ function registerIpc() {
   ipcMain.on('widget:hide', () => { widget && widget.hide(); refreshTray(); });
   ipcMain.on('app:quit', () => { app.isQuitting = true; app.quit(); });
   ipcMain.on('widget:size', (_e, w, h) => {
+    if (mac && w > 56 && widgetSize.w <= 56) mac.takesKeys();
+    if (mac && w <= 56 && widgetSize.w > 56 && widget && !widget.isDestroyed()) mac.givesKeys(widget, gallery);
     sizeWidget(Number(w) || 56, Number(h) || 56);
     if (hideAfter && w <= 56) { hideAfter = false; if (onScreen() && widget && !widget.isDestroyed() && !widget.isFocused()) widget.hide(); } // with nothing resting on the screen the page hides itself
   });
@@ -999,7 +1002,8 @@ function registerIpc() {
   });
   ipcMain.on('mneme:drawn', () => shelfDrawn());
   ipcMain.on('mneme:solid', (_e, rects) => { solid = Array.isArray(rects) ? rects.filter((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)) : null; if (pointerTimer) lookAtPointer(); });
-  ipcMain.on('mneme:focus', () => { if (widget && !widget.isDestroyed()) { widget.show(); widget.focus(); } });
+  if (mac) ipcMain.on('mneme:left', () => { if (widget && !widget.isDestroyed() && !grab) mac.givesKeys(widget, gallery); });
+  ipcMain.on('mneme:focus', () => { if (mac) mac.takesKeys(); if (widget && !widget.isDestroyed()) { widget.show(); widget.focus(); } });
   const mnemeSend = () => {
     const l = mneme.list(settings.mnemeKeep);
     if (settings.helper === 'mneme' && widget && !widget.isDestroyed()) widget.webContents.send('library:changed', forWidget()); // the saves behind the list, first
