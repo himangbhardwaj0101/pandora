@@ -77,9 +77,13 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
   await t('pointing at the bar brings it out, passing by does not', async () => {
     await rest(); const b = await box(), p = [b.x + 80, b.y + 3]; await move(away, p, 150); await move(p, away, 120); await wait(700); assert.strictEqual(await state(), 'bar', 'passing by brought it out');
     await move(away, p, 250); await until('the tab', async () => (await state()) === 'tab', 3000); await until('it is seen', async () => (await box()).opacity === 1); await wait(500); picture('04-tab');
+    await shelf.evaluate(() => { window.mouse = []; for (const k of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) window.addEventListener(k, (e) => window.mouse.push([k, Math.round(performance.now()), e.clientY, e.buttons]), true); });
     const w = await box(); await move(p, [w.x + w.width / 2, w.y + 30], 100);
-    at(1, [w.x + w.width / 2, w.y + 48]); await wait(80); await move([w.x + w.width / 2, w.y + 48], [w.x + w.width / 2, w.y + 260], 350, true); picture('05-pulled'); at(2, [w.x + w.width / 2, w.y + 260]);
-    await until('open by pulling', async () => (await state()) === 'open'); await wait(900); picture('06-open');
+    at(1, [w.x + w.width / 2, w.y + 48]); await wait(80); await move([w.x + w.width / 2, w.y + 48], [w.x + w.width / 2, w.y + 260], 350, true); picture('05-pulled'); at(2, [w.x + w.width / 2, w.y + 260]); const up = Date.now();
+    await until('open by pulling', async () => (await state()) === 'open');
+    // Let go, it slides on to its whole height: the search on top comes out from under the edge of the screen.
+    await until('open all the way', () => shelf.evaluate(() => { const f = document.querySelector('.pd-bar-find'); return !!f && f.getBoundingClientRect().top >= 0; }), 8000).catch(async (e) => { picture('06-stuck'); console.log('      mouse', JSON.stringify(await shelf.evaluate(() => window.mouse.slice(-8)))); throw e; });
+    const all = Date.now() - up; await wait(900); picture('06-open'); return `all the way ${all} ms after letting go`;
   });
   await t('a click elsewhere closes it', async () => { await click(away); await until('closing', async () => (await state()) !== 'open', 2500); });
   await t('⌘⌥↓ opens and closes it, quickly', async () => {
