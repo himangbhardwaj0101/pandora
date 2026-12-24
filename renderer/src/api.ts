@@ -121,7 +121,7 @@ type Api = {
   askKeys(id: string, acc: string): Promise<{ wrong?: string; warn?: string; clash?: { id: string; name: string; /** the keys it would get in a swap, '' for none */ gets: string } }>;
   setKeys(changes: Record<string, string>): Promise<Settings>; listenKeys(on: boolean): void;
   getGraphics?(): Promise<{ hardware: boolean; webgl: string; compositing: string } | null>;
-  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'saveKeyTold' | 'helper' | 'mnemeKeep' | 'autoBackup' | 'trashDays' | 'theme' | 'mode' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone', value: boolean | string | number): Promise<Settings>;
+  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'saveKeyTold' | 'helper' | 'mnemeKeep' | 'mnemePal' | 'autoBackup' | 'trashDays' | 'theme' | 'mode' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone', value: boolean | string | number): Promise<Settings>;
   restoreFromTrash(ids: string[]): Promise<number>;
   deleteForever(ids: string[]): Promise<number>;
   win(action: 'min' | 'toggle-max' | 'close'): void;
@@ -170,7 +170,7 @@ export type Clip = { id: string; at: number; /** several saves kept together as 
 export type Peek = { sig: string; kind: 'image' | 'link' | 'text'; text: string; thumb?: string; secret?: boolean; count?: number };
 /** What rests on the screen: Bubble, Shelf, or nothing. */
 export type Helper = 'pyxis' | 'mneme' | 'none';
-export type Settings = { libraryPath: string; shortcut: string; canCopy: boolean; copyShortcut: string; saveShortcut: string; mnemeShortcut: string; /** every action's keys, by its id (keymap.ts) */ keys: Record<string, string>; taken: string[]; saveKeyNew: boolean; helper: Helper; mnemeKeep: number; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
+export type Settings = { libraryPath: string; shortcut: string; canCopy: boolean; copyShortcut: string; saveShortcut: string; mnemeShortcut: string; /** every action's keys, by its id (keymap.ts) */ keys: Record<string, string>; taken: string[]; saveKeyNew: boolean; helper: Helper; mnemeKeep: number; mnemePal: 'eyes' | 'words' | 'box' | 'flame' | 'time' | 'off'; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
   trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; mode?: 'light' | 'dark' | 'system'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean };
 
 declare global { interface Window { pandora: Api } }

@@ -22,6 +22,7 @@ import { TimerPicker } from './trash';
 import { UpdatePanel } from './updates';
 import { WhatsNew } from './whatsNew';
 import { HelperCards } from './HelperClip';
+import { PalCards } from './ShelfPal';
 import { Kyma } from './kyma';
 export { UpdateBanner } from './updates';
 import { Mark } from './Mark';
@@ -67,7 +68,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
   const { mode, light } = useMode();
   const [lite, setLite] = React.useState(getLite());
   React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
-  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'helper' | 'mnemeKeep' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
+  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'helper' | 'mnemeKeep' | 'mnemePal' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
     try { setS(await api.setSetting(key, v)); return true; }
     catch (e) { showToast({ kind: 'bad', text: 'Couldn’t change that', sub: errText(e) }); return false; }
   };
@@ -156,6 +157,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
               </DropdownMenuGroup></DropdownMenuContent>
             </DropdownMenu>)}
           {keyRow('mnemeShortcut', 'Works from any app. The same keys close it.')}
+          <div>{row('In the corner', 'Something small lives in the Shelf’s bar. It wakes when you come by.', null)}<PalCards value={s.mnemePal} onPick={(v) => set('mnemePal', v)} /></div>
         </>) : s.helper === 'none' ? group(<>
           {keyRow('saveShortcut', 'Saves what you already copied.')}
           {s.canCopy && keyRow('copyShortcut', 'Saves what you selected in any app, in one press.')}
