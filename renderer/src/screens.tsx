@@ -490,6 +490,13 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
     const away = (e: Event) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
+    // Pictures above that get their size a moment after a quick scroll shift the page under a card that stays where it is on the screen.
+    const from = back && back !== document.body ? back.getBoundingClientRect() : null;
+    const scrolled = (e: Event) => {
+      const r = from && back!.isConnected ? back!.getBoundingClientRect() : null;
+      if (r && Math.abs(r.top - from!.top) < 2 && Math.abs(r.left - from!.left) < 2) return;
+      away(e);
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); onClose(); return; }
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
@@ -499,8 +506,8 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       const to = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (k + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
       items[to]?.focus();
     };
-    document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', onKey); window.addEventListener('blur', onClose); window.addEventListener('scroll', away, true); // its own long list may scroll
-    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', onKey); window.removeEventListener('blur', onClose); window.removeEventListener('scroll', away, true); };
+    document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', onKey); window.addEventListener('blur', onClose); window.addEventListener('scroll', scrolled, true); // its own long list may scroll
+    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', onKey); window.removeEventListener('blur', onClose); window.removeEventListener('scroll', scrolled, true); };
   });
   const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
   const act = (fn: () => void) => () => { fn(); onClose(); };
