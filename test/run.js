@@ -403,6 +403,28 @@ function mockFetch(routes) {
     assert.strictEqual(S.describe(['password', 'card']), 'a password and a card number');
   });
 
+  await t('sensitive text: a password nobody labelled, beside an address or alone, and what only looks like one', () => {
+    const S = require('../lib/sensitive');
+    for (const [text, hidden] of [
+      ['ana@example.com\nSunrise@4821', 'Sunrise@4821'], ['ana@example.com\r\n\r\n  Sunrise@4821  \r\n', 'Sunrise@4821'], ['ana@example.com\nsunrise4821', 'sunrise4821'], ['ana@example.com\nsunrise!', 'sunrise!'],
+      ['ana@example.com:sunrise4821', 'sunrise4821'], ['ana@example.com / Sunrise#48', 'Sunrise#48'], ['ana@example.com Sunrise@4821', 'Sunrise@4821'], ['Netflix\nana@example.com\nSunrise@4821\nprofile 2', 'Sunrise@4821'],
+      ['username: ana_k\nSunrise@4821', 'Sunrise@4821'], ['Sunrise@4821', 'Sunrise@4821'], ['Studio wifi\nSunrise@4821', 'Sunrise@4821'], ['pw: sunrise', 'sunrise'],
+    ]) { assert.deepStrictEqual(S.kindsIn(text), ['password'], text); const m = S.maskText(text); assert.ok(!m.includes(hidden) && m.includes('•'), text); if (text.includes('ana@')) assert.ok(m.includes('ana@example.com'), text); }
+    for (const ok of [
+      'ana@example.com', 'ana@example.com\nben@example.com', 'ana@example.com\n+44 7700 900123', 'ana@example.com\nwww.example.com', 'ana@example.com\nexample.com/ana2026', 'ana@example.com\n@ana_2026', 'ana@example.com\nDesigner', 'ana@example.com\n12 High Street',
+      'ana@example.com\nINV-20418', 'ana@example.com\nreport2026.pdf', 'ana@example.com\n#FF7A00', 'Mail ana@example.com before 10:30am', 'Mail ana@example.com today', 'git@github.com:ana/box2026.git', 'ana@example.com:8080',
+      'React@18.2.0', 'Icon@2x', 'Order#120456', 'Starting@499', 'Invoice\nINV-20418', 'https://example.com/Path@2026', 'Notes_2026.md', 'Q4-2026', '#ShotOniPhone15', 'Meet @Ana2026 at 5', 'const Total2026 = a * b', 'oklch(0.7 0.1 200)', 'iPhone15Pro', 'pw is short for password',
+    ]) assert.deepStrictEqual(S.kindsIn(ok), [], ok);
+  });
+
+  await t('sensitive text: an old save recognised only now is hidden, and one kept visible stays visible', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-late-')), lib = new Library(dir), text = 'ana@example.com\nSunrise@4821';
+    const a = lib.addItem({ kind: 'note', title: 'a', text }), b = lib.addItem({ kind: 'note', title: 'b', text }), c = lib.addItem({ kind: 'note', title: 'c', text }); lib.updateItem(b.id, { masked: false });
+    const file = path.join(dir, 'pandora.json'), d = JSON.parse(fs.readFileSync(file, 'utf8')); for (const i of d.items) if (i.id !== c.id) delete i.sensitive; fs.writeFileSync(file, JSON.stringify(d));
+    const now = Object.fromEntries(new Library(dir).data.items.map((i) => [i.id, i]));
+    assert.strictEqual(now[a.id].masked, true); assert.strictEqual(now[b.id].masked, false); assert.strictEqual(now[c.id].masked, undefined); assert.strictEqual(now[a.id].text, text);
+  });
+
   await t('notes: text saves, flagged when they look private, masked by choice, kept across restarts', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-note-'));
     const lib = new Library(dir);

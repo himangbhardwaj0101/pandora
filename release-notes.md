@@ -4,6 +4,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **A new Gallery.** Your saves come first: bigger pictures, calmer cards, and a sidebar that folds down to its icons.
 - **The Shelf.** A drawer at the top of your screen that keeps your latest copies close. Pull it down from anywhere on its tab, drop things on it, or drag them out into any app. Every kind of clip has a look of its own. Search it, or narrow it down to your pins, one type, one app or one tag, each with its count. It can also pick a colour from anywhere on screen, grab the words out of a picture, and collect several copies into one card, saved only when you say so. Right-click a clip for the same menu as in the Gallery.
 - **See what you just saved.** A small preview appears under “Saved to Shelf” and leaves with it. Click it, or pull the bar down, to open your Shelf. Private things stay hidden.
+- **Something lives in it.** A pair of eyes follows your mouse and swallows what you save. Prefer a moody box, a little box with a lid, a flame that grows as you save, or just the time? Choose in Settings, Quick save, or switch it off. It sleeps while you’re elsewhere.
 - **It stays out of your way.** The Shelf comes out when you point at it, pull it, drag something to it or press Ctrl Alt Down, and never on its own.
 - **A page of its own.** The icon at the top of the sidebar shows what you saved with your Shelf or Bubble, whichever you use, from the last 24 hours, 7 days or all of it. On the Shelf’s page you can also pin saves, make tags and sort several at once.
 - **Bubble, Shelf, or neither.** Pyxis is now called Bubble. Choose one in Settings, Quick save, and only that one shows in Pandora. Switch whenever you like: your pins and tags wait for you. With None, your shortcuts still save, and nothing sits on your desktop.
@@ -21,7 +22,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 
 ## Better
 - **Search and filters** sit side by side: app, collection, colour, light or dark.
-- **Private things stay private** on the Shelf too: passwords and keys show as dots until you ask.
+- **Private things stay private** on the Shelf too: passwords and keys show as dots until you ask. It now also spots a password kept under an email address, with no label on it.
 - **Your library is safer.** If its file is ever damaged, Pandora puts it aside, opens the last good copy and tells you.
 - **Quicker and lighter.** Big boxes open fast, even with 10,000 saves, and Pandora rests when you do.
 

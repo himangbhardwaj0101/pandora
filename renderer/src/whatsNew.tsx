@@ -18,6 +18,7 @@ const NEW: { title: string; lines: string[] }[] = [
     'It picks a colour from anywhere, grabs the words out of a picture, and collects several copies into one card, saved only when you say so.',
     'Right-click a clip for everything the Gallery’s menu does: open, move, mask, select, delete.',
     'When you save something, a small preview of it shows for a moment under the message.',
+    'Something lives in its corner: eyes, a moody box, a little box, a flame or the time. Choose in Settings, Quick save, or switch it off.',
     'It comes out only when you ask for it, never on its own.',
     'The one you use has a page at the top of the sidebar: what you saved with it lately, and on the Shelf’s, your pins and tags.',
     'Pyxis is now called Bubble, and it’s still here. Pick Bubble, Shelf or neither in Settings, Quick save.',

@@ -43,7 +43,8 @@ let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', mode: 'dark', highContrast: false, tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true, autoUpdate: true, setupDone: undefined,
-  helper: 'pyxis', copyShortcut: undefined, saveShortcut: undefined, saveKeyTold: undefined, mnemeShortcut: 'CommandOrControl+Alt+Down', mnemeKeep: 24 };
+  helper: 'pyxis', copyShortcut: undefined, saveShortcut: undefined, saveKeyTold: undefined, mnemeShortcut: 'CommandOrControl+Alt+Down', mnemeKeep: 24, mnemePal: 'eyes' };
+const PALS = ['eyes', 'words', 'box', 'flame', 'time', 'off']; // who lives in the corner of the Shelf's bar
 let mneme;
 let libraryMissing = null; // the folder Pandora expected but couldn't find
 let widgetSize = { w: 56, h: 56 };
@@ -170,9 +171,16 @@ function watchPointer(on) {
 // read back says when that is on the screen. After a long rest both can take a while (Himang, 2026-12-23: "flicker to
 // wrong position then fixes itself"), so no clock decides; the timer is only there for a page that never answers.
 let resizing = 0;
+// While it is out of sight the mouse goes straight through it. Someone who came to the bar just then and lies still there
+// would wait for nothing, so it looks once, and once more a moment later: passing by still brings nothing out.
+const atShelf = () => { const p = screen.getCursorScreenPoint(), b = mnemeBounds(); return p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height && !snipping(); };
+function cameEarly() {
+  if (!atShelf()) return;
+  setTimeout(() => { if (mnemeShape === 'rest' && !resizing && settings.helper === 'mneme' && widget && !widget.isDestroyed() && widget.isVisible() && atShelf()) widget.webContents.send('mneme:over', true); }, 350);
+}
 function shapeShelf(shape) {
   mnemeShape = shape; solid = undefined; watchPointer(shape === 'full');
-  const n = ++resizing, w = widget, seen = () => { if (n !== resizing) return; resizing = 0; if (w === widget) seeWidget(); };
+  const n = ++resizing, w = widget, seen = () => { if (n !== resizing) return; resizing = 0; if (w === widget) { seeWidget(); if (shape === 'rest') cameEarly(); } };
   shelfDrawn = () => { if (n === resizing && !w.isDestroyed()) w.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 }).then(seen, seen); };
   seeWidget(); w.setBounds(mnemeBounds()); keepOnTop();
   fitToBar();
@@ -996,10 +1004,7 @@ function registerIpc() {
   });
   // A moment after the mouse came to the bar: is it still there? Asked of Windows, because the page can be told "it left"
   // when it didn't, and with the mouse lying still no second move would come to put that right.
-  ipcMain.handle('mneme:wanted', () => {
-    const p = screen.getCursorScreenPoint(), b = mnemeBounds();
-    return p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height && !snipping();
-  });
+  ipcMain.handle('mneme:wanted', () => atShelf());
   ipcMain.on('mneme:drawn', () => shelfDrawn());
   ipcMain.on('mneme:solid', (_e, rects) => { solid = Array.isArray(rects) ? rects.filter((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)) : null; if (pointerTimer) lookAtPointer(); });
   if (mac) ipcMain.on('mneme:left', () => { if (widget && !widget.isDestroyed() && !grab) mac.givesKeys(widget, gallery); });
@@ -1092,7 +1097,7 @@ function registerIpc() {
   // ---- settings screen ----
   const settingsSnap = () => ({
     libraryPath: lib.root, shortcut: sayKeys(settings.shortcut), canCopy: winkeys.available || !!TEST_HOME, copyShortcut: winkeys.available || TEST_HOME ? sayKeys(settings.copyShortcut) : '', saveShortcut: sayKeys(settings.saveShortcut), mnemeShortcut: sayKeys(settings.mnemeShortcut),
-    keys: keys.keymap(settings), taken: Object.keys(taken).filter((k) => taken[k]), saveKeyNew: settings.saveKeyTold === false, helper: settings.helper, mnemeKeep: settings.mnemeKeep, alwaysOnTop: settings.alwaysOnTop,
+    keys: keys.keymap(settings), taken: Object.keys(taken).filter((k) => taken[k]), saveKeyNew: settings.saveKeyTold === false, helper: settings.helper, mnemeKeep: settings.mnemeKeep, mnemePal: PALS.includes(settings.mnemePal) ? settings.mnemePal : 'eyes', alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: startup.get(), version: app.getVersion(), libraryMissing,
     autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
     trashDays: settings.trashDays, theme: settings.theme, mode: settings.mode, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false,
@@ -1137,6 +1142,7 @@ function registerIpc() {
     }
     else if (key === 'saveKeyTold') { settings.saveKeyTold = !!value; saveSettings(); }
     else if (key === 'mnemeKeep') { if (!KEEPS.includes(value)) throw new Error('Pick 24 hours, 7 days, 30 days or forever'); settings.mnemeKeep = value; saveSettings(); mnemeSend(); }
+    else if (key === 'mnemePal') { settings.mnemePal = PALS.includes(value) ? value : 'eyes'; saveSettings(); mnemeSend(); }
     else if (key === 'helper') {
       // Pyxis, Mneme or neither, never both: they share the one small window.
       if (!['pyxis', 'mneme', 'none'].includes(value)) throw new Error('Pick Bubble, Shelf or None');

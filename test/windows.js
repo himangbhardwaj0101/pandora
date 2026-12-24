@@ -57,7 +57,12 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   await shelf.evaluate(() => { const h = document.documentElement, l = window.trail = []; new MutationObserver(() => l.push(`${Math.round(performance.now())} ${h.dataset.shelf}`)).observe(h, { attributes: true, attributeFilter: ['data-shelf'] });
     for (const k of ['dragenter', 'drop', 'pointerdown', 'click', 'blur', 'visibilitychange']) window.addEventListener(k, (e) => l.push(`${Math.round(performance.now())} ${k} ${e.target && e.target.closest ? (e.target.closest('button') || e.target).getAttribute('aria-label') || '' : document.visibilityState}`), true);
     for (const k of ['mouseenter', 'mouseleave']) document.documentElement.addEventListener(k, () => l.push(`${Math.round(performance.now())} ${k}`)); });
-  trail = async () => JSON.stringify([await shelf.evaluate(() => [Math.round(performance.now()), ...window.trail.slice(-18)]), said().trim().split('\n').slice(-4), await box(), saves().map((x) => x.title)]);
+  // When its window was out of sight, changed size, and was told that the mouse is there: the last few, by the page's clock.
+  await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => /mneme\.html/.test(x.webContents.getURL())), l = globalThis.windowTrail = [], c = w.webContents; let last;
+    for (const [o, k, say] of [[w, 'setOpacity', (v) => (v ? 'seen' : 'hidden')], [w, 'setBounds', (b) => b.width], [w, 'setIgnoreMouseEvents', (v) => (v ? 'through' : 'solid')], [c, 'send', (n, v) => (n === 'mneme:over' && v !== last ? `over ${last = v}` : '')], [c, 'capturePage', () => 'capture']]) {
+      const was = o[k].bind(o); o[k] = (...a) => { const t = say(...a); if (t) l.push([Date.now(), t]); return was(...a); }; } });
+  const windowTrail = async () => { const zero = await shelf.evaluate(() => performance.timeOrigin); return (await app.evaluate(() => globalThis.windowTrail.slice(-24))).map(([t, x]) => `${Math.round(t - zero)} ${x}`); };
+  trail = async () => JSON.stringify([await windowTrail(), await shelf.evaluate(() => [Math.round(performance.now()), ...window.trail.slice(-18)]), said().trim().split('\n').slice(-4), await box(), saves().map((x) => x.title)]);
   await click([320, 432]);
   await t('at rest it covers only its own bar', async () => { await until('rest', async () => (await state()) === 'bar', 12000); await wait(500);
     const b = await box(), hwnd = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme\.html/.test(w.webContents.getURL())).getNativeWindowHandle().readBigUInt64LE().toString());
@@ -89,6 +94,19 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await clip('Something new'); await wait(1200); assert.strictEqual(await state(), 'bar', 'a copy brought it out');
     setPos(b.x + 80, b.y + 2); nudge(); await wait(200); await move([b.x + 80, b.y + 2], [320, 432], 120); await wait(900); assert.strictEqual(await state(), 'bar', 'passing by brought it out');
     await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => (await state()) === 'tab', 3000); setPos(320, 432); nudge(); assert.strictEqual(saves().length, n);
+  });
+  await t('who lives in the corner: awake with the mouse, gone at rest, and changed or off in Settings', async () => {
+    const pal = () => shelf.evaluate(() => document.querySelector('.pd-pal')?.dataset.pal + ' ' + document.querySelector('.pd-pal')?.dataset.mood), moving = () => shelf.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+    let early = 0, dx = 60; // every other time the mouse comes while the bar is only just folding, and never twice to the same pixel: Chromium tells a page nothing about a move that ends where the last one did
+    const come = async () => { const b = await until('the small window', async () => { const x = await box(); return x.width < 200 && x; }, 12000); await wait(early); early = early ? 0 : 400; dx += 7; await move([320, 432], [b.x + dx, b.y + 2], 200); await until('the tab', async () => (await state()) === 'tab', 3000); await wait(400); };
+    const leave = async () => { setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 12000); await wait(500); };
+    assert.strictEqual((await shelf.evaluate(() => window.pandora.getSettings())).mnemePal, 'eyes');
+    for (const k of ['eyes', 'words', 'box', 'flame', 'time', 'off']) {
+      await shelf.evaluate((v) => window.pandora.setSetting('mnemePal', v), k); await come();
+      assert.strictEqual(await pal(), k === 'off' ? 'undefined undefined' : `${k} here`); await leave();
+      assert.strictEqual(await pal(), 'undefined undefined', `${k} is still there at rest`); assert.strictEqual(await moving(), 0, `${k}: something still moves at rest`);
+    }
+    await shelf.evaluate(() => window.pandora.setSetting('mnemePal', 'eyes'));
   });
   await t('collecting: the cross saves nothing, Save keeps them as one card', async () => {
     const n = saves().length, go = async () => { await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700); await more('Collect several copies'); await until('the tray', async () => (await state()) === 'collect'); await wait(700); await click([320, 432]); };
@@ -221,7 +239,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   // Himang, 2026-12-24: "try to pull the shelf down". Only a strip on the tab's edge took hold; from anywhere else the pull shut it.
   await t('a pull opens it from anywhere on the resting bar and the tab, and beside them', async () => {
     const go = (x, y) => { setPos(Math.round(x * SCALE), Math.round(y * SCALE)); nudge(); }, bad = [];
-    for (const [what, dx, y] of [['bar', 0, 3], ['bar', -80, 3], ['tab', 0, 34], ['tab', 60, 46], ['tab', -60, 52], ['tab', 0, 68], ['tab', 182, 30]]) {
+    for (const [what, dx, y] of [['bar', 0, 3], ['bar', -80, 3], ['tab', 0, 34], ['tab', 60, 46], ['tab', -60, 52], ['tab', 0, 68], ['tab', 182, 30], ['bar', 86, 3], ['tab', 80, 30], ['tab', -80, 30]]) {
       go(256, 700); await until('rest', async () => (await state()) === 'bar' && (await box()).width < 200, 15000); await wait(700);
       const b = await box(), x = b.x + b.width / 2;
       if (what === 'tab') { go(x, b.y + 2); await until('the tab', async () => (await state()) === 'tab'); await wait(800); }

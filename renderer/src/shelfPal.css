@@ -1,0 +1,100 @@
+/* The little something in the corner of the Shelf's bar (shelfPal.ts). --h1 to --h3: the theme's heat, light to deep.
+   data-mood: away (still, asleep), here, near, ate. Nothing loops while it is away. */
+.pd-pal { --x: 0; --y: 0; --full: 0; --spring: cubic-bezier(.34, 1.5, .64, 1); position: relative; display: inline-flex; flex: none; align-items: center; justify-content: flex-end; height: 40px; user-select: none; }
+.pd-pal i { font-style: normal; }
+.pd-pal svg { display: block; overflow: visible; }
+
+/* eyes: something lives in the box */
+.pd-pal .slot { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; width: 60px; height: 32px; border-radius: 16px; background: radial-gradient(80% 90% at 50% 120%, color-mix(in oklab, var(--h3) 55%, transparent), transparent 75%) #07060b; box-shadow: inset 0 2px 5px rgb(0 0 0 / .9), inset 0 0 0 1px rgb(255 255 255 / .09); transition: transform 320ms var(--spring); }
+.pd-pal .eye { position: relative; width: 18px; height: 18px; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #fff, color-mix(in oklab, var(--h1) 45%, #fff)); transition: transform 300ms var(--spring); }
+.pd-pal .pupil { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #0a0810; transform: translate(calc(var(--x) * 3.9px), calc(var(--y) * 3.9px)); transition: transform 130ms ease-out, scale 260ms var(--spring); }
+.pd-pal .pupil::after { content: ''; position: absolute; left: 1.6px; top: 1.4px; width: 3px; height: 3px; border-radius: 50%; background: #fff; }
+.pd-pal .eye .lid { position: absolute; inset: -1px; background: #241c33; border-bottom: 2px solid color-mix(in oklab, var(--h1) 70%, #15111d); border-radius: 0 0 9px 9px; transform: translateY(-112%); transition: transform 260ms ease; }
+.pd-pal .eye::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: #0b0911; transform: translateY(102%); transition: transform 260ms var(--spring); }
+[data-pal=eyes][data-mood=away] .lid { transform: translateY(-22%); transition: transform 900ms ease; }
+[data-pal=eyes][data-mood=away] .eye { background: #0f0b17; transition: transform 300ms, background-color 1ms 800ms; }
+[data-pal=eyes][data-mood=away] .pupil { opacity: 0; transition: opacity 1ms 700ms; }
+[data-pal=eyes].blink .lid { transform: none; transition-duration: 70ms; }
+[data-pal=eyes][data-mood=near] .eye { transform: scale(1.22); }
+[data-pal=eyes][data-mood=near] .pupil { scale: 1.12; }
+[data-pal=eyes][data-mood=near] .lid { transform: translateY(-112%); }
+[data-pal=eyes][data-mood=ate] .eye::after { transform: translateY(30%); }
+[data-pal=eyes][data-mood=ate] .pupil { opacity: 0; }
+[data-pal=eyes].ate .slot { animation: pal-gulp 700ms ease both; }
+@keyframes pal-gulp { 0% { transform: none; } 18% { transform: scale(1.16, .7); } 40% { transform: scale(.88, 1.18); } 62% { transform: scale(1.07, .93); } 100% { transform: none; } }
+
+/* words: a moody box */
+.pd-pal .bubble { position: relative; display: flex; justify-content: center; height: 28px; align-items: center; border-radius: 14px; background: color-mix(in oklab, var(--h2) 20%, var(--shelf-ctl)); color: var(--foreground); font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; transition: width 320ms var(--spring); }
+.pd-pal .bubble::before, .pd-pal .bubble::after { content: ''; position: absolute; border-radius: 50%; background: inherit; }
+.pd-pal .bubble::before { left: -4px; bottom: 1px; width: 8px; height: 8px; } .pd-pal .bubble::after { left: -9px; bottom: -3px; width: 4px; height: 4px; }
+.pd-pal .text { display: inline-block; flex: none; white-space: pre; } .pd-pal .text i { white-space: pre; animation: pal-letter 160ms ease both; }
+@keyframes pal-letter { from { opacity: 0; } }
+[data-pal=words][data-mood=away] .bubble { opacity: .55; }
+[data-pal=words][data-mood=away] .text i { animation: none; }
+[data-pal=words].says .bubble { animation: pal-pop 420ms var(--spring) both; }
+@keyframes pal-pop { 0% { transform: scale(.9); } 100% { transform: none; } }
+[data-pal=words][data-mood=near] .bubble { animation: pal-shiver 260ms linear infinite; }
+@keyframes pal-shiver { 25% { transform: translate(.6px, -.6px) rotate(-.5deg); } 75% { transform: translate(-.6px, .5px) rotate(.5deg); } }
+
+/* box: the lid */
+.pd-pal .crate, .pd-pal .crate svg { display: block; width: 42px; height: 38px; } .pd-pal .crate { margin-top: 5px; }
+.pd-pal .crate-body rect { fill: var(--h3); } .pd-pal .crate .lid rect { fill: color-mix(in oklab, var(--h3) 45%, var(--h2)); } .pd-pal .crate rect.lock { fill: var(--h1); }
+.pd-pal .crate .lid { transform-origin: 37px 19px; transition: transform 300ms var(--spring); }
+.pd-pal .crate .glow { fill: var(--h1); opacity: calc(.12 + var(--full) * .68); filter: blur(4px); transform-origin: 22px 20px; transition: opacity 400ms, transform 400ms var(--spring); }
+.pd-pal .crate .snack { fill: var(--h1); opacity: 0; }
+[data-pal=box][data-mood=here] .crate .lid { transform: rotate(13deg) translateY(-1px); }
+[data-pal=box][data-mood=here] .glow { opacity: calc(.45 + var(--full) * .5); }
+[data-pal=box][data-mood=near] .crate .lid { transform: rotate(28deg) translateY(-1px); }
+[data-pal=box][data-mood=near] .glow { opacity: 1; transform: scale(1.15); }
+[data-pal=box][data-mood=near] .crate { animation: pal-rattle 300ms linear infinite; }
+@keyframes pal-rattle { 20% { transform: rotate(-3.5deg) translateY(-1px); } 45% { transform: rotate(3deg); } 70% { transform: rotate(-2deg) translateY(-1px); } }
+[data-pal=box].ate .lid { animation: pal-lid 1100ms ease both; }
+@keyframes pal-lid { 0% { transform: rotate(28deg); } 12%, 42% { transform: rotate(40deg) translateY(-1px); } 56% { transform: rotate(-3deg); } 68% { transform: rotate(5deg); } 80%, 100% { transform: none; } }
+[data-pal=box].ate .snack { animation: pal-snack 460ms cubic-bezier(.5, 0, .9, .6) both; }
+@keyframes pal-snack { 0% { opacity: 0; transform: translateY(-14px) rotate(-30deg); } 25% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translateY(24px) rotate(20deg); } }
+[data-pal=box].ate .crate { transform-origin: 50% 90%; animation: pal-squash 620ms 460ms ease both; }
+@keyframes pal-squash { 20% { transform: scale(1.14, .82); } 50% { transform: scale(.94, 1.08); } 100% { transform: none; } }
+[data-pal=box].ate .glow { animation: pal-shine 1200ms ease both; }
+@keyframes pal-shine { 40% { opacity: 1; transform: scale(1.5); } }
+
+/* flame: a pet that grows through the day */
+.pd-pal .fire { position: relative; display: block; width: 40px; height: 40px; }
+.pd-pal .size, .pd-pal .lean { position: absolute; inset: 0; display: block; transform-origin: 50% 96%; }
+.pd-pal .size { transform: scale(calc(.62 + var(--full) * .4)); transition: transform 500ms var(--spring); }
+.pd-pal .lean { transform: skewX(calc(var(--x) * -9deg)); transition: transform 260ms ease-out; }
+.pd-pal .lean svg { height: 40px; margin: auto; }
+.pd-pal .f1, .pd-pal .f2, .pd-pal .f3 { transform-origin: 16px 35px; }
+.pd-pal .f3 { fill: var(--h3); } .pd-pal .f2 { fill: var(--h2); transform: scale(.8); } .pd-pal .f1 { fill: var(--h1); transform: scale(.56); }
+.pd-pal .face { fill: #150a1c; transform: translate(calc(var(--x) * 1.8px), calc(var(--y) * 1.4px)); transition: transform 150ms ease-out; }
+.pd-pal .face ellipse { transform-box: fill-box; transform-origin: center; transition: transform 200ms; }
+[data-pal=flame][data-mood=away] .face ellipse, [data-pal=flame].blink .face ellipse { transform: scaleY(.18); }
+[data-pal=flame][data-mood=near] .face ellipse { transform: scale(1.35); }
+[data-pal=flame][data-mood=away] .size { transform: scale(calc(.54 + var(--full) * .34)); }
+[data-pal=flame]:not([data-mood=away]) .f3 { animation: pal-flick 620ms ease-in-out infinite alternate; }
+[data-pal=flame]:not([data-mood=away]) .f2 { animation: pal-flick2 470ms ease-in-out infinite alternate; }
+[data-pal=flame]:not([data-mood=away]) .f1 { animation: pal-flick3 390ms ease-in-out infinite alternate; }
+@keyframes pal-flick { from { transform: scale(1, .95) skewX(-3deg); } to { transform: scale(.95, 1.06) skewX(3.5deg); } }
+@keyframes pal-flick2 { from { transform: scale(.8, .84) skewX(4deg); } to { transform: scale(.78, .74) skewX(-3deg); } }
+@keyframes pal-flick3 { from { transform: scale(.55, .52) skewX(-4deg); } to { transform: scale(.57, .6) skewX(3deg); } }
+[data-pal=flame][data-mood=near] .size { transform: scale(calc(.72 + var(--full) * .36)); }
+[data-pal=flame].ate .size { animation: pal-flare 900ms ease both; }
+@keyframes pal-flare { 22% { transform: scale(.45, .3); } 48% { transform: scale(1.12, 1.24); } }
+.pd-pal .spark { position: absolute; left: 50%; top: 45%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: var(--h2); opacity: 0; }
+[data-pal=flame].ate .spark { animation: pal-spark 700ms 330ms ease-out both; }
+.pd-pal .spark:nth-of-type(2) { --sx: -19px; --sy: -14px; } .pd-pal .spark:nth-of-type(3) { --sx: 18px; --sy: -17px; } .pd-pal .spark:nth-of-type(4) { --sx: -10px; --sy: -24px; } .pd-pal .spark:nth-of-type(5) { --sx: 9px; --sy: -26px; } .pd-pal .spark:nth-of-type(6) { --sx: 23px; --sy: -4px; } .pd-pal .spark:nth-of-type(7) { --sx: -23px; --sy: -3px; }
+@keyframes pal-spark { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(var(--sx, 0), var(--sy, -20px)) scale(.3); } }
+
+/* time */
+.pd-pal .clock { display: flex; color: var(--foreground); font-size: 21px; font-weight: 600; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.pd-pal .clock b { display: inline-block; font-weight: inherit; } .pd-pal .clock .colon { padding: 0 1.5px; transform: translateY(-1.5px); color: var(--h2); }
+[data-pal=time]:not([data-mood=away]) .colon { animation: pal-colon 1s steps(1) infinite; }
+@keyframes pal-colon { 50% { opacity: .25; } }
+[data-pal=time].ate b, [data-pal=time][data-mood=near] b { animation: pal-hop 520ms calc(var(--i, 0) * 70ms) ease both; }
+@keyframes pal-hop { 35% { transform: translateY(-6px); } 65% { transform: translateY(1.5px); } }
+
+@media (prefers-reduced-motion: reduce) { .pd-pal, .pd-pal * , .pd-pal *::before, .pd-pal *::after { animation: none !important; transition: none !important; } }
+[data-lite] .pd-pal, [data-lite] .pd-pal *, [data-lite] .pd-pal *::before, [data-lite] .pd-pal *::after { animation: none !important; transition: none !important; }
+
+/* Its place: the bar's right corner, the same one while the bar changes from "Pandora" to "Saved to Shelf". Kyma goes behind it. */
+.pd-pal-spot { position: absolute; right: 14px; bottom: 10px; z-index: 12; display: flex; height: 40px; pointer-events: none; opacity: 0; transition: opacity 130ms ease-out; }
+.pd-pal-spot[data-on] { opacity: 1; transition: opacity 220ms ease-out 60ms; @starting-style { opacity: 0; } }
