@@ -17,16 +17,34 @@ on:
       - test/windows-target.ps1
       - .github/workflows/package.yml
   workflow_dispatch:
+    inputs:
+      starts:
+        description: Only start the Shelf this many times, on four machines, and look for a freeze
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: package-${{ github.ref }}
+  group: package-${{ github.ref }}-${{ inputs.starts && 'freeze' }}
   cancel-in-progress: true
 
 jobs:
+  freeze:
+    if: ${{ inputs.starts }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { machine: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron --no
+      - run: npm run build:ui
+      - run: node test/freeze.js ${{ inputs.starts }}
   windows:
+    if: ${{ !inputs.starts }}
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
