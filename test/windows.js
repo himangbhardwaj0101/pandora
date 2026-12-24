@@ -97,8 +97,11 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   });
   await t('who lives in the corner: awake with the mouse, gone at rest, and changed or off in Settings', async () => {
     const pal = () => shelf.evaluate(() => document.querySelector('.pd-pal')?.dataset.pal + ' ' + document.querySelector('.pd-pal')?.dataset.mood), moving = () => shelf.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+    await shelf.evaluate(() => { window.moves = 0; window.addEventListener('mousemove', () => { window.moves++; }, true); });
     let early = 0; // every other time the mouse comes and lies still while the bar is only just folding
-    const come = async () => { const b = await until('the small window', async () => { const x = await box(); return x.width < 200 && x; }, 12000); await wait(early); early = early ? 0 : 400; await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => (await state()) === 'tab', 3000); await wait(400); };
+    const come = async () => { const b = await until('the small window', async () => { const x = await box(); return x.width < 200 && x; }, 12000); await wait(early); early = early ? 0 : 400; await move([320, 432], [b.x + 80, b.y + 2], 200); try { await until('the tab', async () => (await state()) === 'tab', 3000); } catch (e) {
+      const at = async () => { const p = await app.evaluate(({ screen }) => screen.getCursorScreenPoint()), h = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme\.html/.test(w.webContents.getURL())).getNativeWindowHandle().readBigUInt64LE().toString()); return [p, String(koffi.address(top(under((BigInt(p.y) << 32n) | BigInt(p.x)), 2))) === h, await shelf.evaluate(() => [window.moves || 0, document.hidden, innerWidth, innerHeight, getComputedStyle(document.querySelector('section[aria-label=Shelf]')).width]), await state()]; };
+      const a = await at(); nudge(); await wait(900); const b2 = await at(); await move([b.x + 80, b.y + 2], [b.x + 90, b.y + 3], 200); await wait(900); throw new Error(`${e.message}: ${JSON.stringify([b, a, b2, await at()])}`); } await wait(400); };
     const leave = async () => { setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 12000); await wait(500); };
     assert.strictEqual((await shelf.evaluate(() => window.pandora.getSettings())).mnemePal, 'eyes');
     for (const k of ['eyes', 'words', 'box', 'flame', 'time', 'off']) {
