@@ -7,7 +7,7 @@ const S = require('../visual/states');
 const { btn, card, article, strip, sidebar, settingsPage, bring, openSave, settle } = S;
 const PIC = 'Fintech dashboard — dark mode', NEXT = 'Pricing table snippet';
 const press = (p, name, exact) => btn(p, name, exact).click();
-const KYMA = 3200; // the wave, its preview and the pill together
+const KYMA = process.platform === 'darwin' && process.env.CI ? 4500 : 3200; // the wave, its preview and the pill together (GitHub's Macs draw it without a graphics card)
 const cardMenu = async (p) => { await article(p, PIC).click({ button: 'right', position: { x: 40, y: 40 } }); await settle(p); };
 const settings = (p) => p.getByRole('navigation', { name: 'Library' });
 
@@ -22,8 +22,8 @@ const GALLERY = [
   { name: 'sidebar-section', go: (p) => settings(p).getByRole('button', { name: /^Collections/ }).first().click() },
   { name: 'page-notes', go: (p) => p.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: 'Notes', exact: true }).click() },
   { name: 'page-collections', go: (p) => p.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: 'Collections', exact: true }).click() },
-  { name: 'page-settings', go: (p) => press(p, 'Settings', true) },
-  { name: 'settings-next-page', before: (p) => settingsPage(p, 'library'), go: (p) => settings(p).getByRole('button', { name: 'Shortcuts', exact: true }).click() },
+  { name: 'page-settings', go: (p) => press(p, 'Settings', true), limit: 1600, goesOn: true, why: 'the little films on the cards fade in once they are loaded, and play' },
+  { name: 'settings-next-page', before: (p) => settingsPage(p, 'library'), go: (p) => p.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: 'Shortcuts', exact: true }).click() },
   { name: 'row-screenshots', go: (p) => settings(p).getByRole('button', { name: /^Links/ }).first().click() },
   { name: 'filters-open', go: (p) => press(p, 'Filters', true) },
   { name: 'filter-picked', before: async (p) => { await press(p, 'Filters', true); await settle(p, 900); }, go: (p) => p.getByRole('region', { name: 'Filters' }).getByRole('button', { name: /^Pinterest/ }).click() },
@@ -49,8 +49,8 @@ const GALLERY = [
   { name: 'theme-changes', dirty: true, before: (p) => settingsPage(p, 'look'), go: (p) => p.getByRole('radio', { name: /Hephaestus/ }).click(), limit: 700, why: 'a soft crossfade of the whole window' },
   { name: 'update-banner', go: (p, c) => c.sendUpdate(S.upd('available', { version: '1.4.0', date: '2026-12-01T10:00:00.000Z', releases: S.RELEASES, installable: true })) },
   { name: 'offline-banner', go: (p) => p.evaluate(() => window.dispatchEvent(new Event('offline'))) },
-  { name: 'tour-starts', before: (p) => settingsPage(p, 'about'), go: (p) => press(p, 'Replay the tour'), limit: 900, why: 'it goes back to the gallery first' },
-  { name: 'tour-next', before: async (p) => { await settingsPage(p, 'about'); await press(p, 'Replay the tour'); await settle(p, 1200); }, go: (p) => press(p, 'Next', true) },
+  { name: 'tour-starts', before: (p) => settingsPage(p, 'tour'), go: (p) => press(p, 'Replay the tour'), limit: 900, why: 'it goes back to the gallery first' },
+  { name: 'tour-next', before: async (p) => { await settingsPage(p, 'tour'); await press(p, 'Replay the tour'); await settle(p, 1200); }, go: (p) => press(p, 'Next', true) },
   { name: 'drop-saved', dirty: true, go: (p) => S.dropOn(p, S.dropPics(1, 200)), limit: KYMA + 400, goesOn: true, why: 'Kyma' },
   { name: 'trash-emptied', dirty: true, before: async (p) => { await sidebar(p, 'Trash'); await press(p, 'Empty Trash'); await settle(p, 700); }, go: (p) => p.getByRole('dialog').getByRole('button', { name: 'Empty Trash' }).click(), limit: KYMA, goesOn: true, why: 'the wave that empties it' },
 ];
@@ -79,7 +79,7 @@ const SHELF = [
   { name: 'shelf-nothing-copied', before: (w, c) => S.copyText(c, ''), go: (w, c) => quick(c), limit: 900, why: 'it slides in to say so' },
   { name: 'shelf-saved-open', dirty: true, before: async (w, c) => { await open(w, c); await S.copyFiles(c, S.newPic(c, 22)); }, go: (w, c) => quick(c), limit: KYMA, goesOn: true, why: 'Kyma behind the new card' },
   { name: 'shelf-look-opens', before: open, go: (w) => w.locator('[data-clip]').first().evaluate((e) => e.querySelector('[aria-label^="Preview "]').click()), limit: 600, why: 'the window grows with it' },
-  { name: 'shelf-tag-picked', before: open, go: (w) => w.getByRole('button', { name: 'Dashboards I love', exact: true }).click() },
+  { name: 'shelf-tag-picked', before: open, go: (w) => w.getByRole('button', { name: /^Dashboards I love/ }).click() },
   { name: 'shelf-menu', before: open, go: (w) => w.locator('[data-clip]').first().click({ button: 'right' }) },
 ];
 
