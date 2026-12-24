@@ -595,7 +595,7 @@ function Shelf() {
     const slot = news?.kind === 'saving' || news?.kind === 'fail' ? news : null, shows = list.slice(0, many), appNames = [...new Set(base.map(app).filter(Boolean))];
     const hint = (id: string) => (kmap[id] ? <DropdownMenuShortcut className='tracking-normal'>{sayKeys(kmap[id])}</DropdownMenuShortcut> : null);
     const selecting = picked.length > 0 || choosing, type = [...TYPES, SETS].find(([, , g]) => g.join() === groups.join()), count = (g: Group[]) => base.filter((c) => g.includes(groupOf(kindOf(c)))).length;
-    // Clear takes what is showing: all of it, or only the links while links are showing. A tag's page isn't the Shelf's to clear.
+    // Clear takes what is showing: all of it, or only the links while links are showing. A collection's page isn't the Shelf's to clear.
     const off = view === 'all' ? list.filter((c) => !fav.includes(c.id)) : [];
     const clearThem = async () => { const n = await api.mneme.clear(off.map((c) => c.id)); tell({ kind: 'none', title: `${n} off your Shelf, still in Pandora`, uncleared: true }, 7000); };
     return (
@@ -653,10 +653,10 @@ function Shelf() {
               <Pill name='All' n={cards.length} on={view === 'all' && !kinds.length} onClick={() => { setPicks([]); setView('all'); setKinds([]); }} />
               {cats.map((c) => <Pill key={c} name={c} n={lib.items.filter((i) => i.collections.includes(c)).length} on={view === `#${c}`} onClick={() => { setPicks([]); setView(view === `#${c}` ? 'all' : `#${c}`); }} />)}
             </PillRow>
-            <CollectionPicker bare open={adding} onOpenChange={(on) => { setAdding(on); menu(on); }} label='Find a tag, or name a new one' list='Your collections' applied={cats} collections={lib.collections} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
+            <CollectionPicker bare open={adding} onOpenChange={(on) => { setAdding(on); menu(on); }} label='Find a collection, or name a new one' list='Your collections' applied={cats} collections={lib.collections} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
                 onToggle={(c, on) => { void api.mneme.cats(on ? [...cats, c] : cats.filter((o) => o !== c)); if (!on && view === `#${c}`) setView('all'); }}
                 onCreate={async (name) => { const c = await api.addCollection(name, true); await api.mneme.cats([...cats.filter((o) => o !== c), c]); }}
-                trigger={<button type='button' className='pd-pill pd-pill-round' aria-label='Add or change tags' title='Add or change tags'><AddIcon className='size-4' /></button>} />
+                trigger={<button type='button' className='pd-pill pd-pill-round' aria-label='Choose which collections show here' title='Choose which collections show here'><AddIcon className='size-4' /></button>} />
           </>}
         </div>
         <div ref={row} data-kyma-still='' onScroll={measure} onWheel={(e) => { if (!e.deltaX && row.current) row.current.scrollLeft += e.deltaY; }} data-more={more || undefined} className='pd-shelf-row flex overflow-x-auto'>

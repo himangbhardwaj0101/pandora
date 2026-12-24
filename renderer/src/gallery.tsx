@@ -39,8 +39,10 @@ import { Badges, CustomizeSidebar, Tally, useSidePrefs, type SideItem } from './
 import { CollectionPicker, CollDot, CollTile } from './CollectionPicker';
 import { CollectionCover, CollectionsPage, CollectionTools, SubCollections, useCollections } from './Collections';
 import { describe, shown } from './secrets';
-import { PlayIcon, SoundIcon, VideoIcon } from './icons';
+import { PlayIcon, SoundIcon, TagIcon, VideoIcon } from './icons';
 import { ButtonCount, RemovableTag, Roll, Tags } from './tag';
+import { askTags, TagAsk, TagButton, TagCloud } from './TagPieces';
+import { cleanTag, tagList, tagsOf, whenTagShown } from './tags';
 import { KeyBand } from './GreekKey';
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -77,12 +79,12 @@ const isNoteKind = (i: Item, k: NoteKind) => {
   const { sum } = noteOf(i);
   return k === 'open' ? sum.items > sum.done : k === 'masked' ? !!i.masked : sum.has.includes(k);
 };
-type Filters = { browse: Browse; note: NoteKind | null; coll: string | null; bg: 'any' | 'light' | 'dark'; color: string | null; source: string | null;
+type Filters = { browse: Browse; note: NoteKind | null; coll: string | null; bg: 'any' | 'light' | 'dark'; color: string | null; source: string | null; /** saves that have all of these */ tags: string[];
   /** the Shelf's page: only what's pinned there */ fav: boolean; /** the Shelf's and Bubble's pages: how far back, in days; 0 = all of it */ days: number };
 type LiveToast = Toast & { id: number; ms: number };
 let toastSeq = 0;
 
-const NO_FILTERS: Filters = { browse: 'all', note: null, coll: null, bg: 'any', color: null, source: null, fav: false, days: 1 };
+const NO_FILTERS: Filters = { browse: 'all', note: null, coll: null, bg: 'any', color: null, source: null, tags: [], fav: false, days: 1 };
 const SOURCES = ['Pinterest', 'Dribbble', 'Behance', 'X', 'Web', 'Screenshot', 'Video', 'Sound'];
 const CORDER = COLOR_SWATCHES.map(([n]) => n);
 const LIGHT_HEX = new Set(['#FFFFFF', '#F2E14C', '#E8C9A0', '#22D3BB', '#8C8C8C']);
@@ -309,7 +311,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const trash = lib.trash || [];
   const nameQ = q.trim().toLowerCase();
 
-  // The Shelf's and Bubble's own pages. A tag there is a collection: all of it, whichever way it came in.
+  // The Shelf's and Bubble's own pages. A collection there shows all of it, whichever way it came in.
   // The page of the one you didn't choose is not there. What belongs to it is kept, and comes back with it.
   const helper = useHelper(), away = (f.browse === 'shelf' || f.browse === 'bubble') && f.browse !== pageOf(helper);
   React.useLayoutEffect(() => { if (!away) return; stay.current = true; setF((x) => ({ ...NO_FILTERS, days: x.days })); }, [away]);
@@ -323,6 +325,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     (skip.includes('coll') || !f.coll || memberOf(i, f.coll)) &&
     (skip.includes('bg') || f.bg === 'any' || i.tone === f.bg) &&
     (skip.includes('color') || !f.color || i.color === f.color) &&
+    (skip.includes('tags') || f.tags.every((t) => tagsOf(i).includes(t))) &&
     (skip.includes('source') || !f.source || sourceOf(i) === f.source) &&
     (skip.includes('q') || !nameQ || searchable(i).includes(nameQ));
 
@@ -589,7 +592,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     dropIds.current = ids;
     setDrop((d) => d && d.key === key ? { ...d, phase: 'done', done: ids.length, title, sub, dupe } : d);
     if (sideNow.current) setAddNews({ n: ++addSaid.current, kind: dupe ? 'dupe' : 'added', title: dupe ? 'Already saved' : ids.length > 1 ? `${ids.length} saved` : 'Saved', sub, view: ids.length === 1 ? () => setOpenId(ids[0]) : undefined, calm: true }); // the pill has the wave and the Undo
-    dropTimer.current = window.setTimeout(clearDrop, 4600);
+    dropTimer.current = window.setTimeout(clearDrop, dupe ? 4600 : 6000);
   };
   React.useEffect(() => () => { dropUrls.current.forEach((u) => URL.revokeObjectURL(u)); }, []);
   // A link or picture dragged in from a browser.
@@ -678,24 +681,31 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const onNotes = view === 'gallery' && f.browse === 'notes';
   // The sidebar's rows, as the person arranged them (Customize sidebar).
   const sidePrefs = useSidePrefs(onNotes ? 'notes' : 'gallery');
-  const libN = (b: Browse) => (b === 'all' ? all.filter((i) => matches(i, 'browse', 'coll')).length : all.filter((i) => matches(i, 'browse', ...(box ? ['coll' as const] : [])) && isBrowse(i, b)).length);
+  const libN = (b: Browse) => (b === 'all' ? all.filter((i) => matches(i, 'browse', 'coll', 'tags')).length : all.filter((i) => matches(i, 'browse', ...(box ? ['coll' as const] : [])) && isBrowse(i, b)).length);
   const libRows: SideItem[] = onNotes
     ? [{ id: 'notes', label: 'All notes', icon: <GridIcon />, n: all.filter((i) => isBrowse(i, 'notes')).length }, ...NOTE_KINDS.map(([k, label, Icon]) => ({ id: k, label, icon: <Icon />, n: count((i) => isNoteKind(i, k), 'note') }))]
     : [{ id: 'all', label: 'Everything', icon: <GridIcon />, n: libN('all') }, { id: 'images', label: 'Screenshots', icon: <ImageIcon />, n: libN('images') }, ...(all.some((i) => i.media === 'video') ? [{ id: 'videos', label: 'Videos', icon: <VideoIcon />, n: libN('videos') }] : []), ...(all.some((i) => i.media === 'sound') ? [{ id: 'sounds', label: 'Sounds', icon: <SoundIcon />, n: libN('sounds') }] : []), { id: 'links', label: 'Links', icon: <LinkIcon />, n: libN('links') },
       { id: 'trash', label: 'Trash', icon: <DeleteIcon />, n: trash.length }, { id: 'recent', label: 'Recently saved', icon: <TimerIcon />, n: libN('recent'), off: true }];
-  const secRows: SideItem[] = [{ id: 'colls', label: 'Collections', icon: <FolderIcon />, n: lib.collections.length }, ...(onNotes ? [] : [
+  const tags = tagList(onNotes ? allNotes : all, lib.collections), tagged = tags.list.filter((t) => tags.n.get(t) || f.tags.includes(t)); // one only an empty collection has would find nothing
+  const secRows: SideItem[] = [{ id: 'colls', label: 'Collections', icon: <FolderIcon />, n: lib.collections.length }, { id: 'tags', label: 'Tags', icon: <TagIcon />, n: tagged.length }, ...(onNotes ? [] : [
     { id: 'bg', label: 'Background', icon: <ThemeIcon />, badge: false }, { id: 'colour', label: 'Colour', icon: <PaletteIcon />, badge: false },
     { id: 'sources', label: 'Sources', icon: <GlobeIcon />, n: SOURCES.filter((s) => all.some((i) => sourceOf(i) === s)).length }])];
   const openRow = (id: string) => {
     if (id === 'trash') setView('trash');
     else if (onNotes) setF(id === 'notes' ? { ...NO_FILTERS, browse: 'notes' } : { ...f, note: f.note === id ? null : (id as NoteKind) });
-    else { setF({ ...f, browse: id as Browse, coll: id === 'all' || box ? null : f.coll }); setView('gallery'); }
+    else { setF({ ...f, browse: id as Browse, coll: id === 'all' || box ? null : f.coll, tags: id === 'all' ? [] : f.tags }); setView('gallery'); }
     if (side.narrow) side.setOpen(false);
   };
   const openColl = (name: string) => { setF({ ...NO_FILTERS, coll: name }); setView('gallery'); };
   const colls = useCollections({ lib, all, showToast,
     onRenamed: (from, to) => setF((p) => (p.coll === from ? { ...p, coll: to } : p)),
     onDeleted: (name) => { if (f.coll !== name) return; const up = infoOf(name).parent; setF({ ...f, coll: up ?? null }); if (!up && !onNotes && !box) setView('collections'); } });
+  // A tag shows everything that has it, wherever you were (on Notes: every note). Pressed again, or with Ctrl, it joins or leaves the others.
+  const openTag = (t: string, more = false) => { const on = f.tags.includes(t); setF({ ...NO_FILTERS, browse: onNotes ? 'notes' : 'all', days: f.days, tags: more || (on && f.tags.length > 1) ? (on ? f.tags.filter((x) => x !== t) : [...f.tags, t]) : on && view === 'gallery' ? [] : [t] }); setQ(''); setView('gallery'); };
+  const tagShown = React.useRef(openTag); tagShown.current = (t) => { setOpenId(null); setNoteNew(false); setF({ ...NO_FILTERS, browse: onNotes ? 'notes' : 'all', days: f.days, tags: [t] }); setQ(''); setView('gallery'); };
+  React.useEffect(() => whenTagShown((t) => tagShown.current(t)), []);
+  // One tag and nothing else is a place, like a collection: its name is the title.
+  const inTag = view === 'gallery' && f.tags.length === 1 && !f.coll && !f.note && !box && (f.browse === 'all' || onNotes) ? f.tags[0] : null;
   const inColl = view === 'gallery' && !onNotes && !box && f.coll && f.coll !== UNSORTED ? f.coll : null;
   const chips: { label: string; kind?: string; hex?: string; clear: () => void }[] = [];
   if (nameQ) chips.push({ label: `“${q.trim()}”`, kind: 'Search', clear: () => setQ('') });
@@ -704,10 +714,11 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   if (f.browse !== 'all' && f.coll && !onNotes && !box) chips.push({ label: BROWSE_NAME[f.browse], clear: () => setF({ ...f, browse: 'all' }) });
   if (f.bg !== 'any') chips.push({ label: f.bg === 'dark' ? 'Dark backgrounds' : 'Light backgrounds', clear: () => setF({ ...f, bg: 'any' }) });
   if (f.source) chips.push({ label: f.source, kind: 'From', clear: () => setF({ ...f, source: null }) });
+  if (!inTag) for (const t of f.tags) chips.push({ label: t, kind: 'Tag', clear: () => setF({ ...f, tags: f.tags.filter((x) => x !== t) }) });
   const clearAll = () => { setF({ ...NO_FILTERS, browse: onNotes ? 'notes' : box || 'all', days: f.days }); setQ(''); };
   const clearFilters = () => { setF({ ...NO_FILTERS, coll: f.coll, note: f.note, fav: f.fav, days: f.days, browse: onNotes || box || !f.coll ? f.browse : 'all' }); setQ(''); }; // stays on this page
-  const extraCount = [f.color, f.source, f.bg !== 'any', f.browse !== 'all' && !onNotes && !box && f.coll].filter(Boolean).length;
-  const here = all.filter((i) => (onNotes ? isBrowse(i, 'notes') && (!f.coll || memberOf(i, f.coll)) && (!f.note || isNoteKind(i, f.note)) : box ? inBox(i, box) && (!f.coll || memberOf(i, f.coll)) : f.coll ? memberOf(i, f.coll) : isBrowse(i, f.browse))).length;
+  const extraCount = (inTag ? 0 : f.tags.length) + [f.color, f.source, f.bg !== 'any', f.browse !== 'all' && !onNotes && !box && f.coll].filter(Boolean).length;
+  const here = all.filter((i) => (inTag ? tagsOf(i).includes(inTag) && (!onNotes || i.kind === 'note') : onNotes ? isBrowse(i, 'notes') && (!f.coll || memberOf(i, f.coll)) && (!f.note || isNoteKind(i, f.note)) : box ? inBox(i, box) && (!f.coll || memberOf(i, f.coll)) : f.coll ? memberOf(i, f.coll) : isBrowse(i, f.browse))).length;
 
   pasteNow.current = pasteCopied; // Alt V while this window is in front
   const paged = !!openItem || noteNew || !!settingsAt;
@@ -715,11 +726,12 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const emptyColl = !onNotes && !!f.coll && !all.some((i) => memberOf(i, f.coll!)) && saving === 0;
   const kindName = NOTE_KINDS.find(([k]) => k === f.note);
   const emptyBox = !!box && !firstRun && !emptyColl && !visible.length && !chips.length && saving === 0;
-  const noMatch = !firstRun && !emptyColl && !emptyBox && !(onNotes && !chips.length) && visible.length === 0 && saving === 0;
+  const tagRow = tagged.length > 0;
+  const noMatch = !firstRun && !emptyColl && !emptyBox && !(onNotes && !chips.length && !inTag) && visible.length === 0 && saving === 0;
 
-  const heading = onNotes ? [kindName?.[1], f.coll].filter(Boolean).join(' in ') || 'Notes' : box ? BROWSE_NAME[box] : f.coll || BROWSE_NAME[f.browse];
+  const heading = inTag ?? (onNotes ? [kindName?.[1], f.coll].filter(Boolean).join(' in ') || 'Notes' : box ? BROWSE_NAME[box] : f.coll || BROWSE_NAME[f.browse]);
 
-  const searchHint = onNotes ? 'Search notes…' : 'Search titles, notes, text in screenshots…';
+  const searchHint = onNotes ? 'Search notes…' : 'Search titles, notes, tags, text in screenshots…';
   const page: PageName = settingsAt ? 'settings' : view === 'trash' ? 'trash' : box || (onNotes ? 'notes' : view === 'collections' || f.coll ? 'collections' : 'gallery');
   // The logo: the Gallery with everything in it, whatever was open, searched or filtered.
   const goHome = () => { setOpenId(null); setNoteNew(false); setSettingsAt(null); setSearchOpen(false); setQ(''); setF({ ...NO_FILTERS }); setView('gallery'); };
@@ -733,7 +745,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     : page === 'notes' ? { icon: <NoteIcon />, page: 'Notes', onPage: () => goPage('notes'), here: heading === 'Notes' ? undefined : heading }
     : page === 'collections' ? { icon: <FolderIcon />, page: 'Collections', onPage: () => goPage('collections'),
       here: view === 'gallery' && f.coll ? <>{infoOf(f.coll).parent && <><button type='button' onClick={() => openColl(infoOf(f.coll!).parent!)} className='no-drag max-w-40 truncate rounded-full font-normal text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>{infoOf(f.coll).parent}</button><span aria-hidden className='text-muted-foreground/50'>/</span></>}<CollTile name={f.coll} /><span className='truncate'>{f.coll}</span></> : undefined }
-    : { icon: <ImageIcon />, page: 'Gallery', onPage: () => goPage('gallery'), here: f.browse === 'all' ? undefined : BROWSE_NAME[f.browse] };
+    : { icon: <ImageIcon />, page: 'Gallery', onPage: () => goPage('gallery'), here: inTag ? <><TagIcon className='size-3.5 text-muted-foreground' /><span className='truncate'>{inTag}</span></> : f.browse === 'all' ? undefined : BROWSE_NAME[f.browse] };
 
   return (
     <>
@@ -762,12 +774,16 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         <Section id={onNotes ? 'kinds' : 'browse'} title={onNotes ? 'Notes' : 'Library'} collapsed={collapsed} setCollapsed={setCollapsed}>
           {sidePrefs.rows(libRows).map((r) => (
             <SideRow key={r.id} label={r.label} count={r.n} icon={<span className='text-muted-foreground [&_svg]:size-4'>{r.icon}</span>} onClick={() => openRow(r.id)}
-              on={r.id === 'trash' ? view === 'trash' : onNotes ? (r.id === 'notes' ? !f.note && !f.coll : f.note === r.id) : view === 'gallery' && f.browse === r.id && !(r.id === 'all' && f.coll)} />
+              on={r.id === 'trash' ? view === 'trash' : onNotes ? (r.id === 'notes' ? !f.note && !f.coll && !inTag : f.note === r.id) : view === 'gallery' && f.browse === r.id && !(r.id === 'all' && (f.coll || inTag))} />
           ))}
         </Section>
         )}
 
-        {sidePrefs.rows(secRows).map((r) => (r.id === 'colls' ? (
+        {sidePrefs.rows(secRows).map((r) => (r.id === 'tags' ? (tagRow ? (
+        <Section key='tags' id='tags' title='Tags' collapsed={collapsed} setCollapsed={setCollapsed}>
+          <TagCloud list={tagged} n={tags.n} on={view === 'gallery' ? f.tags : []} onTag={(t, more) => { openTag(t, more); if (side.narrow) side.setOpen(false); }} />
+        </Section>
+        ) : null) : r.id === 'colls' ? (
         <Section key='colls' id='colls' title='Collections' collapsed={collapsed} setCollapsed={setCollapsed}
           extra={<span className='flex items-center gap-0.5 text-muted-foreground'>
             <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='Filter collections' title='Filter collections' aria-expanded={collFind !== null} onClick={() => { setCollapsed((c) => ({ ...c, colls: false })); setCollFind(collFind === null ? '' : null); }}><SearchIcon /></Button>
@@ -972,7 +988,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
                 <AnimatePresence initial={false}>
                 {filtersOpen && (
                   <FiltersPanel key='filters' group={fGroup} setGroup={setFGroup} f={f} setF={setF} lib={lib} all={all} matches={matches}
-                    summary={extraCount ? `${extraCount} ${extraCount === 1 ? 'filter' : 'filters'} on` : f.coll || f.note ? `Showing ${f.coll || NOTE_KINDS.find(([k]) => k === f.note)?.[1]}` : 'No filters on'} onClear={extraCount ? clearFilters : clearAll} onDone={() => setFiltersOpen(false)} />
+                    summary={extraCount ? `${extraCount} ${extraCount === 1 ? 'filter' : 'filters'} on` : inTag || f.coll || f.note ? `Showing ${inTag || f.coll || NOTE_KINDS.find(([k]) => k === f.note)?.[1]}` : 'No filters on'} onClear={extraCount ? clearFilters : clearAll} onDone={() => setFiltersOpen(false)} />
                 )}
                 </AnimatePresence>
               </>
@@ -980,9 +996,9 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
 
             {inColl && <SubCollections name={inColl} lib={lib} all={all} colls={colls} onOpen={openColl} />}
 
-            {(visible.length > 0 || saving > 0 || (onNotes && !chips.length)) && (
+            {(visible.length > 0 || saving > 0 || (onNotes && !chips.length && !inTag)) && (
               <Masonry cols={side.cols} left={side.left}
-                lead={[...(onNotes && !chips.length ? [{ h: 150, node: (
+                lead={[...(onNotes && !chips.length && !inTag ? [{ h: 150, node: (
                   <button key='new' type='button' data-grid-cell onClick={() => setNoteNew(true)} className='flex size-full flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-foreground/20 text-sm outline-none transition-colors hover:border-foreground/35 hover:bg-foreground/[.04] focus-visible:ring-3 focus-visible:ring-ring/50'>
                     <span className='mb-1.5 flex size-10 items-center justify-center rounded-full bg-foreground/10'><AddIcon className='size-4' /></span>
                     <span className='font-medium'>New note</span><span className='text-muted-foreground'>or press N</span>
@@ -1099,7 +1115,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
           <CardMenu key={ctx.id + ctx.x} it={it} x={ctx.x} y={ctx.y} collections={lib.collections} onClose={() => setCtx(null)}
             onOpen={() => setOpenId(it.id)} onCopy={() => copyOne(it.id)} onToggleColl={(n, on) => api.setInCollection(it.id, n, on)}
             onDownload={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}
-            onSelect={() => toggleSel(it.id, false)} onPin={() => pinSaves([it], !it.pinned, showToast)} shelf={box === 'shelf' ? { on: favs.has(it.id), pin: () => pinOnShelf([it.id], !favs.has(it.id)), off: it.via?.shelf ? () => offShelf(it) : undefined } : undefined} onDelete={() => deleteItem(it)} />
+            onTags={() => askTags([it.id], new DOMRect(ctx.x, ctx.y, 0, 0))} onSelect={() => toggleSel(it.id, false)} onPin={() => pinSaves([it], !it.pinned, showToast)} shelf={box === 'shelf' ? { on: favs.has(it.id), pin: () => pinOnShelf([it.id], !favs.has(it.id)), off: it.via?.shelf ? () => offShelf(it) : undefined } : undefined} onDelete={() => deleteItem(it)} />
         ) : null; })()}
       </AnimatePresence>
 
@@ -1113,6 +1129,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
               showToast({ kind: 'ok', icon: 'lock', text: `Masked ${selected.length} ${selected.length === 1 ? 'save' : 'saves'}`, sub: 'They stay hidden until you choose Show', ms: 2600 });
             }}
             onShelf={box === 'shelf'}
+            onTag={(at) => askTags(selected, at, 'top')}
             allPinned={selected.every((id) => (box === 'shelf' ? favs.has(id) : all.find((i) => i.id === id)?.pinned))}
             onPin={() => { if (box === 'shelf') { pinOnShelf(selected, !selected.every((id) => favs.has(id))); setSelected([]); return; } const its = selected.map((id) => all.find((i) => i.id === id)).filter((i): i is Item => !!i); pinSaves(its, its.some((i) => !i.pinned), showToast); setSelected([]); }}
             onAll={() => setSelected(visible.map((i) => i.id))} onClear={() => { setSelected([]); setChoosing(false); }}
@@ -1131,6 +1148,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       </DropdownMenu>
       {colls.dialogs}
       <CustomizeSidebar open={customOpen} onOpenChange={setCustomOpen} scope={onNotes ? 'notes' : 'gallery'} groups={[{ title: onNotes ? 'Notes' : 'Library', items: libRows }, { title: 'Sections', items: secRows }]} prefs={sidePrefs.prefs} onSave={sidePrefs.save} />
+      <TagAsk lib={lib} all={all} showToast={showToast} onOpen={(on) => { if (!on && drop) { window.clearTimeout(dropTimer.current); dropTimer.current = window.setTimeout(clearDrop, 2400); } }} />
       <UnmaskAsk showToast={showToast} />
       <RevealAsk />
       <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} helper={keyInfo.helper} onChange={() => { setKeysOpen(false); showSettings('shortcuts'); }} />
@@ -1155,6 +1173,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
             <DropSave key={drop.key} asLi run={drop}
               onCancel={() => { cancelUpload.current = true; }}
               onUndo={() => { const ids = dropIds.current; clearDrop(); undoSave(ids); }}
+              onTag={(at) => { window.clearTimeout(dropTimer.current); askTags(dropIds.current, at, 'top'); }}
               onView={drop.done === 1 ? () => { const id = dropIds.current[0]; clearDrop(); if (id) setOpenId(id); } : undefined} />
           )}
         </AnimatePresence>
@@ -1502,12 +1521,15 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
     if (shown(i, i.title).toLowerCase().includes(dq)) return null;
     const line = shown(i, i.text).split('\n').find((l) => l.toLowerCase().includes(dq));
     if (line) return { label: i.kind === 'note' ? 'in note' : i.media ? 'in its picture' : 'in image', text: line };
+    const tg = tagsOf(i).find((x) => `#${x}`.includes(dq)); if (tg) return { label: 'tag', text: tg };
     const c = i.collections.find((x) => x.toLowerCase().includes(dq)); if (c) return { label: 'collection', text: c };
     const cm = i.comments.map((x) => shown(i, x.text)).find((x) => x.toLowerCase().includes(dq)); if (cm) return { label: 'note', text: cm };
     if ((i.site || '').toLowerCase().includes(dq) || (i.url || '').toLowerCase().includes(dq)) return { label: 'from', text: i.site || i.url || '' };
     return null;
   };
   const collHits = query ? [...lib.collections, UNSORTED].filter((c) => c.toLowerCase().includes(query)) : [];
+  const tags = tagList(all, lib.collections), findTag = cleanTag(q);
+  const tagHits = findTag ? tags.list.filter((t) => t.includes(findTag) && tags.n.get(t)).slice(0, 8) : [];
   const colourHits = query ? COLOR_SWATCHES.filter(([n]) => n.toLowerCase().startsWith(query)) : [];
 
   // Phrases that show up in your screenshots, most common first.
@@ -1538,22 +1560,24 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   // list on the left and that section's content on the right ----
   const notes = type === 'notes';
   const base = notes ? pool : all; // on Notes, the sections count notes only
+  const baseTags = tagList(base, lib.collections);
   const pick = (patch: Partial<Filters>) => onFilter(notes ? { ...patch, browse: 'notes' } : patch);
-  type Sec = 'all' | 'kinds' | 'colls' | 'sources' | 'text' | 'theme' | 'colours';
+  type Sec = 'all' | 'kinds' | 'colls' | 'tags' | 'sources' | 'text' | 'theme' | 'colours';
   const [secNow, setSec] = React.useState<Sec>('all');
-  const sec: Sec = notes && !['all', 'colls'].includes(secNow) ? (secNow === 'kinds' ? 'kinds' : 'all') : !notes && secNow === 'kinds' ? 'all' : secNow;
+  const sec: Sec = notes && !['all', 'colls', 'tags'].includes(secNow) ? (secNow === 'kinds' ? 'kinds' : 'all') : !notes && secNow === 'kinds' ? 'all' : secNow;
   const [hover, setHover] = React.useState(0);
   const sources = React.useMemo(() => SOURCES.map((s) => ({ s, n: all.filter((i) => sourceOf(i) === s).length })).filter((x) => x.n), [all]);
   const colours = React.useMemo(() => COLOR_SWATCHES.map(([n, hex]) => ({ n, hex, c: all.filter((i) => i.color === n).length })).filter((x) => x.c), [all]);
   const head = (t: string, extra?: React.ReactNode) => <div className='flex items-center gap-2 pb-3'><span className='flex-1 text-sm text-muted-foreground'>{t}</span>{extra}</div>;
   const kinds = notes ? NOTE_KINDS.map(([k, label, Icon]) => ({ k, label, Icon, n: pool.filter((i) => isNoteKind(i, k)).length })).filter((x) => x.n) : [];
-  const navs: [Sec, string, React.ElementType][] = notes ? [['all', 'Suggested', TrendIcon], ['colls', 'Collections', StackIcon], ['kinds', 'Kinds', NoteIcon]] : [
-    ['all', 'Suggested', TrendIcon], ['colls', 'Collections', StackIcon], ['sources', 'Sources', GlobeIcon],
+  const navs: [Sec, string, React.ElementType][] = notes ? [['all', 'Suggested', TrendIcon], ['colls', 'Collections', StackIcon], ['tags', 'Tags', TagIcon], ['kinds', 'Kinds', NoteIcon]] : [
+    ['all', 'Suggested', TrendIcon], ['colls', 'Collections', StackIcon], ['tags', 'Tags', TagIcon], ['sources', 'Sources', GlobeIcon],
     ['text', 'Text in screenshot', TextInIcon], ['theme', 'Theme', ThemeIcon], ['colours', 'Colours', PaletteIcon],
   ];
   // List sections: rows with counts, and a preview of two saves on hover.
   type Row = { label: string; count: number; hex?: string; desc: string; pick: () => void; match: (i: Item) => boolean };
   const rows: Row[] = sec === 'colls' ? [...lib.collections, UNSORTED].map((c) => ({ label: c, count: collCount(base, c), desc: `Everything in ${c}.`, pick: () => pick({ coll: c }), match: (i: Item) => memberOf(i, c) }))
+    : sec === 'tags' ? baseTags.list.filter((t) => baseTags.n.get(t)).map((t) => ({ label: t, count: baseTags.n.get(t)!, desc: `Everything tagged ${t}.`, pick: () => pick({ tags: [t] }), match: (i: Item) => tagsOf(i).includes(t) }))
     : sec === 'kinds' ? kinds.map(({ k, label, n }) => ({ label, count: n, desc: '', pick: () => pick({ note: k }), match: (i: Item) => isNoteKind(i, k) }))
     : sec === 'sources' ? sources.map(({ s, n }) => ({ label: s, count: n, desc: `Saves that came from ${s}.`, pick: () => onFilter({ source: s }), match: (i: Item) => sourceOf(i) === s }))
     : sec === 'text' ? phrases.map((p) => ({ label: `“${p.label}”`, count: p.n, desc: 'Screenshots where these exact words appear.', pick: () => setQ(p.label), match: (i: Item) => shown(i, i.text).toLowerCase().includes(p.label.toLowerCase()) }))
@@ -1578,7 +1602,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
           <SearchIcon className='size-4.5 flex-none text-muted-foreground' />
           <label htmlFor='sq' className='sr-only'>Search your saves</label>
           <input id='sq' autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }}
-            placeholder={type === 'notes' ? 'Search notes…' : 'Search titles, notes, text in screenshots…'} className='h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground' />
+            placeholder={type === 'notes' ? 'Search notes…' : 'Search titles, notes, tags, text in screenshots…'} className='h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground' />
           <ToggleGroup aria-label='Kind' value={[type]} onValueChange={(v: string[]) => { if (v[0]) setType(v[0] as Browse); }} spacing={0.5} pill='rounded-full bg-muted' className='flex-none'>
             {([['all', 'Everything', GridIcon], ['images', 'Screenshots', ImageIcon], ...(all.some((i) => i.media === 'video') ? [['videos', 'Videos', VideoIcon]] : []), ...(all.some((i) => i.media === 'sound') ? [['sounds', 'Sounds', SoundIcon]] : []), ['links', 'Links', LinkIcon], ['notes', 'Notes', NoteIcon]] as [Browse, string, React.ElementType][]).map(([k, label, Icon]) => (
               <ToggleGroupItem key={k} value={k} size='sm' aria-label={label} title={label} className='size-8 rounded-full! px-0 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground'><Icon className='size-4.5' /></ToggleGroupItem>
@@ -1606,8 +1630,9 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
           <div key={query ? 'q' : sec} className='pd-section-in pd-thin flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pb-6 pt-1'>
             {query ? (
               <>
-                {(collHits.length > 0 || colourHits.length > 0) && (
+                {(collHits.length > 0 || tagHits.length > 0 || colourHits.length > 0) && (
                   <div className='flex flex-wrap gap-2 pt-1.5 [&>*]:max-w-full'>
+                    {tagHits.map((t) => <Button key={`#${t}`} variant='secondary' className={`${chip} pl-3`} onClick={() => pick({ tags: [t] })}><TagIcon data-icon='inline-start' className='text-highlight' /><span className='text-muted-foreground'>Tag</span><span className='truncate'>{t}</span></Button>)}
                     {collHits.map((c) => <Button key={c} variant='secondary' className={`${chip} pl-2.5`} onClick={() => pick({ coll: c })}><span className='size-5 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='text-muted-foreground'>Collection</span><span className='truncate'>{c}</span></Button>)}
                     {colourHits.map(([n, hex]) => <Button key={n} variant='secondary' className={`${chip} pl-2.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full' style={{ background: hex }} /><span className='text-muted-foreground'>Colour</span>{n}</Button>)}
                   </div>
@@ -1618,7 +1643,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                     <div className='pd-rise flex flex-col items-center gap-3 py-10 text-center'>
                       <HeatEmpty size={52} />
                       <div className='font-heading text-base font-semibold'>Nothing for “{q.trim()}” yet</div>
-                      <p className='m-0 max-w-[380px] text-sm leading-5 text-muted-foreground'>Pandora looked in titles, notes, the text inside your screenshots, collections and sites.{type !== 'all' ? ' You are only searching ' + (type === 'images' ? 'screenshots' : type === 'videos' ? 'videos' : type === 'sounds' ? 'sounds' : type === 'notes' ? 'notes' : 'links') + '.' : ''}</p>
+                      <p className='m-0 max-w-[380px] text-sm leading-5 text-muted-foreground'>Pandora looked in titles, notes, tags, the text inside your screenshots, collections and sites.{type !== 'all' ? ' You are only searching ' + (type === 'images' ? 'screenshots' : type === 'videos' ? 'videos' : type === 'sounds' ? 'sounds' : type === 'notes' ? 'notes' : 'links') + '.' : ''}</p>
                       <div className='flex flex-wrap justify-center gap-2'>
                         {type !== 'all' && <Button variant='secondary' className={chip} onClick={() => setType('all')}>Search everything</Button>}
                         {q.trim().includes(' ') && <Button variant='secondary' className={chip} onClick={() => setQ(q.trim().split(/\s+/)[0])}>Try “{q.trim().split(/\s+/)[0]}”</Button>}
@@ -1688,6 +1713,14 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                           </button>
                         );
                       })}
+                    </div>
+                  </section>
+                )}
+                {baseTags.list.some((t) => baseTags.n.get(t)) && (
+                  <section>
+                    {head('Tags')}
+                    <div className='flex flex-wrap gap-2'>
+                      {baseTags.list.filter((t) => baseTags.n.get(t)).slice(0, 12).map((t) => <TagButton key={t} tag={t} n={baseTags.n.get(t)!} onClick={() => pick({ tags: [t] })} className='h-8! px-3.5! text-[13px]!' />)}
                     </div>
                   </section>
                 )}
@@ -1840,10 +1873,10 @@ function BoxBar({ box, f, setF, shelf, lib, all, pinned }: { box: 'shelf' | 'bub
           {part('Recent', recent, () => go({}), <TimerIcon data-icon='inline-start' />)}
           {part('Pinned', f.fav, () => go({ fav: true }), <StarIcon data-icon='inline-start' />, pinned)}
           {shelf.cats.map((c) => part(c, f.coll === c, () => go({ coll: c }), <CollDot name={c} />, n(c)))}
-          <CollectionPicker bare open={open} onOpenChange={setOpen} label='Find a tag, or name a new one' list='Your collections' applied={shelf.cats} collections={lib.collections} count={n}
+          <CollectionPicker bare open={open} onOpenChange={setOpen} label='Find a collection, or name a new one' list='Your collections' applied={shelf.cats} collections={lib.collections} count={n}
             onToggle={(c, on) => { void api.mneme.cats(on ? [...shelf.cats, c] : shelf.cats.filter((o) => o !== c)); if (!on && f.coll === c) go({}); }}
             onCreate={async (name) => { const c = await api.addCollection(name, true); await api.mneme.cats([...shelf.cats.filter((o) => o !== c), c]); }}
-            trigger={<Button variant='ghost' className='flex-none rounded-full text-muted-foreground' title='Make a tag, or choose which collections are tags on your Shelf'><AddIcon data-icon='inline-start' />Tag</Button>} />
+            trigger={<Button variant='ghost' className='flex-none rounded-full text-muted-foreground' title='Choose which collections show on your Shelf, or make one'><AddIcon data-icon='inline-start' />Collection</Button>} />
         </div>
       )}
       {recent && (
@@ -1856,7 +1889,7 @@ function BoxBar({ box, f, setF, shelf, lib, all, pinned }: { box: 'shelf' | 'bub
   );
 }
 
-type FilterGroup = 'source' | 'color' | 'bg' | 'coll' | 'note';
+type FilterGroup = 'tags' | 'source' | 'color' | 'bg' | 'coll' | 'note';
 function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, summary, onClear, onDone }: {
   group: FilterGroup; setGroup: (g: FilterGroup) => void; f: Filters; setF: (f: Filters) => void;
   lib: Library; all: Item[]; matches: (i: Item, skip?: keyof Filters) => boolean; summary: string; onClear: () => void; onDone: () => void;
@@ -1864,11 +1897,15 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
   // Notes have no app, main colour or light and dark background to go by.
   const notes = f.browse === 'notes';
   const box = f.browse === 'shelf' || f.browse === 'bubble'; // its tags are above the list already
-  const groups: [FilterGroup, string, React.ElementType, boolean][] = notes ? [['note', 'By kind', NoteIcon, !!f.note], ['coll', 'By collection', FolderIcon, !!f.coll]] : [
-    ['source', 'By app', AppsIcon, !!f.source], ['coll', 'By collection', FolderIcon, !!f.coll], ['color', 'By colour', PaletteIcon, !!f.color], ['bg', 'By theme', ThemeIcon, f.bg !== 'any'],
+  const groups: [FilterGroup, string, React.ElementType, boolean][] = notes ? [['note', 'By kind', NoteIcon, !!f.note], ['tags', 'By tag', TagIcon, !!f.tags.length], ['coll', 'By collection', FolderIcon, !!f.coll]] : [
+    ['source', 'By app', AppsIcon, !!f.source], ['tags', 'By tag', TagIcon, !!f.tags.length], ['coll', 'By collection', FolderIcon, !!f.coll], ['color', 'By colour', PaletteIcon, !!f.color], ['bg', 'By theme', ThemeIcon, f.bg !== 'any'],
   ].filter(([k]) => k !== 'coll' || !box) as [FilterGroup, string, React.ElementType, boolean][];
   const group = groups.some(([k]) => k === picked) ? picked : groups[0][0];
   const showing = all.filter((i) => matches(i)).length;
+  // Each count is what is left if you add that tag to the ones already on.
+  const inTags = group === 'tags' ? all.filter((i) => matches(i)) : [], left = new Map<string, number>();
+  for (const i of inTags) for (const t of tagsOf(i)) left.set(t, (left.get(t) || 0) + 1);
+  const known = tagList(all, lib.collections), tagRows = known.list.filter((t) => known.n.get(t) || f.tags.includes(t));
   const cnt = (on: boolean) => `text-xs ${on ? 'text-primary-foreground/70' : 'text-muted-foreground'}`;
   return (
     <motion.section aria-label='Filters' style={{ transformOrigin: '100% 0%' }}
@@ -1883,13 +1920,19 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
           ))}
         </nav>
         <div className='flex min-w-0 flex-1 flex-col gap-3 px-5 py-4'>
-          <div className='text-sm text-muted-foreground'>{{ source: 'Where you saved it from', coll: 'Collection', color: 'Dominant colour', bg: 'Theme of the image', note: 'What the note holds' }[group]}</div>
+          <div className='text-sm text-muted-foreground'>{{ source: 'Where you saved it from', tags: tagRows.length ? 'Pick several to narrow it down' : 'Tags', coll: 'Collection', color: 'Dominant colour', bg: 'Theme of the image', note: 'What the note holds' }[group]}</div>
           <div key={group} className='pd-chips-in flex flex-wrap gap-2'>
             {group === 'source' && SOURCES.map((s) => {
               const on = f.source === s;
               return (
                 <SourceChip key={s} source={s} on={on} n={all.filter((i) => matches(i, 'source') && sourceOf(i) === s).length} onClick={() => setF({ ...f, source: on ? null : s })} />
               );
+            })}
+            {group === 'tags' && !tagRows.length && <p className='m-0 text-sm text-muted-foreground'>No tags yet. Open a save and add one in its Details.</p>}
+            {group === 'tags' && tagRows.map((t) => {
+              const on = f.tags.includes(t), n = left.get(t) || 0;
+              return <Button key={t} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} disabled={!on && !n} className='max-w-full rounded-full' onClick={() => setF({ ...f, tags: on ? f.tags.filter((x) => x !== t) : [...f.tags, t] })}>
+                <span className='truncate'>{t}</span><Roll n={n} className={cnt(on)} /></Button>;
             })}
             {group === 'note' && NOTE_KINDS.map(([k, label, Icon]) => {
               const on = f.note === k, n = all.filter((i) => matches(i, 'note') && isNoteKind(i, k)).length;

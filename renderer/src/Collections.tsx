@@ -12,6 +12,7 @@ import { COVERS } from './covers';
 import { Mark } from './Mark';
 import { memberOf, type Toast } from './pieces';
 import { RemovableTag, Tag, Tags } from './tag';
+import { cleanTag, cleanTags, COLL_TAGS, tagList } from './tags';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -197,11 +198,9 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
   const [picks] = React.useState(() => { const p = all.filter(picture); return [...p.filter((i) => edit && i.collections.includes(edit)), ...p.filter((i) => !edit || !i.collections.includes(edit))].slice(0, 23); });
   const src = cover === 'file' ? file?.url ?? null : coverSrc(cover, all, true);
   const upSrc = file?.url ?? (cover?.[0] === 'u' ? coverSrc(cover, all) : null);
-  const known = React.useMemo(() => [...new Set(lib.collections.flatMap((c) => infoOf(c).tags ?? []))], [lib]);
-  const hints = known.filter((g) => !tags.includes(g) && g.includes(tag.trim().replace(/^#/, '').toLowerCase())).slice(0, 8);
+  const hints = tagList(all, lib.collections).list.filter((g) => !tags.includes(g) && g.includes(cleanTag(tag))).slice(0, 8);
   const addTag = (raw: string) => {
-    const more = raw.split(',').map((g) => g.trim().replace(/^#+/, '').toLowerCase().slice(0, 24)).filter(Boolean);
-    setTags((t) => [...new Set([...t, ...more])].slice(0, 8)); setTag('');
+    setTags((t) => cleanTags([...t, ...raw.split(',')], COLL_TAGS)); setTag('');
   };
   const takeFile = async (f: File | undefined) => {
     if (!f) return;
@@ -214,7 +213,7 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
     if (lib.collections.some((c) => c !== edit && c.toLowerCase() === n.toLowerCase())) { setErr(`You already have a collection called “${n}”.`); return; }
     setBusy(true);
     try {
-      const all8 = tag.trim() ? [...new Set([...tags, tag.trim().replace(/^#+/, '').toLowerCase()])] : tags;
+      const all8 = cleanTags([...tags, tag], COLL_TAGS);
       const kept = cover === 'file' && file ? await api.addCover(file.bytes, file.ext) : cover;
       if (edit) {
         if (n !== edit) { await api.renameCollection(edit, n); onRenamed(edit, n); }

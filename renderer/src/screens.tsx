@@ -9,7 +9,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, LinkIcon,
   LocateIcon, NewFolderIcon, OfflineIcon, ChevronRightIcon, ChevronDownIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
-  StarIcon, PinIcon, UnpinIcon, ResetPositionIcon,
+  StarIcon, PinIcon, UnpinIcon, TagIcon, ResetPositionIcon,
   PadlockIcon as MaskIcon, ShowIcon,
   PullCordIcon,
 } from './icons';
@@ -448,9 +448,9 @@ export function Tour({ step, keys: k, onStep, onDone }: { step: number; keys: Sh
 }
 
 // ---------------- right-click menu on a card ----------------
-export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onToggleColl, onDownload, onSelect, onPin, shelf, many, onDelete }: {
+export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onToggleColl, onDownload, onTags, onSelect, onPin, shelf, many, onDelete }: {
   it: Item; x: number; y: number; collections: string[]; onClose: () => void; onOpen: () => void; onCopy: () => void;
-  onToggleColl: (name: string, on: boolean) => void; onDownload: () => void; onSelect: () => void; onPin: () => void; onDelete: () => void;
+  onToggleColl: (name: string, on: boolean) => void; onDownload: () => void; onTags?: () => void; onSelect: () => void; onPin: () => void; onDelete: () => void;
   /** on the Shelf's page: pinning there, and taking it off the Shelf */ shelf?: { on: boolean; pin: () => void; off?: () => void; /** on the floating Shelf, where Enter copies and Del only takes it off */ here?: boolean };
   /** a card of several: what applies to all of them */ many?: Item[];
 }) {
@@ -547,6 +547,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
           )}
         </AnimatePresence>
       </div>
+      {onTags && <button type='button' role='menuitem' className={item} onClick={act(onTags)}><TagIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Tags…</span></button>}
       {!set && (it.image || it.media) && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
       {!set && (it.image || it.media) && <button type='button' role='menuitem' className={item} onClick={act(() => api.revealItem(it.id))}><FolderOpenIcon2 className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Show in folder</span></button>}
       <button type='button' role='menuitem' className={item} onClick={act(() => { if (masked) askUnmask(its.map((i) => i.id)); else for (const i of its) void api.updateItem(i.id, { masked: true }); })}>{masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{masked ? 'Stop masking' : 'Mask'}</span></button>
@@ -559,8 +560,8 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
 
 // ---------------- several selected ----------------
 // In the middle of the whole window, like dialogs and toasts; the width keeps it off the icon strip.
-export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onCopy, onDownload, onDelete, onAll, onClear, allPinned, onPin, onShelf }: {
-  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onCopy: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void; allPinned: boolean; onPin: () => void; /** on the Shelf's page: collections are tags, and pins are the Shelf's */ onShelf?: boolean;
+export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onCopy, onDownload, onDelete, onAll, onClear, allPinned, onPin, onTag, onShelf }: {
+  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onCopy: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void; allPinned: boolean; onPin: () => void; /** opens the tags beside the button */ onTag: (at: DOMRect) => void; /** on the Shelf's page pins are the Shelf's */ onShelf?: boolean;
 }) {
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
@@ -571,7 +572,7 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
       {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}><span><span className='max-[720px]:sr-only'>Select </span><span className='inline-block max-[720px]:first-letter:uppercase'>all</span> {total}</span></Button>}
       <Separator orientation='vertical' className='mx-1 h-6' />
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={onShelf ? 'Tag them' : 'Move to'} />}><FolderIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>{onShelf ? 'Tag' : 'Move to'}</span></DropdownMenuTrigger>
+        <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Move to' />}><FolderIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Move to</span></DropdownMenuTrigger>
         <DropdownMenuContent align='center' side='top' className='w-52'>
           <DropdownMenuGroup>
             <DropdownMenuLabel>Add {count} to</DropdownMenuLabel>
@@ -583,6 +584,7 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Add or remove tags' onClick={(e) => onTag(e.currentTarget.getBoundingClientRect())}><TagIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Tag</span></Button>
       <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={onShelf ? (allPinned ? 'Unpin from the Shelf' : 'Pin on the Shelf') : allPinned ? 'Unpin' : 'Pin to the top'} onClick={onPin}>{allPinned ? <UnpinIcon data-icon='inline-start' /> : <PinIcon data-icon='inline-start' />}<span className='max-[1060px]:sr-only'>{allPinned ? 'Unpin' : 'Pin'}</span></Button>
       <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={allMasked ? 'Stop masking' : 'Mask'} onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}<span className='max-[1060px]:sr-only'>{allMasked ? 'Stop masking' : 'Mask'}</span></Button>
       <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={`${tip('Copy together', 'copy')}: pictures paste as files, words as text`} onClick={onCopy}><CopyIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Copy</span></Button>

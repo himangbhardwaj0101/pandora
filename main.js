@@ -94,7 +94,7 @@ const trayIcon = () => { const own = path.join(__dirname, 'assets', `tray-${sett
 // anyway, so there's no extra copy made here first.
 const forWidget = () => {
   const near = settings.helper === 'mneme' && mneme ? mneme.near(lib.data.items, settings.mnemeKeep) : { items: [] }; // the Shelf shows its own saves
-  return { ...lib.outline(), ...near, trash: [] };
+  return { ...lib.outline(), ...near, trash: [], tags: lib.allTags() };
 };
 function broadcast() {
   clearTimeout(broadcastTimer); broadcastTimer = null;
@@ -881,12 +881,12 @@ function registerIpc() {
 
   // Bubble's page lists what came in through Bubble. (The Shelf adds its own, in mneme:add.)
   const byBubble = (e, item) => { if (settings.helper === 'pyxis' && widget && !widget.isDestroyed() && e.sender === widget.webContents) lib.came([item.id], 'bubble'); };
-  ipcMain.handle('save', async (e, token, collections, title, masked) => {
+  ipcMain.handle('save', async (e, token, collections, title, masked, tags) => {
     const p = pending.get(token);
     if (!p) throw new Error('Nothing to save. Paste it again');
     pending.delete(token); // taken, so a second press while a video is copied can't save it twice
     let item;
-    try { item = await keep(p, { collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, ...(typeof masked === 'boolean' ? { masked } : {}) }); }
+    try { item = await keep(p, { collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, tags, ...(typeof masked === 'boolean' ? { masked } : {}) }); }
     catch (err) { pending.set(token, p); throw err; }
     dropTemp(p);
     byBubble(e, item); afterSave(item);
@@ -923,6 +923,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('discard', (_e, token) => { dropTemp(pending.get(token)); pending.delete(token); });
+  ipcMain.handle('items:tag', (_e, ids, change) => { const r = lib.tagItems(ids, change); broadcast(); return r; });
   ipcMain.handle('item:update', (_e, id, patch) => { const r = lib.updateItem(id, patch); broadcast(); return r; });
   ipcMain.handle('item:delete', (_e, id) => { lib.deleteItem(id); broadcast(); });
   ipcMain.handle('trash:restore', (_e, ids) => { const n = lib.restoreItems(ids); broadcast(); return n; });

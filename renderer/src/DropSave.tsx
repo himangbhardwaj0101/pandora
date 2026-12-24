@@ -14,7 +14,7 @@ import { motion, useReducedMotion, type Transition } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { HeatTick } from './HeatIcons';
 import { announce } from './announce';
-import { LinkIcon, SoundIcon, UndoIcon, ArrowUpRightIcon, VideoIcon } from './icons';
+import { LinkIcon, SoundIcon, TagIcon, UndoIcon, ArrowUpRightIcon, VideoIcon } from './icons';
 import { spring, soft, quick, ease } from './motion';
 import { Kyma } from './kyma';
 
@@ -43,9 +43,9 @@ export function tagOf(f: { type?: string; name?: string }) {
 // Embers that rise off the card when it's in. Fixed offsets so every run looks the same.
 const EMBERS = [[-10, -26, 0.9], [2, -34, 0.7], [12, -22, 1], [-2, -18, 0.6], [16, -30, 0.75], [-14, -16, 0.65]] as const;
 
-export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, onView }: {
+export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, onTag, onView }: {
   run: DropRun; bare?: boolean; asLi?: boolean;
-  onCancel?: () => void; onUndo?: () => void; onView?: () => void;
+  onCancel?: () => void; onUndo?: () => void; /** opens the tags beside the button */ onTag?: (at: DOMRect) => void; onView?: () => void;
 }) {
   const reduce = useReducedMotion();
   const done = run.phase === 'done';
@@ -138,6 +138,9 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
       )}
       {done && !run.dupe && onUndo && (
         <Button variant='ghost' size='icon-lg' className='relative z-[1] rounded-full text-muted-foreground hover:text-foreground' aria-label={run.done > 1 ? 'Undo, take these out' : 'Undo, take it out'} title='Undo' onClick={onUndo}><UndoIcon /></Button>
+      )}
+      {done && !run.dupe && onTag && (
+        <Button variant='ghost' size='icon-lg' className='relative z-[1] -ml-1.5 rounded-full text-muted-foreground hover:text-foreground' aria-label={run.done > 1 ? 'Tag these' : 'Tag it'} title='Add tags' onClick={(e) => onTag(e.currentTarget.getBoundingClientRect())}><TagIcon /></Button>
       )}
       {done && onView && (
         <Button variant='secondary' size='icon-lg' className='relative z-[1] rounded-full' aria-label='View in Pandora' onClick={onView}><ArrowUpRightIcon /></Button>

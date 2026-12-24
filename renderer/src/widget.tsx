@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import {
   AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, FolderIcon,
   ImageIcon, LinkIcon, NoteIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, MinimizeIcon, QuitIcon, PadlockIcon, UndoIcon, DeleteIcon, ResetPositionIcon,
-  SoundIcon, VideoIcon,
+  SoundIcon, TagIcon, VideoIcon,
 } from './icons';
 import { said, useKeys } from './keymap';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,8 @@ import { Switch, SwitchLook } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { api, errText, fileExt, infoOf, shortDate, takeLibrary, UNSORTED, type Library, type Item, type Pending } from './api';
 import { CollTile } from './CollectionPicker';
+import { BubbleTags, TagPicker } from './BubbleTags';
+import { ButtonCount } from './tag';
 import { Mark } from './Mark';
 import { maskText, describe } from './secrets';
 import { HeatLogo } from './HeatLogo';
@@ -43,12 +45,13 @@ import { Shimmer } from './kit';
 // saved / savefail: the pill shown after Save
 // quick: the star is saving what was copied · dupe: that was saved before
 // empty: nothing copied · move: picking another collection for what was just saved
+// tag: tags for what was just saved
 // menu: right-click on the resting star
-type Step = 'idle' | 'mini' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dropping' | 'dupe' | 'empty' | 'undone' | 'move' | 'menu';
+type Step = 'idle' | 'mini' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dropping' | 'dupe' | 'empty' | 'undone' | 'move' | 'tag' | 'menu';
 
 const SIZES: Record<Step, [number, number]> = {
   idle: [56, 56], mini: [22, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [392, 56], savefail: [392, 56],
-  quick: [392, 56], dropping: [392, 56], dupe: [392, 56], empty: [392, 56], undone: [392, 56], move: [360, 300], menu: [264, 318],
+  quick: [392, 56], dropping: [392, 56], dupe: [392, 56], empty: [392, 56], undone: [392, 56], move: [360, 300], tag: [360, 300], menu: [264, 318],
 };
 
 const PILLS: Step[] = ['saved', 'savefail', 'quick', 'dropping', 'dupe', 'empty', 'undone'];
@@ -72,10 +75,12 @@ function Widget() {
   const [failText, setFailText] = React.useState('');
   const [coll, setColl] = React.useState('');
   const [menu, setMenu] = React.useState(false);
+  const [tags, setTags] = React.useState<string[]>([]);
+  const [tagging, setTagging] = React.useState(false); // the tags are open over the picture
   const [naming, setNaming] = React.useState(false);
   const [newName, setNewName] = React.useState('');
   const [sourceLink, setSourceLink] = React.useState('');
-  type Saved = { id: string; ids: string[]; to: string; thumb: string | null; kind: 'image' | 'link' | 'note' | 'video' | 'sound'; note: string; count?: number };
+  type Saved = { id: string; ids: string[]; to: string; thumb: string | null; kind: 'image' | 'link' | 'note' | 'video' | 'sound'; note: string; count?: number; tags?: string[] };
   const [saved, setSaved] = React.useState<Saved | null>(null);
   const [quickNote, setQuickNote] = React.useState('');
   // something dropped on the P: the drop pill (DropSave) shows it going in
@@ -131,7 +136,7 @@ function Widget() {
     api.onWidgetOpen(() => { if (['idle', 'mini', 'saved', 'savefail', 'dupe', 'empty'].includes(stepRef.current)) setStep('open'); });
     api.onWidgetQuick(() => { setNoCopy(false); quickRef.current(); });
     api.onWidgetCopied((ok) => { if (!ok && ['idle', 'mini', 'saved', 'dupe', 'empty', 'undone'].includes(stepRef.current)) { setNoCopy(true); setStep('empty'); window.setTimeout(() => { if (stepRef.current === 'empty') resetRef.current(); setNoCopy(false); }, 2600); } });
-    api.onWidgetBlur(() => { if (['open', 'move', 'empty', 'menu'].includes(stepRef.current)) { setMenu(false); resetRef.current(); } });
+    api.onWidgetBlur(() => { if (['open', 'move', 'tag', 'empty', 'menu'].includes(stepRef.current)) { setMenu(false); resetRef.current(); } });
   }, []);
 
   // The window can't animate its size, so it grows to fit before the shape
@@ -181,7 +186,7 @@ function Widget() {
   const reset = () => {
     viaPaste.current = false;
     window.clearTimeout(timer.current);
-    discard(); setPending(null); setMenu(false); setNaming(false); setSourceLink(''); setLinkText(''); setClipEmpty(false);
+    discard(); setPending(null); setMenu(false); setTagging(false); setTags([]); setNaming(false); setSourceLink(''); setLinkText(''); setClipEmpty(false);
     const rest = restRef.current;
     if (stepRef.current === rest) return;
     setLeaving(false); setStep(rest);
@@ -209,7 +214,7 @@ function Widget() {
   }, [step]);
 
   const show = (p: Pending) => {
-    setPending(p); pickDefault(p); setMenu(false); setNaming(false);
+    setPending(p); pickDefault(p); setMenu(false); setTagging(false); setTags([]); setNaming(false);
     if (p.kind === 'note') { setStep('preview'); setTimeout(() => saveBtn.current?.focus(), 30); return; }
     if (p.kind === 'link' && !p.preview) { setFailText('This page didn\'t share a picture, or it\'s private.'); setStep('failed'); }
     else { setStep('preview'); setTimeout(() => saveBtn.current?.focus(), 30); }
@@ -246,12 +251,12 @@ function Widget() {
   };
   const commit = async (p: Pending, to: string, land?: (to: string) => Promise<void>) => {
     try {
-      const { item } = await api.save(p.token, to ? [to] : [], p.title || '', p.sensitive?.length ? true : undefined);
+      const { item } = await api.save(p.token, to ? [to] : [], p.title || '', p.sensitive?.length ? true : undefined, tags);
       if (land) await land(to || UNSORTED);
       setPending(null);
       setSaved({
         id: item.id, ids: [item.id], to: to || UNSORTED, thumb: p.preview, kind: p.media || p.kind,
-        note: savedNote(p),
+        note: savedNote(p), tags,
       });
       finish('saved', () => armSaved(3200));
     } catch (e) { setSaveError(errText(e)); finish('savefail'); }
@@ -366,6 +371,14 @@ function Widget() {
     setStep('saved'); armSaved(2200);
   };
 
+  const tagSaved = async (next: string[]) => {
+    if (!saved) return;
+    const had = saved.tags || [];
+    setSaved({ ...saved, tags: next });
+    try { await api.tagItems(saved.ids, { add: next.filter((t) => !had.includes(t)), remove: had.filter((t) => !next.includes(t)) }); }
+    catch (e) { setSaveError(errText(e)); setStep('savefail'); }
+  };
+
   // Undo a save: it goes to Trash (so it can still come back), and the pill
   // offers Put back for a few seconds.
   const undoSave = async () => {
@@ -402,10 +415,10 @@ function Widget() {
     const p = pendingRef.current;
     if (!p || !(stepRef.current === 'preview' || stepRef.current === 'failed' || stepRef.current === 'savefail')) return;
     try {
-      const { item } = await api.save(p.token, coll ? [coll] : [], p.title || '', p.sensitive?.length ? true : undefined);
+      const { item } = await api.save(p.token, coll ? [coll] : [], p.title || '', p.sensitive?.length ? true : undefined, tags);
       if (p.kind === 'image' && sourceLink.trim()) await api.updateItem(item.id, { url: sourceLink.trim() });
       setPending(null); setSourceLink('');
-      setSaved({ id: item.id, ids: [item.id], to: coll || UNSORTED, thumb: p.preview, kind: p.media || p.kind, note: savedNote(p) });
+      setSaved({ id: item.id, ids: [item.id], to: coll || UNSORTED, thumb: p.preview, kind: p.media || p.kind, note: savedNote(p), tags });
       setStep('saved'); armSaved(2200);
     } catch (e) {
       setSaveError(errText(e)); setStep('savefail');
@@ -441,10 +454,10 @@ function Widget() {
       const el = document.activeElement as HTMLElement | null;
       const typing = el && el.tagName === 'INPUT';
       if (e.key === 'Escape') {
-        if (menu) { setMenu(false); setNaming(false); return; }
+        if (menu || tagging) { setMenu(false); setTagging(false); setNaming(false); return; }
         reset(); return;
       }
-      if (e.key === 'Enter' && !typing && !menu && (stepRef.current === 'preview' || stepRef.current === 'failed')) { e.preventDefault(); save(); }
+      if (e.key === 'Enter' && !typing && !menu && !tagging && (stepRef.current === 'preview' || stepRef.current === 'failed')) { e.preventDefault(); save(); }
     };
     document.addEventListener('paste', onPaste);
     document.addEventListener('keydown', onKey);
@@ -634,6 +647,7 @@ function Widget() {
         <span className='truncate text-xs text-muted-foreground'>{saved.to} · {saved.note}</span>
       </span>
       <Button variant='ghost' size='lg' className='rounded-full px-3' onClick={() => { window.clearTimeout(timer.current); setStep('move'); }}>Change</Button>
+      <Button variant='ghost' size='icon-lg' className={`rounded-full ${saved.tags?.length ? 'text-highlight' : 'text-muted-foreground hover:text-foreground'}`} aria-label={saved.tags?.length ? `Tags: ${saved.tags.join(', ')}` : 'Add tags'} title={saved.tags?.length ? `Tags: ${saved.tags.join(', ')}` : 'Add tags'} onClick={() => { window.clearTimeout(timer.current); setStep('tag'); }}><TagIcon /></Button>
       <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground hover:text-foreground' aria-label={saved.ids.length > 1 ? 'Undo, take these out' : 'Undo, take it out'} title='Undo' onClick={undoSave}><UndoIcon /></Button>
       <Button variant='secondary' size='icon-lg' className='rounded-full' aria-label='View in Pandora' onClick={() => { api.openGallery(saved.id); reset(); }}><ArrowUpRightIcon /></Button>
       {bar.ms > 0 && (
@@ -672,6 +686,20 @@ function Widget() {
           {widgetColls.map((c) => <Row key={c} name={c} on={cur === c} onPick={() => moveTo(c)} round='rounded-2xl' />)}
           <Row name={UNSORTED} on={cur === ''} hint='no collection' onPick={() => moveTo('')} round='rounded-2xl' />
         </div>
+      </div>
+    );
+  }
+
+  if (step === 'tag' && saved) {
+    const done = () => { setStep('saved'); armSaved(2200); };
+    return (
+      <div className='flex h-[300px] w-[min(360px,100vw)] flex-col'>
+        <div className='flex flex-none items-center gap-2.5 border-b border-divider p-2'>
+          {thumb(saved.thumb, saved.kind, null)}
+          <span className='min-w-0 flex-1 truncate font-heading text-sm font-semibold'>{saved.ids.length > 1 ? `Tag these ${saved.ids.length}` : 'Tag it'}</span>
+          <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Done' onClick={done}><CloseIcon /></Button>
+        </div>
+        <TagPicker known={lib.tags || []} value={saved.tags || []} onChange={tagSaved} onDone={done} className='min-h-0 flex-1 p-3' />
       </div>
     );
   }
@@ -821,6 +849,7 @@ function Widget() {
         </AnimatePresence>
 
         <AnimatePresence>
+        {tagging && <BubbleTags key='tags' known={lib.tags || []} value={tags} onChange={setTags} onDone={() => { setTagging(false); window.setTimeout(() => saveBtn.current?.focus(), 0); }} />}
         {menu && (
           <motion.div key='picker' style={{ transformOrigin: '30% 100%' }}
             initial={{ opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1, transition: soft }} exit={{ opacity: 0, y: 20, scale: 0.98, transition: quick }}
@@ -864,18 +893,22 @@ function Widget() {
           <InputGroup className='h-10 min-w-0 flex-1 rounded-full'>
             <InputGroupAddon><LinkIcon className='size-3.5' /></InputGroupAddon>
             <label htmlFor='w-link' className='sr-only'>Where it's from (optional)</label>
-            <InputGroupInput id='w-link' value={sourceLink} onChange={(e) => setSourceLink(e.target.value)} placeholder='Link (optional)' />
+            <InputGroupInput id='w-link' value={sourceLink} onChange={(e) => setSourceLink(e.target.value)} placeholder='Add a link' />
           </InputGroup>
         )}
         <Button
-          variant='outline' disabled={pillDisabled} onClick={() => { setMenu(!menu); setNaming(false); }}
+          variant='outline' disabled={pillDisabled} onClick={() => { setMenu(!menu); setTagging(false); setNaming(false); }}
           aria-haspopup='listbox' aria-expanded={menu}
           title={isSuggested ? 'Suggested by Pandora — click to change' : pillDisabled ? 'Last used collection' : 'Collection'}
-          className={`h-10 justify-start rounded-full pl-3.5 pr-3 ${withLink ? 'w-[168px] flex-none' : 'min-w-0 flex-1'} ${isSuggested ? 'border-highlight/40' : ''}`}
+          className={`h-10 justify-start rounded-full pl-3.5 pr-3 ${withLink ? 'w-[132px] flex-none' : 'min-w-0 flex-1'} ${isSuggested ? 'border-highlight/40' : ''}`}
         >
           {isSuggested ? <Mark size={12} color='var(--highlight)' /> : <FolderIcon className='size-3.5 text-muted-foreground' />}
           <span className='min-w-0 flex-1 truncate text-left'>{coll || UNSORTED}</span>
           <ChevronDownIcon className={`size-3.5 text-muted-foreground transition-transform ${menu ? 'rotate-180' : ''}`} />
+        </Button>
+        <Button variant='outline' disabled={pillDisabled} aria-expanded={tagging} aria-label={tags.length ? `Tags: ${tags.join(', ')}` : 'Add tags'} title={tags.length ? `Tags: ${tags.join(', ')}` : 'Add tags'}
+          onClick={() => { setTagging(!tagging); setMenu(false); setNaming(false); }} className={`h-10 flex-none rounded-full ${tags.length ? 'gap-1.5 px-2.5' : 'w-10 px-0'}`}>
+          <TagIcon className={`size-4 ${tags.length ? 'text-highlight' : 'text-muted-foreground'}`} />{tags.length > 0 && <ButtonCount n={tags.length} />}
         </Button>
       </div>
 
@@ -904,7 +937,7 @@ function Widget() {
   const tone = step === 'saved' ? 'after:border-[color-mix(in_oklch,var(--heat-2)_60%,transparent)]' : step === 'savefail' ? 'after:border-destructive/45'
     : step === 'idle' || step === 'mini' ? 'after:border-border hover:after:border-ring' : 'after:border-border';
   // Solid: a transparent window has nothing behind it to blur, so a see-through menu just shows the taskbar.
-  const glass = step === 'menu' || step === 'move' ? 'bg-popover text-popover-foreground' : 'bg-card text-card-foreground';
+  const glass = step === 'menu' || step === 'move' || step === 'tag' ? 'bg-popover text-popover-foreground' : 'bg-card text-card-foreground';
   return (
     <MotionConfig reducedMotion='user'>
       <motion.div

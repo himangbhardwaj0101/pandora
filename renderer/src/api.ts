@@ -9,6 +9,7 @@ export type Item = {
   /** the sound's shape, 0 to 99 */ wave?: number[]; /** Pandora can't play it */ cant?: boolean;
   /** what looks private in it (set by main); masked: true = hidden behind dots, false = kept visible, absent = not asked */
   /** when it came in through the Shelf or Bubble, if it did */ via?: { shelf?: number; bubble?: number };
+  /** its own tags; see tags.ts for the ones it gets from its collections */ tags?: string[];
   sensitive?: SecretKind[]; masked?: boolean; /** when it was pinned to the top of its list */ pinned?: string; noteKind?: 'plain' | 'link' | 'colour' | 'list';
 };
 /** What's pinned on the Shelf, and the collections it shows as tags. */
@@ -17,7 +18,7 @@ export type SecretKind = 'password' | 'key' | 'card';
 export type Trashed = Item & { deletedAt: string };
 export type CollInfo = { parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
 export type CollUndo = { index: number; info: CollInfo; kids: string[] };
-export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string;
+export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[];
   /** only the Shelf's window gets this: its stars, its collection buttons, and how many saves each has */ shelf?: { fav: string[]; cats: string[]; n: Record<string, number> } };
 // What main sends after the first full library: only the saves that changed,
 // plus every id in order (see galleryUpdate in main.js).
@@ -68,7 +69,7 @@ type Api = {
   pasteImage(bytes: Uint8Array, ext: string, name?: string | null): Promise<Pending>;
   pasteClipboard(): Promise<Pending & { needsLink?: string; needsText?: string }>;
   pasteText(text: string): Promise<Pending>;
-  save(token: string, collections: string[], title: string, masked?: boolean): Promise<{ item: Item; total: number }>;
+  save(token: string, collections: string[], title: string, masked?: boolean, tags?: string[]): Promise<{ item: Item; total: number }>;
   discard(token: string): Promise<void>;
   /** Files copied, for example several in Explorer. A picture has its bytes, a video or sound only where it is. */
   clipboardFiles(): Promise<{ name: string; type: string; path?: string; bytes: Uint8Array<ArrayBuffer> | null }[]>;
@@ -87,6 +88,8 @@ type Api = {
   quickSaveLink(text: string, collection: string | null): Promise<{ item: Item; warning: string | null }>;
   quickSaveText(text: string, collection: string | null, title?: string, masked?: boolean): Promise<Item>;
   updateItem(id: string, patch: { title?: string; url?: string; collections?: string[]; text?: string; masked?: boolean; pinned?: boolean | string; noteKind?: 'plain' | 'link' | 'colour' | 'list' | null }): Promise<Item>;
+  /** Tags on one or several saves. Gives back the tags each changed save had; `set` puts those back. */
+  tagItems(ids: string[], change: { add?: string[]; remove?: string[]; set?: Record<string, string[]> }): Promise<Record<string, string[]>>;
   setInCollection(id: string, name: string, on: boolean): Promise<Item>;
   addComment(id: string, text: string, box?: Comment['box'], at?: string): Promise<Item>;
   updateComment(id: string, at: string, patch: { text?: string; box?: Comment['box'] }): Promise<Item | null>;

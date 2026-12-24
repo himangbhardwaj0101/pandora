@@ -11,6 +11,7 @@ import { clock, formatOf, sizeText } from './media';
 import { copyText, isLight, Thumb, TypePill, type Toast } from './pieces';
 import { askUnmask } from './screens';
 import { describe, shown } from './secrets';
+import { TagField } from './TagPieces';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -185,6 +186,8 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
             ) : <span className='text-xs text-muted-foreground'>No text found</span>}
           </div>
         )}
+
+          <TagField key={it.id} it={it} lib={lib} all={all} showToast={showToast} />
 
           <div className='flex flex-col gap-2'>
             <span className='text-xs text-muted-foreground'>Collections</span>

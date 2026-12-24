@@ -1,10 +1,11 @@
 // Small pieces the gallery, the page a save opens on, and the note page share.
 import * as React from 'react';
-import { collectionsRev, imgSrc, infoOf, thumbSrc, UNSORTED, type Item } from './api';
+import { collectionsRev, imgSrc, thumbSrc, UNSORTED, type Item } from './api';
 import { ImageIcon, LinkIcon, PadlockIcon, ShowIcon } from './icons';
 import { BareVideo, SoundFace } from './MediaPieces';
 import { NoteFace } from './NoteCard';
 import { shown } from './secrets';
+import { tagsOf } from './tags';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -90,7 +91,7 @@ export function searchable(i: Item) {
   const rev = collectionsRev(), had = searchCache.get(i);
   if (had && had.rev === rev) return had.text;
   // Notes, note text and words read from pictures are all searchable; while a save is masked, its secrets aren't.
-  const text = [shown(i, i.title), i.site, shown(i, i.url), shown(i, i.text), ...i.collections, ...i.collections.flatMap((c) => infoOf(c).tags || []), ...i.comments.map((c) => shown(i, c.text))].join('\n').toLowerCase();
+  const text = [shown(i, i.title), i.site, shown(i, i.url), shown(i, i.text), ...i.collections, ...tagsOf(i).map((t) => `#${t}`), ...i.comments.map((c) => shown(i, c.text))].join('\n').toLowerCase();
   searchCache.set(i, { rev, text });
   return text;
 }
