@@ -680,7 +680,9 @@ button.pd-pilled-go:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / .5);
 .pd-words[data-long] { mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
 .pd-clip-key, .pd-clip-when, .pd-clip-detail { transition: opacity 150ms; }
 .pd-clip-key { opacity: 0; white-space: nowrap; }
-.pd-clip:is(:hover, :focus-within) .pd-clip-key { opacity: 1; }
+.pd-clip:not([data-words]):is(:hover, :focus-within) .pd-clip-key { opacity: 1; } /* on a card of words the buttons are there; Copy's tip has the key */
+.pd-clip[data-words] .pd-clip-foot { transition: opacity 150ms; }
+.pd-clip[data-words]:has(.pd-act:is(:hover, :focus-visible)) .pd-clip-foot { opacity: 0; }
 /* Cards full of words have their buttons at the foot, in place of the time; pictures have them on the picture. Neither hides a word. */
 .pd-clip[data-words]:not([data-picking]):is(:hover, :focus-within) :is(.pd-clip-when, .pd-clip-detail), .pd-clip[data-picking] .pd-clip-when { opacity: 0; }
 .pd-clip-tick { position: absolute; right: calc(var(--in) - 2px); bottom: calc(var(--in) - 4px); z-index: 2; display: flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 999px; pointer-events: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink, var(--foreground)) 60%, transparent); }

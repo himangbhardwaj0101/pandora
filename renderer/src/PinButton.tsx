@@ -2,6 +2,7 @@
 // Moves only when pressed here, never when a list is drawn. The movement is in motionPieces.css.
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
+import { Act } from './NamePill';
 
 const NEEDLE = 'M3 21L8 16';
 const HEAD = 'M13.2585 18.8714C9.51516 18.0215 5.97844 14.4848 5.12853 10.7415C4.99399 10.1489 4.92672 9.85266 5.12161 9.37197C5.3165 8.89129 5.55457 8.74255 6.03071 8.44509C7.10705 7.77265 8.27254 7.55888 9.48209 7.66586C11.1793 7.81598 12.0279 7.89104 12.4512 7.67048C12.8746 7.44991 13.1622 6.93417 13.7376 5.90269L14.4664 4.59604C14.9465 3.73528 15.1866 3.3049 15.7513 3.10202C16.316 2.89913 16.6558 3.02199 17.3355 3.26771C18.9249 3.84236 20.1576 5.07505 20.7323 6.66449C20.978 7.34417 21.1009 7.68401 20.898 8.2487C20.6951 8.8134 20.2647 9.05346 19.4039 9.53358L18.0672 10.2792C17.0376 10.8534 16.5229 11.1406 16.3024 11.568C16.0819 11.9955 16.162 12.8256 16.3221 14.4859C16.4399 15.7068 16.2369 16.88 15.5555 17.9697C15.2577 18.4458 15.1088 18.6839 14.6283 18.8786C14.1477 19.0733 13.8513 19.006 13.2585 18.8714Z';
@@ -9,12 +10,14 @@ const STAR = 'M12.7972 2.90494C13.2554 3.57043 13.9479 4.70769 14.6514 6.04507C1
 /** Long enough for the pin to land. The list is told after that, so a card never leaves before its pin is in. */
 const LANDS = 420;
 
-export function PinButton({ on, onChange, label = 'Pin to the top', offLabel = 'Unpin', star = false, className = '', ...rest }: {
-  on: boolean; onChange: (on: boolean) => void; label?: string; offLabel?: string; /** the Shelf's pins are stars */ star?: boolean;
+export function PinButton({ on, onChange, label = 'Pin to the top', offLabel = 'Unpin', star = false, words = false, className = '', ...rest }: {
+  on: boolean; onChange: (on: boolean) => void; label?: string; offLabel?: string; /** the Shelf's pins are stars */ star?: boolean; /** it sits in a NamePill and says its name */ words?: boolean;
 } & Omit<React.ComponentProps<typeof Button>, 'onChange' | 'onClick' | 'children'>) {
   // What the button shows while the pin is on its way. null: as the save says.
   const [next, setNext] = React.useState<boolean | null>(null);
   const [play, setPlay] = React.useState<'in' | 'out'>();
+  const [said, setSaid] = React.useState('');
+  React.useEffect(() => { if (!said) return; const t = window.setTimeout(() => setSaid(''), 1400); return () => window.clearTimeout(t); }, [said]);
   const wait = React.useRef<{ t: number; go: () => void } | null>(null);
   const tell = React.useRef(onChange); tell.current = onChange;
   React.useEffect(() => { setNext(null); }, [on]);
@@ -22,19 +25,19 @@ export function PinButton({ on, onChange, label = 'Pin to the top', offLabel = '
   const is = next ?? on;
   const press = () => {
     const to = !is;
-    setNext(to); setPlay(to ? 'in' : 'out');
+    setNext(to); setPlay(to ? 'in' : 'out'); setSaid(to ? 'Pinned' : 'Unpinned');
     if (wait.current) { window.clearTimeout(wait.current.t); wait.current = null; }
     if (to === on) { setNext(null); return; } // pressed twice before it landed
     const go = () => { wait.current = null; tell.current(to); };
     wait.current = { go, t: window.setTimeout(go, to ? LANDS : 180) };
   };
-  return (
-    <Button variant='ghost' size='icon' {...rest} data-play={play} data-star={star || undefined} aria-pressed={is} aria-label={is ? offLabel : label} title={rest.title ?? (is ? offLabel : label)} className={`pd-pinner ${className}`} onClick={press}>
+  const all = { ...rest, 'data-play': play, 'data-star': star || undefined, 'aria-pressed': is, 'aria-label': is ? offLabel : label, title: rest.title ?? (is ? offLabel : label), className: `pd-pinner ${className}`, onClick: press };
+  const art = (
       <svg aria-hidden viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.5' strokeLinecap='round' strokeLinejoin='round'>
         <ellipse className='pd-pinner-shade' cx='3.4' cy='21.4' rx='3.6' ry='1.3' stroke='none' />
         <circle className='pd-pinner-ring' cx={star ? 12 : 3.4} cy={star ? 12 : 20.8} r={star ? 9 : 5} />
         <g className='pd-pinner-pin'>{!star && <path d={NEEDLE} />}<path className='pd-pinner-head' d={star ? STAR : HEAD} /></g>
       </svg>
-    </Button>
   );
+  return words ? <Act {...(all as React.ComponentProps<'button'>)} word={is ? 'Unpin' : 'Pin'} done={said}>{art}</Act> : <Button variant='ghost' size='icon' {...all}>{art}</Button>;
 }

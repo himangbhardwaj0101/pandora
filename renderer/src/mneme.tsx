@@ -607,7 +607,7 @@ function Shelf() {
             <SearchIcon className='size-4 flex-none' /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label='Search your clips' placeholder={list.length > 1 || q ? `Search ${q ? '' : `${list.length} clips`}`.trim() : 'Search'} className='min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground' />
             {q && <button type='button' aria-label='Clear the search' onClick={() => { setQ(''); search.current?.focus(); }} className='flex size-5 items-center justify-center rounded-full hover:text-foreground'><CloseIcon className='size-3.5' /></button>}
           </label>
-          {took ? <span className='flex flex-none items-center gap-1.5 pr-2 text-xs text-muted-foreground'><CheckIcon className='size-3.5' />{took} copied</span>
+          {took && !selecting ? <span className='flex flex-none items-center gap-1.5 pr-2 text-xs text-muted-foreground'><CheckIcon className='size-3.5' />{took} copied</span>
             : news?.kind === 'saved' && news.ids ? <Button variant='ghost' className={`${x} h-9 flex-none`} onClick={undo}>Undo</Button>
             : news?.back || news?.uncleared ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button variant='ghost' className={`${x} h-9 flex-none`} onClick={() => { if (news.back) void putBack(news.back); else { dismiss(); void api.mneme.clear([], false).then(() => announce('Back on your Shelf')); } }}>Undo</Button></>
             : news?.mask ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button className='h-9 rounded-full' onClick={maskIt}>Mask it</Button></>
@@ -630,7 +630,7 @@ function Shelf() {
         <div data-kyma-still='' role='group' aria-label='What to show' className='pd-bar-2 flex min-w-0 items-center'>
           {selecting ? <>
             <span className='min-w-20 flex-none px-2 text-sm font-medium tabular-nums'>{picked.length ? `${picked.length} selected` : 'Pick clips'}</span>
-            <button type='button' className='pd-pill' data-on='' disabled={!picked.length} title='Copy (Ctrl C). Pictures paste as files, words as text. You can also drag them out together.' onClick={() => { void copy(picked); }}>Copy</button>
+            <button type='button' className='pd-pill pd-pill-copy' data-on='' data-done={took ? '' : undefined} disabled={!picked.length} title='Copy (Ctrl C). Pictures paste as files, words as text. You can also drag them out together.' onClick={() => { void copy(picked); }}>{took ? <CheckIcon className='pd-act-tick size-4' /> : <CopyIcon className='size-4' />}{took ? `${picked.length} copied` : 'Copy'}</button>
             <button type='button' className='pd-pill' disabled={picked.length < 2} onClick={joinPicks}>Keep as one card</button>
             {picked.length < list.length && <button type='button' className='pd-pill' title='Select all (Ctrl A)' onClick={() => setPicks(list.map((c) => c.id))}>Select all</button>}
             <button type='button' className='pd-pill ml-auto' onClick={doneChoosing}>Done</button>

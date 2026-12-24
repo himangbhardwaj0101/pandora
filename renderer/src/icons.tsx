@@ -9,7 +9,7 @@ import {
   Sun03Icon as SunI, Moon02Icon as MoonI, Note01Icon, ViewIcon, PanelLeftCloseIcon, PanelLeftOpenIcon,
   ArrowLeft02Icon, ArrowUp02Icon, ArrowDown02Icon, SourceCodeIcon, CircleIcon as RoundIcon, DragDropVerticalIcon, PanelRightIcon, CopyPlusIcon, PreferenceHorizontalIcon, PinOffIcon as HugePinOffIcon, CommentAdd01Icon, ClipboardIcon as ClipIcon, BubblesIcon,
   HistoryIcon as History, Tag01Icon as Tag, StarIcon as Star, NoteAddIcon as NoteAdd, ScanTextIcon as ScanText, PipetteIcon as Pipette, Alert02Icon as Alert,
-  PauseIcon as PauseI, Video01Icon, MusicNote03Icon, VolumeHighIcon, VolumeOffIcon, FullScreenIcon as FullI,
+  PauseIcon as PauseI, MinusSignCircleIcon, Video01Icon, MusicNote03Icon, VolumeHighIcon, VolumeOffIcon, FullScreenIcon as FullI,
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -49,6 +49,7 @@ export const SpinnerIcon = make(Loading03Icon);
 export const RetryIcon = make(RefreshIcon);
 export const SnipIcon = make(Scissor01Icon);
 export const PinTopIcon = make(PinIcon);
+export const TakeOffIcon = make(MinusSignCircleIcon);
 export const HideIcon = make(ViewOffSlashIcon);
 export const MinimizeIcon = make(ArrowShrink02Icon);
 export const QuitIcon = make(Logout03Icon);
