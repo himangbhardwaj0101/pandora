@@ -104,36 +104,36 @@
 .pd-named:is(:hover, :focus-visible) > svg { translate: 0 -2px; }
 @media (prefers-reduced-motion: reduce) { .pd-name-icon, .pd-named > svg, .pd-name-word { transition: opacity 100ms !important; } .pd-name-word { translate: -50% 0; } .pd-name:is(:hover, :focus-visible) .pd-name-icon { transition: none !important; } }
 
-/* A pill of buttons that open to say their name (NamePill.tsx). */
-.pd-acts { --act: 32px; --open: 88px; --said: var(--highlight); display: inline-flex; flex: none; align-items: center; justify-content: flex-end; padding: 2px; border-radius: 999px; background: var(--shelf-ctl, var(--secondary)); color: var(--foreground); font-size: 13px; }
-.pd-acts[data-small] { --act: 26px; --open: 76px; --said: #dcb8ff; background: rgb(12 10 16 / .92); color: #fff; font-size: 12px; transition: opacity 150ms; }
+/* A pill of buttons that open to say their name (NamePill.tsx). Measured from Himang's recording: the width and the name
+   move together, 300 ms on one curve, with no delay; the fill changes at once; the icon never moves inside its button. */
+.pd-acts { --act: 32px; --icon: 16px; --say: 6px; --said: var(--highlight); --go: 300ms cubic-bezier(.25, 1, .5, 1); display: inline-flex; flex: none; align-items: center; justify-content: flex-end; gap: 2px; padding: 2px; border-radius: 999px; background: var(--shelf-ctl, var(--secondary)); color: var(--foreground); font-size: 13px; transition: translate var(--go); }
+.pd-acts[data-small] { --act: 26px; --icon: 14px; --say: 5px; --said: #dcb8ff; gap: 1px; background: rgb(12 10 16 / .92); color: #fff; font-size: 12px; transition: translate var(--go), opacity 150ms; }
 .pd-act, .pd-act-more { display: flex; flex: none; align-items: center; justify-content: center; height: var(--act); border-radius: 999px; font-weight: 500; line-height: 1; white-space: nowrap; outline: none; cursor: pointer; }
-.pd-act { width: var(--act); overflow: hidden; transition: width 260ms cubic-bezier(.22, 1, .36, 1), background-color 160ms, color 160ms; }
-.pd-act > svg, .pd-act-more > svg { flex: none; width: 16px; height: 16px; }
-.pd-acts[data-small] .pd-act > svg { width: 14px; height: 14px; }
-.pd-act-word { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns 260ms cubic-bezier(.22, 1, .36, 1), opacity 120ms; }
-.pd-act-word > span { min-width: 0; overflow: hidden; padding-block: 3px; }
-.pd-act-word > span::before { content: ''; display: inline-block; width: 6px; }
-/* While the mouse is on it the pill keeps its full width, and whatever is at the left opens under a quick hand. */
-.pd-acts:hover { min-width: calc(var(--act) * (var(--n) - 1) + var(--open) + 4px); }
-.pd-acts:has(.pd-act-more):hover { min-width: 0; }
-.pd-act:hover, .pd-acts:hover:not(:has(button:hover)) > .pd-act:first-child, .pd-acts:not(:hover) .pd-act:focus-visible, .pd-acts:not(:has(.pd-act:is(:hover, :focus-visible)), :hover:not(:has(button:hover))) .pd-act[data-main] { width: var(--open); background: color-mix(in oklab, currentColor 13%, transparent); }
-:is(.pd-act:hover, .pd-acts:hover:not(:has(button:hover)) > .pd-act:first-child, .pd-acts:not(:hover) .pd-act:focus-visible, .pd-acts:not(:has(.pd-act:is(:hover, :focus-visible)), :hover:not(:has(button:hover))) .pd-act[data-main]) .pd-act-word { grid-template-columns: 1fr; opacity: 1; transition-delay: 0ms, 60ms; }
+.pd-act { justify-content: flex-start; padding-inline: calc((var(--act) - var(--icon)) / 2); }
+.pd-act-icon { position: relative; display: grid; flex: none; place-items: center; }
+.pd-act-icon > * { grid-area: 1 / 1; transition: opacity 150ms, scale 150ms; }
+.pd-act svg, .pd-act-more > svg { flex: none; width: var(--icon); height: var(--icon); }
+.pd-act.pd-pinner svg { stroke-width: 2; }
+.pd-act-word { flex: none; width: 0; overflow: hidden; opacity: 0; text-align: left; transition: width var(--go), opacity var(--go); }
+.pd-act-word > span { display: inline-block; width: max-content; padding: 3px 1px 3px var(--say); }
+/* Open: the one pointed at or reached with Tab, else the one that is open at rest. */
+:is(.pd-act[data-on], .pd-acts:not(:has(.pd-act[data-on])) > .pd-act[data-main], .pd-acts[data-lead]:not(:has(.pd-act[data-on])) > .pd-act:first-child) { background: color-mix(in oklab, currentColor 11%, transparent); }
+:is(.pd-act[data-on], .pd-acts:not(:has(.pd-act[data-on])) > .pd-act[data-main], .pd-acts[data-lead]:not(:has(.pd-act[data-on])) > .pd-act:first-child) > .pd-act-word { width: var(--w, auto); opacity: 1; }
 .pd-acts.pd-acts .pd-act.pd-act.pd-act[data-main]:not([data-done]) { background: var(--primary); color: var(--primary-foreground); }
-.pd-acts.pd-acts .pd-act.pd-act.pd-act[data-done] { background: color-mix(in oklab, var(--glow-bright) 34%, transparent); color: var(--said); }
+.pd-acts.pd-acts .pd-act.pd-act.pd-act[data-done] { background: color-mix(in oklab, var(--glow-bright) 34%, transparent); color: var(--said); transition: background-color 160ms, color 160ms; }
 .pd-acts .pd-pinner[aria-pressed='true'] { color: var(--said); }
-/* data-lead: at rest the first one is open. */
-.pd-acts[data-lead]:not(:hover, :has(.pd-act:focus-visible)) > .pd-act:first-child { width: var(--open); background: color-mix(in oklab, currentColor 9%, transparent); }
-.pd-acts[data-lead]:not(:hover, :has(.pd-act:focus-visible)) > .pd-act:first-child .pd-act-word { grid-template-columns: 1fr; opacity: 1; transition-delay: 0ms, 60ms; }
 /* The bar under an open save. */
-.pd-save-bar.pd-acts { --act: 36px; --open: 108px; padding: 4px; border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); background: var(--card); box-shadow: 0 8px 24px -12px rgb(0 0 0 / .45); }
-.pd-save-bar.pd-acts:hover { min-width: calc(var(--act) * (var(--n) - 1) + var(--open) + 10px); }
+.pd-save-bar.pd-acts { --act: 36px; --say: 7px; gap: 3px; padding: 5px; border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); background: var(--card); box-shadow: 0 8px 24px -12px rgb(0 0 0 / .45); }
 .pd-save-bar .pd-act[aria-pressed='true'] { color: var(--said); }
 .pd-act:focus-visible, .pd-act-more:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
 .pd-act-more { width: 24px; color: var(--muted-foreground); }
 .pd-act-more:is(:hover, [aria-expanded='true']) { color: var(--foreground); }
-.pd-act-tick { animation: pd-act-tick 260ms cubic-bezier(.3, 1.5, .5, 1) both; }
+/* Pressed: the icon gives way to the tick. */
+.pd-act-icon > .pd-act-tick { opacity: 0; scale: .6; }
+.pd-act[data-done] .pd-act-tick { opacity: 1; scale: 1; transition-delay: 50ms; }
+.pd-act[data-done] .pd-act-icon > :not(.pd-act-tick) { opacity: 0; scale: .8; }
+.pd-pill-copy > .pd-act-tick { animation: pd-act-tick 260ms cubic-bezier(.3, 1.5, .5, 1) both; }
 @keyframes pd-act-tick { from { opacity: 0; transform: scale(.4); } }
 .pd-pill-copy { min-width: 104px; }
 .pd-pill.pd-pill-copy[data-done], .pd-pill.pd-pill-copy[data-done]:hover { background: color-mix(in oklab, var(--glow-bright) 34%, transparent); color: var(--highlight); }
-@media (prefers-reduced-motion: reduce) { .pd-act, .pd-act-word { transition: none; } .pd-act-tick { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pd-acts, .pd-act.pd-act.pd-act.pd-act, .pd-act-word, .pd-act-icon > * { transition: none; } .pd-pill-copy > .pd-act-tick { animation: none; } }
