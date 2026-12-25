@@ -4,9 +4,9 @@
 import * as React from 'react';
 import { CheckIcon } from './icons';
 
-/** `small`: for the cards. */
-export const NamePill = ({ label, small, className = '', children }: { label: string; small?: boolean; className?: string; children: React.ReactNode }) => (
-  <span role='group' aria-label={label} data-small={small || undefined} style={{ '--n': React.Children.toArray(children).length } as React.CSSProperties} className={`pd-acts ${className}`}>{children}</span>
+/** `small`: for the cards. `lead`: the first one is open while nobody points at any, so the pill never changes its width. */
+export const NamePill = ({ label, small, lead, className = '', children }: { label: string; small?: boolean; lead?: boolean; className?: string; children: React.ReactNode }) => (
+  <span role='group' aria-label={label} data-small={small || undefined} data-lead={lead || undefined} style={{ '--n': React.Children.toArray(children).length } as React.CSSProperties} className={`pd-acts ${className}`}>{children}</span>
 );
 
 export function Act({ icon, word, done = '', main = false, className = '', children, ...rest }: {

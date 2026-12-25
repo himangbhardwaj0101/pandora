@@ -10,6 +10,7 @@ import { BackIcon, ChevronLeftIcon, ChevronRightIcon, CommentIcon, CopyIcon, Del
 import { ItemAside, setMasked, useDetails } from './ItemAside';
 import { SoundPlayer, VideoPlayer } from './MediaPieces';
 import { hits, tip } from './keymap';
+import { Act, NamePill } from './NamePill';
 import { slide } from './motion';
 import { MaskVeil, Thumb, type Toast } from './pieces';
 import { askReveal } from './screens';
@@ -35,6 +36,9 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
   const cm = useComments(it, { can: !!it.image && !it.video && !masked, reveal, showToast });
   const step = (d: number) => { if (pos) onStep(d); };
   const link = it.url || '';
+  const [did, setDid] = React.useState<'mask' | 'copy' | 'down' | null>(null); // what the bar just did, said for a moment
+  React.useEffect(() => { if (!did) return; const t = window.setTimeout(() => setDid(null), 1400); return () => window.clearTimeout(t); }, [did]);
+  React.useEffect(() => { setDid(null); }, [it.id]);
   const root = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => { root.current?.focus({ preventScroll: true }); }, []);
 
@@ -62,14 +66,6 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
     <>
       <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
         <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown(it, it.title, reveal) || 'Untitled'}</span>} />
-        <div className='no-drag flex flex-none items-center gap-1'>
-          {cm.can && <Button variant='ghost' size='icon-lg' className={`rounded-full ${cm.mode ? 'bg-foreground/10 text-highlight' : ''}`} aria-pressed={cm.mode} aria-label='Comment on a part' title={tip('Comment on a part', 'comment')} onClick={cm.toggle}><CommentIcon /></Button>}
-          <PinButton size='icon-lg' className='rounded-full' on={!!it.pinned} onChange={(to) => pinSaves([it], to, showToast)} />
-          <Button variant='ghost' size='icon-lg' className={`rounded-full ${it.masked ? 'text-highlight' : ''}`} aria-pressed={!!it.masked} aria-label={it.masked ? 'Stop masking' : 'Mask this save'} title={it.masked ? 'Stop masking' : 'Mask this save (hide it until you choose Show)'} onClick={() => { setSeen(null); setMasked(it, !it.masked, showToast); }}>{it.masked ? <PadlockIcon /> : <HideIcon />}</Button>
-          <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label={`Copy ${what}`} title={tip(`Copy ${what}`, 'copy')} onClick={onCopy}><CopyIcon /></Button>
-          <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label='Delete save' title={tip('Move to Trash', 'remove')} onClick={onDelete}><DeleteIcon /></Button>
-          <Button variant='ghost' size='icon-lg' className={`rounded-full ${details.open ? 'bg-foreground/10' : ''}`} aria-pressed={details.open} aria-label='Details' title={details.open ? 'Hide details' : 'Show details'} onClick={() => details.setOpen(!details.open)}><DetailsIcon /></Button>
-        </div>
       </header>
       <div ref={details.ref} className='pd-page-body relative flex min-h-0 flex-1'>
         <div ref={root} tabIndex={-1} className='flex min-w-0 flex-1 flex-col outline-none'>
@@ -102,10 +98,23 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
               </AnimatePresence>
             </div>
           </div>
-          <div className='flex min-h-16 flex-none items-center gap-2 px-6 pb-5'>
-            <span data-fold='move' className='flex-1 whitespace-nowrap text-sm tabular-nums text-muted-foreground'>{pos}</span>
-            {link && <Button variant='secondary' size='lg' title={shown(it, link, reveal)} onClick={() => api.openExternal(link)}>Open in browser<ExternalIcon data-icon='inline-end' /></Button>}
-            {(it.image || it.media) && <Button size='lg' onClick={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}>Download<DownloadIcon data-icon='inline-end' /></Button>}
+          {/* The bar is centred on the preview, so it stays under the picture with Details open or closed. Words give way first in a small window. */}
+          <div className='@container flex-none px-6 pb-5'>
+          <div className='grid min-h-11 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3'>
+            <span data-fold='move' className='truncate text-sm tabular-nums text-muted-foreground'>{pos}</span>
+            <NamePill lead label='What to do with this save' className='pd-save-bar'>
+              {cm.can && <Act icon={<CommentIcon />} word='Comment' aria-pressed={cm.mode} aria-label='Comment on a part' title={tip('Comment on a part', 'comment')} onClick={cm.toggle} />}
+              <PinButton words on={!!it.pinned} onChange={(to) => pinSaves([it], to, showToast)} />
+              <Act icon={it.masked ? <PadlockIcon /> : <HideIcon />} word={it.masked ? 'Unmask' : 'Mask'} done={did === 'mask' ? 'Masked' : ''} aria-pressed={!!it.masked} aria-label={it.masked ? 'Stop masking' : 'Mask this save'} title={it.masked ? 'Stop masking' : 'Mask this save (hide it until you choose Show)'} onClick={() => { setSeen(null); if (!it.masked) setDid('mask'); setMasked(it, !it.masked, showToast); }} />
+              <Act icon={<CopyIcon />} word='Copy' done={did === 'copy' ? 'Copied' : ''} aria-label={`Copy ${what}`} title={tip(`Copy ${what}`, 'copy')} onClick={() => { onCopy(); setDid('copy'); }} />
+              {(it.image || it.media) && <Act icon={<DownloadIcon />} word='Download' done={did === 'down' ? 'Saved' : ''} aria-label='Download' title='Download' onClick={async () => { if (await api.downloadItem(it.id)) { setDid('down'); showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); } }} />}
+              <Act icon={<DeleteIcon />} word='Delete' aria-label='Delete save' title={tip('Move to Trash', 'remove')} onClick={onDelete} />
+              <Act icon={<DetailsIcon />} word='Details' aria-pressed={details.open} aria-label='Details' title={details.open ? 'Hide details' : 'Show details'} onClick={() => details.setOpen(!details.open)} />
+            </NamePill>
+            <div className='flex items-center justify-end'>
+              {link && <Button variant='secondary' size='lg' aria-label='Open in browser' title={shown(it, link, reveal)} onClick={() => api.openExternal(link)} className='@max-[720px]:size-9 @max-[720px]:p-0'><span className='@max-[720px]:hidden'>Open in browser</span><ExternalIcon data-icon='inline-end' /></Button>}
+            </div>
+          </div>
           </div>
         </div>
         {details.narrow && details.open && <button type='button' aria-label='Hide details' onClick={() => details.setOpen(false)} className='pd-fade-in absolute inset-0 z-[5] cursor-default bg-black/45' />}

@@ -1167,7 +1167,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         </motion.div>
       )}
 
-      <ol aria-label='Notifications' className={`pointer-events-none fixed inset-x-0 bottom-7 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-136px)] list-none flex-col items-center gap-2 p-0 transition-transform duration-300 ease-out ${selected.length ? '-translate-y-16' : ''}`}>
+      <ol aria-label='Notifications' className={`pointer-events-none fixed inset-x-0 bottom-7 z-[80] mx-auto my-0 flex w-max max-w-[calc(100%-136px)] list-none flex-col items-center gap-2 p-0 transition-transform duration-300 ease-out ${selected.length || (openItem && openItem.kind !== 'note') ? '-translate-y-16' : ''}`}>
         <AnimatePresence initial={false}>
           {toasts.map((t, k) => <ToastView key={t.id} t={t} depth={toasts.length - 1 - k} onClose={() => dismiss(t.id)} />)}
         </AnimatePresence>
