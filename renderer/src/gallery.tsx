@@ -38,7 +38,7 @@ import { SettingsSide, SETTINGS_PAGES, type SettingsPage, type Spot } from './se
 import { ShortcutsSheet } from './shortcuts';
 import { applyMode, isLight } from './theme';
 import { Badges, CustomizeSidebar, Tally, useSidePrefs, type SideItem } from './CustomizeSidebar';
-import { CollectionPicker, CollDot, CollTile } from './CollectionPicker';
+import { CollectionPicker, CollDot, CollFace, CollTile } from './CollectionPicker';
 import { CollectionCover, CollectionsPage, CollectionTools, SubCollections, useCollections } from './Collections';
 import { describe, shown } from './secrets';
 import { PlayIcon, SoundIcon, VideoIcon } from './icons';
@@ -1272,8 +1272,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
           count={on.count} onToggle={onToggleColl}
           onCreate={async (name) => { const n = await api.addCollection(name, true); onToggleColl(n, true); }}
           trigger={<Button variant='ghost' title='Change collections' className={`pointer-events-auto min-w-0 max-w-[60%] justify-start gap-1.5 ${chip}`}>
-            {it.collections[0] && <CollDot name={it.collections[0]} />}
-            <span className='truncate'>{it.collections[0] || UNSORTED}{it.collections.length > 1 ? ` +${it.collections.length - 1}` : ''}</span>
+            <CollFace short names={it.collections} none={<span className='truncate'>{UNSORTED}</span>} />
             <ChevronDownIcon className='size-3.5 flex-none opacity-70' />
           </Button>} />
         <Button className='pointer-events-auto h-9 rounded-full px-3.5 font-semibold' onClick={() => on.copy(it)}>Copy</Button>

@@ -16,7 +16,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **Notes, with a page of their own.** Mix words, lists, colours, code, links and pictures in one note. Press / to add a piece, drag to reorder, or start from a template.
 - **Light mode**, in all four themes. Pull the cord in Settings, Theme, or let Pandora match Windows.
 - **The taskbar follows your theme.** Pick a theme, and Pandora's icon on the taskbar changes with it.
-- **Collections** have their own page, and you can make a new one wherever you pick one.
+- **Collections** have their own page, and you can make a new one wherever you pick one. The menu stays where it opened while you tick, so you can file a save under several in one go.
 - **Settings** is a full page now, sorted by what you came to change.
 - **Pin** the saves that matter right from their card, and they stay at the top.
 - **Any colour you like.** Collections and notes have a colour picker now, next to the ready-made ones.

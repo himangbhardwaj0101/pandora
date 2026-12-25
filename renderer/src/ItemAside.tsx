@@ -3,10 +3,10 @@
 import * as React from 'react';
 import { api, errText, shortDate, sourceOf, type Item, type Library } from './api';
 import { Eye } from './Reveal';
-import { AddIcon, ArrowUpIcon, CheckIcon, CopyIcon, EditIcon, LinkIcon, MoreIcon, PadlockIcon } from './icons';
+import { ArrowUpIcon, CheckIcon, CopyIcon, EditIcon, LinkIcon, PadlockIcon } from './icons';
 import { tip } from './keymap';
 import { CommentList, useComments, type Comments } from './Comments';
-import { CollectionPicker, CollDot } from './CollectionPicker';
+import { CollectionPicker, CollPill } from './CollectionPicker';
 import { Orb, Shimmer } from './kit';
 import { clock, formatOf, sizeText } from './media';
 import { copyText, isLight, Thumb, TypePill, type Toast } from './pieces';
@@ -189,19 +189,11 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
 
           <div className='flex flex-col gap-2'>
             <span className='text-xs text-muted-foreground'>Collections</span>
-            <div ref={chipsRef} className='flex flex-wrap items-center gap-1.5'>
-              {it.collections.map((name) => (
-                <button key={name} type='button' title={name} onClick={() => setPop(true)}
-                  className='flex h-7 min-w-0 max-w-full items-center gap-2 rounded-full bg-secondary pl-3.5 pr-[18px] text-sm outline-none transition-colors hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] focus-visible:ring-3 focus-visible:ring-ring/50'>
-                  <CollDot name={name} /><span className='min-w-0 truncate'>{name}</span>
-                </button>
-              ))}
+            <div ref={chipsRef} className='flex'>
               <CollectionPicker open={pop} onOpenChange={setPop} applied={it.collections} collections={lib.collections}
                 count={(c) => all.filter((v) => v.collections.includes(c)).length}
                 onToggle={(c, on) => api.setInCollection(it.id, c, on)} onCreate={createAndAdd}
-                trigger={it.collections.length
-                  ? <Button variant='secondary' size='icon-sm' className='size-7 rounded-full text-muted-foreground' aria-label='Change collections' title={tip('Change collections', 'labels')}><MoreIcon /></Button>
-                  : <Button variant='outline' size='sm' className='rounded-full border-dashed text-muted-foreground' title={tip('Add to a collection', 'labels')}><AddIcon data-icon='inline-start' />Add to collection</Button>} />
+                trigger={<CollPill names={it.collections} title={tip(it.collections.length > 1 ? it.collections.join(', ') : it.collections.length ? 'Change collections' : 'Add to a collection', 'labels')} />} />
             </div>
           </div>
 
