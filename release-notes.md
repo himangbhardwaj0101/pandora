@@ -2,13 +2,13 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 
 ## New
 - **A new Gallery.** Your saves come first: bigger pictures, calmer cards, and a sidebar that folds down to its icons.
-- **The Shelf.** A drawer at the top of your screen that keeps your latest copies close. Pull it down from anywhere on its tab, drop things on it, or drag them out into any app. Every kind of clip has a look of its own. Search it, or narrow it down to your pins, one type, one app or one tag, each with its count. Open Pandora has its own button on it. Point at a clip’s buttons and each opens to say its name, then says what it did. It can also pick a colour from anywhere on screen, grab the words out of a picture, and collect several copies into one card, saved only when you say so. Right-click a clip for the same menu as in the Gallery.
+- **The Shelf.** A drawer at the top of your screen that keeps your latest copies close. Pull it down from anywhere on its tab, drop things on it, or drag them out into any app. Every kind of clip has a look of its own. Search it, or narrow it down to your pins, one type, one app or one collection, each with its count. Open Pandora has its own button on it. Point at a clip’s buttons and each opens to say its name, then says what it did. It can also pick a colour from anywhere on screen, grab the words out of a picture, and collect several copies into one card, saved only when you say so. Right-click a clip for the same menu as in the Gallery.
 - **See what you just saved.** A small preview appears under “Saved to Shelf” and leaves with it. Click it, or pull the bar down, to open your Shelf. Private things stay hidden.
 - **Say something about it.** Add a comment right there, under what you just saved. It stays while you type, and the comment is on that save in Pandora too.
 - **Something lives in it.** A pair of eyes follows your mouse and swallows what you save. Prefer a moody box, a little box with a lid, a flame that grows as you save, or just the time? Choose in Settings, Quick save, or switch it off. It sleeps while you’re elsewhere.
 - **It stays out of your way.** The Shelf comes out when you point at it, pull it, drag something to it or press Ctrl Alt Down, and never on its own.
-- **A page of its own.** The icon at the top of the sidebar shows what you saved with your Shelf or Bubble, whichever you use, from the last 24 hours, 7 days or all of it. On the Shelf’s page you can also pin saves, make tags and sort several at once.
-- **Bubble, Shelf, or neither.** Pyxis is now called Bubble. Choose one in Settings, Quick save, and only that one shows in Pandora. Switch whenever you like: your pins and tags wait for you. With None, your shortcuts still save, and nothing sits on your desktop.
+- **A page of its own.** The icon at the top of the sidebar shows what you saved with your Shelf or Bubble, whichever you use, from the last 24 hours, 7 days or all of it. On the Shelf’s page you can also pin saves and sort several at once.
+- **Bubble, Shelf, or neither.** Pyxis is now called Bubble. Choose one in Settings, Quick save, and only that one shows in Pandora. Switch whenever you like: your pins wait for you. With None, your shortcuts still save, and nothing sits on your desktop.
 - **Alt V saves what you copied.** Ctrl C as always, then Alt V, in any app. It goes to your Shelf or Bubble, or straight into Pandora. There’s another that copies and saves in one press, if you give it keys.
 - **Your own shortcuts.** Settings, Shortcuts lists everything Pandora does with a key. Click one and press the keys you like. If they’re taken, Pandora says by what and offers to swap, and you can reset one or all.
 - **Settings, easier to find your way in.** Pages sit under headings, and the search finds any single setting.
@@ -17,6 +17,8 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **Light mode**, in all four themes. Pull the cord in Settings, Theme, or let Pandora match Windows.
 - **The taskbar follows your theme.** Pick a theme, and Pandora's icon on the taskbar changes with it.
 - **Collections** have their own page, and you can make a new one wherever you pick one. The menu stays where it opened while you tick, so you can file a save under several in one go.
+- **Tags.** Add them in a save’s Details, to several saves at once, or while you save with Bubble. Tick a few in one go, or type a new one and it’s made on the spot. Your tags wait in the sidebar: press one to see everything that has it. Search and filters know them too.
+- **An open save, tidied up.** What you can do with it sits in one bar under the picture, and each button says its name when you point at it. In Details, the text found in a picture stays folded until you want it.
 - **Settings** is a full page now, sorted by what you came to change.
 - **Pin** the saves that matter right from their card, and they stay at the top.
 - **Any colour you like.** Collections and notes have a colour picker now, next to the ready-made ones.

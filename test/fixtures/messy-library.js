@@ -54,6 +54,12 @@ const COLLECTIONS = ['Dashboards I love', 'Pricing pages', 'Type crushes', 'Onbo
   LONG_COLL, 'Colour', 'Motion refs', 'Icons', 'Empty states', 'Someday', 'Client: Acme'];
 const EMPTY = ['Empty states', 'Someday', 'Client: Acme'];
 
+// Tags people added: one save with as many as fit, one word as long as they get, and a few shared ones.
+const TAGS = {
+  'Saved everywhere': ['green', 'a-tag-that-is-far-too-lon', 'spring', 'hero', 'grid', 'soft shadows', 'big type', 'cards', 'checkout', 'icons only', 'warm', 'print', 'q4', 'to try', 'client', 'layout', 'motion', 'web', 'retro', 'calm'].map((t) => t.slice(0, 24)),
+  'Fintech dashboard — dark mode': ['hero', 'to try'], 'Pricing table snippet': ['checkout', 'grid', 'to try'], 'Before 1.4': ['q4'],
+};
+
 const H = 36e5, D = 864e5;
 // [title, kind, url, collections, w, h, bg, fg, ac, colour, tone, extra]
 const SAVES = [
@@ -141,6 +147,7 @@ function buildMessyLibrary(dir, { theme = 'default', setupDone = true, tourDone 
       palette: bg ? [bg, fg, ac] : [], tone, color,
       text: 'text' in extra ? extra.text : '',
       ...('masked' in extra ? { masked: extra.masked } : {}),
+      ...(TAGS[title] ? { tags: TAGS[title] } : {}),
       ...media(id, extra),
       createdAt: iso(-k * 7 * H - 5 * 60 * 1000),
     };

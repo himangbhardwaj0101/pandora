@@ -13,13 +13,13 @@ const NEW: { title: string; lines: string[] }[] = [
   ] },
   { title: 'The Shelf', lines: [
     'A drawer at the top of your screen with your latest copies. Pull it down, drop things on it, or drag them out into any app.',
-    'Search your clips, or show only your pins, one type, one app or one tag.',
+    'Search your clips, or show only your pins, one type, one app or one collection.',
     'It picks a colour from anywhere, grabs the words out of a picture, and collects several copies into one card, saved only when you say so.',
     'Right-click a clip for everything the Gallery’s menu does: open, move, mask, select, delete.',
     'When you save something, a small preview of it shows for a moment under the message. You can add a comment to it there.',
     'Something lives in its corner: eyes, a moody box, a little box, a flame or the time. Choose in Settings, Quick save, or switch it off.',
     'It comes out only when you ask for it, never on its own.',
-    'The one you use has a page at the top of the sidebar: what you saved with it lately, and on the Shelf’s, your pins and tags.',
+    'The one you use has a page at the top of the sidebar: what you saved with it lately, and on the Shelf’s, your pins.',
     'Pyxis is now called Bubble, and it’s still here. Pick Bubble, Shelf or neither in Settings, Quick save.',
   ] },
   { title: 'One key to know', lines: [
@@ -34,7 +34,9 @@ const NEW: { title: string; lines: string[] }[] = [
     'Notes have a page of their own. Press / to add a list, a colour, code, a link or a picture, and drag the pieces into order.',
     'Start from a template, or from a blank page.',
   ] },
-  { title: 'Collections and Settings', lines: [
+  { title: 'Tags, collections and Settings', lines: [
+    'Tag saves in their Details, several at once, or while you save with Bubble. Type a new name and it’s made on the spot. Press a tag in the sidebar to see everything that has it.',
+    'An open save has one bar under the picture. Point at a button and it says its name.',
     'Collections have their own page, and you can make a new one wherever you pick one. The menu stays put while you tick several. Give it any colour you like.',
     'Settings is a full page now, sorted by what you came to change.',
   ] },
