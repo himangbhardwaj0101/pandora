@@ -2,20 +2,27 @@
 // recovery screen, keyboard shortcuts, update and offline banners, the
 // first-save tour, the card right-click menu and the multi-select bar.
 import * as React from 'react';
+import { keysNow, said, tip } from './keymap';
+import { SETTINGS_PAGES, useSpot, type SettingsPage, type Spot } from './settingsPages';
+import { KeyRow, ShortcutsPage } from './shortcuts';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, KeyboardIcon, LinkIcon,
-  LocateIcon, NewFolderIcon, OfflineIcon, RestartIcon, ChevronRightIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
-  PinTopIcon, PaletteIcon, PowerOnIcon, ResetPositionIcon,
+  CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, LinkIcon,
+  LocateIcon, NewFolderIcon, OfflineIcon, ChevronRightIcon, ChevronDownIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
+  StarIcon, PinIcon, UnpinIcon, TagIcon, ResetPositionIcon,
   PadlockIcon as MaskIcon, ShowIcon,
+  PullCordIcon,
 } from './icons';
 import { shown } from './secrets';
-import { api, collArt, errText, relTime, UNSORTED, type Item, type Settings } from './api';
+import { api, errText, relTime, UNSORTED, type Item, type Settings, type ShortcutKey } from './api';
+import { CollTile } from './CollectionPicker';
 import { HeatLogo } from './HeatLogo';
 import { KeyBand } from './GreekKey';
 import { TimerPicker } from './trash';
 import { UpdatePanel } from './updates';
 import { WhatsNew } from './whatsNew';
+import { HelperCards } from './HelperClip';
+import { PalCards } from './ShelfCorner';
 import { Kyma } from './kyma';
 export { UpdateBanner } from './updates';
 import { Mark } from './Mark';
@@ -23,92 +30,58 @@ import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import { THEMES, getTheme, applyTheme, getContrast, applyContrast, getLite, applyLite, type ThemeName } from './theme';
+import { PullCordSwitch } from './PullCordSwitch';
+import { THEMES, getTheme, applyTheme, getContrast, applyContrast, getLite, applyLite, applyMode, useMode, type ThemeName } from './theme';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuCheckboxItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { spring, soft, quick, base, menu, SUBMENU_GRACE } from './motion';
+import { Roll } from './tag';
 import { Reel, LearnChevron } from './kit';
 
-type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number }) => void;
+export type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number }) => void;
 
 const keys = (s: string) => s.split(/[+ ]/).filter(Boolean).join(' ');
 
 // ---------------- settings ----------------
-// A wide window with the categories on the left and one category on the
-// right, sized to fit under the title bar (the dialog base keeps every
-// dialog clear of it).
-export type SettingsPage = 'library' | 'backup' | 'widget' | 'shortcuts' | 'look' | 'windows' | 'about';
-const PAGES: { id: SettingsPage; name: string; sub: string; icon: React.ReactNode }[] = [
-  { id: 'library', name: 'Library', sub: 'Where the box lives on this PC.', icon: <FolderIcon /> },
-  { id: 'backup', name: 'Backup & Trash', sub: 'Keep a spare box, and decide how long Trash waits.', icon: <ZipIcon /> },
-  { id: 'widget', name: 'Widget', sub: 'The P you drop and paste into.', icon: <PinTopIcon /> },
-  { id: 'shortcuts', name: 'Shortcuts', sub: 'Keys that work in the box and from any app.', icon: <KeyboardIcon /> },
-  { id: 'look', name: 'Look', sub: 'Changes the greys, the buttons and the P.', icon: <PaletteIcon /> },
-  { id: 'windows', name: 'Windows', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },
-  { id: 'about', name: 'About', sub: 'The box, what’s new, the tour and updates.', icon: <InfoIcon /> },
-];
-
-export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChanged, page: startPage }: {
-  open: boolean; onOpenChange: (o: boolean) => void; showToast: ToastFn; onShortcuts?: () => void; onTour: () => void; onChanged?: (s: Settings) => void; page?: SettingsPage;
+export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged }: {
+  page: SettingsPage; /** one setting to show, found in the sidebar's search */ spot: Spot | null; onPage: (p: SettingsPage) => void; showToast: ToastFn; onTour: () => void; onChanged?: (s: Settings) => void;
 }) {
   const [s, setS0] = React.useState<Settings | null>(null);
   const setS = (v: Settings) => { setS0(v); onChanged?.(v); };
-  const [page, setPage] = React.useState<SettingsPage>(startPage || 'library');
-  const [recording, setRecording] = React.useState(false);
-  const [keyErr, setKeyErr] = React.useState('');
-  React.useEffect(() => { if (open) { api.getSettings().then(setS); setRecording(false); setKeyErr(''); if (startPage) setPage(startPage); } }, [open, startPage]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [recording, setRecording] = React.useState<ShortcutKey | null>(null);
+  React.useEffect(() => { api.getSettings().then(setS); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const head = React.useRef<HTMLHeadingElement>(null), whole = React.useRef<HTMLElement>(null);
+  useSpot(whole, spot, !!s);
+  React.useEffect(() => { setRecording(null); }, [page]);
 
   const [count, setCount] = React.useState<{ saves: number; colls: number; trash: number } | null>(null);
   const [gfx, setGfx] = React.useState<{ hardware: boolean; webgl: string; compositing: string } | null>(null);
-  React.useEffect(() => { if (open) api.getGraphics?.().then(setGfx).catch(() => {}); }, [open]);
-  React.useEffect(() => { if (open) api.getLibrary().then((l) => setCount({ saves: l.items.length, colls: l.collections.length, trash: l.trash?.length || 0 })).catch(() => {}); }, [open]);
+  React.useEffect(() => { api.getGraphics?.().then(setGfx).catch(() => {}); }, []);
+  React.useEffect(() => { api.getLibrary().then((l) => setCount({ saves: l.items.length, colls: l.collections.length, trash: l.trash?.length || 0 })).catch(() => {}); }, []);
   const [busy, setBusy] = React.useState<'' | 'backup' | 'restore'>('');
   const [trashOpen, setTrashOpen] = React.useState(false);
+  const [keepOpen, setKeepOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<ThemeName>(getTheme());
   const [contrast, setContrast] = React.useState(getContrast());
+  const { mode, light } = useMode();
   const [lite, setLite] = React.useState(getLite());
   React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
-  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | 'shortcut' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
-    try { setS(await api.setSetting(key, v)); setKeyErr(''); return true; }
-    catch (e) { setKeyErr(errText(e)); return false; }
+  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'helper' | 'mnemeKeep' | 'mnemePal' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
+    try { setS(await api.setSetting(key, v)); return true; }
+    catch (e) { showToast({ kind: 'bad', text: 'Couldn’t change that', sub: errText(e) }); return false; }
   };
-  // Press the new shortcut while the field listens.
-  React.useEffect(() => {
-    if (!recording) return;
-    const onKey = (e: KeyboardEvent) => {
-      e.preventDefault(); e.stopPropagation();
-      if (e.key === 'Escape') { setRecording(false); return; }
-      if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
-      const k = e.key.length === 1 ? e.key.toUpperCase() : '';
-      if (!k || !/[A-Z0-9]/.test(k) || !(e.ctrlKey || e.altKey)) { setKeyErr('Use Ctrl or Alt, plus a letter or number'); return; }
-      const acc = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+');
-      set('shortcut', acc).then((ok) => { if (ok) { setRecording(false); showToast({ kind: 'ok', text: `Widget shortcut is now ${keys(acc)}`, ms: 2600 }); } });
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [recording]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Arrow keys move through the categories when the list has focus.
-  const navKey = (e: React.KeyboardEvent) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
-    const i = PAGES.findIndex((p) => p.id === page);
-    const next = PAGES[(i + (e.key === 'ArrowDown' ? 1 : PAGES.length - 1)) % PAGES.length];
-    setPage(next.id);
-    (e.currentTarget.querySelector(`[data-page="${next.id}"]`) as HTMLElement | null)?.focus();
-  };
-
   // One rhythm everywhere: rows sit in rounded groups, 16px inside, one line
   // of muted text under each label, the control on the right.
   const group = (children: React.ReactNode, title?: string) => (
     <section className='flex flex-col gap-2'>
-      {title && <h3 className='m-0 px-1 font-heading text-xs font-semibold uppercase leading-4 tracking-wider text-muted-foreground'>{title}</h3>}
+      {title && <h2 className='m-0 px-4 text-[13px] font-medium leading-5 text-muted-foreground'>{title}</h2>}
       <div className='flex flex-col divide-y divide-border/60 rounded-2xl bg-card border border-foreground/10'>{children}</div>
     </section>
   );
   const row = (t: string, d: React.ReactNode, control: React.ReactNode, id?: string) => (
-    <div className='flex min-h-16 items-center gap-4 px-4 py-3'>
+    <div data-setting={t} className='flex min-h-16 items-center gap-4 px-4 py-3'>
       <label htmlFor={id} className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <span className='text-sm font-medium leading-5'>{t}</span>
         <span className='text-pretty text-sm leading-5 text-muted-foreground'>{d}</span>
@@ -117,13 +90,14 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
     </div>
   );
   const path = (p: string) => <span className='truncate font-mono text-xs leading-5 text-muted-foreground' title={p}>{p}</span>;
-  const current = PAGES.find((p) => p.id === page)!;
+  const current = SETTINGS_PAGES.find((p) => p.id === page)!;
+  const keyRow = (id: ShortcutKey, note?: string) => <KeyRow id={id} note={note} s={s!} live={recording === id} onLive={(v) => setRecording(v as ShortcutKey | null)} onSettings={setS} showToast={showToast} />;
 
   const body = (s: Settings): React.ReactNode => {
     switch (page) {
       case 'library': return <>
         {group(<>
-          <div className='flex items-center gap-4 px-4 py-4'>
+          <div data-setting='Library folder' className='flex items-center gap-4 px-4 py-4'>
             <span className='flex size-10 flex-none items-center justify-center rounded-xl bg-muted'><FolderIcon className='size-5' /></span>
             <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
               <span className='text-sm font-medium leading-5'>Library folder</span>
@@ -137,14 +111,14 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
           </div>
         </>)}
         {count && <div className='grid grid-cols-3 gap-3'>
-          {([['Saves', count.saves, null], ['Collections', count.colls, null], ['In Trash', count.trash, 'backup']] as const).map(([t, n, go]) => (
-            <button key={t} type='button' disabled={!go} onClick={() => go && setPage(go)} className='flex flex-col gap-1 rounded-2xl bg-card px-4 py-3 text-left border border-foreground/10 outline-none transition-colors enabled:hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50'>
-              <span className='font-heading text-2xl font-semibold tabular-nums leading-8'>{n}</span>
+          {([['Saves', count.saves, null], ['Collections', count.colls, null], ['In Trash', count.trash, 'trash']] as const).map(([t, n, go]) => (
+            <button key={t} type='button' disabled={!go} onClick={() => go && onPage(go)} className='flex flex-col gap-1 rounded-2xl bg-card px-4 py-3 text-left border border-foreground/10 outline-none transition-colors enabled:hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50'>
+              <span className='font-heading text-2xl font-semibold leading-8'>{n}</span>
               <span className='text-sm text-muted-foreground'>{t}</span>
             </button>
           ))}
         </div>}
-        <p className='m-0 px-1 text-sm leading-5 text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> and an <span className='text-foreground'>images</span> folder. Put it in OneDrive to sync it.</p>
+        <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> and an <span className='text-foreground'>images</span> folder. Put it in OneDrive to sync it.</p>
       </>;
       case 'backup': return <>
         {group(<>
@@ -165,61 +139,85 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
             </div>)}
           {row('Back up every week', <>Keeps the newest 4 in <span className='font-mono text-xs' title={s.backupDir}>{s.backupDir}</span></>,
             <Switch id='st-backup' checked={s.autoBackup} onCheckedChange={(v) => set('autoBackup', v)} />, 'st-backup')}
-        </>, 'Backup')}
-        {group(row('Empty Trash automatically', 'Deleted saves wait this long, then they’re gone.',
-          <TimerPicker compact days={s.trashDays || 30} onPick={(d) => { setTrashOpen(false); set('trashDays', d).then((ok) => ok && showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 })); }} open={trashOpen} onOpenChange={setTrashOpen} />), 'Trash')}
-      </>;
-      case 'widget': return <>
-        {group(<>
-          {row('Show the P in the corner', 'Off: drop or paste straight into this window.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
-          {row('Keep on top', 'The P stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
-          {row('Lock the P in place', 'Stops it being dragged by accident.', <Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} />, 'st-lock')}
-          {row('Lost the P?', 'Puts it back in the bottom-right corner.',
-            <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Widget is back in the corner', ms: 2400 }); }}><ResetPositionIcon data-icon='inline-start' />Reset position</Button>)}
         </>)}
       </>;
-      case 'shortcuts': return <>
-        {group(row('Show or hide the widget',
-          keyErr ? <span className='text-destructive'>{keyErr}</span> : s.shortcutTaken ? <span className='text-destructive'>Another app already uses this. Pick a new one.</span> : recording ? 'Press the new keys. Esc to cancel.' : 'Works from any app. Click to change.',
-          <button type='button' aria-live='polite' title='Click, then press the new keys'
-            onClick={() => { setRecording(!recording); setKeyErr(''); }}
-            className={`flex h-9 flex-none items-center gap-1 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${recording ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-muted'}`}>
-            {recording ? <span className='pd-pulse'>Press keys…</span> : <>{keys(s.shortcut).split(' ').map((k) => <Kbd key={k} className='h-6 min-w-6 px-1.5'>{k}</Kbd>)}<span className='ml-1.5 text-muted-foreground'>Change</span></>}
-          </button>), 'Anywhere')}
-        {shortcutGroups(s.shortcut).slice(1).map(([g, rows]) => (
-          <React.Fragment key={g}>{group(rows.map(([what, ks]) => (
-            <div key={what} className='flex h-11 items-center gap-3 px-4 text-sm'>
-              <span className='flex-1'>{what}</span>
-              <span className='flex gap-1'>{ks.map((k) => <Kbd key={k}>{k}</Kbd>)}</span>
-            </div>
-          )), g)}</React.Fragment>
-        ))}
+      case 'trash': return <>
+        {group(row('Empty Trash automatically', 'Deleted saves wait this long, then they’re gone.',
+          <TimerPicker compact days={s.trashDays || 30} onPick={(d) => { setTrashOpen(false); set('trashDays', d).then((ok) => ok && showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 })); }} open={trashOpen} onOpenChange={setTrashOpen} />))}
       </>;
+      case 'widget': { const mn = s.helper === 'mneme'; const keep = KEEPS.find(([h]) => h === s.mnemeKeep) || KEEPS[0]; return <>
+        <HelperCards value={s.helper} onPick={(h) => set('helper', h)} />
+        {mn ? group(<>
+          {row('Show Shelf at the top', 'Off: the shortcuts still work.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
+          {row('Keep clips for', 'After this they leave the Shelf. They always stay in Pandora.',
+            <DropdownMenu open={keepOpen} onOpenChange={setKeepOpen}>
+              <DropdownMenuTrigger render={<Button variant='outline' className='rounded-full' aria-label={`Keep clips for: ${keep[1]}`} />}>{keep[1]}<ChevronDownIcon data-icon='inline-end' /></DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-44'><DropdownMenuGroup>
+                {KEEPS.map(([h, label]) => <DropdownMenuCheckboxItem key={h} checked={h === s.mnemeKeep} onCheckedChange={() => { setKeepOpen(false); set('mnemeKeep', h); }}>{label}</DropdownMenuCheckboxItem>)}
+              </DropdownMenuGroup></DropdownMenuContent>
+            </DropdownMenu>)}
+          {keyRow('mnemeShortcut', 'Works from any app. The same keys close it.')}
+          <div>{row('In the corner', 'Something small lives in the Shelf’s bar. It wakes when you come by.', null)}<PalCards value={s.mnemePal} onPick={(v) => set('mnemePal', v)} /></div>
+        </>) : s.helper === 'none' ? group(<>
+          {keyRow('saveShortcut', 'Saves what you already copied.')}
+          {s.canCopy && keyRow('copyShortcut', 'Saves what you selected in any app, in one press.')}
+          {keyRow('shortcut', 'Works from any app.')}
+        </>) : group(<>
+          {row('Show Bubble in the corner', 'Off: drop or paste straight into this window.', <Switch id='st-corner' checked={s.widgetCorner !== false} onCheckedChange={(v) => set('widgetCorner', v)} />, 'st-corner')}
+          {row('Keep on top', 'Bubble stays above other windows.', <Switch id='st-top' checked={s.alwaysOnTop} onCheckedChange={(v) => set('alwaysOnTop', v)} />, 'st-top')}
+          {row('Lock Bubble in place', 'Stops it being dragged by accident.', <Switch id='st-lock' checked={s.widgetLocked} onCheckedChange={(v) => set('widgetLocked', v)} />, 'st-lock')}
+          {row('Lost Bubble?', 'Puts it back in the bottom-right corner.',
+            <Button variant='outline' className='rounded-full' onClick={async () => { await api.resetWidgetPosition(); showToast({ kind: 'ok', text: 'Bubble is back in the corner', ms: 2400 }); }}><ResetPositionIcon data-icon='inline-start' />Reset position</Button>)}
+        </>)}
+        <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Nothing is saved until you click, drop or press the shortcut.</p>
+      </>; }
+      case 'shortcuts': return <ShortcutsPage s={s} onSettings={setS} showToast={showToast} />;
       case 'look': return <>
-        <div role='radiogroup' aria-label='Theme' className='pd-fit-grid [--pd-col:200px]'>
+        {group(<>
+          <div data-setting='Light or dark' className='flex min-h-[124px] items-stretch gap-4 pl-4 pr-10'>
+            <div className='flex min-w-0 flex-1 flex-col justify-center gap-0.5'>
+              <span className='flex items-center gap-2 text-sm font-medium leading-5'><PullCordIcon className='size-4 text-muted-foreground' />Light or dark</span>
+              <span className='text-sm leading-5 text-muted-foreground'>Pull the cord, or tap the bead.</span>
+            </div>
+            <PullCordSwitch label='Light mode' on={light} onChange={(v) => applyMode(v ? 'light' : 'dark')} />
+          </div>
+          {row('Match Windows', 'Follow your PC’s own light or dark setting.', <Switch id='st-mode' checked={mode === 'system'} onCheckedChange={(v) => applyMode(v ? 'system' : light ? 'light' : 'dark')} />, 'st-mode')}
+        </>)}
+        <div role='radiogroup' aria-label='Theme' data-setting='Colours' className='rounded-[20px] grid grid-cols-2 gap-3 max-[760px]:grid-cols-1'>
           {THEMES.map((t) => (
-            <button key={t.id} type='button' role='radio' aria-checked={theme === t.id} onClick={() => { setTheme(t.id); applyTheme(t.id); }}
-              className={`flex min-w-0 flex-col gap-2 rounded-2xl p-2 text-left outline-none transition-[box-shadow,background-color] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${theme === t.id ? 'border border-transparent bg-accent ring-2 ring-foreground/70' : 'border border-foreground/10 hover:bg-accent/60'}`}>
-              {/* each theme shows its own P, as in first-run setup; highlight only, no tick */}
-              <span data-theme={t.id} className='relative flex h-28 w-full items-center justify-center self-stretch overflow-hidden rounded-lg border border-foreground/10 bg-background'>
+            // each theme shows its own P, as in first-run setup; highlight only, no tick
+            <Choice key={t.id} on={theme === t.id} name={t.name} note={t.note} onPick={() => { setTheme(t.id); applyTheme(t.id); }}>
+              <span data-theme={t.id} className='relative flex h-36 w-full items-center justify-center self-stretch overflow-hidden rounded-xl border border-foreground/10 bg-background'>
                 <HeatLogo size={56} theme={t.id} />
-                <span className='absolute bottom-2.5 right-2.5 h-3 w-9 rounded-full bg-primary' />
+                <span className='absolute bottom-3 right-3 h-3 w-9 rounded-full bg-primary' />
               </span>
-              <span className='flex min-w-0 flex-col gap-0.5 px-1.5 pb-1'>
-                <span className='text-sm font-semibold'>{t.name}</span>
-                <span className='text-pretty text-xs leading-4 text-muted-foreground'>{t.note}</span>
-              </span>
-            </button>
+            </Choice>
           ))}
         </div>
-        <p className='m-0 px-1 text-sm leading-5 text-muted-foreground'>Your saves stay exactly the same.</p>
-        {group(row('More contrast', 'Brighter text, edges and lines. Easier in a bright room.',
-          <Switch id='st-contrast' checked={contrast} onCheckedChange={(v) => { setContrast(v); applyContrast(v); }} />, 'st-contrast'))}
-        {group(row('Light mode', 'Plain fades instead of the colour wave, metal buttons, glowing orb and heat text. Uses less memory and graphics power.',
-          <Switch id='st-lite' checked={lite} onCheckedChange={(v) => { setLite(v); applyLite(v); }} />, 'st-lite'))}
+        <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Your saves stay exactly the same.</p>
+      </>;
+      case 'effects': return <>
+        {group(<>{row('More contrast', 'Brighter text, edges and lines. Easier in a bright room.',
+          <Switch id='st-contrast' checked={contrast} onCheckedChange={(v) => { setContrast(v); applyContrast(v); }} />, 'st-contrast')}
+          {row('Fewer effects', 'Plain fades instead of the colour wave, metal buttons, glowing orb and heat text. Uses less memory and graphics power.',
+          <Switch id='st-lite' checked={lite} onCheckedChange={(v) => { setLite(v); applyLite(v); }} />, 'st-lite')}</>)}
+        {gfx && <div data-setting='Graphics' className='flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3'>
+          <div className='flex min-w-0 flex-col'><span className='text-sm font-medium'>Graphics</span><span className='text-xs text-muted-foreground'>{gfx.hardware ? 'Your graphics card draws Pandora.' : 'Drawn by the processor, so effects can feel heavy. Fewer effects helps.'}</span></div>
+          <span className='shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground'>{gfx.hardware ? 'Hardware' : 'Software'}</span>
+        </div>}
       </>;
       case 'windows': return <>
-        {group(row('Start with Windows', 'The P comes back to its corner when you sign in.', <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
+        {group(row('Start with Windows', s.helper === 'none' ? 'Pandora waits in the tray and your shortcuts work as soon as you sign in.' : `${s.helper === 'mneme' ? 'Shelf comes back to the top of your screen' : 'Bubble comes back to its corner'} when you sign in.`, <Switch id='st-login' checked={s.openAtLogin} onCheckedChange={(v) => set('openAtLogin', v)} />, 'st-login'))}
+      </>;
+      case 'updates': return <>
+        <div data-setting='Check for updates' className='rounded-2xl'><UpdatePanel auto={s.autoUpdate !== false} onAuto={(v) => set('autoUpdate', v)} /></div>
+        <div data-setting='What’s new' className='rounded-2xl'><WhatsNew version={s.version} /></div>
+      </>;
+      case 'tour': return <>
+        {group(<>
+          {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={onTour}>Replay the tour<LearnChevron /></Button>)}
+          {row('First-run setup', 'The welcome and the three steps, once more. Your saves stay where they are.', <Button variant='outline' className='rounded-full' onClick={async () => { await api.setSetting('setupDone', false); location.reload(); }}>Replay setup<LearnChevron /></Button>)}
+        </>)}
       </>;
       case 'about': return <>
         {group(<div className='flex items-center gap-4 px-4 py-4'>
@@ -237,19 +235,11 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
             </div>
           ))}
         </div>}
-        {gfx && <div className='flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3'>
-          <div className='flex min-w-0 flex-col'><span className='text-sm font-medium'>Graphics</span><span className='text-xs text-muted-foreground'>{gfx.hardware ? 'Your graphics card draws Pandora.' : 'Drawn by the processor, so effects can feel heavy. Light mode helps.'}</span></div>
-          <span className='shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground'>{gfx.hardware ? 'Hardware' : 'Software'}</span>
-        </div>}
-        <WhatsNew version={s.version} />
-        <UpdatePanel auto={s.autoUpdate !== false} onAuto={(v) => set('autoUpdate', v)} />
         <div className='flex flex-col gap-3 px-1'>
           <KeyBand unit={10} className='text-foreground/15' />
           <p className='m-0 text-sm leading-5.5 text-muted-foreground'>In the myth, Pandora was given a jar, a <span className='text-foreground'>pithos</span>, and told never to open it. Out came everything, and one thing stayed inside: <span className='text-foreground'>Elpis</span>, hope. The themes are named after the story: <span className='text-foreground'>Pithos</span> the jar, <span className='text-foreground'>Elpis</span> hope, <span className='text-foreground'>Aphrodite</span> who gave her grace, <span className='text-foreground'>Hephaestus</span> who made her.</p>
         </div>
         {group(<>
-          {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={() => { onOpenChange(false); onTour(); }}>Replay the tour<LearnChevron /></Button>)}
-          {row('First-run setup', 'The welcome and the three steps, once more. Your saves stay where they are.', <Button variant='outline' className='rounded-full' onClick={async () => { await api.setSetting('setupDone', false); location.reload(); }}>Replay setup<LearnChevron /></Button>)}
           {row('Nothing leaves the box', 'No accounts, no uploads. Plain files on this PC.', <span />)}
         </>)}
       </>;
@@ -257,46 +247,35 @@ export function SettingsDialog({ open, onOpenChange, showToast, onTour, onChange
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='flex h-[min(640px,calc(100vh-var(--pd-bar,0px)-48px))] w-[min(920px,calc(100vw-48px))] flex-row gap-0 overflow-hidden p-0 sm:max-w-none'>
-        <nav aria-label='Settings' onKeyDown={navKey} className='flex w-[220px] flex-none flex-col gap-0.5 border-r border-divider bg-sidebar/60 p-3'>
-          <DialogTitle className='px-3 pb-2 pt-3 text-xl font-semibold tracking-tight'>Settings</DialogTitle>
-          {PAGES.map((p) => (
-            <button key={p.id} type='button' data-page={p.id} aria-current={page === p.id ? 'page' : undefined} tabIndex={page === p.id ? 0 : -1} onClick={() => setPage(p.id)}
-              className={`flex h-9 items-center gap-2.5 rounded-xl px-3 text-left text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4 ${page === p.id ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}>
-              {p.icon}{p.name}
-            </button>
-          ))}
-          <span className='flex-1' />
-          <KeyBand unit={8} className='mb-3 px-3 text-foreground/10' />
-          <span className='px-3 pb-1 text-xs leading-4 text-muted-foreground'>Nothing leaves the box.</span>
-        </nav>
-        <div className='flex min-w-0 flex-1 flex-col'>
-          <header className='flex flex-col gap-0.5 px-8 pb-4 pr-16 pt-6'>
-            <h2 className='m-0 font-heading text-xl font-semibold tracking-tight'>{current.name}</h2>
-            <DialogDescription className='text-pretty'>{current.sub}</DialogDescription>
-          </header>
-          {s && (
-            <div key={page} className='pd-section-in pd-thin flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden px-8 pb-8 pt-1'>
-              {body(s)}
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <main ref={whole} className='pd-thin flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pb-14 pr-6 pt-10 [scrollbar-gutter:stable_both-edges]' aria-labelledby='st-title'>
+      <div key={page} data-fold='mid' className='pd-section-in mx-auto flex w-full max-w-[720px] flex-none flex-col gap-6'>
+        <header className='flex flex-col gap-0.5'>
+          <h1 ref={head} id='st-title' tabIndex={-1} className='m-0 font-heading text-xl font-semibold leading-7 tracking-[-.5px] outline-none'>{current.name}</h1>
+          <p className='m-0 text-pretty text-sm leading-5 text-muted-foreground'>{current.sub}</p>
+        </header>
+        {s && body(s)}
+      </div>
+    </main>
   );
 }
 
-// Shared by Settings › Shortcuts and the ? sheet, so both always match.
-function shortcutGroups(widgetKey: string): [string, [string, string[]][]][] {
-  return [
-    ['Anywhere', [['Show or hide the widget', [keys(widgetKey)]], ['Snip a screenshot (Windows)', ['Win Shift S']]]],
-    ['Gallery', [['Search', ['/']], ['Save what you copied', ['Ctrl V']], ['Write a note', ['N']], ['This list', ['?']], ['Close whatever is open', ['Esc']], ['Settings', ['Ctrl ,']], ['Bigger / smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]]],
-    ['Selecting', [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']], ['Select everything shown', ['Ctrl A']], ['Delete selected', ['Delete']]]],
-    ['A save', [['Previous / next', ['←', '→']], ['Change collections', ['L']], ['Copy the image', ['Ctrl C']], ['Delete', ['Delete']]]],
-    ['Widget', [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]]],
-  ];
+const KEEPS: [number, string][] = [[24, '24 hours'], [168, '7 days'], [720, '30 days'], [0, 'Forever']];
+
+// A big pick with a picture: a theme, or Pyxis / Mneme.
+function Choice({ on, name, note, onPick, children }: { on: boolean; name: string; note: string; onPick: () => void; children: React.ReactNode }) {
+  return (
+    <button type='button' role='radio' aria-checked={on} onClick={onPick}
+      className={`flex min-w-0 flex-col gap-3 rounded-[20px] border p-2 pb-3.5 text-left outline-none transition-[border-color,background-color] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${on ? 'border-foreground/70 bg-accent' : 'border-foreground/10 hover:bg-accent/60'}`}>
+      {children}
+      <span className='flex min-w-0 flex-col gap-0.5 px-2'>
+        <span className='text-sm font-semibold leading-5'>{name}</span>
+        <span className='text-pretty text-[13px] leading-[18px] text-muted-foreground'>{note}</span>
+      </span>
+    </button>
+  );
 }
+
+export type ShortcutInfo = Pick<Settings, 'shortcut' | 'copyShortcut' | 'saveShortcut' | 'mnemeShortcut' | 'helper'>;
 
 // ---------------- library folder missing ----------------
 export function LibraryMissing({ path, onResolved }: { path: string; onResolved: () => void }) {
@@ -340,34 +319,6 @@ export function LibraryMissing({ path, onResolved }: { path: string; onResolved:
   );
 }
 
-// ---------------- keyboard shortcuts (press ?) ----------------
-export function ShortcutsSheet({ open, onOpenChange, widgetKey }: { open: boolean; onOpenChange: (o: boolean) => void; widgetKey: string }) {
-  const groups = shortcutGroups(widgetKey);
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='sm:max-w-[720px]'>
-        <DialogHeader>
-          <DialogTitle className='flex items-center gap-2.5 text-xl font-semibold'><KeyboardIcon className='size-5' />Keyboard shortcuts</DialogTitle>
-          <DialogDescription>Press <Kbd>?</Kbd> any time to bring this back.</DialogDescription>
-        </DialogHeader>
-        <div className='pd-chips-in pd-fit-grid [--pd-col:280px] [--pd-gap:2rem] gap-y-5'>
-          {groups.map(([g, rows]) => (
-            <section key={g} className='flex flex-col'>
-              <h3 className='m-0 pb-1.5 font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground'>{g}</h3>
-              {rows.map(([what, ks]) => (
-                <div key={what} className='flex min-h-9 items-center gap-3 border-b border-divider py-1.5 text-sm last:border-0'>
-                  <span className='min-w-0 flex-1'>{what}</span>
-                  <span className='flex flex-none gap-1'>{ks.map((k) => <Kbd key={k}>{k}</Kbd>)}</span>
-                </div>
-              ))}
-            </section>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 // ---------------- banners ----------------
 export function OfflineBanner({ onClose }: { onClose: () => void }) {
   return (
@@ -376,7 +327,7 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
         <span className='flex size-8 flex-none items-center justify-center rounded-full bg-background'><OfflineIcon className='size-4' /></span>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='text-sm font-semibold'>You're offline</span>
-          <span className='text-pretty text-xs text-muted-foreground'>Screenshots save as usual. Links save without a picture until you're back online.</span>
+          <span className='text-pretty text-xs text-muted-foreground'>Pictures, videos and sounds save as usual. Links save without a picture until you're back online.</span>
         </span>
         <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Dismiss' onClick={onClose}><CloseIcon /></Button>
       </div>
@@ -387,19 +338,23 @@ export function OfflineBanner({ onClose }: { onClose: () => void }) {
 // ---------------- three-step tour ----------------
 // sel finds the thing to point at; box (optional) picks the outline around it
 // that people actually see, e.g. the whole search bar rather than its button.
-const TOUR: { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] }[] = [
-  { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. Copy something, then click the P, or press <Kbd>Ctrl Shift P</Kbd> to open it.</>, action: ['Show me the P', () => api.showWidget()] },
+type TourStep = { sel: string; box?: string; title: string; body: React.ReactNode; action?: [string, () => void] };
+const tourFor = (k: ShortcutInfo): TourStep[] => [
+  k.helper === 'mneme' ? { sel: '[data-tour="widget"]', title: 'Shelf is your quick save', body: <>It waits at the top edge of your screen. {k.copyShortcut ? <>Select something and press <Kbd>{keys(k.copyShortcut)}</Kbd> to save it straight away. </> : k.saveShortcut ? <>Copy something and press <Kbd>{keys(k.saveShortcut)}</Kbd> to save it straight away. </> : 'Pull it down and drop something on it. '}Your latest clips stay on it, ready to use again.</>, action: ['Show me Shelf', () => api.showWidget()] }
+    : k.helper === 'none' ? { sel: '[data-tour="widget"]', title: 'Your keys are your quick save', body: <>{k.copyShortcut ? <>Select something in any app and press <Kbd>{keys(k.copyShortcut)}</Kbd>. It’s copied and saved in one go. </> : null}{k.saveShortcut ? <><Kbd>{keys(k.saveShortcut)}</Kbd> saves what you already copied.</> : null}{!k.copyShortcut && !k.saveShortcut ? 'Pick them in Settings, Shortcuts.' : null}</> }
+    : { sel: '[data-tour="widget"]', title: 'The P is your quick save', body: <>It sits in the corner of your screen. {k.copyShortcut ? <>Select something and press <Kbd>{keys(k.copyShortcut)}</Kbd> to save it straight away. </> : k.saveShortcut ? <>Copy something and press <Kbd>{keys(k.saveShortcut)}</Kbd> to save it straight away. </> : null}Click the P to pick where it goes.</>, action: ['Show me the P', () => api.showWidget()] },
   { sel: '[aria-label="Add to Pandora"]', title: 'Or paste right here', body: <>Press <Kbd>Ctrl V</Kbd> anywhere in the gallery, paste a link below, or drop images in. With a collection open, saves go straight into it.</> },
-  { sel: '[data-pd="search"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. Press <Kbd>/</Kbd> to start, or filter by colour, app and collection.</> },
+  { sel: '[data-pd="search"]', box: '[data-slot="input-group"]', title: 'Find it again in seconds', body: <>Search reads titles and the words inside your screenshots. {keysNow().search ? <>Press <Kbd>{said(keysNow().search)}</Kbd> to start, or filter</> : 'Filter'} by colour, app and collection.</> },
 ];
 
 const EDGE = 12; // nothing in the tour gets closer than this to the window edge
 const PAD = 6;   // gap between the highlighted thing and the ring
 
-export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: number) => void; onDone: () => void }) {
+export function Tour({ step, keys: k, onStep, onDone }: { step: number; keys: ShortcutInfo; onStep: (n: number) => void; onDone: () => void }) {
   // Last step: Kyma crosses the card from the button, then the tour closes.
   const [finishing, setFinishing] = React.useState(false);
   const gotItRef = React.useRef<HTMLButtonElement>(null);
+  const TOUR = tourFor(k);
   const last = step >= TOUR.length - 1;
   const finish = () => {
     if (finishing) return;
@@ -493,11 +448,14 @@ export function Tour({ step, onStep, onDone }: { step: number; onStep: (n: numbe
 }
 
 // ---------------- right-click menu on a card ----------------
-export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onToggleColl, onDownload, onSelect, onDelete }: {
+export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onToggleColl, onDownload, onTags, onSelect, onPin, shelf, many, onDelete }: {
   it: Item; x: number; y: number; collections: string[]; onClose: () => void; onOpen: () => void; onCopy: () => void;
-  onToggleColl: (name: string, on: boolean) => void; onDownload: () => void; onSelect: () => void; onDelete: () => void;
+  onToggleColl: (name: string, on: boolean) => void; onDownload: () => void; onTags?: () => void; onSelect: () => void; onPin: () => void; onDelete: () => void;
+  /** on the Shelf's page: pinning there, and taking it off the Shelf */ shelf?: { on: boolean; pin: () => void; off?: () => void; /** on the floating Shelf, where Enter copies and Del only takes it off */ here?: boolean };
+  /** a card of several: what applies to all of them */ many?: Item[];
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
+  const its = many || [it], set = its.length > 1, masked = its.every((i) => i.masked);
   const [back] = React.useState(() => document.activeElement as HTMLElement | null); // where focus was when it opened
   const [sub, setSub] = React.useState(false);
   const [pos, setPos] = React.useState({ left: x, top: y, origin: '0% 0%' });
@@ -534,6 +492,13 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
     const away = (e: Event) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
+    // Pictures above that get their size a moment after a quick scroll shift the page under a card that stays where it is on the screen.
+    const from = back && back !== document.body ? back.getBoundingClientRect() : null;
+    const scrolled = (e: Event) => {
+      const r = from && back!.isConnected ? back!.getBoundingClientRect() : null;
+      if (r && Math.abs(r.top - from!.top) < 2 && Math.abs(r.left - from!.left) < 2) return;
+      away(e);
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); onClose(); return; }
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
@@ -543,21 +508,25 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       const to = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (k + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
       items[to]?.focus();
     };
-    document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', onKey); window.addEventListener('blur', onClose); window.addEventListener('scroll', onClose, true);
-    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', onKey); window.removeEventListener('blur', onClose); window.removeEventListener('scroll', onClose, true); };
+    document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', onKey); window.addEventListener('blur', onClose); window.addEventListener('scroll', scrolled, true); // its own long list may scroll
+    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', onKey); window.removeEventListener('blur', onClose); window.removeEventListener('scroll', scrolled, true); };
   });
   const item = 'flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10';
   const act = (fn: () => void) => () => { fn(); onClose(); };
+  const key = (id: string, always?: string) => { const k = shelf?.here && always ? always : keysNow()[id]; return k ? <Kbd>{said(k)}</Kbd> : null; }; // on the Shelf, Ctrl C always copies
   return (
     <motion.div ref={ref} role='menu' aria-label={`Actions for ${shown(it, it.title) || 'save'}`}
       variants={menu} initial='initial' animate='animate' exit='exit'
       style={{ left: pos.left, top: pos.top, transformOrigin: pos.origin }}
       className='fixed z-[75] flex w-60 flex-col rounded-2xl bg-popover p-1 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
-      <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span><Kbd>Enter</Kbd></button>
-      <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{it.image ? 'Copy image' : it.kind === 'note' ? 'Copy text' : 'Copy link'}</span><Kbd>Ctrl C</Kbd></button>
-      {it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
+      <button type='button' role='menuitem' className={item} onClick={act(onOpen)}><ExternalIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Open</span>{!shelf?.here && <Kbd>Enter</Kbd>}</button>
+      <button type='button' role='menuitem' className={item} onClick={act(onCopy)}><CopyIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>{set ? 'Copy all' : it.media ? `Copy ${it.media}` : it.image ? 'Copy image' : it.kind === 'note' ? 'Copy text' : 'Copy link'}</span>{key('copy', 'Ctrl+C')}</button>
+      {!set && it.url && it.image && <button type='button' role='menuitem' className={item} onClick={act(() => { navigator.clipboard?.writeText(it.url!); })}><LinkIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Copy link</span></button>}
+      {shelf && <button type='button' role='menuitem' className={item} onClick={act(shelf.pin)}><StarIcon className={`size-4 text-muted-foreground ${shelf.on ? '[&_path]:fill-current' : ''}`} /><span className='flex-1 text-left'>{shelf.on ? 'Unpin from the Shelf' : 'Pin on the Shelf'}</span></button>}
+      {shelf?.off && <button type='button' role='menuitem' className={item} onClick={act(shelf.off)}><CloseIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Take off the Shelf</span>{shelf.here && key('shelfOff')}</button>}
+      {!shelf && <button type='button' role='menuitem' className={item} onClick={act(onPin)}>{it.pinned ? <UnpinIcon className='size-4 text-muted-foreground' /> : <PinIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{it.pinned ? 'Unpin' : 'Pin to the top'}</span></button>}
       <div className='relative' onMouseEnter={() => { window.clearTimeout(grace.current); setSub(true); }} onMouseLeave={() => { grace.current = window.setTimeout(() => setSub(false), SUBMENU_GRACE); }}>
-        <button type='button' role='menuitem' aria-haspopup='menu' aria-expanded={sub} className={item} onClick={() => setSub(!sub)} onKeyDown={(e) => { if (e.key === 'ArrowRight') { setSub(true); window.setTimeout(() => (ref.current?.querySelector('[role="menuitemcheckbox"]') as HTMLElement | null)?.focus(), 0); } }}>
+        <button type='button' role='menuitem' aria-haspopup='menu' aria-expanded={sub} className={item} onClick={(e) => { window.clearTimeout(grace.current); setSub(e.detail ? true : !sub); /* the mouse has opened it by pointing at it, so its click mustn't shut it */ }} onKeyDown={(e) => { if (e.key === 'ArrowRight') { setSub(true); window.setTimeout(() => (ref.current?.querySelector('[role="menuitemcheckbox"]') as HTMLElement | null)?.focus(), 0); } }}>
           <FolderIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Move to</span><ChevronRightIcon className='size-4 text-muted-foreground' />
         </button>
         <AnimatePresence>
@@ -567,10 +536,10 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
               className={`pd-thin absolute top-[-5px] flex w-52 flex-col overflow-y-auto [&>*]:flex-none rounded-2xl bg-popover p-1 shadow-xl border ring-1 ring-black/50 border-foreground/10  ${subFit.left ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
               onKeyDown={(e) => { if (e.key === 'ArrowLeft') { setSub(false); (ref.current?.querySelector('[aria-haspopup]') as HTMLElement | null)?.focus(); } }}>
               {collections.map((c) => {
-                const on = it.collections.includes(c);
+                const on = its.every((i) => i.collections.includes(c));
                 return (
                   <button key={c} type='button' role='menuitemcheckbox' aria-checked={on} className={item} onClick={() => onToggleColl(c, !on)}>
-                    <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='min-w-0 flex-1 truncate text-left'>{c}</span>{on && <CheckIcon className='size-4 flex-none' />}
+                    <CollTile name={c} /><span className='min-w-0 flex-1 truncate text-left'>{c}</span>{on && <CheckIcon className='size-4 flex-none' />}
                   </button>
                 );
               })}
@@ -578,44 +547,49 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
           )}
         </AnimatePresence>
       </div>
-      {it.image && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
-      {it.image && <button type='button' role='menuitem' className={item} onClick={act(() => api.revealItem(it.id))}><FolderOpenIcon2 className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Show in folder</span></button>}
-      <button type='button' role='menuitem' className={item} onClick={act(() => { if (it.masked) askUnmask([it.id]); else api.updateItem(it.id, { masked: true }); })}>{it.masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{it.masked ? 'Stop masking' : 'Mask'}</span></button>
+      {onTags && <button type='button' role='menuitem' className={item} onClick={act(onTags)}><TagIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Tags…</span></button>}
+      {!set && (it.image || it.media) && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
+      {!set && (it.image || it.media) && <button type='button' role='menuitem' className={item} onClick={act(() => api.revealItem(it.id))}><FolderOpenIcon2 className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Show in folder</span></button>}
+      <button type='button' role='menuitem' className={item} onClick={act(() => { if (masked) askUnmask(its.map((i) => i.id)); else for (const i of its) void api.updateItem(i.id, { masked: true }); })}>{masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{masked ? 'Stop masking' : 'Mask'}</span></button>
       <button type='button' role='menuitem' className={item} onClick={act(onSelect)}><SelectIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Select</span><Kbd>Ctrl Click</Kbd></button>
       <Separator className='-mx-1 my-1 data-horizontal:w-auto' />
-      <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={act(onDelete)}><DeleteIcon className='size-4' /><span className='flex-1 text-left'>Delete</span><Kbd>Del</Kbd></button>
+      <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={act(onDelete)}><DeleteIcon className='size-4' /><span className='flex-1 text-left'>Delete</span>{!shelf?.here && key('remove')}</button>
     </motion.div>
   );
 }
 
 // ---------------- several selected ----------------
-export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onDownload, onDelete, onAll, onClear }: {
-  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void;
+// In the middle of the whole window, like dialogs and toasts; the width keeps it off the icon strip.
+export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onCopy, onDownload, onDelete, onAll, onClear, allPinned, onPin, onTag, onShelf }: {
+  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onCopy: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void; allPinned: boolean; onPin: () => void; /** opens the tags beside the button */ onTag: (at: DOMRect) => void; /** on the Shelf's page pins are the Shelf's */ onShelf?: boolean;
 }) {
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
       initial={{ opacity: 0, y: 32, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1, transition: spring }} exit={{ opacity: 0, y: 24, scale: 0.97, transition: quick }}
-      className='fixed bottom-7 left-[240px] right-0 z-[78] mx-auto flex w-fit max-w-[calc(100%-240px-24px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
+      className='fixed inset-x-0 bottom-7 z-[39] mx-auto flex w-fit max-w-[calc(100%-136px)] max-[720px]:max-w-[calc(100%-48px)] items-center gap-1.5 overflow-x-auto rounded-full [scrollbar-width:none] [&>*]:flex-none bg-popover py-1.5 pl-2 pr-1.5 text-popover-foreground shadow-xl border ring-1 ring-black/50 border-foreground/10 '>
       <Button variant='ghost' size='icon' className='rounded-full text-muted-foreground' aria-label='Clear selection' onClick={onClear}><CloseIcon /></Button>
-      <span className='pr-2 text-sm font-semibold tabular-nums'><span key={count} className='pd-tick'>{count}</span> selected</span>
-      {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}>Select all {total}</Button>}
+      <span className='pr-2 text-sm font-semibold tabular-nums'><Roll n={count} /> selected</span>
+      {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}><span><span className='max-[720px]:sr-only'>Select </span><span className='inline-block max-[720px]:first-letter:uppercase'>all</span> {total}</span></Button>}
       <Separator orientation='vertical' className='mx-1 h-6' />
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full' />}><FolderIcon data-icon='inline-start' />Move to</DropdownMenuTrigger>
+        <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Move to' />}><FolderIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Move to</span></DropdownMenuTrigger>
         <DropdownMenuContent align='center' side='top' className='w-52'>
           <DropdownMenuGroup>
             <DropdownMenuLabel>Add {count} to</DropdownMenuLabel>
             {[...collections, UNSORTED].map((c) => (
               <DropdownMenuCheckboxItem key={c} checked={false} onCheckedChange={() => onMove(c)}>
-                <span aria-hidden className='size-4 flex-none rounded-md' style={{ background: collArt(c) }} />{c}
+                <CollTile name={c} />{c}
               </DropdownMenuCheckboxItem>
             ))}
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button variant='secondary' className='rounded-full' onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}{allMasked ? 'Stop masking' : 'Mask'}</Button>
-      <Button variant='secondary' className='rounded-full' onClick={onDownload}><DownloadIcon data-icon='inline-start' />Download</Button>
-      <Button className='rounded-full bg-destructive text-background hover:bg-destructive/85' onClick={onDelete}><DeleteIcon data-icon='inline-start' />Delete</Button>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Add or remove tags' onClick={(e) => onTag(e.currentTarget.getBoundingClientRect())}><TagIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Tag</span></Button>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={onShelf ? (allPinned ? 'Unpin from the Shelf' : 'Pin on the Shelf') : allPinned ? 'Unpin' : 'Pin to the top'} onClick={onPin}>{allPinned ? <UnpinIcon data-icon='inline-start' /> : <PinIcon data-icon='inline-start' />}<span className='max-[1060px]:sr-only'>{allPinned ? 'Unpin' : 'Pin'}</span></Button>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={allMasked ? 'Stop masking' : 'Mask'} onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}<span className='max-[1060px]:sr-only'>{allMasked ? 'Stop masking' : 'Mask'}</span></Button>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={`${tip('Copy together', 'copy')}: pictures paste as files, words as text`} onClick={onCopy}><CopyIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Copy</span></Button>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Download' onClick={onDownload}><DownloadIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Download</span></Button>
+      <Button className='rounded-full bg-destructive text-background hover:bg-destructive/85 max-[720px]:px-2.5!' title='Delete' onClick={onDelete}><DeleteIcon data-icon='inline-start' /><span className='max-[720px]:sr-only'>Delete</span></Button>
     </motion.div>
   );
 }
@@ -626,8 +600,9 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
 let unmaskListener: ((ids: string[]) => void) | null = null;
 export function askUnmask(ids: string[]) { if (ids.length) unmaskListener?.(ids); }
 
-export function UnmaskAsk({ showToast }: { showToast: ToastFn }) {
+export function UnmaskAsk({ showToast, onOpen }: { showToast: ToastFn; onOpen?: (on: boolean) => void }) {
   const [ids, setIds] = React.useState<string[] | null>(null);
+  React.useEffect(() => { if (!ids) return; onOpen?.(true); return () => onOpen?.(false); }, [!!ids]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => { unmaskListener = setIds; return () => { if (unmaskListener === setIds) unmaskListener = null; }; }, []);
   const n = ids?.length || 0;
   const yes = async () => {
@@ -657,6 +632,9 @@ export function UnmaskAsk({ showToast }: { showToast: ToastFn }) {
 // Showing a masked save (a peek that hides again) asks first too.
 let revealListener: ((go: () => void) => void) | null = null;
 export function askReveal(go: () => void) { if (revealListener) revealListener(go); else go(); }
+
+/** A window that asks in its own way (the Shelf) hands over what does it. */
+export function askRevealWith(fn: ((go: () => void) => void) | null) { revealListener = fn; }
 
 export function RevealAsk() {
   const [go, setGo] = React.useState<null | (() => void)>(null);
@@ -688,13 +666,13 @@ export function FolderAsk({ name, count, into, onYes, onNo }: { name: string; co
         <DialogHeader className='flex-row items-center gap-3'>
           <span className='flex size-12 flex-none items-center justify-center rounded-2xl bg-muted'><FolderIcon className='size-6' /></span>
           <div className='flex min-w-0 flex-col gap-1'>
-            <DialogTitle className='text-xl font-semibold [overflow-wrap:anywhere]'>Save {count} images from “{name}”?</DialogTitle>
+            <DialogTitle className='text-xl font-semibold [overflow-wrap:anywhere]'>Save {count} {count === 1 ? 'file' : 'files'} from “{name}”?</DialogTitle>
             <DialogDescription>{into ? `They go into ${into}.` : 'They go into Unsorted, or the collection Pandora suggests.'} Other files in the folder are skipped.</DialogDescription>
           </div>
         </DialogHeader>
         <div className='flex justify-end gap-2'>
           <Button variant='outline' size='lg' className='rounded-full' onClick={onNo}>Cancel</Button>
-          <Button size='lg' className='rounded-full' autoFocus onClick={onYes}>Save {count} images</Button>
+          <Button size='lg' className='rounded-full' autoFocus onClick={onYes}>Save {count} {count === 1 ? 'file' : 'files'}</Button>
         </div>
       </DialogContent>
     </Dialog>

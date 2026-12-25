@@ -69,6 +69,11 @@ function place(node: HTMLDivElement, t: HTMLElement) {
   const r = t.getBoundingClientRect();
   const w = node.offsetWidth, h = node.offsetHeight;
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  // data-tip-side='right': beside the control, for a column of icons (a tooltip below would cover the next one).
+  if (t.dataset.tipSide === 'right' && r.right + GAP + w <= vw - EDGE) {
+    node.style.transform = `translate(${Math.round(r.right + GAP)}px, ${Math.round(Math.min(Math.max(EDGE, r.top + r.height / 2 - h / 2), vh - EDGE - h))}px)`;
+    return;
+  }
   let top = r.bottom + GAP;
   if (top + h > vh - EDGE) top = Math.max(EDGE, r.top - GAP - h);
   const left = Math.min(Math.max(EDGE, r.left + r.width / 2 - w / 2), vw - EDGE - w);

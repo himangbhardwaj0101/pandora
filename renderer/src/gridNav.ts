@@ -7,7 +7,7 @@ const SEL = '[data-grid-cell]';
 
 function pick(from: HTMLElement, key: string): HTMLElement | null {
   const grid = from.closest('[data-grid]') || document;
-  const cells = [...grid.querySelectorAll<HTMLElement>(SEL)].filter((c) => c.getClientRects().length && !c.closest('[inert],[aria-hidden="true"]'));
+  const cells = [...grid.querySelectorAll<HTMLElement>(SEL)].filter((c) => c.getClientRects().length && !c.closest('[inert],[data-away],[aria-hidden="true"]'));
   if (key === 'Home') return cells[0] || null;
   if (key === 'End') return cells[cells.length - 1] || null;
   const a = from.getBoundingClientRect();

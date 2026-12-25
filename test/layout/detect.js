@@ -43,6 +43,11 @@ function pandoraDetectLayout(opts) {
     return false;
   };
   const clips = (s) => s.overflowX !== 'visible';
+  const fades = (s) => /gradient/.test(s.maskImage || s.webkitMaskImage || ''); // cut on purpose: it fades out, like a "…"
+  const LEAD = 4; // a letter's own box is a little taller than its line, so the last line always "sticks out" by a hair
+  // Cut on purpose too: hidden words (only dots, as many as fit), and code in a small card (its lines never wrap).
+  const cutOK = (el, text) => /^[•\s]+$/.test(text) || (css(el).whiteSpace === 'pre' && /mono/i.test(css(el).fontFamily));
+  const thumb = (el) => !!el.closest('[aria-label="Search Pandora"] button'); // a found note's little picture shows only its top
   const scrolls = (s) => s.overflowX === 'auto' || s.overflowX === 'scroll';
   const isBox = (el, s) => {
     if (el === document.body) return true;
@@ -61,6 +66,9 @@ function pandoraDetectLayout(opts) {
     }
     return document.body;
   };
+
+  // Something laid over a card in a row that scrolls goes out of sight with its card. That is no popup off the screen.
+  const inScroller = (el) => { for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const s = css(a); if (scrolls(s) || scrolls({ overflowX: s.overflowY })) return true; if (s.position === 'fixed') return false; } return false; };
 
   const texts = [];
   const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
@@ -97,7 +105,10 @@ function pandoraDetectLayout(opts) {
         if (scrolls(s)) { inHScroll = inHScroll || a.scrollWidth > a.clientWidth + 1; break; }
         // a clipping parent: text past its edge is cut off
         const cl = r.left + a.clientLeft, cr = cl + a.clientWidth;
-        if (R > cr + TOL || L < cl - TOL) {
+        // where words wrap and spaces are kept, the space at the end of a line hangs over the edge
+        const hang = /pre-wrap|break-spaces/.test(css(el).whiteSpace) ? parseFloat(css(el).fontSize) * 0.4 : 0;
+        if (cutOK(el, t.n.nodeValue)) boxDone = true;
+        else if (R > cr + TOL + hang || L < cl - TOL) {
           if (s.textOverflow === 'ellipsis' || css(el).textOverflow === 'ellipsis') {
             // names may end in "…" (the app shows the rest on hover), sentences must wrap
             const full = (a.textContent || '').trim();
@@ -105,10 +116,10 @@ function pandoraDetectLayout(opts) {
             const tip = el.closest('[title]') || a.closest('[title]') || document.documentElement.hasAttribute('data-auto-title');
             if (sentence) add('cut-sentence', a, full);
             else if (!tip) add('truncated', a, t.n.nodeValue);
-          } else if (!(s.webkitLineClamp && s.webkitLineClamp !== 'none')) add('clipped', a, t.n.nodeValue, { by: Math.round(Math.max(R - cr, cl - L)) });
+          } else if (!fades(s) && !(s.webkitLineClamp && s.webkitLineClamp !== 'none')) add('clipped', a, t.n.nodeValue, { by: Math.round(Math.max(R - cr, cl - L)) });
           boxDone = true;
         }
-        if (s.overflowY !== 'visible' && !scrolls({ overflowX: s.overflowY }) && (B > r.bottom + TOL) && !(s.webkitLineClamp && s.webkitLineClamp !== 'none')) { add('clipped', a, t.n.nodeValue, { by: Math.round(B - r.bottom), axis: 'y' }); boxDone = true; }
+        if (s.overflowY !== 'visible' && !scrolls({ overflowX: s.overflowY }) && !fades(s) && !thumb(el) && (B > r.bottom + LEAD) && !(s.webkitLineClamp && s.webkitLineClamp !== 'none')) { add('clipped', a, t.n.nodeValue, { by: Math.round(B - r.bottom), axis: 'y' }); boxDone = true; }
         break;
       }
       if (!boxDone && a !== el && isBox(a, s) && a !== document.body) {
@@ -118,7 +129,7 @@ function pandoraDetectLayout(opts) {
     }
     const VR = t.vis.length ? Math.max(...t.vis.map((r) => r.right)) : 0, VL = t.vis.length ? Math.min(...t.vis.map((r) => r.left)) : 0;
     if (!inHScroll && t.vis.length && (VR > vw + TOL || VL < -TOL) && t.layer === document.body) add('offscreen', el, t.n.nodeValue, { by: Math.round(Math.max(VR - vw, -VL)) });
-    if (t.layer !== document.body) {
+    if (t.layer !== document.body && !inScroller(t.layer)) {
       const lr = t.layer.getBoundingClientRect();
       if (lr.right > vw + TOL || lr.left < -TOL || lr.bottom > vh + TOL || lr.top < -TOL) add('offscreen', t.layer, t.n.nodeValue, { by: Math.round(Math.max(lr.right - vw, -lr.left, lr.bottom - vh, -lr.top)), popup: true });
     }
@@ -137,6 +148,8 @@ function pandoraDetectLayout(opts) {
       if (top && (A.el.contains(top) || top.contains(A.el) || Bt.el.contains(top) || top.contains(Bt.el))) add('overlap', A.el, A.n.nodeValue + ' ✕ ' + Bt.n.nodeValue);
     }
   }
+  // A bar of buttons that has to be scrolled hides some of them, and nothing says so.
+  for (const el of document.querySelectorAll('[role=toolbar]')) if (!hidden(el) && css(el).overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 2) add('clipped', el, el.textContent, { by: el.scrollWidth - el.clientWidth });
   if (document.documentElement.scrollWidth > vw + 1) out.push({ kind: 'offscreen', text: '(page scrolls sideways)', where: 'html', by: document.documentElement.scrollWidth - vw });
   return out;
 }

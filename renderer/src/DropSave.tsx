@@ -14,7 +14,7 @@ import { motion, useReducedMotion, type Transition } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { HeatTick } from './HeatIcons';
 import { announce } from './announce';
-import { LinkIcon, UndoIcon, ArrowUpRightIcon } from './icons';
+import { LinkIcon, SoundIcon, TagIcon, UndoIcon, ArrowUpRightIcon, VideoIcon } from './icons';
 import { spring, soft, quick, ease } from './motion';
 import { Kyma } from './kyma';
 
@@ -24,6 +24,7 @@ export type DropRun = {
   phase: DropPhase;
   kind: 'image' | 'link';
   thumbs: string[];   // up to 3 pictures of what was dropped (object URLs)
+  what?: 'video' | 'sound'; // no picture to show: a sign instead
   tag: string;        // PNG, JPG, GIF, WEBP or LINK, shown on the card
   total: number;      // how many are going in
   done: number;       // how many are in so far
@@ -34,7 +35,7 @@ export type DropRun = {
 
 // What a dropped file is called on its little card.
 export function tagOf(f: { type?: string; name?: string }) {
-  const t = (f.type || '').split('/')[1] || (f.name || '').split('.').pop() || '';
+  const t = (/^image\//.test(f.type || '') ? f.type!.split('/')[1] : '') || (f.name || '').split('.').pop() || '';
   const up = t.replace('jpeg', 'jpg').replace('svg+xml', 'svg').toUpperCase();
   return up.length > 4 ? up.slice(0, 4) : up || 'IMG';
 }
@@ -42,9 +43,9 @@ export function tagOf(f: { type?: string; name?: string }) {
 // Embers that rise off the card when it's in. Fixed offsets so every run looks the same.
 const EMBERS = [[-10, -26, 0.9], [2, -34, 0.7], [12, -22, 1], [-2, -18, 0.6], [16, -30, 0.75], [-14, -16, 0.65]] as const;
 
-export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, onView }: {
+export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, onTag, onView }: {
   run: DropRun; bare?: boolean; asLi?: boolean;
-  onCancel?: () => void; onUndo?: () => void; onView?: () => void;
+  onCancel?: () => void; onUndo?: () => void; /** opens the tags beside the button */ onTag?: (at: DOMRect) => void; onView?: () => void;
 }) {
   const reduce = useReducedMotion();
   const done = run.phase === 'done';
@@ -86,7 +87,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
       </span>
 
       {/* the dropped thing, as a little file card */}
-      <span className='relative z-[1] flex size-10 flex-none items-center justify-center'>
+      <span data-kyma-still='' className='relative z-[1] flex size-10 flex-none items-center justify-center rounded-full'>
         {Array.from({ length: back }).map((_, k) => (
           <motion.span key={k} aria-hidden
             className='absolute h-10 w-8 rounded-lg bg-muted ring-1 ring-foreground/15'
@@ -103,7 +104,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
         >
           {run.thumbs[0]
             ? <img src={run.thumbs[0]} alt='' draggable={false} className='size-full object-cover' />
-            : <LinkIcon className='size-4 text-muted-foreground' />}
+            : run.what === 'sound' ? <SoundIcon className='size-4 text-muted-foreground' /> : run.what === 'video' ? <VideoIcon className='size-4 text-muted-foreground' /> : <LinkIcon className='size-4 text-muted-foreground' />}
           <motion.span
             className='absolute bottom-0.5 left-0.5 rounded-[3px] bg-foreground px-[3px] text-[7px] font-bold leading-[10px] tracking-wide text-background'
             animate={{ opacity: done ? 0 : 1 }} transition={quick}>{run.tag}</motion.span>
@@ -114,7 +115,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
           </span>
         )}
         {done && !run.dupe && !reduce && EMBERS.map(([x, y, s], k) => (
-          <motion.span key={`${run.key}-${k}`} aria-hidden
+          <motion.span key={`${run.key}-${k}`} aria-hidden data-dw-skip=''
             className='pd-heat pointer-events-none absolute left-1/2 top-1/2 size-1.5 rounded-full'
             initial={{ opacity: 0, x: 0, y: 0, scale: s }}
             animate={{ opacity: [0, 1, 0], x, y, scale: s * 0.4 }}
@@ -133,10 +134,13 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
 
       {/* actions */}
       {!done && many && onCancel && (
-        <Button variant='ghost' size='lg' className='relative z-[1] rounded-full px-3' onClick={onCancel}>Stop</Button>
+        <Button variant='ghost' size='lg' className='relative z-[1] rounded-full px-3' onClick={onCancel}>Cancel</Button>
       )}
       {done && !run.dupe && onUndo && (
         <Button variant='ghost' size='icon-lg' className='relative z-[1] rounded-full text-muted-foreground hover:text-foreground' aria-label={run.done > 1 ? 'Undo, take these out' : 'Undo, take it out'} title='Undo' onClick={onUndo}><UndoIcon /></Button>
+      )}
+      {done && !run.dupe && onTag && (
+        <Button variant='ghost' size='icon-lg' className='relative z-[1] -ml-1.5 rounded-full text-muted-foreground hover:text-foreground' aria-label={run.done > 1 ? 'Tag these' : 'Tag it'} title='Add tags' onClick={(e) => onTag(e.currentTarget.getBoundingClientRect())}><TagIcon /></Button>
       )}
       {done && onView && (
         <Button variant='secondary' size='icon-lg' className='relative z-[1] rounded-full' aria-label='View in Pandora' onClick={onView}><ArrowUpRightIcon /></Button>
@@ -145,7 +149,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
       // the gallery's pill: Kyma crosses it once the drop is in (the widget's
       // bare pill hands over to its own "In the box" pill, which has Kyma too)
       return bare ? body : (
-        <Kyma play={done} outcome={run.dupe ? 'dupe' : 'saved'} className='size-full rounded-[inherit] bg-popover' row='relative flex h-full items-center gap-2.5 pl-2 pr-2'>{body}</Kyma>
+        <Kyma play={done} outcome={run.dupe ? 'dupe' : 'saved'} className='size-full rounded-[inherit] bg-popover' row='relative flex h-full items-center gap-2.5 rounded-full pl-2 pr-2'>{body}</Kyma>
       ); })()}
     </Root>
   );

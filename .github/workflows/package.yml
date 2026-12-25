@@ -1,0 +1,124 @@
+# Builds the real Windows installer whenever what it is made of changes, installs
+# it on a clean Windows machine and checks that the installed Pandora starts and
+# can read text in a picture. Nothing is published.
+name: Package
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - package.json
+      - package-lock.json
+      - scripts/after-pack.js
+      - lib/winkeys.js
+      - test/windows.js
+      - test/taskbar.js
+      - lib/shortcuts.js
+      - test/windows-target.ps1
+      - .github/workflows/package.yml
+  workflow_dispatch:
+    inputs:
+      starts:
+        description: Only start the Shelf this many times, on four machines, and look for a freeze
+        default: ''
+
+      only:
+        description: Only try the Shelf among other windows, and there only what matches these words
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.ref }}-${{ (inputs.starts || inputs.only) && 'freeze' }}
+  cancel-in-progress: true
+
+jobs:
+  freeze:
+    if: ${{ inputs.starts }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { machine: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron --no
+      - run: npm run build:ui
+      - run: node test/freeze.js ${{ inputs.starts }}
+  only:
+    if: ${{ inputs.only }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron --no
+      - run: npm run build:ui
+      - run: node test/windows.js
+        env: { PD_ONLY: '${{ inputs.only }}' }
+  windows:
+    if: ${{ !inputs.starts && !inputs.only }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - name: Install it, then read a picture with the installed app
+        shell: pwsh
+        run: |
+          Get-ChildItem dist -File | Select-Object Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB) } } | Format-Table
+          $setup = Get-ChildItem dist -Filter 'Pandora Setup *.exe' | Select-Object -First 1
+          $to = "$env:RUNNER_TEMP\PandoraApp"
+          Start-Process $setup.FullName -ArgumentList '/S', "/D=$to" -Wait
+          $exe = "$to\Pandora.exe"
+          if (-not (Test-Path $exe)) { throw 'Pandora did not install' }
+          (Get-Item $exe).VersionInfo | Format-List ProductName, FileVersion, CompanyName
+          Get-Process Pandora -ErrorAction SilentlyContinue | Stop-Process -Force
+          $env:PANDORA_TEST_HOME = "$env:RUNNER_TEMP\home"
+          New-Item -ItemType Directory -Force $env:PANDORA_TEST_HOME | Out-Null
+          Copy-Item test\fixture-pricing.png "$env:RUNNER_TEMP\pricing.png"
+          $env:PANDORA_OCR_SELFTEST = "$env:RUNNER_TEMP\pricing.png"
+          $p = Start-Process $exe -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'Pandora started but did not finish' }
+          $text = Get-Content "$env:RUNNER_TEMP\pricing.png.txt" -Raw
+          Write-Host $text
+          if (-not $text -or $text.StartsWith('ERR')) { throw 'Text reading failed in the installed app' }
+      - name: How big it is
+        shell: pwsh
+        run: |
+          Get-ChildItem dist -Filter '*.exe' | ForEach-Object { '{0}: {1:N1} MiB' -f $_.Name, ($_.Length / 1MB) }
+          'Installed: {0:N1} MiB' -f ((Get-ChildItem "$env:RUNNER_TEMP\PandoraApp" -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+      - name: The taskbar and the shortcuts follow the theme, through an update and an uninstall
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env: { PD_FRAMES: 1 }
+        run: node test/taskbar.js "$env:RUNNER_TEMP\PandoraApp\Pandora.exe" (Get-ChildItem dist -Filter 'Pandora Setup *.exe' | Select-Object -First 1).FullName
+      - name: The clipboard, on real Windows
+        shell: pwsh
+        run: npx electron test/clipboard.js
+      - name: Among other Windows apps, with real keys and a real mouse
+        shell: pwsh
+        env: { PD_FRAMES: 1 }
+        run: node test/windows.js
+      - name: Pulling the Shelf down at 125%
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env: { PD_SCALE: 1.25, PD_ONLY: pull }
+        run: node test/windows.js
+      # For whoever tests it before a release. Not a release: it goes away by itself.
+      - name: Keep the installer for a week
+        uses: actions/upload-artifact@v4
+        with:
+          name: pandora-windows-installer
+          path: dist/Pandora Setup *.exe
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error

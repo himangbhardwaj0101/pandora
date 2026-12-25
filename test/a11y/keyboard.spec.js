@@ -3,6 +3,7 @@
 // around the gallery grid and menus.
 const { test, expect } = require('@playwright/test');
 const { launch } = require('../visual/app');
+const { settingsPage } = require('../visual/states');
 
 const calm = (p) => p.emulateMedia({ reducedMotion: 'reduce' });
 const settle = (p, ms = 600) => p.waitForTimeout(ms);
@@ -50,20 +51,16 @@ test.describe('keyboard', () => {
     expect(bad).toEqual([]);
   });
 
-  test('settings: every Tab stop is visible and shows focus; Esc closes and focus returns', async () => {
-    await fresh();
-    const opener = g.getByRole('button', { name: 'Settings', exact: true }).first();
-    await opener.focus(); await g.keyboard.press('Enter'); await settle(g, 900);
-    await expect(g.getByRole('dialog')).toBeVisible();
+  test('settings: every Tab stop is visible and shows focus; Esc goes back to the gallery', async () => {
     for (const page of ['library', 'backup', 'widget', 'shortcuts', 'look', 'windows', 'about']) {
-      await g.locator(`[data-page="${page}"]`).focus();
-      await g.keyboard.press('Enter'); await settle(g, 500);
-      const { bad } = await tabWalk(g, 30);
-      expect(bad, `settings › ${page}`).toEqual([]);
+      await fresh();
+      await settingsPage(g, page);
+      const { bad, seen } = await tabWalk(g, 40);
+      expect(seen.length).toBeGreaterThan(5);
+      expect.soft(bad, `settings › ${page}`).toEqual([]);
     }
     await g.keyboard.press('Escape'); await settle(g, 700);
-    await expect(g.getByRole('dialog')).toHaveCount(0);
-    expect(await opener.evaluate((e) => e === document.activeElement)).toBe(true);
+    await expect(g.locator('[data-save]').first()).toBeVisible();
   });
 
   test('gallery: arrow keys move between cards, Enter opens, Esc closes back to the card', async () => {
@@ -81,9 +78,10 @@ test.describe('keyboard', () => {
     await g.keyboard.press('End'); expect(await at()).not.toBe(start);
     await g.keyboard.press('Home'); expect(await at()).toBe(start);
     await g.keyboard.press('Enter'); await settle(g, 1200);
-    await expect(g.getByRole('dialog')).toBeVisible();
+    const page = g.getByRole('button', { name: 'Delete save' });
+    await expect(page).toBeVisible();
     await g.keyboard.press('Escape'); await settle(g, 900);
-    await expect(g.getByRole('dialog')).toHaveCount(0);
+    await expect(page).toHaveCount(0);
     expect(await at()).toBe(start);
   });
 
@@ -166,7 +164,7 @@ test.describe('setup keyboard', () => {
   test('setup can be finished with the keyboard alone, with focus always shown', async () => {
     await g.getByText('Welcome to Pandora').waitFor({ timeout: 20000 }); await settle(g, 1500);
     const all = [];
-    for (let step = 0; step < 6; step++) {
+    for (let step = 0; step < 9; step++) {
       const { bad } = await tabWalk(g, 14); all.push(...bad);
       const next = g.getByRole('dialog', { name: 'Set up Pandora' }).getByRole('button', { name: /^(Get started|Continue|Open the box|Done|Finish)/ }).first();
       if (!(await next.count())) break;

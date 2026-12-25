@@ -21,3 +21,11 @@ export const LOGO_PALETTES: Record<string, LogoPalette> = {
     // Aphrodite: grace. A soft sheen sweeps across on a slant.
     motion: { mode: 3 } },
 };
+
+// On white the hottest parts must be the deepest, or the P's bright end vanishes.
+export const LIGHT_LOGOS: Record<string, LogoPalette> = {
+  default: { ...LOGO_PALETTES.default, colors: ['#A070FF', '#D44DFF', '#7735FF', '#3A1A9E'], faint: '#7735FF', still: ['#D44DFF', '#7735FF', '#3A1A9E'] },
+  magma: { ...LOGO_PALETTES.magma, colors: ['#FF9A5C', '#FF8A1F', '#FF3250', '#E0125C', '#A30F45'], faint: '#FF5A2C', still: ['#FF9A2C', '#FF3250', '#A30F45'] },
+  jade: { ...LOGO_PALETTES.jade, colors: ['#4FCB8A', '#22C46F', '#0B8F57', '#063B28'], faint: '#0B8F57', still: ['#35CF7A', '#0B8F57', '#063B28'] },
+  pink: { ...LOGO_PALETTES.pink, colors: ['#EE78E2', '#E84BD8', '#C01FB0', '#7A0A86'], faint: '#C01FB0', still: ['#F06ADF', '#C01FB0', '#7A0A86'] },
+};

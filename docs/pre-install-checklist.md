@@ -25,7 +25,7 @@ Download the report artifacts and flick through, at the very least:
 - [ ] Details of the very tall page, the very wide snip and the link with no picture.
 - [ ] First-run setup, every step, at the smallest size.
 - [ ] The widget: open, preview, saved, collection picker.
-- [ ] Every theme (`theme-*`): nothing unreadable.
+- [ ] Every theme (`look-*`), dark and light: nothing unreadable.
 
 ## 3. Back up the library
 
@@ -51,6 +51,9 @@ npm ci
 npm run build:ui
 npm test                 # unit tests
 npm run test:visual      # every screen, compared with the approved pictures
+npm run test:motion      # every animation, filmed in slow motion and measured (open motion-out/index.html)
+npm run test:layout      # the window sizes in between
+npm run test:a11y        # contrast, screen reader names, keyboard
 npm run test:visual:approve   # accept what's on screen now as the approved pictures
 ```
 

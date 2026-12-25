@@ -1,0 +1,157 @@
+// A note on a card, drawn as what it is: words with their colours and links as
+// chips, lists you can tick, code in its colours, swatches, and hidden lines
+// with their own Show and Copy. A note that mixes these shows a short version
+// of each. Only the ticks and small buttons take clicks; the rest of the card
+// belongs to the card (it opens the note).
+import { Eye, RevealText } from './Reveal';
+import * as React from 'react';
+import { api, type Item } from './api';
+import { CheckIcon, CodeIcon, ExternalIcon, LinkIcon, NoteIcon, PadlockIcon, PaletteIcon, SelectIcon } from './icons';
+import { PinMark } from './pins';
+import { bitsOf, blockText, cssOf, inkOn, isAutoTitle, isFull, KIND_NAME, langOf, linkOf, noteOf, paint, parseColour, secretRows, toText, type Block, type NoteHas, type NoteSum } from './notes';
+import { askReveal } from './screens';
+import { shown } from './secrets';
+
+export const KIND_ICON: Record<NoteSum['label'], React.ElementType> = { plain: NoteIcon, mixed: NoteIcon, list: SelectIcon, code: CodeIcon, colour: PaletteIcon, link: LinkIcon, masked: PadlockIcon };
+
+/** Words with colour codes and links as chips. Links open only where `live`. */
+export function Words({ text, live = false }: { text: string; live?: boolean }) {
+  return <>{bitsOf(text).map((b, k) => b.hex
+    ? <span key={k} className='pd-bit'><i style={{ background: cssOf(b.hex) }} />{b.t}</span>
+    : b.url ? (live
+      ? <a key={k} href={b.url} title={b.url} onClick={(e) => { e.preventDefault(); e.stopPropagation(); api.openExternal(b.url!); }} className='pd-bit pd-bit-link'><LinkIcon className='size-3' /><span className='truncate'>{b.t.replace(/^https?:\/\/(www\.)?/, '')}</span></a>
+      : <span key={k} className='pd-bit pd-bit-link'><LinkIcon className='size-3' /><span className='truncate'>{b.t.replace(/^https?:\/\/(www\.)?/, '')}</span></span>)
+    : <React.Fragment key={k}>{b.t}</React.Fragment>)}</>;
+}
+
+export function Painted({ text, lang }: { text: string; lang?: string }) {
+  return <>{paint(text, langOf(text, lang)).map((x, k) => (x.c ? <span key={k} className={x.c}>{x.t}</span> : x.t))}</>;
+}
+
+/** A hidden line: what it is, dots, Show for 30 seconds, Copy. */
+export function SecretRow({ label, value, small = false, ask = true, onAsked }: { label: string; value: string; small?: boolean; ask?: boolean; onAsked?: () => void }) {
+  const [on, setOn] = React.useState(false);
+  const [copied, setCopied] = React.useState(false);
+  React.useEffect(() => { if (!on) return; const t = window.setTimeout(() => setOn(false), 30000); return () => window.clearTimeout(t); }, [on]);
+  React.useEffect(() => { if (!copied) return; const t = window.setTimeout(() => setCopied(false), 1400); return () => window.clearTimeout(t); }, [copied]);
+  const btn = `flex-none rounded-full px-2.5 font-medium text-muted-foreground outline-none transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 ${small ? 'h-6 text-xs' : 'h-7 text-[13px]'}`;
+  const flip = () => { if (on) setOn(false); else if (ask) askReveal(() => { onAsked?.(); setOn(true); }); else setOn(true); };
+  return (
+    <span className='flex min-w-0 flex-col gap-1.5'>
+      <span className='truncate text-xs text-muted-foreground first-letter:uppercase'>{label}</span>
+      <span className={`flex min-w-0 items-center gap-0.5 rounded-[18px] border border-foreground/10 bg-background ${small ? 'min-h-8 pl-3 pr-1' : 'min-h-10 pl-4 pr-1.5'}`}>
+        <span className={`min-w-0 flex-1 font-mono text-[13px] ${on ? (small ? 'truncate' : 'whitespace-pre-wrap py-2 [overflow-wrap:anywhere]') : 'overflow-hidden whitespace-nowrap tracking-[.2em]'}`}><RevealText value={value} on={on} /></span>
+        <button type='button' className={`${btn} px-2`} aria-label={`${on ? 'Hide' : 'Show'} ${label}`} title={on ? 'Hide' : 'Show for 30 seconds'} onClick={flip}><Eye open={on} /></button>
+        <button type='button' className={btn} aria-label={`Copy ${label}`} onClick={() => { navigator.clipboard.writeText(value).catch(() => {}); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
+      </span>
+    </span>
+  );
+}
+
+export function TickBox({ on, className = '' }: { on: boolean; className?: string }) {
+  return <span aria-hidden className={`flex size-[18px] flex-none items-center justify-center rounded-[5px] transition-colors ${on ? 'bg-[var(--heat-1)] text-white' : 'border-[1.5px] border-muted-foreground/70'} ${className}`}>{on && <CheckIcon className='size-3' />}</span>;
+}
+
+// ---------- how much of a note a card shows ----------
+const LINE = 20, ROW = 28;
+type Face = { b: Block; lines: number; h: number; more: number }; // more: list items or lines left out
+const wrapped = (text: string, per: number) => text.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / per)), 0);
+/** Which pieces fit on a card this wide, and the card's exact height. */
+function layout(it: Item, w: number): { title: string; faces: Face[]; rest: number; height: number } {
+  const { blocks, sum } = noteOf(it);
+  const per = Math.max(10, Math.floor((w - 32) / 7.2));
+  const full = blocks.filter(isFull), mixed = full.length > 1;
+  const title = isAutoTitle(it.title, it.text || '') ? '' : shown(it, it.title);
+  let h = 16 + 16 + 16; // padding, top line, padding
+  if (title) h += 8 + Math.min(2, Math.ceil(title.length / (per * 0.92))) * 20;
+  const faces: Face[] = []; let rest = 0;
+  for (const b of full) {
+    if (faces.length >= 3) { rest++; continue; }
+    let lines = 0, bh = 0, more = 0;
+    if (b.kind === 'text') { const n = wrapped(b.text, per); lines = Math.min(n, mixed ? 3 : 9); more = n - lines; bh = lines * LINE; }
+    else if (b.kind === 'list') { const n = b.items.length, max = mixed ? 3 : 6; lines = Math.min(n, max); more = n - lines; bh = lines * ROW + (more ? 18 : 0); }
+    else if (b.kind === 'code') { const n = b.text.split('\n').length; lines = Math.min(n, mixed ? 3 : 9); more = n - lines; bh = lines * 19 + (mixed ? 20 : 0); }
+    else if (b.kind === 'colour') bh = mixed ? 36 : 112;
+    else if (b.kind === 'link') { lines = Math.min(2, wrapped(b.text, per)); bh = lines * LINE + 12 + 32; }
+    else { const rows = b.lines.flatMap(secretRows); lines = Math.min(rows.length, mixed ? 1 : 3); more = rows.length - lines; bh = lines * 56 + (lines - 1) * 10; }
+    faces.push({ b, lines, h: bh, more });
+    h += bh + (faces.length > 1 || title ? 12 : 10);
+  }
+  if (!faces.length) h += 30;
+  if (rest) h += 24;
+  return { title, faces, rest, height: Math.max(116, Math.round(h)) + (sum.label === 'colour' ? 0 : 2) };
+}
+export const noteHeight = (it: Item, w: number) => layout(it, w).height;
+
+/** The note's words in reading order, for the card's accessible name. */
+export function noteWords(it: Item) {
+  const { blocks, sum } = noteOf(it);
+  const title = isAutoTitle(it.title, it.text || '') ? '' : shown(it, it.title);
+  const body = blocks.filter((b) => b.kind !== 'secret').map((b) => (b.kind === 'list' ? b.items.map((i) => i.t).join(', ') : b.kind === 'code' ? b.text : blockText(b, true))).join(' ');
+  return [KIND_NAME[sum.label], title, body].filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 400);
+}
+
+const HAS_ORDER: NoteHas[] = ['list', 'code', 'colour', 'link', 'masked'];
+
+/** The face of a note. width: the card's width, where the caller knows it (it decides how much is shown). */
+export function NoteFace({ it, width, live = false, className = '' }: { it: Item; width?: number; live?: boolean; className?: string }) {
+  const { blocks, sum } = noteOf(it);
+  const { title, faces, rest } = layout(it, width || 260);
+  const Icon = KIND_ICON[sum.label];
+  const tick = (b: Block, n: number) => {
+    if (b.kind !== 'list') return;
+    const items = b.items.map((x, k) => (k === n ? { ...x, done: !x.done } : x));
+    api.updateItem(it.id, { text: toText(blocks.map((x) => (x === b ? { ...b, items: [...items.filter((i) => !i.done), ...items.filter((i) => i.done)] } : x))) });
+  };
+  return (
+    <div className={`flex size-full flex-col overflow-hidden bg-[color-mix(in_oklch,var(--card),var(--foreground)_3%)] p-4 text-left text-sm leading-5 ${className}`}>
+      <span className='flex h-4 min-w-0 flex-none items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground'>
+        <Icon className='size-3.5 flex-none' />{KIND_NAME[sum.label]}
+        {it.pinned && <PinMark />}
+        <span className='ml-auto flex items-center gap-1.5'>
+          {sum.label === 'mixed' && HAS_ORDER.filter((k) => sum.has.includes(k)).map((k) => { const I = KIND_ICON[k]; return <I key={k} className='size-3.5' />; })}
+          {it.masked && sum.label !== 'masked' && !sum.has.includes('masked') && <PadlockIcon className='size-3.5 text-highlight' />}
+          {sum.items > 0 && <span className='tabular-nums'>{sum.done} of {sum.items}</span>}
+        </span>
+      </span>
+      {title && <span className='mt-2 line-clamp-2 flex-none font-heading font-semibold [overflow-wrap:anywhere]'>{title}</span>}
+      <div className='mt-2.5 flex min-h-0 flex-col gap-3'>
+        {faces.map(({ b, lines, h, more }, k) => (
+          b.kind === 'text' ? <p key={k} className={`m-0 flex-none overflow-hidden whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere] ${more ? '[mask-image:linear-gradient(to_bottom,black_55%,transparent)]' : ''}`} style={{ maxHeight: h }}><Words text={b.text} /></p>
+          : b.kind === 'list' ? (
+            <span key={k} className='-my-1 flex flex-none flex-col'>
+              {b.items.slice(0, lines).map((i, n) => (
+                <span key={n} className='flex h-7 min-w-0 items-center gap-2.5'>
+                  {live ? (
+                    <button type='button' role='checkbox' aria-checked={i.done} aria-label={i.t || `Item ${n + 1}`} onClick={(e) => { e.stopPropagation(); tick(b, n); }}
+                      className='pointer-events-auto relative z-[2] -m-1 flex flex-none rounded-lg p-1 outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50'><TickBox on={i.done} /></button>
+                  ) : <TickBox on={i.done} />}
+                  <span className={`min-w-0 truncate ${i.done ? 'text-muted-foreground line-through' : ''}`}>{i.t}</span>
+                </span>
+              ))}
+              {more > 0 && <span className='text-xs text-muted-foreground'>{more} more</span>}
+            </span>
+          ) : b.kind === 'code' ? (
+            <span key={k} className={`block flex-none overflow-hidden whitespace-pre font-mono text-xs leading-[19px] text-muted-foreground [mask-image:linear-gradient(90deg,black_82%,transparent)] ${faces.length > 1 ? 'rounded-xl bg-background px-3 py-2.5' : ''}`} style={{ height: h }}><Painted text={b.text.split('\n').slice(0, lines).join('\n')} lang={b.lang} /></span>
+          ) : b.kind === 'colour' ? (
+            <span key={k} className='flex flex-none gap-1 overflow-hidden rounded-xl' style={{ height: h }}>
+              {b.cols.slice(0, 6).map((c, n) => { const v = parseColour(c)!; return <span key={n} className='flex min-w-0 flex-1 items-end rounded-[5px] border border-foreground/10 px-2 py-1.5 font-mono text-[11px] leading-4' style={{ background: cssOf(v), color: inkOn(v) }}>{h > 40 && ((width || 260) - 32) / b.cols.length > 66 && <span className='truncate'>{c}</span>}</span>; })}
+            </span>
+          ) : b.kind === 'link' ? (
+            <span key={k} className='flex flex-none flex-col items-start gap-3'>
+              <span className='line-clamp-2 text-muted-foreground [overflow-wrap:anywhere]'>{b.text.replace(/^https?:\/\/(www\.)?/, '')}</span>
+              {live && <button type='button' onClick={(e) => { e.stopPropagation(); api.openExternal(linkOf(b.text)!); }} className='pointer-events-auto relative z-[2] flex h-8 items-center gap-1.5 rounded-full bg-foreground/10 pl-4 pr-3 font-medium outline-none hover:bg-foreground/15 focus-visible:ring-3 focus-visible:ring-ring/50'>Open<ExternalIcon className='size-3.5' /></button>}
+            </span>
+          ) : (
+            <span key={k} className='flex flex-none flex-col gap-2.5'>
+              {b.lines.flatMap(secretRows).slice(0, lines).map((r, n) => (live
+                ? <span key={n} className='pointer-events-auto relative z-[2]' onClick={(e) => e.stopPropagation()}><SecretRow {...r} small /></span>
+                : <span key={n} className='flex flex-col gap-1.5'><span className='truncate text-xs text-muted-foreground first-letter:uppercase'>{r.label}</span><span className='flex h-8 items-center rounded-full border border-foreground/10 bg-background px-3 font-mono text-[13px] tracking-[.2em]'>••••••••</span></span>))}
+            </span>
+          )))}
+        {rest > 0 && <span className='text-xs leading-4 text-muted-foreground'>{rest} more {rest === 1 ? 'piece' : 'pieces'}</span>}
+        {!faces.length && <span className='text-muted-foreground'>Empty note</span>}
+      </div>
+    </div>
+  );
+}

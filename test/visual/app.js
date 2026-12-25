@@ -30,20 +30,22 @@ async function launch({ scale = 1, fixture = {}, name = 'box' } = {}) {
   const args = [REPO, `--force-device-scale-factor=${scale}`, '--disable-gpu-vsync', '--font-render-hinting=none', '--lang=en-GB'];
   if (process.platform === 'linux') args.push('--no-sandbox');
   const app = await electron.launch({ args, cwd: REPO, env: { ...process.env, PANDORA_TEST_HOME: home, PANDORA_TEST_NOW: TEST_NOW, TZ: 'UTC' }, timeout: 60000 });
-  await app.context().addInitScript(`(${freezeClock})(${Date.parse(TEST_NOW)})`);
+  const clock = `(${freezeClock})(${Date.parse(TEST_NOW)})`, known = new Set();
+  app.context().setDefaultTimeout(8000); // a button that isn't there any more fails in seconds
   const ctx = { app, home, lib, scale, sizes: sizesFor(scale) };
   ctx.page = async (name, timeout = 20000) => {
     const end = Date.now() + timeout;
     for (;;) {
       const p = app.windows().find((w) => w.url().includes(`/${name}.html`));
-      if (p) { await p.waitForLoadState('domcontentloaded'); return p; }
+      if (p) { if (!known.has(p)) { known.add(p); await p.addInitScript(clock); } await p.waitForLoadState('domcontentloaded'); return p; }
       if (Date.now() > end) throw new Error(`no ${name} window`);
       await new Promise((r) => setTimeout(r, 200));
     }
   };
   ctx.openGallery = async () => {
-    await ctx.page('widget');
-    await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('widget.html')); return w && w.webContents.executeJavaScript('window.pandora.openGallery(), 1'); });
+    // With None nothing waits on the screen: opening Pandora a second time shows the Gallery.
+    if (fixture.helper === 'none') await app.evaluate(({ app }) => { app.emit('second-instance'); });
+    else { await ctx.page(fixture.helper === 'mneme' ? 'mneme' : 'widget'); await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((w) => /\/(widget|mneme)\.html/.test(w.webContents.getURL())); return w && w.webContents.executeJavaScript('window.pandora.openGallery(), 1'); }); }
     const g = await ctx.page('gallery');
     await g.waitForSelector('#root > *', { timeout: 20000 });
     return g;
@@ -58,6 +60,10 @@ async function launch({ scale = 1, fixture = {}, name = 'box' } = {}) {
     }, { url, width, height });
     await page.waitForFunction(({ width, height }) => Math.abs(innerWidth - width) <= 1 && Math.abs(innerHeight - height) <= 1, { width, height }, { timeout: 5000 }).catch(() => {});
   };
+  // Where the app thinks the mouse is on the screen. The Shelf asks main, not the page.
+  ctx.cursor = (x, y) => app.evaluate(({ screen }, p) => { screen.getCursorScreenPoint = () => p; }, { x, y });
+  // The Shelf's or Bubble's window: Bubble's page is widget.html, the Shelf's is mneme.html.
+  ctx.send = (name, channel, ...args) => app.evaluate(({ BrowserWindow }, { name, channel, args }) => { const w = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`/${name}.html`)); if (w) w.webContents.send(channel, ...args); }, { name, channel, args });
   // Pretend main just broadcast a new update state (Settings › About, banner, tray).
   ctx.sendUpdate = (st) => app.evaluate(({ BrowserWindow }, st) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update:state', st); }, st);
   ctx.close = async () => {

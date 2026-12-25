@@ -62,6 +62,58 @@ function mockFetch(routes) {
     lib.setInCollection(it.id, 'Branding', false);
     assert.deepStrictEqual(lib.data.items.find((i) => i.id === it.id).collections, ['UI']);
   });
+  await t('sub-collections, tags and covers live beside pandora.json and follow renames, delete and Undo', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-info-'));
+    const lib = new Library(d);
+    lib.addCollection('Pricing');
+    const before = fs.readFileSync(path.join(d, 'pandora.json'), 'utf8');
+    lib.setCollectionInfo('UI', { tags: ['#Dark', 'dark', ' web '], cover: 'b4', color: '#9a86c9' });
+    lib.setCollectionInfo('Pricing', { parent: 'UI' });
+    assert.strictEqual(fs.readFileSync(path.join(d, 'pandora.json'), 'utf8'), before, 'pandora.json is not touched');
+    let s = new Library(d).snapshot();
+    assert.deepStrictEqual(s.info, { UI: { tags: ['dark', 'web'], cover: 'b4', color: '#9a86c9' }, Pricing: { parent: 'UI' } });
+    assert.deepStrictEqual(s.collections.slice(0, 2), ['UI', 'Pricing']);
+    assert.throws(() => lib.setCollectionInfo('Branding', { parent: 'Pricing' }));
+    assert.throws(() => lib.setCollectionInfo('UI', { parent: 'Branding' }));
+    lib.renameCollection('UI', 'Screens');
+    assert.strictEqual(lib.snapshot().info.Pricing.parent, 'Screens');
+    assert.strictEqual(lib.snapshot().info.Screens.cover, 'b4');
+    const { undo } = lib.deleteCollection('Screens');
+    assert.deepStrictEqual(new Library(d).snapshot().info, {});
+    lib.restoreCollection('Screens', [], undo.index, true, undo);
+    s = new Library(d).snapshot();
+    assert.strictEqual(s.info.Pricing.parent, 'Screens');
+    assert.deepStrictEqual(s.info.Screens.tags, ['dark', 'web']);
+    // an uploaded cover goes when another replaces it
+    const up = lib.addCover(PNG, 'png');
+    lib.setCollectionInfo('Screens', { cover: up });
+    assert.ok(fs.existsSync(lib.coverPath(up.slice(1))));
+    lib.setCollectionInfo('Screens', { cover: null });
+    assert.ok(!fs.existsSync(lib.coverPath(up.slice(1))));
+    assert.strictEqual(lib.setCollectionInfo('Screens', { cover: '../../x' }).cover, undefined);
+    // a damaged file is put aside and the library still opens
+    fs.writeFileSync(path.join(d, 'images', 'collections.json'), '{oops');
+    assert.deepStrictEqual(new Library(d).snapshot().info, {});
+    assert.ok(fs.existsSync(path.join(d, 'images', 'collections.json.damaged')));
+  });
+  await t('pins stay with saves and collections; pinned collections come first', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-pin-'));
+    const lib = new Library(d);
+    const it = lib.addItem({ kind: 'note', title: 'a', text: 'x' });
+    lib.updateItem(it.id, { pinned: true }); lib.updateItem(it.id, { title: 'b' });
+    const at = new Library(d).snapshot().items[0].pinned;
+    assert.ok(Date.parse(at));
+    lib.updateItem(it.id, { pinned: false });
+    assert.ok(!('pinned' in new Library(d).snapshot().items[0]));
+    lib.updateItem(it.id, { pinned: at }); // Undo puts the same pin back
+    assert.strictEqual(lib.snapshot().items[0].pinned, at);
+    const stored = [...lib.data.collections], last = stored[stored.length - 1];
+    lib.setCollectionInfo(last, { pinned: true });
+    assert.strictEqual(lib.snapshot().collections[0], last);
+    assert.deepStrictEqual(lib.data.collections, stored, 'the stored order is not touched');
+    lib.setCollectionInfo(last, { pinned: false });
+    assert.deepStrictEqual(lib.snapshot().collections, stored);
+  });
   await t('rename moves items; delete leaves saves in Unsorted, and can be undone', () => {
     const lib = new Library(dir);
     lib.renameCollection('UI', 'Interfaces');
@@ -87,6 +139,21 @@ function mockFetch(routes) {
     const it = lib.data.items[0];
     lib.addComment(it.id, 'first'); lib.addComment(it.id, '  ');
     lib.addComment(it.id, 'second');
+    // a comment can be about a part of the picture, be changed, deleted and put back where it was
+    const at = it.comments[0].at;
+    lib.addComment(it.id, 'here', [0.25, 0.5, 0.9, 0.25]);
+    const part = it.comments[2];
+    assert.deepStrictEqual(part.box, [0.25, 0.5, 0.75, 0.25]);
+    assert.strictEqual(new Set(it.comments.map((c) => c.at)).size, 3);
+    lib.updateComment(it.id, part.at, { text: 'there', box: [0, 0, 0.5, 0.5] });
+    assert.deepStrictEqual([part.text, part.box], ['there', [0, 0, 0.5, 0.5]]);
+    lib.updateComment(it.id, part.at, { box: ['x', 0, 1, 1] });
+    assert.deepStrictEqual(part.box, [0, 0, 0.5, 0.5]);
+    lib.deleteComment(it.id, at);
+    assert.deepStrictEqual(it.comments.map((c) => c.text), ['second', 'there']);
+    lib.addComment(it.id, 'first', null, at);
+    assert.strictEqual(it.comments[0].text, 'first');
+    lib.deleteComment(it.id, part.at);
     assert.deepStrictEqual(new Library(dir).data.items[0].comments.map((c) => c.text), ['first', 'second']);
   });
   await t('finds an existing save by link, ignoring www, query and trailing slash', () => {
@@ -336,6 +403,29 @@ function mockFetch(routes) {
     assert.strictEqual(S.describe(['password', 'card']), 'a password and a card number');
   });
 
+  await t('sensitive text: a password nobody labelled, beside an address or alone, and what only looks like one', () => {
+    const S = require('../lib/sensitive');
+    for (const [text, hidden] of [
+      ['ana@example.com\nSunrise@4821', 'Sunrise@4821'], ['ana@example.com\r\n\r\n  Sunrise@4821  \r\n', 'Sunrise@4821'], ['ana@example.com\nsunrise4821', 'sunrise4821'], ['ana@example.com\nsunrise!', 'sunrise!'],
+      ['ana@example.com:sunrise4821', 'sunrise4821'], ['ana@example.com / Sunrise#48', 'Sunrise#48'], ['ana@example.com Sunrise@4821', 'Sunrise@4821'], ['Netflix\nana@example.com\nSunrise@4821\nprofile 2', 'Sunrise@4821'],
+      ['username: ana_k\nSunrise@4821', 'Sunrise@4821'], ['Sunrise@4821', 'Sunrise@4821'], ['Studio wifi\nSunrise@4821', 'Sunrise@4821'], ['pw: sunrise', 'sunrise'],
+    ]) { assert.deepStrictEqual(S.kindsIn(text), ['password'], text); const m = S.maskText(text); assert.ok(!m.includes(hidden) && m.includes('•'), text); if (text.includes('ana@')) assert.ok(m.includes('ana@example.com'), text); }
+    for (const ok of [
+      'ana@example.com', 'ana@example.com\nben@example.com', 'ana@example.com\n+44 7700 900123', 'ana@example.com\nwww.example.com', 'ana@example.com\nexample.com/ana2026', 'ana@example.com\n@ana_2026', 'ana@example.com\nDesigner', 'ana@example.com\n12 High Street',
+      'ana@example.com\nINV-20418', 'ana@example.com\nreport2026.pdf', 'ana@example.com\n#FF7A00', 'Mail ana@example.com before 10:30am', 'Mail ana@example.com today', 'git@github.com:ana/box2026.git', 'ana@example.com:8080',
+      'React@18.2.0', 'Icon@2x', 'Order#120456', 'Starting@499', 'Invoice\nINV-20418', 'https://example.com/Path@2026', 'Notes_2026.md', 'Q4-2026', '#ShotOniPhone15', 'Meet @Ana2026 at 5', 'const Total2026 = a * b', 'oklch(0.7 0.1 200)', 'iPhone15Pro', 'pw is short for password',
+    ]) assert.deepStrictEqual(S.kindsIn(ok), [], ok);
+  });
+
+  await t('sensitive text: an old save recognised only now is hidden, and one kept visible stays visible', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-late-')), lib = new Library(dir), text = 'ana@example.com\nSunrise@4821';
+    const pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')); lib.setMeta(pic.id, { text });
+    const a = lib.addItem({ kind: 'note', title: 'a', text }), b = lib.addItem({ kind: 'note', title: 'b', text }), c = lib.addItem({ kind: 'note', title: 'c', text }); lib.updateItem(b.id, { masked: false });
+    const file = path.join(dir, 'pandora.json'), d = JSON.parse(fs.readFileSync(file, 'utf8')); for (const i of d.items) if (i.id !== c.id) delete i.sensitive; fs.writeFileSync(file, JSON.stringify(d));
+    const now = Object.fromEntries(new Library(dir).data.items.map((i) => [i.id, i]));
+    assert.strictEqual(now[a.id].masked, true); assert.strictEqual(now[b.id].masked, false); assert.strictEqual(now[c.id].masked, undefined); assert.strictEqual(now[a.id].text, text); assert.strictEqual(now[pic.id].masked, undefined); assert.deepStrictEqual(now[pic.id].sensitive, ['password']);
+  });
+
   await t('notes: text saves, flagged when they look private, masked by choice, kept across restarts', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-note-'));
     const lib = new Library(dir);
@@ -388,6 +478,159 @@ function mockFetch(routes) {
     assert.deepStrictEqual(pickReleases(null, '1.0.0'), []);
   });
 
+  console.log('\nbig and broken libraries');
+  const fresh = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-edge-'));
+  await t('a damaged pandora.json is kept, and the copy from the write before is used', () => {
+    const d = fresh();
+    const lib = new Library(d);
+    lib.addItem({ kind: 'image', title: 'first' }, PNG);
+    lib.addItem({ kind: 'image', title: 'second' }, PNG); // pandora.json.bak now holds "first"
+    fs.writeFileSync(path.join(d, 'pandora.json'), '{"items": [ {"id": "cut sho');
+    const back = new Library(d);
+    assert.deepStrictEqual(back.data.items.map((i) => i.title), ['first']);
+    assert.strictEqual(back.recovered.from, 'backup');
+    assert.ok(fs.readdirSync(d).some((f) => /^pandora\.damaged-.*\.json$/.test(f)), 'damaged file kept');
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('a damaged pandora.json with no earlier copy is kept aside, never overwritten', () => {
+    const d = fresh();
+    fs.mkdirSync(path.join(d, 'images'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'pandora.json'), 'garbage');
+    const lib = new Library(d);
+    assert.strictEqual(lib.recovered.from, 'nothing');
+    lib.addItem({ kind: 'image', title: 'after' }, PNG);
+    const kept = fs.readdirSync(d).find((f) => /^pandora\.damaged-/.test(f));
+    assert.strictEqual(fs.readFileSync(path.join(d, kept), 'utf8'), 'garbage');
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('broken entries are skipped or repaired; one bad save never stops the library opening', () => {
+    const d = fresh();
+    fs.mkdirSync(path.join(d, 'images'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'pandora.json'), JSON.stringify({
+      collections: ['UI', 42, null, 'UI', '  Spaced  '],
+      items: [null, 'text', 7, [], { id: 'a', title: 12345, collections: 'UI', width: 'wide', height: -3, createdAt: 'yesterday', comments: [null, { text: 'ok' }], image: '../../evil.png' },
+        { id: 'a', title: 'same id' }, { title: 'no id' }, { id: 'ü-日本', title: '日本語 🎉', collections: ['Ünïcode', 5] }],
+      trash: [{ id: 'a', title: 'also a', deletedAt: 'never' }, undefined]
+    }));
+    const lib = new Library(d);
+    assert.strictEqual(lib.data.items.length, 4);
+    const ids = [...lib.data.items, ...lib.data.trash].map((i) => i.id);
+    assert.strictEqual(new Set(ids).size, ids.length, 'ids are unique');
+    const a = lib.data.items[0];
+    assert.strictEqual(a.title, '12345');
+    assert.deepStrictEqual(a.collections, []);
+    assert.strictEqual(a.width, null); assert.strictEqual(a.height, null);
+    assert.strictEqual(a.image, 'evil.png', 'paths cannot leave the images folder');
+    assert.deepStrictEqual(a.comments, [{ text: 'ok' }]);
+    assert.ok(!isNaN(Date.parse(a.createdAt)) && !isNaN(Date.parse(lib.data.trash[0].deletedAt)));
+    assert.deepStrictEqual(lib.data.collections.slice(0, 2), ['UI', 'Spaced']);
+    assert.deepStrictEqual(lib.data.items[3].collections, ['Ünïcode']);
+    assert.ok(lib.data.collections.includes('Ünïcode'));
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('a full disk: the change stays in memory, pandora.json is untouched, and the next write catches up', () => {
+    const d = fresh();
+    const lib = new Library(d);
+    lib.addItem({ kind: 'image', title: 'kept' }, PNG);
+    const before = fs.readFileSync(path.join(d, 'pandora.json'), 'utf8');
+    const real = fs.writeFileSync; let errors = [];
+    lib.onWriteError = (e) => errors.push(e && e.code);
+    fs.writeFileSync = (f, ...a) => { if (String(f).endsWith('.tmp')) throw Object.assign(new Error('no space'), { code: 'ENOSPC' }); return real(f, ...a); };
+    try { assert.throws(() => lib.addCollection('Lost?'), /disk is full/); } finally { fs.writeFileSync = real; }
+    assert.strictEqual(fs.readFileSync(path.join(d, 'pandora.json'), 'utf8'), before);
+    assert.ok(!fs.existsSync(path.join(d, 'pandora.json.tmp')));
+    assert.ok(lib.data.collections.includes('Lost?'));
+    lib.flush();
+    assert.ok(new Library(d).data.collections.includes('Lost?'));
+    assert.deepStrictEqual(errors, ['ENOSPC', null]);
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('a library file held by another program (OneDrive, a virus scanner): the save works, and is written when it is free', async () => {
+    const dir = fresh(), l = new Library(dir), real = fs.renameSync; let n = 3; const held = () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
+    const titles = () => JSON.parse(fs.readFileSync(path.join(dir, 'pandora.json'), 'utf8')).items.map((i) => i.title);
+    try {
+      fs.renameSync = (a, b) => (n-- > 0 ? held() : real(a, b));
+      l.addItem({ kind: 'note', title: 'blink', text: 'blink' }); assert.deepStrictEqual(titles(), ['blink']);
+      n = 1e9; l.addItem({ kind: 'note', title: 'longer', text: 'longer' }); assert.strictEqual(l.writeError || null, null); assert.deepStrictEqual(titles(), ['blink']);
+      n = 0; await new Promise((r) => setTimeout(r, 900)); assert.deepStrictEqual(titles(), ['longer', 'blink']);
+    } finally { fs.renameSync = real; }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  await t('background results are grouped into one write, and flush writes them now', () => {
+    const d = fresh();
+    const lib = new Library(d);
+    const it = lib.addItem({ kind: 'image', title: 'x' }, PNG);
+    let writes = 0; const real = fs.renameSync; fs.renameSync = (...a) => { writes++; return real(...a); };
+    try { for (let k = 0; k < 50; k++) lib.setMeta(it.id, { text: 'words ' + k }); } finally { fs.renameSync = real; }
+    assert.strictEqual(writes, 0);
+    lib.flush();
+    assert.strictEqual(new Library(d).data.items[0].text, 'words 49');
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('changes are tracked per save, so the gallery is sent only what changed', () => {
+    const d = fresh();
+    const lib = new Library(d);
+    const a = lib.addItem({ kind: 'image', title: 'a' }, PNG), b = lib.addItem({ kind: 'image', title: 'b' }, PNG);
+    lib.takeChanges();
+    lib.addComment(a.id, 'hi'); lib.deleteItem(b.id);
+    assert.deepStrictEqual([...lib.takeChanges().ids].sort(), [a.id, b.id].sort());
+    assert.strictEqual(lib.takeChanges().ids.size, 0);
+    lib.renameCollection('UI', 'Screens');
+    assert.strictEqual(lib.takeChanges().all, true);
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('picture sizes come from the file header (PNG, JPEG incl. EXIF rotation, GIF, WebP, BMP)', () => {
+    const { sizeOf } = require('../lib/imagesize');
+    const { png } = require('./fixtures/messy-library');
+    assert.deepStrictEqual(sizeOf(png(37, 21, '#000000', '#ffffff', '#ff0000')), { width: 37, height: 21 });
+    const sof = Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08, 0x02, 0x58, 0x03, 0x20]); // 800 × 600
+    assert.deepStrictEqual(sizeOf(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0, 0]), sof, Buffer.alloc(16)])), { width: 800, height: 600 });
+    const tiff = Buffer.alloc(26); tiff.write('MM'); tiff.writeUInt16BE(42, 2); tiff.writeUInt32BE(8, 4); tiff.writeUInt16BE(1, 8);
+    tiff.writeUInt16BE(0x0112, 10); tiff.writeUInt16BE(3, 12); tiff.writeUInt32BE(1, 14); tiff.writeUInt16BE(6, 18); // orientation 6: turned
+    const body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
+    const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, (body.length + 2) >> 8, (body.length + 2) & 255]), body]);
+    assert.deepStrictEqual(sizeOf(Buffer.concat([Buffer.from([0xff, 0xd8]), app1, sof, Buffer.alloc(16)])), { width: 600, height: 800 }, 'rotated phone photo');
+    const gif = Buffer.alloc(30); gif.write('GIF89a'); gif.writeUInt16LE(320, 6); gif.writeUInt16LE(240, 8);
+    assert.deepStrictEqual(sizeOf(gif), { width: 320, height: 240 });
+    const webp = Buffer.alloc(40); webp.write('RIFF'); webp.write('WEBPVP8X', 8); webp.writeUIntLE(1919, 24, 3); webp.writeUIntLE(1079, 27, 3);
+    assert.deepStrictEqual(sizeOf(webp), { width: 1920, height: 1080 });
+    const bmp = Buffer.alloc(40); bmp.write('BM'); bmp.writeInt32LE(64, 18); bmp.writeInt32LE(-48, 22);
+    assert.deepStrictEqual(sizeOf(bmp), { width: 64, height: 48 });
+    assert.strictEqual(sizeOf(Buffer.from('not a picture at all, just words')), null);
+  });
+  await t('zip: more than 65,535 files switches to ZIP64 and reads back', () => {
+    const { writeZip, listZip, readZip } = require('../lib/zip');
+    const d = fresh(); const file = path.join(d, 'many.zip');
+    const n = 70000;
+    writeZip(file, Array.from({ length: n }, (_, k) => ({ name: `images/${k}.txt`, data: Buffer.from(String(k)) })));
+    const list = listZip(file);
+    assert.strictEqual(list.length, n);
+    const back = readZip(file);
+    assert.strictEqual(back[69999].data.toString(), '69999');
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('zip: a picture deleted during a backup is left out instead of failing it', async () => {
+    const { writeZipAsync, readZip } = require('../lib/zip');
+    const d = fresh(); const file = path.join(d, 'b.zip');
+    fs.writeFileSync(path.join(d, 'a.png'), PNG);
+    await writeZipAsync(file, [{ name: 'images/a.png', file: path.join(d, 'a.png') }, { name: 'images/gone.png', file: path.join(d, 'gone.png') }]);
+    assert.deepStrictEqual(readZip(file).map((e) => e.name), ['images/a.png']);
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await t('10,000 saves: opens, changes and empties Trash quickly', () => {
+    const { buildBigLibrary } = require('./fixtures/big-library');
+    const d = fresh();
+    const b = buildBigLibrary(d, { count: 10000, big: 0, thumbs: false });
+    let t0 = Date.now(); const lib = new Library(b.root); const load = Date.now() - t0;
+    assert.strictEqual(lib.data.items.length, 10000);
+    t0 = Date.now(); lib.addComment(lib.data.items[9999].id, 'last one'); const write = Date.now() - t0;
+    t0 = Date.now(); const gone = lib.purgeExpired(1, Date.now() + 864e5 * 60); const purge = Date.now() - t0;
+    assert.strictEqual(gone, 1000);
+    console.log(`      load ${load} ms, one change ${write} ms, Trash of 1,000 emptied ${purge} ms`);
+    assert.ok(load < 3000 && write < 1500 && purge < 5000);
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+
   await t('start with Windows: written quoted, read back on, Task Manager off respected', () => {
     const { makeStartup, exeOf } = require('../lib/startup');
     const exe = 'C:\\Program Files\\Pandora\\Pandora.exe';
@@ -414,6 +657,156 @@ function mockFetch(routes) {
     assert.strictEqual(s.set(false), false);
     assert.strictEqual(reg[RUN]['com.himang.pandora'], undefined);
     assert.strictEqual(makeStartup({ name: 'com.himang.pandora', exe: 'D:\\Other\\Pandora.exe', run }).get(), false);
+  });
+
+  await t('notes: text turns into pieces and back without losing anything', () => {
+    const N = require('../lib/notes');
+    const mixed = 'Slide it, never animate its width.\n\nSecond thought.\n\n- [ ] Slide the cards\n- [x] Lay out once\n\n```js\nconst a = 1;\n\n  a();\n```\n\nStrip colours:\n\n#0E1214 #7735FF\n\nThe end';
+    const b = N.toBlocks(mixed);
+    assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'list', 'code', 'text', 'colour', 'text']);
+    assert.deepStrictEqual(b[1].items, [{ t: 'Slide the cards', done: false }, { t: 'Lay out once', done: true }]);
+    assert.strictEqual(b[2].text, 'const a = 1;\n\n  a();');
+    assert.strictEqual(N.toText(b), mixed);
+    assert.deepStrictEqual(N.kindsOf(b), { label: 'mixed', has: ['plain', 'list', 'code', 'colour'], done: 1, items: 2 });
+    // code that holds ``` itself survives, an opening ``` that never closes stays text
+    const odd = [{ kind: 'text', text: 'a' }, { kind: 'code', lang: 'txt', text: 'x\n```\ny' }];
+    assert.deepStrictEqual(N.toBlocks(N.toText(odd)), odd);
+    assert.deepStrictEqual(N.toBlocks('hello\n```\nworld').map((x) => x.kind), ['text']);
+  });
+  await t('notes: ones written before mixed notes open as they did', () => {
+    const N = require('../lib/notes'); const k = (s, o) => N.toBlocks(s, o).map((x) => x.kind).join();
+    assert.strictEqual(k('Pick up the frames on Thursday and ask about the matte finish.'), 'text');
+    assert.strictEqual(k('https://transitions.dev/x'), 'link');
+    assert.strictEqual(k('#2B1B3D, #5A2A6B\n#A13D7A'), 'colour');
+    assert.strictEqual(k('119 53 255\n12 3 4'), 'colour'); assert.strictEqual(N.toText(N.toBlocks('119 53 255\n12 3 4')), '119 53 255\n12 3 4');
+    assert.strictEqual(k('Redo the icon set\n- [x] Redraw\n- [ ] Export'), 'text,list');
+    assert.strictEqual(k('- milk\n- eggs'), 'list'); assert.strictEqual(k('- milk\n- eggs', { kind: 'plain' }), 'text');
+    assert.strictEqual(k('milk\neggs', { kind: 'list' }), 'list');
+    assert.strictEqual(k('Fixed in\n\n#123'), 'text');
+    assert.strictEqual(k("import x from 'y';\nconst a = () => {\n  x();\n};"), 'code');
+    assert.strictEqual(k('Dear Anya;\nthanks for the photos.\nSee you soon'), 'text');
+    assert.deepStrictEqual(N.parseColour('oklch(0.72 0.17 163)').slice(0, 3).map((n) => Math.round(n / 8)), [0, 25, 17]);
+    assert.ok(N.isAutoTitle('Redo the icon set', 'Redo the icon set\n- [x] a')); assert.ok(!N.isAutoTitle('Icons', 'Redo the icon set'));
+    assert.strictEqual(N.noteTitle('```js\nlet a;\n```'), 'let a;'); assert.strictEqual(N.noteTitle('- [ ] Milk'), 'Milk');
+  });
+  await t('notes: a masked note hides only the private lines, and saving keeps them exact', () => {
+    const N = require('../lib/notes');
+    const s = 'Staging login\n\npassword: hunter2024\ntoken = abcdef1234567890\n\nAsk Anya for access';
+    const b = N.toBlocks(s, { hide: true });
+    assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'secret', 'text']);
+    assert.deepStrictEqual(b[1].lines.map((l) => N.secretRows(l)[0].label), ['password', 'token']);
+    assert.strictEqual(N.toText(b), s);
+    const code = '```js\nconst password = "hunter2024";\n```\n\nok';
+    assert.deepStrictEqual(N.toBlocks(code, { hide: true }).map((x) => x.kind), ['secret', 'text']); assert.strictEqual(N.toText(N.toBlocks(code, { hide: true })), code);
+  });
+
+  await t('Mneme: newest on top, a repeat comes back up, and clips leave after their time', () => {
+    const { Mneme } = require('../lib/mneme');
+    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-mn-')), 'mneme.json'), h = 3600e3;
+    const m = new Mneme(f);
+    m.add('a', 0); m.add('b', 10 * h); m.add('a', 20 * h);
+    assert.deepStrictEqual(m.list(24, 21 * h).map((c) => c.id), ['a', 'b']);
+    assert.deepStrictEqual(new Mneme(f).list(24, 35 * h).map((c) => c.id), ['a']);
+    assert.deepStrictEqual(new Mneme(f).list(0, 9999 * h).map((c) => c.id), ['a'], 'a clip that left stays gone, forever keeps the rest');
+    fs.writeFileSync(f, 'not json'); assert.deepStrictEqual(new Mneme(f).list(24), []);
+  });
+
+  await t('without its Windows helper Pandora carries on: nothing throws, and it stops counting on it', async () => {
+    const file = require.resolve('../lib/winkeys'), was = Object.getOwnPropertyDescriptor(process, 'platform'), say = console.error;
+    delete require.cache[file]; Object.defineProperty(process, 'platform', { ...was, value: 'win32' }); console.error = () => {};
+    const Module = require('module'), load = Module._load; Module._load = (id, ...a) => { if (id === 'koffi') throw new Error('blocked'); return load(id, ...a); };
+    try {
+      const w = require('../lib/winkeys'); assert.ok(w.available);
+      assert.deepStrictEqual(w.frontApp(), { cls: '', exe: '' }); assert.ok(!w.available);
+      w.raise(1n); w.maskMenu(); assert.strictEqual(w.mouseHeld(), false);
+      assert.deepStrictEqual([await w.copy(), await w.files(), await w.put(1n, ['a'], '')], [false, [], false]);
+    } finally { Module._load = load; console.error = say; Object.defineProperty(process, 'platform', was); delete require.cache[file]; }
+  });
+
+  await t('Alt C: lifts the keys that are held, copies, puts them back, and never sends Ctrl C to a terminal', () => {
+    const { copyPresses, isTerminal, record, VK } = require('../lib/winkeys');
+    const say = (l) => l.map(([k, up]) => (up ? '-' : '+') + Object.keys(VK).find((n) => VK[n] === k)).join(' ');
+    assert.strictEqual(say(copyPresses([VK.LALT], false)), '+NOTHING -NOTHING +LCTRL -LALT +C -C -LCTRL +LALT +NOTHING -NOTHING');
+    assert.strictEqual(say(copyPresses([VK.LCTRL, VK.LSHIFT], false)), '+NOTHING -NOTHING -LSHIFT +C -C +LSHIFT +NOTHING -NOTHING');
+    assert.strictEqual(say(copyPresses([], true)), '+LCTRL +INSERT -INSERT -LCTRL');
+    for (const [c, e, yes] of [['ConsoleWindowClass', '', true], ['', 'WindowsTerminal.exe', true], ['Chrome_WidgetWin_1', 'Code.exe', true], ['Chrome_WidgetWin_1', 'chrome.exe', false], ['Notepad', 'Notepad.exe', false]]) assert.strictEqual(isTerminal(c, e), yes, e || c);
+    const r = record(VK.INSERT, true, 0x52);
+    assert.deepStrictEqual([r.length, r.readUInt32LE(0), r.readUInt16LE(8), r.readUInt16LE(10), r.readUInt32LE(12)], [40, 1, 0x2d, 0x52, 3]);
+  });
+
+  await t('Mneme: several kept as one card, stars that stay, and its collection buttons', () => {
+    const { Mneme } = require('../lib/mneme');
+    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-mn-')), 'mneme.json'), h = 3600e3;
+    const m = new Mneme(f);
+    for (const id of ['a', 'b', 'c']) m.add(id, h);
+    const set = m.join(['a', 'b', 'a'], 2 * h);
+    assert.deepStrictEqual(m.list(0).map((c) => c.id), [set, 'c'], 'its parts leave the list by themselves');
+    assert.deepStrictEqual(new Mneme(f).list(0)[0].parts, ['a', 'b']);
+    assert.strictEqual(m.join(['c'], 3 * h), 'c', 'one alone is not a set');
+    m.star(set, true); m.star('c', true); m.star('c', false);
+    assert.deepStrictEqual(m.list(24, 99 * h).map((c) => c.id), [set], 'a star outlasts the 24 hours');
+    m.setCats(['Icons', 'Icons', 'Dark UI', 7]); m.renamed('Icons', 'Signs'); m.renamed('Dark UI', null);
+    const items = [{ id: 'a', collections: [] }, { id: 'x', collections: ['Signs'] }, { id: 'y', collections: ['Other'] }, ...Array.from({ length: 40 }, (_, i) => ({ id: `m${i}`, collections: ['Signs'] }))];
+    const near = m.near(items, 0);
+    assert.deepStrictEqual(near.shelf, { fav: [set], cats: ['Signs'], n: { Signs: 41 } });
+    assert.strictEqual(near.items.length, 25, 'its clips, and the first 24 of a collection'); assert.ok(!near.items.some((i) => i.id === 'y'));
+    m.drop(set); assert.deepStrictEqual(m.fav, []);
+  });
+
+  await t('videos and sounds: kept as files, read back, thrown away with their save, and safe in 1.3', async () => {
+    const media = require('../lib/media'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-md-')), from = path.join(d, 'My song.MP3'); fs.writeFileSync(from, 'sound'.repeat(100));
+    assert.deepStrictEqual(['a.mp4', 'b.MOV', 'c.webm', 'd.wav', 'e.m4a', 'f.flac', 'g.exe', 'h.png'].map(media.mediaOf), ['video', 'video', 'video', 'sound', 'sound', 'sound', null, null]);
+    assert.match(media.refuse('a.mp4', 201 * 1048576), /201 MB.*up to 200 MB/); assert.match(media.refuse('a.mp3', 101 * 1048576), /up to 100 MB/); assert.strictEqual(media.refuse('a.mp3', 5), null); assert.ok(media.refuse('a.exe', 5)); assert.ok(media.refuse('a.mp3', 0));
+    const lib = new Library(path.join(d, 'lib')), kept = await lib.keepFile(from, 'mp3');
+    const it = lib.addItem({ kind: 'image', media: 'sound', title: 'My song', site: 'Sound', bytes: 500, ...media.clean({ length: 12.5, wave: [1, 200, -4, 'x'], width: 0 }) }, null, kept);
+    assert.deepStrictEqual([it.id, it.video, it.image, it.length, it.wave, it.text], [kept.id, kept.name, null, 12.5, [1, 99, 0, 0], '']);
+    const again = new Library(path.join(d, 'lib')).data.items[0]; assert.deepStrictEqual([again.kind, again.media, again.length, again.wave], ['image', 'sound', 12.5, [1, 99, 0, 0]]);
+    assert.ok(!('media' in JSON.parse(JSON.stringify(new Library(dir).data.items.find((i) => !i.video) || {}))), 'other saves get nothing new');
+    await assert.rejects(lib.keepFile(path.join(d, 'gone.mp3'), 'mp3')); assert.deepStrictEqual(fs.readdirSync(lib.imgDir).filter((f) => /part$/.test(f)), [], 'nothing half copied');
+    lib.deleteItem(it.id); assert.ok(fs.existsSync(path.join(lib.imgDir, it.video)), 'still there in Trash'); lib.purgeItems([it.id]); assert.ok(!fs.existsSync(path.join(lib.imgDir, it.video)));
+    assert.deepStrictEqual(media.rangeOf('bytes=0-', 10), [0, 9]); assert.deepStrictEqual(media.rangeOf('bytes=4-99', 10), [4, 9]); assert.deepStrictEqual(media.rangeOf('bytes=-3', 10), [7, 9]); assert.strictEqual(media.rangeOf('bytes=10-', 10), false); assert.strictEqual(media.rangeOf(null, 10), null);
+    const r = media.serve(from, 'bytes=5-9'); assert.deepStrictEqual([r.status, r.headers.get('content-range'), await r.text()], [206, 'bytes 5-9/500', 'sound']);
+  });
+  await t('tags: cleaned, on several at once, taken back, and an older library opens untouched', () => {
+    const T = require('../lib/tags');
+    assert.deepStrictEqual(T.cleanTags([' #Poster ', 'poster', 'Two   Words', 'a,b', '', null, 7, {}]), ['poster', 'two words', 'a b', '7']);
+    assert.strictEqual([...T.cleanTag('😀'.repeat(40))].length, T.TAG_LEN); assert.strictEqual(T.cleanTags([...Array(50).keys()].map(String)).length, T.SAVE_TAGS);
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-tg-')), file = path.join(d, 'pandora.json'), item = (id, more) => ({ id, kind: 'note', url: null, site: null, title: id, text: id, comments: [], collections: [], image: null, thumb: null, width: null, height: null, palette: [], tone: null, color: null, createdAt: '2026-12-01T00:00:00.000Z', ...more });
+    const old = JSON.stringify({ version: 1, collections: ['Refs'], widgetHidden: [], lastCollection: '', items: [item('a'), item('b', { collections: ['Refs'] }), item('c')], trash: [] }); fs.writeFileSync(file, old);
+    const lib = new Library(d), of = (l, id) => l.data.items.find((i) => i.id === id).tags;
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), old, 'opening writes nothing'); assert.ok(!lib.data.items.some((i) => 'tags' in i));
+    lib.tagItems(['a'], { add: ['One'] }); const was = lib.tagItems(['a', 'b', 'gone'], { add: ['#Two'], remove: ['one'] });
+    assert.deepStrictEqual(was, { a: ['one'], b: [] }); assert.deepStrictEqual([of(lib, 'a'), of(lib, 'b'), of(lib, 'c')], [['two'], ['two'], undefined]);
+    assert.deepStrictEqual(lib.tagItems(['a'], { add: ['two'] }), {}, 'nothing to change, nothing written');
+    lib.setCollectionInfo('Refs', { tags: ['Three'] }); assert.deepStrictEqual(lib.allTags(), ['two', 'three']);
+    assert.deepStrictEqual(of(new Library(d), 'a'), ['two'], 'still there after a restart');
+    lib.tagItems(['a', 'b'], { set: was }); assert.deepStrictEqual([of(lib, 'a'), 'tags' in lib.data.items.find((i) => i.id === 'b')], [['one'], false]);
+  });
+  await t('zip: a long video goes in and comes out in pieces', async () => {
+    const { writeZipAsync, listZip, verifyZip, readZip } = require('../lib/zip'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-bz-')), big = path.join(d, 'v.mp4'), z = path.join(d, 'z.zip');
+    const body = require('crypto').randomBytes(9 * 1048576 + 17); fs.writeFileSync(big, body); let last = 0;
+    await writeZipAsync(z, [{ name: 'a.txt', data: Buffer.from('hi') }, { name: 'images/v.mp4', file: big }, { name: 'b.txt', data: Buffer.from('yo') }], (n, all) => { last = n; assert.ok(n <= all); });
+    assert.strictEqual(last, 3); await verifyZip(z, listZip(z)); const [a, v, b] = readZip(z); assert.strictEqual(a.data + '' + b.data, 'hiyo'); assert.ok(v.data.equals(body));
+  });
+
+  await t('shortcuts: only the ones to this Pandora, with an icon of ours, are repainted', () => {
+    const { ours } = require('../lib/shortcuts'), exe = 'C:\\Program Files\\Pandora\\Pandora.exe', icons = 'C:\\Program Files\\Pandora\\resources\\app.asar.unpacked\\assets';
+    assert.ok(ours({ target: exe.toLowerCase(), icon: '' }, exe, icons)); assert.ok(ours({ target: exe, icon: exe }, exe, icons)); assert.ok(ours({ target: exe, icon: icons + '\\icon-jade.ico' }, exe, icons));
+    assert.ok(!ours({ target: exe, icon: 'D:\\mine.ico' }, exe, icons)); assert.ok(!ours({ target: 'D:\\Old\\Pandora.exe', icon: '' }, exe, icons)); assert.ok(!ours({ target: '' }, exe, icons));
+  });
+
+  await t('keys: what a shortcut may be, whose keys they are, and trading them', () => {
+    const k = require('../lib/keys'), map = k.keymap({ mnemeShortcut: 'CommandOrControl+Alt+Down', shortcut: 'CommandOrControl+Shift+P', keys: { search: 'Ctrl+K', goNotes: '' } });
+    assert.deepStrictEqual([map.mnemeShortcut, map.search, map.note, map.goNotes], ['Ctrl+Alt+Down', 'Ctrl+K', 'N', '']); assert.strictEqual(k.electron('Ctrl+Alt+Down'), 'CommandOrControl+Alt+Down');
+    for (const h of ['mneme', 'pyxis', 'none']) { const d = k.keymap({}); for (const a of k.active(h)) { assert.strictEqual(k.wrong(a.keys, a.in), '', a.name); assert.strictEqual(k.clash(d, a.id, a.keys, h), null, a.name); } assert.strictEqual(new Set(k.active(h).map((a) => a.id)).size, k.active(h).length); }
+    for (const [acc, place, ok] of [['K', 'win', 0], ['Shift+K', 'win', 0], ['F8', 'win', 1], ['F12', 'win', 0], ['Alt+F4', 'win', 0], ['Alt+V', 'win', 1], ['Ctrl+Alt+Down', 'win', 1], ['K', 'app', 1], ['Ctrl+V', 'app', 0], ['Enter', 'app', 0], ['K', 'shelf', 0], ['Space', 'shelf', 1], ['Ctrl+1', 'shelf', 0], ['Alt+Ctrl+K', 'app', 0], ['Escape', 'app', 0], ['toString', 'app', 0]]) assert.strictEqual(!k.wrong(acc, place), !!ok, `${acc} ${place}`);
+    assert.deepStrictEqual(k.ask(map, 'note', 'Ctrl+K', 'mneme'), { clash: { id: 'search', name: 'Search', gets: 'N' } });
+    assert.deepStrictEqual(k.ask(map, 'saveShortcut', 'N', 'mneme').wrong, 'From any app it needs Ctrl or Alt, or an F key');
+    assert.strictEqual(k.ask(map, 'saveShortcut', 'Ctrl+K', 'mneme').clash.gets, 'Alt+V'); assert.strictEqual(k.ask(map, 'grabShortcut', 'Ctrl+K', 'mneme').clash.gets, '');
+    assert.ok(/copies/.test(k.ask(map, 'grabShortcut', 'Ctrl+C', 'none').warn || k.ask({ ...map, copy: '' }, 'grabShortcut', 'Ctrl+C', 'none').warn)); assert.ok(/reloads/.test(k.ask(map, 'grabShortcut', 'F5', 'mneme').warn)); assert.deepStrictEqual(k.ask(map, 'sidebar', 'Ctrl+S', 'mneme'), {});
+    assert.deepStrictEqual(k.ask(map, 'shelfPin', 'Ctrl+K', 'mneme'), {}); // the Shelf and Pandora's own window never listen at once
+    const next = k.check(map, { note: 'Ctrl+K', search: 'N' }, 'mneme'); assert.deepStrictEqual([next.note, next.search], ['Ctrl+K', 'N']);
+    assert.throws(() => k.check(map, { note: 'Ctrl+K' }, 'mneme'), /Already used for “Search”/); assert.throws(() => k.check(map, { nope: 'K' }, 'mneme'), /Unknown/);
   });
 
   await t('main.js parses (a broken main process means Pandora never starts)', () => {

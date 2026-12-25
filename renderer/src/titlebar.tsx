@@ -1,13 +1,11 @@
-// The gallery's own window bar. The window is created with frame:false; the bar
-// is the drag area and draws its own minimise / maximise / close.
+// The gallery's own minimise / maximise / close. The window is created with
+// frame:false; the page header and the top of the sidebar are its drag areas
+// (class `drag`), and these three float over the header's right end, above
+// any dialog.
 import * as React from 'react';
-import { Button } from '@/components/ui/button';
-import { HeatLogo } from './HeatLogo';
-import { SettingsIcon } from './icons';
 import './api';
 
 const q = new URLSearchParams(location.search);
-const drag = { WebkitAppRegion: 'drag' } as React.CSSProperties;
 const noDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties;
 
 // Thin 10px glyphs in the Windows weight, so they sit right next to other apps.
@@ -23,13 +21,13 @@ function Ctl({ label, onClick, danger, hot, children }: { label: string; onClick
   return (
     <button type='button' aria-label={label} title={label} onClick={onClick} style={noDrag}
       data-hot={hot || undefined}
-      className={`flex h-full w-[46px] items-center justify-center text-muted-foreground outline-none transition-colors duration-150 focus-visible:bg-foreground/10 ${danger ? 'hover:bg-[#c42b1c] hover:text-white data-[hot]:bg-[#c42b1c] data-[hot]:text-white' : 'hover:bg-foreground/[0.07] hover:text-foreground data-[hot]:bg-foreground/[0.07] data-[hot]:text-foreground'}`}>
+      className={`relative flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 ${danger ? 'after:[-webkit-app-region:no-drag] after:absolute after:-right-6 after:-top-5 after:bottom-0 after:left-0 hover:bg-[#c42b1c] hover:text-white data-[hot]:bg-[#c42b1c] data-[hot]:text-white' : 'hover:bg-foreground/[0.07] hover:text-foreground data-[hot]:bg-foreground/[0.07] data-[hot]:text-foreground'}`}>
       {children}
     </button>
   );
 }
 
-export function WindowBar({ onSettings }: { onSettings: () => void }) {
+export function WindowControls() {
   const w = q.get('wstate') || '';
   const [max, setMax] = React.useState(w === 'max');
   const [focused, setFocused] = React.useState(w !== 'blur');
@@ -44,18 +42,11 @@ export function WindowBar({ onSettings }: { onSettings: () => void }) {
   }, []);
   const win = (a: 'min' | 'toggle-max' | 'close') => window.pandora?.win?.(a);
   return (
-    <header style={drag} onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('button')) return; win('toggle-max'); }}
-      className={`fixed inset-x-0 top-0 z-[70] flex h-11 select-none transition-opacity duration-200 ${focused ? '' : '[&_.pd-dim]:opacity-55'}`}>
-      <div className='pd-bar-left flex w-[240px] flex-none items-center gap-2.5 border-r border-sidebar-border bg-sidebar pl-5 pr-3.5 text-sidebar-foreground'>
-        <span className='pd-dim flex items-center gap-2.5 transition-opacity'><HeatLogo size={22} /><span className='font-heading text-[15px] font-semibold tracking-tight'>Pandora</span></span>
-        <span className='flex-1' />
-        <Button style={noDrag} variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground' aria-label='Settings' title='Settings (Ctrl ,)' onClick={(e) => { e.currentTarget.blur(); onSettings(); }}><SettingsIcon /></Button>
-      </div>
-      <div className='pd-dim flex flex-1 justify-end bg-background transition-opacity'>
-        <Ctl label='Minimise' hot={w === 'min-hover'} onClick={() => win('min')}><MinG /></Ctl>
-        <Ctl label={max ? 'Restore down' : 'Maximise'} hot={w === 'max-hover'} onClick={() => win('toggle-max')}>{max ? <RestoreG /> : <MaxG />}</Ctl>
-        <Ctl label='Close' danger hot={w === 'close-hover'} onClick={() => win('close')}><CloseG /></Ctl>
-      </div>
-    </header>
+    <div style={noDrag} className={`fixed right-6 top-5 z-[70] flex select-none gap-1 transition-opacity duration-200 ${focused ? '' : 'opacity-55'}`}>
+      <Ctl label='Minimise' hot={w === 'min-hover'} onClick={() => win('min')}><MinG /></Ctl>
+      <Ctl label={max ? 'Restore down' : 'Maximise'} hot={w === 'max-hover'} onClick={() => win('toggle-max')}>{max ? <RestoreG /> : <MaxG />}</Ctl>
+      {/* its click area reaches the window's corner, so a throw of the mouse still closes */}
+      <Ctl label='Close' danger hot={w === 'close-hover'} onClick={() => win('close')}><CloseG /></Ctl>
+    </div>
   );
 }
