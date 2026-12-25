@@ -235,7 +235,10 @@ export function collArt(name: string): string {
   if (name === UNSORTED) return '#5c6066';
   const { color, parent } = infoOf(name);
   if (parent) return collArt(parent);
-  if (color) return color;
+  return color || hueOf(name);
+}
+/** The colour a name gets by itself, always the same one. Tags have no other. */
+export function hueOf(name: string): string {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return HUES[h % HUES.length][1];

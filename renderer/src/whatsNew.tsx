@@ -35,7 +35,7 @@ const NEW: { title: string; lines: string[] }[] = [
     'Start from a template, or from a blank page.',
   ] },
   { title: 'Collections and Settings', lines: [
-    'Collections have their own page, and you can make a new one wherever you pick one. Give it any colour you like.',
+    'Collections have their own page, and you can make a new one wherever you pick one. The menu stays put while you tick several. Give it any colour you like.',
     'Settings is a full page now, sorted by what you came to change.',
   ] },
   { title: 'Light mode', lines: [
