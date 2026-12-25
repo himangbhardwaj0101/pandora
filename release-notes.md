@@ -2,8 +2,9 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 
 ## New
 - **A new Gallery.** Your saves come first: bigger pictures, calmer cards, and a sidebar that folds down to its icons.
-- **The Shelf.** A drawer at the top of your screen that keeps your latest copies close. Pull it down from anywhere on its tab, drop things on it, or drag them out into any app. Every kind of clip has a look of its own. Search it, or narrow it down to your pins, one type, one app or one tag, each with its count. It can also pick a colour from anywhere on screen, grab the words out of a picture, and collect several copies into one card, saved only when you say so. Right-click a clip for the same menu as in the Gallery.
+- **The Shelf.** A drawer at the top of your screen that keeps your latest copies close. Pull it down from anywhere on its tab, drop things on it, or drag them out into any app. Every kind of clip has a look of its own. Search it, or narrow it down to your pins, one type, one app or one tag, each with its count. Open Pandora has its own button on it. Point at a clip’s buttons and each opens to say its name, then says what it did. It can also pick a colour from anywhere on screen, grab the words out of a picture, and collect several copies into one card, saved only when you say so. Right-click a clip for the same menu as in the Gallery.
 - **See what you just saved.** A small preview appears under “Saved to Shelf” and leaves with it. Click it, or pull the bar down, to open your Shelf. Private things stay hidden.
+- **Say something about it.** Add a comment right there, under what you just saved. It stays while you type, and the comment is on that save in Pandora too.
 - **Something lives in it.** A pair of eyes follows your mouse and swallows what you save. Prefer a moody box, a little box with a lid, a flame that grows as you save, or just the time? Choose in Settings, Quick save, or switch it off. It sleeps while you’re elsewhere.
 - **It stays out of your way.** The Shelf comes out when you point at it, pull it, drag something to it or press Ctrl Alt Down, and never on its own.
 - **A page of its own.** The icon at the top of the sidebar shows what you saved with your Shelf or Bubble, whichever you use, from the last 24 hours, 7 days or all of it. On the Shelf’s page you can also pin saves, make tags and sort several at once.
@@ -17,12 +18,13 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **The taskbar follows your theme.** Pick a theme, and Pandora's icon on the taskbar changes with it.
 - **Collections** have their own page, and you can make a new one wherever you pick one.
 - **Settings** is a full page now, sorted by what you came to change.
-- **Pin** the saves that matter, and they stay at the top.
+- **Pin** the saves that matter right from their card, and they stay at the top.
+- **Any colour you like.** Collections and notes have a colour picker now, next to the ready-made ones.
 - **Several at once.** Select a few saves or clips and copy them together. Pictures, videos and sounds paste as files, words as text. Copy several files in Explorer, and one press saves them all.
 
 ## Better
-- **Search and filters** sit side by side: app, collection, colour, light or dark.
-- **Private things stay private** on the Shelf too: passwords and keys show as dots until you ask. It now also spots a password kept under an email address, with no label on it.
+- **Search and filters** sit side by side: app, collection, colour, light or dark. Point at an icon in the search and its name appears.
+- **Private things stay private** on the Shelf too: passwords and keys show as dots until you ask. It now also spots a password kept under an email address, with no label on it. Ask to see one, and the dots turn into its letters.
 - **Your library is safer.** If its file is ever damaged, Pandora puts it aside, opens the last good copy and tells you.
 - **Quicker and lighter.** Big boxes open fast, even with 10,000 saves, and Pandora rests when you do.
 

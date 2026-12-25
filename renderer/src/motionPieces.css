@@ -1,0 +1,132 @@
+/* The pin button, hidden words that show, and the colour picker. Moves only when used; only transform and opacity move. */
+.pd-pinner svg { width: 1rem; height: 1rem; overflow: visible; }
+.pd-pinner[data-slot='button'][data-size='icon-lg'] svg { width: 1.125rem; height: 1.125rem; }
+.pd-pinner-pin { transform-origin: 3px 21px; transform-box: view-box; }
+.pd-pinner[data-star] .pd-pinner-pin { transform-origin: 12px 13px; }
+.pd-pinner[data-star] .pd-pinner-shade { display: none; }
+.pd-pinner-head { fill: currentColor; fill-opacity: 0; transition: fill-opacity 120ms; }
+.pd-pinner[aria-pressed='true'] .pd-pinner-head { fill-opacity: 1; }
+.pd-pinner[aria-pressed='true'][data-play='in'] .pd-pinner-head { transition-delay: 210ms; }
+.pd-pinner[aria-pressed='true'] { color: var(--highlight); }
+.pd-pinner-shade, .pd-pinner-ring { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.pd-pinner-shade { fill: currentColor; }
+.pd-pinner[data-play='in'] .pd-pinner-pin { animation: pd-pin-in 560ms both; }
+.pd-pinner[data-play='in'] .pd-pinner-shade { animation: pd-pin-shade 560ms both; }
+.pd-pinner[data-play='in'] .pd-pinner-ring { animation: pd-pin-ring 420ms 215ms cubic-bezier(.2, .7, .3, 1) both; }
+.pd-pinner[data-play='out'] .pd-pinner-pin { animation: pd-pin-out 300ms cubic-bezier(.3, .7, .3, 1) both; }
+@keyframes pd-pin-in {
+  0% { transform: none; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  26% { transform: translate(5px, -7px) rotate(14deg) scale(1.08); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  40% { transform: translate(-.6px, .8px) rotate(-5deg) scale(.94, .97); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  58% { transform: rotate(6deg); }
+  78% { transform: rotate(-2.5deg); }
+  100% { transform: none; }
+}
+@keyframes pd-pin-shade { 0%, 100% { opacity: 0; transform: scale(.4); } 26% { opacity: .16; transform: scale(1.5); } 42% { opacity: .4; transform: scale(.8); } 70% { opacity: .2; transform: scale(.7); } }
+@keyframes pd-pin-ring { 0% { opacity: .8; transform: scale(.25); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes pd-pin-out { 0% { transform: none; } 38% { transform: translate(3px, -4.5px) rotate(11deg); } 72% { transform: translate(-.3px, .4px) rotate(-3deg); } 100% { transform: none; } }
+
+.pd-reveal { position: relative; }
+.pd-reveal-dots { display: inline-flex; align-items: center; gap: .32em; height: 1em; vertical-align: -.1em; }
+.pd-reveal-dots i { width: .46em; height: .46em; border-radius: 999px; background: currentColor; }
+.pd-reveal-over { position: absolute; left: 0; top: 0; height: 100%; display: flex; align-items: center; pointer-events: none; }
+.pd-reveal-l { display: inline-block; }
+.pd-reveal[data-step='in'] .pd-reveal-l { animation: pd-letter-in 320ms var(--w) cubic-bezier(.3, 1.7, .5, 1) both; }
+.pd-reveal[data-step='in'] i { animation: pd-dot-burst 200ms var(--w) ease-out both; }
+.pd-reveal[data-step='out'] .pd-reveal-l { animation: pd-letter-out 130ms var(--w) ease-in both; }
+.pd-reveal[data-step='out'] i { animation: pd-dot-back 200ms calc(var(--w) + 60ms) cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes pd-letter-in { from { opacity: 0; transform: translateY(.35em) scale(.3); } 45% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes pd-letter-out { to { opacity: 0; transform: scale(.3, .12); } }
+@keyframes pd-dot-burst { 40% { opacity: .9; transform: scale(1.5); } to { opacity: 0; transform: scale(2.1); } }
+@keyframes pd-dot-back { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+
+.pd-eye { overflow: visible; }
+.pd-eye g { transform-box: view-box; transition: transform 240ms cubic-bezier(.3, 1.5, .5, 1), opacity 110ms; }
+.pd-eye-open { transform-origin: 12px 14px; }
+.pd-eye-shut { transform-origin: 12px 13px; }
+.pd-eye:not([data-open]) .pd-eye-open { transform: scaleY(.12); opacity: 0; }
+.pd-eye[data-open] .pd-eye-shut { transform: scaleY(-.3); opacity: 0; }
+
+.pd-cp { display: flex; flex-direction: column; gap: 14px; }
+.pd-cp-field, .pd-cp-slide { position: relative; outline: none; cursor: pointer; touch-action: none; }
+.pd-cp-field, .pd-cp-slide { container-type: size; }
+.pd-cp-field { height: 148px; border-radius: 18px; background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), var(--hue); box-shadow: inset 0 0 0 1px rgb(127 127 127 / .22); }
+.pd-cp-slide { height: 14px; border-radius: 999px; }
+.pd-cp-slide::before { content: ''; position: absolute; inset: -6px 0; }
+.pd-cp-hue { background: linear-gradient(to right, #f00, #ff0 16.7%, #0f0 33.3%, #0ff 50%, #00f 66.7%, #f0f 83.3%, #f00); }
+.pd-cp-alpha { background: linear-gradient(to right, transparent, var(--full)), repeating-conic-gradient(#b8b8bd 0 25%, #fff 0 50%) 0 0 / 10px 10px; }
+.pd-cp-thumb { position: absolute; width: 18px; height: 18px; border-radius: 999px; left: 0; top: calc(50% - 9px); translate: calc(var(--x) * (100cqw - 18px)); border: 3px solid #fff; background: var(--full); box-shadow: 0 1px 5px rgb(0 0 0 / .45), 0 0 0 .5px rgb(0 0 0 / .3); pointer-events: none; transition: scale 200ms cubic-bezier(.3, 1.6, .5, 1), translate 260ms cubic-bezier(.3, 1.25, .5, 1); }
+.pd-cp-field .pd-cp-thumb { width: 20px; height: 20px; top: 0; translate: calc(var(--x) * 100cqw - 10px) calc(var(--y) * 100cqh - 10px); }
+.pd-cp-hue .pd-cp-thumb { background: var(--hue); }
+[data-held] > .pd-cp-thumb { will-change: translate; scale: 1.28; transition: scale 200ms cubic-bezier(.3, 1.6, .5, 1); }
+.pd-cp-field:focus-visible, .pd-cp-slide:focus-visible, .pd-cp-way:focus-visible, .pd-cp-ready:focus-visible { outline: 3px solid color-mix(in oklab, var(--ring) 60%, transparent); outline-offset: 2px; }
+.pd-cp-way, .pd-cp-code { height: 36px; border-radius: 999px; border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); background: var(--background); font-size: 13px; }
+.pd-cp-way { flex: none; width: 52px; overflow: hidden; font-weight: 500; font-size: 12px; color: var(--muted-foreground); transition: color 150ms; }
+.pd-cp-way:hover { color: var(--foreground); }
+.pd-cp-way span { display: block; animation: pd-cp-way 240ms cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes pd-cp-way { from { opacity: 0; transform: translateY(10px); } }
+.pd-cp-code { display: flex; flex: 1; min-width: 0; align-items: center; gap: 9px; padding-inline: 10px 14px; }
+.pd-cp-code:focus-within { border-color: color-mix(in oklab, var(--foreground) 30%, transparent); }
+.pd-cp-code input { width: 100%; min-width: 0; background: none; outline: none; border: 0; font-family: var(--font-mono, monospace); font-size: 13px; }
+.pd-cp-num { padding-inline: 6px; }
+.pd-cp-num input { text-align: center; }
+.pd-cp-now { flex: none; width: 18px; height: 18px; border-radius: 999px; background: linear-gradient(var(--now), var(--now)), repeating-conic-gradient(#b8b8bd 0 25%, #fff 0 50%) 0 0 / 8px 8px; box-shadow: inset 0 0 0 1px rgb(127 127 127 / .3); }
+.pd-cp-ready { width: 24px; height: 24px; border-radius: 999px; background: var(--c); box-shadow: inset 0 0 0 1px rgb(127 127 127 / .25); transition: scale 200ms cubic-bezier(.3, 1.6, .5, 1); }
+.pd-cp-ready:hover { scale: 1.14; }
+.pd-cp-ready:active { scale: .92; }
+.pd-cp-ready[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--popover), 0 0 0 4px var(--c); }
+/* The way into the picker beside the ready colours. */
+.pd-cp-any { background: conic-gradient(from 90deg, #f25f5c, #f7b538, #7bc96f, #3fb1d8, #7735ff, #d44dff, #f25f5c); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pd-pinner *, .pd-cp *, .pd-eye g { animation: none !important; transition: none !important; }
+}
+
+/* Icons that say their name (IconName.tsx). The room for the name is always there, so nothing around it moves. */
+.pd-names { display: flex; flex-wrap: wrap; gap: 4px 2px; margin-inline: -4px; }
+.pd-names[data-tight] { margin-inline: -6px; }
+.pd-names[data-tight] .pd-name { width: 48px; }
+.pd-names[data-tight] .pd-name-word { bottom: 5px; }
+.pd-name { position: relative; display: flex; flex: none; justify-content: center; width: 60px; height: 74px; border-radius: 18px; outline: none; }
+.pd-name-icon { display: flex; width: 52px; height: 52px; align-items: center; justify-content: center; translate: 0 11px; }
+.pd-name-icon, .pd-named > svg { transition: translate 320ms cubic-bezier(.3, 1.5, .5, 1), scale 160ms; }
+.pd-name-word { position: absolute; left: 50%; bottom: 1px; z-index: 1; font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; color: var(--foreground); pointer-events: none; opacity: 0; translate: -50% 7px; transition: translate 280ms cubic-bezier(.2, .9, .3, 1), opacity 120ms; }
+.pd-name:is(:hover, :focus-visible) .pd-name-icon { translate: 0 1px; }
+.pd-name:active .pd-name-icon { scale: .94; }
+:is(.pd-name, .pd-named):is(:hover, :focus-visible) > .pd-name-word { opacity: 1; translate: -50% 0; transition-delay: 40ms; }
+/* The ring goes round the icon, so the name never crosses it. */
+.pd-name-icon > * { transition: box-shadow 120ms; }
+.pd-name:focus-visible .pd-name-icon > * { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 60%, transparent); }
+/* One name at a time: the mouse wins over where the keyboard was left. */
+.pd-names:has(.pd-name:hover) .pd-name:focus-visible:not(:hover) .pd-name-word { opacity: 0; }
+.pd-named { position: relative; overflow: visible; }
+.pd-named > .pd-name-word { top: calc(100% + 5px); bottom: auto; }
+.pd-named:is(:hover, :focus-visible) > svg { translate: 0 -2px; }
+@media (prefers-reduced-motion: reduce) { .pd-name-icon, .pd-named > svg, .pd-name-word { transition: opacity 100ms !important; } .pd-name-word { translate: -50% 0; } .pd-name:is(:hover, :focus-visible) .pd-name-icon { transition: none !important; } }
+
+/* A pill of buttons that open to say their name (NamePill.tsx). */
+.pd-acts { --act: 32px; --open: 88px; --said: var(--highlight); display: inline-flex; flex: none; align-items: center; justify-content: flex-end; padding: 2px; border-radius: 999px; background: var(--shelf-ctl, var(--secondary)); color: var(--foreground); font-size: 13px; }
+.pd-acts[data-small] { --act: 26px; --open: 76px; --said: #dcb8ff; background: rgb(12 10 16 / .92); color: #fff; font-size: 12px; transition: opacity 150ms; }
+.pd-act, .pd-act-more { display: flex; flex: none; align-items: center; justify-content: center; height: var(--act); border-radius: 999px; font-weight: 500; line-height: 1; white-space: nowrap; outline: none; cursor: pointer; }
+.pd-act { width: var(--act); overflow: hidden; transition: width 260ms cubic-bezier(.22, 1, .36, 1), background-color 160ms, color 160ms; }
+.pd-act > svg, .pd-act-more > svg { flex: none; width: 16px; height: 16px; }
+.pd-acts[data-small] .pd-act > svg { width: 14px; height: 14px; }
+.pd-act-word { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns 260ms cubic-bezier(.22, 1, .36, 1), opacity 120ms; }
+.pd-act-word > span { min-width: 0; overflow: hidden; padding-block: 3px; }
+.pd-act-word > span::before { content: ''; display: inline-block; width: 6px; }
+/* While the mouse is on it the pill keeps its full width, and whatever is at the left opens under a quick hand. */
+.pd-acts:hover { min-width: calc(var(--act) * (var(--n) - 1) + var(--open) + 4px); }
+.pd-acts:has(.pd-act-more):hover { min-width: 0; }
+.pd-act:hover, .pd-acts:hover:not(:has(button:hover)) > .pd-act:first-child, .pd-acts:not(:hover) .pd-act:focus-visible, .pd-acts:not(:has(.pd-act:is(:hover, :focus-visible)), :hover:not(:has(button:hover))) .pd-act[data-main] { width: var(--open); background: color-mix(in oklab, currentColor 13%, transparent); }
+:is(.pd-act:hover, .pd-acts:hover:not(:has(button:hover)) > .pd-act:first-child, .pd-acts:not(:hover) .pd-act:focus-visible, .pd-acts:not(:has(.pd-act:is(:hover, :focus-visible)), :hover:not(:has(button:hover))) .pd-act[data-main]) .pd-act-word { grid-template-columns: 1fr; opacity: 1; transition-delay: 0ms, 60ms; }
+.pd-acts.pd-acts .pd-act.pd-act.pd-act[data-main]:not([data-done]) { background: var(--primary); color: var(--primary-foreground); }
+.pd-acts.pd-acts .pd-act.pd-act.pd-act[data-done] { background: color-mix(in oklab, var(--glow-bright) 34%, transparent); color: var(--said); }
+.pd-acts .pd-pinner[aria-pressed='true'] { color: var(--said); }
+.pd-act:focus-visible, .pd-act-more:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.pd-act-more { width: 24px; color: var(--muted-foreground); }
+.pd-act-more:is(:hover, [aria-expanded='true']) { color: var(--foreground); }
+.pd-act-tick { animation: pd-act-tick 260ms cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes pd-act-tick { from { opacity: 0; transform: scale(.4); } }
+.pd-pill-copy { min-width: 104px; }
+.pd-pill.pd-pill-copy[data-done], .pd-pill.pd-pill-copy[data-done]:hover { background: color-mix(in oklab, var(--glow-bright) 34%, transparent); color: var(--highlight); }
+@media (prefers-reduced-motion: reduce) { .pd-act, .pd-act-word { transition: none; } .pd-act-tick { animation: none; } }

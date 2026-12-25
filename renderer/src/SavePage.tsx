@@ -3,9 +3,10 @@
 import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { api, imgSrc, sourceOf, thumbSrc, type Item, type Library } from './api';
+import { PinButton } from './PinButton';
 import { pinSaves } from './pins';
 import { CommentLayer, useComments } from './Comments';
-import { BackIcon, ChevronLeftIcon, ChevronRightIcon, CommentIcon, CopyIcon, DeleteIcon, DetailsIcon, DownloadIcon, ExternalIcon, HideIcon, PadlockIcon, PinIcon, PlayIcon } from './icons';
+import { BackIcon, ChevronLeftIcon, ChevronRightIcon, CommentIcon, CopyIcon, DeleteIcon, DetailsIcon, DownloadIcon, ExternalIcon, HideIcon, PadlockIcon, PlayIcon } from './icons';
 import { ItemAside, setMasked, useDetails } from './ItemAside';
 import { SoundPlayer, VideoPlayer } from './MediaPieces';
 import { hits, tip } from './keymap';
@@ -63,7 +64,7 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
         <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown(it, it.title, reveal) || 'Untitled'}</span>} />
         <div className='no-drag flex flex-none items-center gap-1'>
           {cm.can && <Button variant='ghost' size='icon-lg' className={`rounded-full ${cm.mode ? 'bg-foreground/10 text-highlight' : ''}`} aria-pressed={cm.mode} aria-label='Comment on a part' title={tip('Comment on a part', 'comment')} onClick={cm.toggle}><CommentIcon /></Button>}
-          <Button variant='ghost' size='icon-lg' className={`rounded-full ${it.pinned ? 'text-highlight' : ''}`} aria-pressed={!!it.pinned} aria-label={it.pinned ? 'Unpin' : 'Pin to the top'} title={it.pinned ? 'Unpin' : 'Pin to the top'} onClick={() => pinSaves([it], !it.pinned, showToast)}><PinIcon /></Button>
+          <PinButton size='icon-lg' className='rounded-full' on={!!it.pinned} onChange={(to) => pinSaves([it], to, showToast)} />
           <Button variant='ghost' size='icon-lg' className={`rounded-full ${it.masked ? 'text-highlight' : ''}`} aria-pressed={!!it.masked} aria-label={it.masked ? 'Stop masking' : 'Mask this save'} title={it.masked ? 'Stop masking' : 'Mask this save (hide it until you choose Show)'} onClick={() => { setSeen(null); setMasked(it, !it.masked, showToast); }}>{it.masked ? <PadlockIcon /> : <HideIcon />}</Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label={`Copy ${what}`} title={tip(`Copy ${what}`, 'copy')} onClick={onCopy}><CopyIcon /></Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' aria-label='Delete save' title={tip('Move to Trash', 'remove')} onClick={onDelete}><DeleteIcon /></Button>

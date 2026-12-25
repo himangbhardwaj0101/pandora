@@ -767,6 +767,21 @@ function mockFetch(routes) {
     assert.deepStrictEqual(media.rangeOf('bytes=0-', 10), [0, 9]); assert.deepStrictEqual(media.rangeOf('bytes=4-99', 10), [4, 9]); assert.deepStrictEqual(media.rangeOf('bytes=-3', 10), [7, 9]); assert.strictEqual(media.rangeOf('bytes=10-', 10), false); assert.strictEqual(media.rangeOf(null, 10), null);
     const r = media.serve(from, 'bytes=5-9'); assert.deepStrictEqual([r.status, r.headers.get('content-range'), await r.text()], [206, 'bytes 5-9/500', 'sound']);
   });
+  await t('tags: cleaned, on several at once, taken back, and an older library opens untouched', () => {
+    const T = require('../lib/tags');
+    assert.deepStrictEqual(T.cleanTags([' #Poster ', 'poster', 'Two   Words', 'a,b', '', null, 7, {}]), ['poster', 'two words', 'a b', '7']);
+    assert.strictEqual([...T.cleanTag('😀'.repeat(40))].length, T.TAG_LEN); assert.strictEqual(T.cleanTags([...Array(50).keys()].map(String)).length, T.SAVE_TAGS);
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-tg-')), file = path.join(d, 'pandora.json'), item = (id, more) => ({ id, kind: 'note', url: null, site: null, title: id, text: id, comments: [], collections: [], image: null, thumb: null, width: null, height: null, palette: [], tone: null, color: null, createdAt: '2026-12-01T00:00:00.000Z', ...more });
+    const old = JSON.stringify({ version: 1, collections: ['Refs'], widgetHidden: [], lastCollection: '', items: [item('a'), item('b', { collections: ['Refs'] }), item('c')], trash: [] }); fs.writeFileSync(file, old);
+    const lib = new Library(d), of = (l, id) => l.data.items.find((i) => i.id === id).tags;
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), old, 'opening writes nothing'); assert.ok(!lib.data.items.some((i) => 'tags' in i));
+    lib.tagItems(['a'], { add: ['One'] }); const was = lib.tagItems(['a', 'b', 'gone'], { add: ['#Two'], remove: ['one'] });
+    assert.deepStrictEqual(was, { a: ['one'], b: [] }); assert.deepStrictEqual([of(lib, 'a'), of(lib, 'b'), of(lib, 'c')], [['two'], ['two'], undefined]);
+    assert.deepStrictEqual(lib.tagItems(['a'], { add: ['two'] }), {}, 'nothing to change, nothing written');
+    lib.setCollectionInfo('Refs', { tags: ['Three'] }); assert.deepStrictEqual(lib.allTags(), ['two', 'three']);
+    assert.deepStrictEqual(of(new Library(d), 'a'), ['two'], 'still there after a restart');
+    lib.tagItems(['a', 'b'], { set: was }); assert.deepStrictEqual([of(lib, 'a'), 'tags' in lib.data.items.find((i) => i.id === 'b')], [['one'], false]);
+  });
   await t('zip: a long video goes in and comes out in pieces', async () => {
     const { writeZipAsync, listZip, verifyZip, readZip } = require('../lib/zip'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-bz-')), big = path.join(d, 'v.mp4'), z = path.join(d, 'z.zip');
     const body = require('crypto').randomBytes(9 * 1048576 + 17); fs.writeFileSync(big, body); let last = 0;

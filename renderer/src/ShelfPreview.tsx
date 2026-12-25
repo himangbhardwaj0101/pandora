@@ -3,7 +3,9 @@
 // these, and several clips kept together. It grows out of the clip and goes back into it (Lift).
 import * as React from 'react';
 import { api, collArt, sourceOf, UNSORTED, type Item, type Library } from './api';
-import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, EditIcon, ExternalIcon, PadlockIcon, ShowIcon, StackIcon, StarIcon } from './icons';
+import { Act, NamePill } from './NamePill';
+import { PinButton } from './PinButton';
+import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, EditIcon, ExternalIcon, PadlockIcon, ShowIcon, StackIcon, TakeOffIcon } from './icons';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { CollectionPicker } from './CollectionPicker';
@@ -12,6 +14,7 @@ import { SourceMark } from './SourceMark';
 import { SoundWide, VideoPlayer } from './MediaPieces';
 import { Painted, SecretRow, TickBox, Words } from './NoteCard';
 import { blockText, colourRows, copyText, cssOf, inkOn, isFull, noteOf, parseColour, secretRows, toText, type Block } from './notes';
+import { QuickComment } from './QuickComment';
 import { askRevealWith } from './screens';
 import { describe, shown } from './secrets';
 import { detailOf, KIND_ICON, KIND_TINT, pageName, siteName, tintOf } from './ShelfFace';
@@ -20,7 +23,8 @@ import { ago, coloursIn, Face, hostOf, KIND_LABEL, kindOf, nameOf, Pic, type Car
 
 export const PREVIEW_W = 616, GAP = 12;
 /** A note being written takes what the window has. */
-export const previewHeight = (c: Card | null, writing = false) => (writing ? 372 : c && !c.set && c.its[0].media !== 'sound' && (c.its[0].image || c.its[0].media || long(c.its[0])) ? 348 : c && !c.set && c.its[0].media === 'sound' ? 304 : 264);
+const SAY = 48; // the comment line
+export const previewHeight = (c: Card | null, writing = false) => (!writing && c && !c.set ? SAY : 0) + (writing ? 372 : c && !c.set && c.its[0].media !== 'sound' && (c.its[0].image || c.its[0].media || long(c.its[0])) ? 348 : c && !c.set && c.its[0].media === 'sound' ? 304 : 264);
 const NotePage = React.lazy(() => import('./NotePage').then((m) => ({ default: m.NotePage }))); // only fetched when someone writes, so a resting Shelf stays small
 const long = (it: Item) => it.kind === 'note' && ((it.text || '').split('\n').length > 5 || (it.text || '').length > 420);
 const pill = 'pd-shelf-ctl';
@@ -103,11 +107,11 @@ export function ShelfPreview(p: Props) {
     }
   }
   const [copied, setCopied] = React.useState(false);
-  React.useEffect(() => { if (!copied) return; const t = window.setTimeout(() => setCopied(false), 1200); return () => window.clearTimeout(t); }, [copied]);
+  React.useEffect(() => { if (!copied) return; const t = window.setTimeout(() => setCopied(false), 1400); return () => window.clearTimeout(t); }, [copied]);
   const W = Math.min(PREVIEW_W, innerWidth - 24), inner = W - 24;
 
   // Where the picture or the colour ends up. A picture keeps its own shape.
-  const area = pic ? [12, 60, k === 'link' ? Math.round(inner * 0.46) : inner, H - 60 - 52] : [12, 60, inner, H - 60 - 60 - 52];
+  const line = it ? SAY : 0, notes = it?.comments || [], area = pic ? [12, 60, k === 'link' ? Math.round(inner * 0.46) : inner, H - 60 - 52 - line] : [12, 60, inner, H - 60 - 60 - 52 - line];
   const ratio = it?.width && it?.height && !veiled && !it.media ? it.width / it.height : area[2] / area[3];
   const pw = Math.min(area[2], area[3] * ratio), ph = pw / ratio;
   const to = pic ? [area[0] + (k === 'link' ? 0 : (area[2] - pw) / 2), area[1] + (area[3] - ph) / 2, pw, ph] : area;
@@ -123,18 +127,20 @@ export function ShelfPreview(p: Props) {
         {!p.note && <>
         <header className='flex h-9 flex-none items-center gap-2 pl-1'>
           <span className='flex min-w-0 flex-1 items-center gap-2'>{k && card && <><KindIcon className='size-4 flex-none text-[var(--kind)]' /><b className='flex-none font-semibold'>{k === 'text' ? 'Note' : KIND_LABEL[k]}</b><span className='truncate text-[13px] tabular-nums text-muted-foreground'>{k === 'sound' && !veiled ? '' : detailOf(card)}</span></>}</span>
-          {it && it.kind === 'note' && <Button variant='ghost' className={pill} title='Change what it says' onClick={() => p.onEdit(true)}><EditIcon data-icon='inline-start' />Edit</Button>}
           {it && <CollectionPicker bare open={menu === 'coll'} onOpenChange={setM('coll')} align='end' applied={it.collections.filter((c) => c !== UNSORTED)} collections={p.lib.collections} count={p.count}
             onToggle={(c, on) => { void api.setInCollection(it.id, c, on); }} onCreate={async (name) => { await api.setInCollection(it.id, await api.addCollection(name, true), true); }}
-            trigger={<Button variant='ghost' className={`${pill} max-w-44`} title='Which collection it is in'><i className='size-[7px] flex-none rounded-full' style={{ background: collArt(own) }} /><span className='truncate'>{own}</span><ChevronDownIcon data-icon='inline-end' /></Button>} />}
-          {card && <Button variant='ghost' size='icon' className={`${pill} ${p.fav ? 'text-[var(--glow-bright)] [&_path]:fill-current' : ''}`} aria-pressed={p.fav} aria-label={p.fav ? 'Unpin' : 'Pin it'} title={p.fav ? 'Unpin' : 'Pin it: it stays for good'} onClick={p.onStar}><StarIcon /></Button>}
-          {card ? <span className='flex'>
-            <Button className={ways.length > 1 ? 'rounded-r-none pr-2' : ''} onClick={() => { ways[0]?.go(); setCopied(true); }}>{copied ? <CheckIcon data-icon='inline-start' /> : <CopyIcon data-icon='inline-start' />}{copied ? 'Copied' : 'Copy'}</Button>
+            trigger={<Button variant='ghost' className={`${pill} max-w-36`} title='Which collection it is in'><i className='size-[7px] flex-none rounded-full' style={{ background: collArt(own) }} /><span className='truncate'>{own}</span><ChevronDownIcon data-icon='inline-end' /></Button>} />}
+          {card && <NamePill label='What to do with it'>
+            {it?.kind === 'note' && <Act icon={<EditIcon />} word='Edit' aria-label='Edit' title='Change what it says' onClick={() => p.onEdit(true)} />}
+            <PinButton words star on={p.fav} label='Pin it' offLabel='Unpin it' title={p.fav ? 'Unpin' : 'Pin it: it stays for good'} onChange={p.onStar} />
+            {it && <Act icon={<ArrowUpRightIcon />} word='Pandora' aria-label='Show in Pandora' title='Show it in Pandora' onClick={() => api.openGallery(it.id)} />}
+            <Act icon={<TakeOffIcon />} word='Remove' aria-label='Remove from Shelf' title='Take it off the Shelf. It stays in Pandora.' onClick={p.onDrop} />
+            <Act main icon={<CopyIcon />} word='Copy' done={copied ? 'Copied' : ''} aria-label='Copy' title={ways[0]?.label} onClick={() => { ways[0]?.go(); setCopied(true); }} />
             {ways.length > 1 && <DropdownMenu open={menu === 'copy'} onOpenChange={setM('copy')}>
-              <DropdownMenuTrigger render={<Button size='icon' className='w-7 rounded-l-none' aria-label='More ways to copy' title='More ways to copy' />}><ChevronDownIcon /></DropdownMenuTrigger>
+              <DropdownMenuTrigger render={<button type='button' className='pd-act-more' aria-label='More ways to copy' title='More ways to copy' />}><ChevronDownIcon /></DropdownMenuTrigger>
               <DropdownMenuContent align='end' className='w-52'>{ways.map((w) => <DropdownMenuItem key={w.label} onClick={() => { w.go(); setCopied(true); }}>{w.label}</DropdownMenuItem>)}</DropdownMenuContent>
             </DropdownMenu>}
-          </span> : null}
+          </NamePill>}
           <Button variant='ghost' size='icon' className={pill} aria-label='Close the preview' title='Close (Esc)' onClick={p.onClose}><CloseIcon /></Button>
         </header>
 
@@ -153,13 +159,17 @@ export function ShelfPreview(p: Props) {
           </div>}
         </div>
 
+        {it && <div className='flex h-9 flex-none items-center gap-2'>
+          {notes.length > 0 && <button type='button' title='See every comment in Pandora' onClick={() => api.openGallery(it.id)} className={`${pill} flex h-9 min-w-0 max-w-[45%] items-center gap-2 rounded-full px-3.5 text-[13px] outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}>
+            <span className='truncate'>{veiled ? 'Comments' : notes[notes.length - 1].text}</span>{(veiled || notes.length > 1) && <span className='flex-none tabular-nums text-muted-foreground'>{veiled ? notes.length : `+${notes.length - 1}`}</span>}</button>}
+          <QuickComment key={it.id} its={[it]} />
+        </div>}
+
         {card && <footer className='flex h-8 flex-none items-center gap-2 pl-1 text-[13px] text-muted-foreground'>
           {card.set ? <StackIcon className='size-4' /> : it && it.kind !== 'note' ? <SourceMark source={sourceOf(it)} size={16} className='rounded-[5px]!' /> : null}
           <span className='min-w-0 flex-1 truncate'>{card.set ? '' : it!.kind === 'note' ? ((k === 'text' || k === 'mixed') && !it!.masked ? `${(it!.text || '').length} characters, ` : '') : `${sourceOf(it!)}, `}{it && (it.kind !== 'note' || ((k === 'text' || k === 'mixed') && !it.masked)) ? ago(card.at).toLowerCase() : ago(card.at)}{(k === 'picture' || (it?.media && (k !== 'sound' || veiled))) && it && it.title !== sourceOf(it) ? `. ${shown(it, it.title, seen)}` : ''}</span>
           {it && it.masked && it.kind !== 'note' && <Button variant='ghost' size='sm' className={pill} onClick={() => (seen ? setSeen(false) : setAsk(() => () => setSeen(true)))}>{seen ? 'Hide' : <><ShowIcon data-icon='inline-start' />Show</>}</Button>}
           {it && !it.masked && !!it.sensitive?.length && <Button variant='ghost' size='sm' className={pill} title={`Looks like ${describe(it.sensitive)}`} onClick={() => api.updateItem(it.id, { masked: true })}><PadlockIcon data-icon='inline-start' />Mask it</Button>}
-          {it && <Button variant='ghost' size='sm' className={pill} onClick={() => api.openGallery(it.id)}>Show in Pandora<ArrowUpRightIcon data-icon='inline-end' /></Button>}
-          <Button variant='ghost' size='sm' className={pill} title='It stays in Pandora' onClick={p.onDrop}>Remove from Shelf</Button>
         </footer>}
         </>}
       </div>

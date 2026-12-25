@@ -212,6 +212,8 @@ function Shelf() {
       if (!s.current.open) { setMode('tab'); tuck(s.current.hov ? 1e4 : 60); }
     }, ms);
   };
+  // A comment being written under the message holds it there; whatever else there is to say waits its turn.
+  const [noting, setNoting] = React.useState(false);
   const dismiss = () => { window.clearTimeout(timer.current); setNews(null); if (!s.current.open) { setMode('tab'); tuck(900); } };
   type Put = { id: string; had: '' | 'pandora' | 'shelf'; at: number };
   const put = async (p: Pending): Promise<Put> => {
@@ -295,11 +297,11 @@ function Shelf() {
   const recent = React.useRef(new Map<string, number>());
   React.useEffect(() => {
     const i = lib.items.find((x) => recent.current.has(x.id) && x.sensitive?.length && x.masked === undefined);
-    if (!i || news?.kind === 'saving' || state === 'bar') return;
+    if (!i || noting || news?.kind === 'saving' || state === 'bar') return;
     const late = Date.now() - recent.current.get(i.id)! > 60000;
     recent.current.delete(i.id);
     if (!late) tell({ kind: 'none', title: `Looks like ${describe(i.sensitive)}`, sub: 'Mask it?', mask: i.id }, 9000);
-  }, [lib.items, state === 'bar']); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lib.items, state === 'bar', noting]); // eslint-disable-line react-hooks/exhaustive-deps
   const maskIt = async () => { const id = news?.mask; dismiss(); if (id) { await api.updateItem(id, { masked: true }); announce('Masked'); } };
 
   // ---- collecting: every copy, until the tick, which keeps them as one card
@@ -605,7 +607,7 @@ function Shelf() {
             <SearchIcon className='size-4 flex-none' /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label='Search your clips' placeholder={list.length > 1 || q ? `Search ${q ? '' : `${list.length} clips`}`.trim() : 'Search'} className='min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground' />
             {q && <button type='button' aria-label='Clear the search' onClick={() => { setQ(''); search.current?.focus(); }} className='flex size-5 items-center justify-center rounded-full hover:text-foreground'><CloseIcon className='size-3.5' /></button>}
           </label>
-          {took ? <span className='flex flex-none items-center gap-1.5 pr-2 text-xs text-muted-foreground'><CheckIcon className='size-3.5' />{took} copied</span>
+          {took && !selecting ? <span className='flex flex-none items-center gap-1.5 pr-2 text-xs text-muted-foreground'><CheckIcon className='size-3.5' />{took} copied</span>
             : news?.kind === 'saved' && news.ids ? <Button variant='ghost' className={`${x} h-9 flex-none`} onClick={undo}>Undo</Button>
             : news?.back || news?.uncleared ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button variant='ghost' className={`${x} h-9 flex-none`} onClick={() => { if (news.back) void putBack(news.back); else { dismiss(); void api.mneme.clear([], false).then(() => announce('Back on your Shelf')); } }}>Undo</Button></>
             : news?.mask ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button className='h-9 rounded-full' onClick={maskIt}>Mask it</Button></>
@@ -628,7 +630,7 @@ function Shelf() {
         <div data-kyma-still='' role='group' aria-label='What to show' className='pd-bar-2 flex min-w-0 items-center'>
           {selecting ? <>
             <span className='min-w-20 flex-none px-2 text-sm font-medium tabular-nums'>{picked.length ? `${picked.length} selected` : 'Pick clips'}</span>
-            <button type='button' className='pd-pill' data-on='' disabled={!picked.length} title='Copy (Ctrl C). Pictures paste as files, words as text. You can also drag them out together.' onClick={() => { void copy(picked); }}>Copy</button>
+            <button type='button' className='pd-pill pd-pill-copy' data-on='' data-done={took ? '' : undefined} disabled={!picked.length} title='Copy (Ctrl C). Pictures paste as files, words as text. You can also drag them out together.' onClick={() => { void copy(picked); }}>{took ? <CheckIcon className='pd-act-tick size-4' /> : <CopyIcon className='size-4' />}{took ? `${picked.length} copied` : 'Copy'}</button>
             <button type='button' className='pd-pill' disabled={picked.length < 2} onClick={joinPicks}>Keep as one card</button>
             {picked.length < list.length && <button type='button' className='pd-pill' title='Select all (Ctrl A)' onClick={() => setPicks(list.map((c) => c.id))}>Select all</button>}
             <button type='button' className='pd-pill ml-auto' onClick={doneChoosing}>Done</button>
@@ -678,7 +680,8 @@ function Shelf() {
   const size = SIZE[state];
   return (
     <div ref={desk} className='pointer-events-none fixed inset-0 overflow-hidden text-foreground' onMouseMove={() => { if (!full.current && !dwell.current) dwell.current = window.setTimeout(() => { void api.mneme.wanted().then((ok) => { dwell.current = 0; if (ok && !full.current) act.current.hover(true); }, () => { dwell.current = 0; }); }, 350); }}>
-      <div className='pd-shelf'><AnimatePresence>{fresh.length > 0 && !pulling && <SavedLook key={news!.n} its={fresh} w={SIZE[state][0]} onOpen={() => openShelf(state === 'dupe' ? news!.hit : undefined)} />}</AnimatePresence></div>
+      <div className='pd-shelf'><AnimatePresence>{fresh.length > 0 && !pulling && <SavedLook key={news!.n} its={fresh} w={SIZE[state][0]} onOpen={() => openShelf(state === 'dupe' ? news!.hit : undefined)}
+        onNear={() => { if (!noting) leave(news!.n, 4800); }} onBusy={(on) => { setNoting(on); if (on) window.clearTimeout(timer.current); else leave(news!.n, 2600); }} />}</AnimatePresence></div>
       <section ref={it} aria-label='Shelf' data-tone={tone === 'red' ? 'red' : undefined} className='pd-lit pd-shelf pointer-events-auto left-0 top-0'
         {...onPull}
         onDragEnter={(e) => { e.preventDefault(); if (dragging.current) return; setHot(true); act.current.hover(true); }} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = dragging.current ? 'none' : 'copy'; }}

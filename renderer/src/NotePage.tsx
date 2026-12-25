@@ -6,12 +6,15 @@
 // back), and one that is only read is never rewritten.
 import * as React from 'react';
 import { Reorder, useDragControls } from 'motion/react';
-import { api, errText, type Item, type Library } from './api';
+import { api, errText, HUES, type Item, type Library } from './api';
 import {
   AddIcon, ArrowUpRightIcon, BackIcon, CheckIcon, ChevronDownIcon, CloseIcon, CodeIcon, CopyIcon, DeleteIcon, DetailsIcon, DownIcon, DuplicateIcon,
-  ExternalIcon, GripIcon, HideIcon, LinkIcon, PadlockIcon, PinIcon, PaletteIcon, SelectIcon, TextInIcon, UpIcon,
+  ExternalIcon, GripIcon, HideIcon, LinkIcon, PadlockIcon, PaletteIcon, SelectIcon, TextInIcon, UpIcon,
 } from './icons';
 import { hits } from './keymap';
+import { ColourPick } from './ColourPick';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { PinButton } from './PinButton';
 import { pinSaves } from './pins';
 import { ItemAside, setMasked, useDetails } from './ItemAside';
 import { Painted, SecretRow, TickBox, Words } from './NoteCard';
@@ -277,7 +280,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
         <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown({ masked: hide }, title.trim()) || (it ? shown(it, it.title) : 'New note')}</span>} />
         <span role='status' className='flex-none text-xs text-muted-foreground max-[760px]:sr-only'>{blank ? 'Saves as you write' : state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'bad' ? 'Not saved' : ''}</span>
         <div className='no-drag flex flex-none items-center gap-1'>
-          <Button variant='ghost' size='icon-lg' className={`rounded-full ${it?.pinned ? 'text-highlight' : ''}`} disabled={!it} aria-pressed={!!it?.pinned} aria-label={it?.pinned ? 'Unpin' : 'Pin to the top'} title={it?.pinned ? 'Unpin' : 'Pin to the top'} onClick={() => { if (it) pinSaves([it], !it.pinned, showToast); }}><PinIcon /></Button>
+          <PinButton size='icon-lg' className='rounded-full' disabled={!it} on={!!it?.pinned} onChange={(to) => { if (it) pinSaves([it], to, showToast); }} />
           <Button variant='ghost' size='icon-lg' className={`rounded-full ${hide ? 'text-highlight' : ''}`} aria-pressed={hide} aria-label={hide ? 'Stop masking' : 'Mask this note'} title={hide ? 'Stop masking' : 'Mask this note (hides what looks private)'} onClick={() => maskIt(!hide)}>{hide ? <PadlockIcon /> : <HideIcon />}</Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' disabled={!pieces.some(full)} aria-label='Copy text' title='Copy text' onClick={() => { const f = pieces.filter(full); copy(f.length === 1 && f[0].kind === 'code' ? f[0].text : textOf(pieces), 'Text copied'); }}><CopyIcon /></Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' disabled={!it} aria-label='Delete note' title='Move to Trash' onClick={() => { if (it) { rec.current.dirty = false; window.clearTimeout(rec.current.timer); rec.current.made = false; onDelete(it); } }}><DeleteIcon /></Button>
@@ -589,6 +592,8 @@ function ColourPiece({ p, big, onCols, onUp, onDown, onCopy, onEmpty }: { p: Pie
   const [draft, setDraft] = React.useState('');
   const ref = React.useRef<HTMLInputElement>(null);
   const now = parseColour(draft);
+  const [picking, setPicking] = React.useState(false);
+  const pickingNow = React.useRef(false); pickingNow.current = picking;
   const add = () => { if (!now) return; onCols([...p.cols, draft.trim()]); setDraft(''); };
   return (
     <div className='flex flex-col gap-3'>
@@ -614,10 +619,13 @@ function ColourPiece({ p, big, onCols, onUp, onDown, onCopy, onEmpty }: { p: Pie
       {adding && (
         <div className='flex flex-col gap-1.5'>
           <label className='flex h-11 items-center gap-3 rounded-full border border-foreground/10 bg-background pl-3 pr-2 focus-within:border-foreground/25'>
-            <span aria-hidden className='size-5 flex-none rounded-full border border-foreground/20' style={{ background: now ? cssOf(now) : undefined }} />
+            <Popover open={picking} onOpenChange={(o) => { setPicking(o); if (!o) { if (now) add(); setAdding(false); } }}>
+              <PopoverTrigger render={<button type='button' aria-label='Pick a colour' title='Pick a colour' onMouseDown={(e) => e.preventDefault()} className='flex-none rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><span className={`block size-5 rounded-full ${now ? 'border border-foreground/20' : 'pd-cp-any'}`} style={{ background: now ? cssOf(now) : undefined }} /></button>} />
+              <PopoverContent align='start' className='w-[272px]' aria-label='Pick a colour'><ColourPick alpha value={now ? draft : '#7735FF'} onValue={setDraft} ready={HUES} fromScreen={api.mneme?.pick} /></PopoverContent>
+            </Popover>
             <input ref={ref} data-first type='text' spellCheck={false} aria-label='Add a colour' placeholder={p.cols.length ? 'Add another' : 'Type or paste a colour, like #7735FF'} value={draft} className='font-mono text-sm'
               onChange={(e) => { const many = lineColours(e.target.value.replace(/\n/g, ' ')); if (many && many.length > 1) { onCols([...p.cols, ...many]); setDraft(''); } else setDraft(e.target.value); }}
-              onBlur={() => { if (now) add(); if (p.cols.length || now) setAdding(false); }}
+              onBlur={() => { if (pickingNow.current) return; if (now) add(); if (p.cols.length || now) setAdding(false); }}
               onKeyDown={(e) => {
                 if (plainEnter(e)) { e.preventDefault(); if (now) add(); else if (!draft) onDown(); }
                 else if (e.key === 'Backspace' && !draft && !p.cols.length) { e.preventDefault(); onEmpty(); }

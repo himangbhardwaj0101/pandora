@@ -2,7 +2,9 @@
 // is private in a masked save is only ever dots or a blur here.
 import * as React from 'react';
 import { imgSrc, thumbSrc, type Item } from './api';
-import { CheckIcon, CloseIcon, CopyIcon, LinkIcon, PadlockIcon, ShowIcon, StarIcon } from './icons';
+import { Act, NamePill } from './NamePill';
+import { PinButton } from './PinButton';
+import { CheckIcon, CloseIcon, CopyIcon, LinkIcon, PadlockIcon, ShowIcon, TakeOffIcon } from './icons';
 import { Button } from '@/components/ui/button';
 import { tip } from './keymap';
 import { BareVideo, Length, SoundFace } from './MediaPieces';
@@ -70,7 +72,6 @@ export function Face({ card, small = false, live = false }: { card: Card; small?
   </span>;
 }
 
-const dark = 'bg-black/90 text-white hover:bg-black hover:text-white';
 type Props = {
   card: Card; n: number; fav: boolean; picked: boolean; picking: boolean; hit: boolean; done: string; looked: boolean;
   onCopy: () => void; onPick: (range?: boolean) => void; onLook: () => void; onStar: () => void; onDrop: () => void; onMenu: (x: number, y: number) => void; onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
@@ -94,11 +95,12 @@ export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onC
         onClick={(e) => (picking || e.ctrlKey || e.metaKey || e.shiftKey ? onPick(e.shiftKey) : onCopy())} className='absolute! inset-0 z-[2] cursor-pointer rounded-[20px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' />
       {/* The tick stands where the time was, so it never lies on what the card says. */}
       {picking && <span aria-hidden className='pd-clip-tick' data-on={picked || undefined}>{picked && <CheckIcon className='size-3.5' />}</span>}
-      {!picking && <span className={`absolute right-2 z-[4] flex opacity-0 ${title ? 'top-2 gap-1' : 'bottom-2 gap-0.5'} transition-opacity duration-150 group-focus-within/clip:opacity-100 group-hover/clip:opacity-100`}>
-        <Button variant='ghost' size='icon-sm' className={dark} aria-label={`Preview ${name}`} title={tip('Preview', 'shelfLook')} onClick={onLook}><ShowIcon /></Button>
-        <Button variant='ghost' size='icon-sm' className={`${dark} ${fav ? 'text-[var(--glow-bright)]! [&_path]:fill-current' : ''}`} aria-pressed={fav} aria-label={`${fav ? 'Unpin' : 'Pin'} ${name}`} title={fav ? tip('Unpin', 'shelfPin') : `${tip('Pin', 'shelfPin')}: it stays for good`} onClick={onStar}><StarIcon /></Button>
-        <Button variant='ghost' size='icon-sm' className={dark} aria-label={`Remove ${name} from Shelf`} title={`${tip('Take off the Shelf', 'shelfOff')}. It stays in Pandora.`} onClick={onDrop}><CloseIcon /></Button>
-      </span>}
+      {!picking && <NamePill small label={`What to do with ${name}`} className={`absolute! right-2 z-[4] opacity-0 ${title ? 'top-2' : 'bottom-2'} group-focus-within/clip:opacity-100 group-hover/clip:opacity-100`}>
+        <Act icon={<ShowIcon />} word='Preview' aria-label={`Preview ${name}`} title={tip('Preview', 'shelfLook')} onClick={onLook} />
+        <Act icon={<CopyIcon />} word='Copy' done={done} aria-label={`Copy ${name} now`} title={n < 10 ? `Copy (Ctrl ${n})` : 'Copy'} onClick={onCopy} />
+        <PinButton words star on={fav} label={`Pin ${name}`} offLabel={`Unpin ${name}`} title={fav ? tip('Unpin', 'shelfPin') : `${tip('Pin', 'shelfPin')}: it stays for good`} onChange={onStar} />
+        <Act icon={<TakeOffIcon />} word='Remove' aria-label={`Remove ${name} from Shelf`} title={`${tip('Take off the Shelf', 'shelfOff')}. It stays in Pandora.`} onClick={onDrop} />
+      </NamePill>}
     </div>
   );
 }
