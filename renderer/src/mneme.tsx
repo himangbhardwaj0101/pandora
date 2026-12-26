@@ -86,6 +86,15 @@ const Say = ({ b, sub }: { b: string; sub?: string }) => (
 );
 const ROW = 'flex size-full items-center gap-3 px-3.5';
 
+/** One short tip under the name, the next one each time the bar comes down, and another every few seconds while it stays. */
+let tipAt = -1;
+function Tips({ list }: { list: string[] }) {
+  const [at, setAt] = React.useState(() => tipAt + 1);
+  React.useEffect(() => { tipAt = at; const t = window.setTimeout(() => setAt(at + 1), 5000); return () => window.clearTimeout(t); }, [at]);
+  const tip = list[at % list.length];
+  return <span key={tip} className='pd-tip truncate text-xs leading-4 text-muted-foreground'>{tip}</span>;
+}
+
 function Shelf() {
   const [lib, setLib] = React.useState<Library>({ collections: [], widgetHidden: [], items: [], lastCollection: '' });
   const [clips, setClips] = React.useState<Clip[]>([]);
@@ -131,6 +140,7 @@ function Shelf() {
   const state: State = open ? 'open' : news ? news.kind : mode;
   // Room for whoever lives in the corner, beside Undo.
   SIZE.saved = [pal === 'words' ? 412 : pal === 'off' ? 333 : 372, 60, 26];
+  SIZE.tab = [pal === 'words' ? 516 : pal === 'off' ? 392 : 464, 60, 26];
   const palRoom = pal === 'off' ? null : <span className={pal === 'words' ? 'w-[112px] flex-none' : 'w-[60px] flex-none'} />;
   const today = React.useMemo(() => { const from = new Date().setHours(0, 0, 0, 0); return clips.filter((c) => c.at >= from).length; }, [clips, state]);
   // Something is selected, or was just deleted: the open Shelf is taller, with the tray under the clips.
@@ -606,14 +616,25 @@ function Shelf() {
   React.useEffect(() => { row.current?.scrollTo({ left: 0 }); }, [q, view, kinds, news?.n]);
   React.useEffect(() => { if (hit && open) row.current?.querySelector('[data-hit]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [hit, open, list.length]);
 
+  // What the small bar can tell, with the person's own keys. Only what is true: each of these is something the Shelf does.
+  const tips = [
+    keys.save && `${keys.save} saves what you copied`, 'Drag something here to save it', kmap.copyShortcut && `${sayKeys(kmap.copyShortcut)} saves what you selected`,
+    'Ctrl click clips to pick several', keys.open && `${keys.open} opens the Shelf`, 'Click a clip to copy it', 'Ctrl C copies all you picked',
+    'Pin a clip and it stays for good', 'The eye on a clip previews it', 'Drag a clip into any app',
+  ].filter((t): t is string => !!t);
+
   // ---- what each state shows
   const x = 'rounded-full pd-shelf-ctl';
   let node: React.ReactNode = null;
   if (state === 'tab') node = (
-    <button type='button' tabIndex={-1} aria-hidden title={keys.open ? `Open Shelf (${keys.open})` : 'Open Shelf'} onClick={() => openShelf()} className={`${ROW} pd-plain cursor-pointer rounded-b-[26px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring`}>
-      <span data-src='' className='flex size-9 flex-none items-center justify-center'><Mark size={26} heat={heat} /></span>
-      <Say b={hot ? 'Drop it here' : 'Pandora'} sub={hot ? 'It goes on your Shelf' : clips.length < 3 && keys.save ? `Copy, then ${keys.save}` : 'Active'} />{palRoom || (hot && <DropIcon className='size-[18px] text-muted-foreground' />)}
-    </button>);
+    <div className={`${ROW} relative`}>
+      <button type='button' tabIndex={-1} aria-hidden title={keys.open ? `Open Shelf (${keys.open})` : 'Open Shelf'} onClick={() => openShelf()} className='pd-plain absolute inset-0 cursor-pointer rounded-b-[26px] outline-none' />
+      <span data-src='' className='pointer-events-none flex size-9 flex-none items-center justify-center'><Mark size={26} heat={heat} /></span>
+      {hot ? <><Say b='Drop it here' sub='It goes on your Shelf' />{!palRoom && <DropIcon className='pointer-events-none size-[18px] text-muted-foreground' />}</>
+        : <><span className='pointer-events-none grid min-w-0 flex-1 text-left'><b className='truncate text-sm font-semibold leading-5'>Pandora</b><Tips list={tips} /></span>
+          <Button variant='ghost' className={`${x} pd-tab-open relative h-9 flex-none`} title='Open everything you saved' onClick={() => { api.openGallery(); tuck(300); }}>Open Pandora</Button></>}
+      {palRoom && <span className='pointer-events-none flex flex-none'>{palRoom}</span>}
+    </div>);
   else if (state === 'saving') node = <div className={ROW}><Sign icon={UploadIcon} on={false} /><Say b={news!.title} />{palRoom}</div>;
   else if (state === 'none') node = <div className={ROW}><Sign icon={news!.mask ? PadlockIcon : CopyIcon} on={false} /><Say b={news!.title} sub={news!.sub} />{news!.mask && <Button className='rounded-full' onClick={maskIt}>Mask</Button>}</div>;
   else if (state === 'saved' || state === 'dupe' || state === 'fail') node = (

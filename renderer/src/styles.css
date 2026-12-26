@@ -602,6 +602,8 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-shelf .pd-lit-face { inset: -60px 0 0; } /* reaches above the screen's edge, where its round corners can't be seen */
 .pd-shelf .pd-lit-over, .pd-shelf-words { position: absolute; inset: 60px 0 0; }
 .pd-shelf button.pd-plain { background: none; }
+.pd-tip { animation: pd-fade-in 420ms ease; }
+.pd-tab-open { padding-inline: 14px; }
 .pd-shelf-hair { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 1px var(--shelf-hair, transparent); }
 /* The bar to pull it by, on its bottom edge: short on the small Shelf, longer the further it is out (--out, from
    shelfShape.ts). The button around it is bigger than what is seen, so it's easy to catch. */
