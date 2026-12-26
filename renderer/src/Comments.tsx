@@ -201,7 +201,7 @@ export function CommentList({ cm }: { cm: Comments }) {
             className={`scroll-mb-24 scroll-mt-4 rounded-2xl border pb-1 pl-3.5 pr-1.5 pt-3 transition-colors ${on ? 'border-[color-mix(in_oklch,var(--heat-2)_45%,transparent)]' : 'border-transparent'} ${on || cm.hot === c.at ? 'bg-muted' : 'bg-muted/50'}`}>
             {writing ? <Write label='Edit comment' text={c.text} onSave={(t) => cm.save(c.at, t)} onCancel={() => cm.setEdit(null)} /> : <>
               {n > 0 && cm.can
-                ? <button type='button' aria-label={`Show comment ${n} on the picture: ${words}`} aria-pressed={on} onClick={() => { cm.setHidden(false); cm.setSel(on ? null : c.at); }} className='flex w-full gap-2.5 rounded-lg pr-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><Num n={n} className='-mt-px' /><span className='min-w-0 whitespace-pre-wrap text-sm leading-5 [overflow-wrap:anywhere]'>{words}</span></button>
+                ? <button type='button' title='Show on the picture' aria-pressed={on} onClick={() => { cm.setHidden(false); cm.setSel(on ? null : c.at); }} className='flex w-full gap-2.5 rounded-lg pr-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><span className='sr-only'>Comment on the picture</span><Num n={n} className='-mt-px' /><span className='min-w-0 whitespace-pre-wrap text-sm leading-5 [overflow-wrap:anywhere]'>{words}</span></button>
                 : <p className='m-0 whitespace-pre-wrap pr-2 text-sm leading-5 [overflow-wrap:anywhere]'>{words}</p>}
               <Foot c={c} cm={cm} />
             </>}
