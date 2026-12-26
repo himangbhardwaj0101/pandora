@@ -156,6 +156,8 @@ type Api = {
   backupLibrary(): Promise<{ path: string; count: number; bytes: number } | null>;
   restoreLibrary(): Promise<{ count: number; keptAt: string | null } | null>;
   downloadItems(ids: string[]): Promise<number>;
+  /** Several for somebody else: one zip on the clipboard, or a new folder. `left`: private ones that stayed out. `shown`: the zip couldn't be copied, so its folder is open. Null: cancelled. */
+  shareItems(ids: string[], as: 'zip' | 'folder'): Promise<{ count: number; left: number; shown?: boolean } | null>;
   exportCollection(name: string, as: 'folder' | 'zip'): Promise<{ count: number; path?: string }>;
   revealPath(p: string): Promise<void>;
   findDuplicateImage(bytes: Uint8Array): Promise<Duplicate | null>;

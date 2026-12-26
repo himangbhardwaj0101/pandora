@@ -81,7 +81,7 @@ export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onC
   const name = k === 'link' ? pageName(it) : card.set ? card.its.slice(0, 3).map((x) => nameOf({ id: x.id, at: card.at, its: [x], set: false })).join(', ') : nameOf(card);
   // Words and pages say their name themselves, so under them there is only what it is and when.
   const title = card.set || it.media || it.kind === 'image' || (k === 'link' && it.image) ? name : cols.length ? (cols.length > 1 ? cols.slice(0, 2).map((c) => c.toUpperCase()).join(', ') : it.title && it.title.toUpperCase() !== cols[0].toUpperCase() && !it.title.includes('#') ? shown(it, it.title) : '') : '';
-  const said = done || (hit && !picking ? 'Already here' : '');
+  const said = picking ? '' : done || (hit ? 'Already here' : ''); // while selecting the tick is there, and the tray says it
   const when = said ? <span className='flex flex-none items-center gap-1 font-medium text-foreground'>{done ? <CheckIcon className='size-3.5' /> : <CopyIcon className='size-3.5' />}{said}</span> : <span className='pd-clip-when flex-none'>{ago(card.at)}</span>;
   const key = n < 10 && !picking && !said && <span className='pd-clip-key'>Ctrl {n}</span>;
   return (

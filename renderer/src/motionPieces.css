@@ -132,8 +132,4 @@
 .pd-act-icon > .pd-act-tick { opacity: 0; scale: .6; }
 .pd-act[data-done] .pd-act-tick { opacity: 1; scale: 1; transition-delay: 50ms; }
 .pd-act[data-done] .pd-act-icon > :not(.pd-act-tick) { opacity: 0; scale: .8; }
-.pd-pill-copy > .pd-act-tick { animation: pd-act-tick 260ms cubic-bezier(.3, 1.5, .5, 1) both; }
-@keyframes pd-act-tick { from { opacity: 0; transform: scale(.4); } }
-.pd-pill-copy { min-width: 104px; }
-.pd-pill.pd-pill-copy[data-done], .pd-pill.pd-pill-copy[data-done]:hover { background: color-mix(in oklab, var(--glow-bright) 34%, transparent); color: var(--highlight); }
-@media (prefers-reduced-motion: reduce) { .pd-acts, .pd-act.pd-act.pd-act.pd-act, .pd-act-word, .pd-act-icon > * { transition: none; } .pd-pill-copy > .pd-act-tick { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pd-acts, .pd-act.pd-act.pd-act.pd-act, .pd-act-word, .pd-act-icon > * { transition: none; } }

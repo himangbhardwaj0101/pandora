@@ -25,6 +25,8 @@ import { copiedFiles, KEEPS, keeps, stopSound, take } from './media';
 import { ClipCard, Face, ago, groupOf, kindOf, type Card, type Group } from './ShelfClip';
 import { AnimatePresence } from 'motion/react';
 import { GAP, previewHeight, PREVIEW_W, ShelfPreview } from './ShelfPreview';
+import { PillRow } from './PillRow';
+import { ShelfTray, TRAY, type ShareAs } from './ShelfTray';
 import { LOOK_GAP, lookHeight, SavedLook } from './SavedLook';
 import { kymaOn } from './kyma';
 import { noMotion, still } from './glow';
@@ -103,6 +105,8 @@ function Shelf() {
   const [kinds, setKinds] = React.useState<string[]>([]); // of a type, or from an app
   const [picks, setPicks] = React.useState<string[]>([]);
   const [choosing, setChoosing] = React.useState(false); // "Select" is on: a click picks a clip instead of copying it
+  const [gone, setGone] = React.useState<{ ids: string[]; picks: string[] } | null>(null); // just put in Trash from the tray
+  const [trayNote, setTrayNote] = React.useState(''), noteTimer = React.useRef(0); // what Share just did
   const [hit, setHit] = React.useState('');
   const [ctx, setCtx] = React.useState<{ id: string; x: number; y: number } | null>(null); // the right-click menu
   const [adding, setAdding] = React.useState(false); // the + menu: which collections show, or a new one
@@ -129,6 +133,9 @@ function Shelf() {
   SIZE.saved = [pal === 'words' ? 412 : pal === 'off' ? 333 : 372, 60, 26];
   const palRoom = pal === 'off' ? null : <span className={pal === 'words' ? 'w-[112px] flex-none' : 'w-[60px] flex-none'} />;
   const today = React.useMemo(() => { const from = new Date().setHours(0, 0, 0, 0); return clips.filter((c) => c.at >= from).length; }, [clips, state]);
+  // Something is selected, or was just deleted: the open Shelf is taller, with the tray under the clips.
+  const trayUp = open && (picks.length > 0 || choosing || !!gone), room = React.useRef(0); room.current = trayUp ? TRAY : 0;
+  const fullH = () => openH() + room.current;
   const s = React.useRef({ state, open, news, mode, hov, tray, look, menus, clips }); s.current = { state, open, news, mode, hov, tray, look, menus, clips };
 
   const menu = (on: boolean) => setMenus((n) => Math.max(0, n + (on ? 1 : -1)));
@@ -155,13 +162,13 @@ function Shelf() {
   const openShelf = (at?: string) => {
     if (s.current.mode === 'collect') return; // the tray decides first
     window.clearTimeout(timer.current); window.clearTimeout(leaving.current); grow();
-    setNews(null); setQ(''); setView('all'); setKinds([]); setPicks([]); setChoosing(false); setMany(24); setMode('tab'); setOpen(true); load(); api.mneme.focus();
+    setNews(null); setQ(''); setView('all'); setKinds([]); setPicks([]); setChoosing(false); setGone(null); setMany(24); setMode('tab'); setOpen(true); load(); api.mneme.focus();
     if (at) flashHit(at);
     window.setTimeout(() => search.current?.focus({ preventScroll: true }), 30);
   };
   const shut = () => {
     if (!s.current.open) return;
-    setLook((l) => (l ? { ...l, open: false } : l)); setOpen(false); stopSound(); setNews((n) => (n?.kind === 'saving' ? n : null)); setHit(''); setMenus(0); setCtx(null);
+    setLook((l) => (l ? { ...l, open: false } : l)); setOpen(false); stopSound(); setNews((n) => (n?.kind === 'saving' ? n : null)); setHit(''); setMenus(0); setCtx(null); setGone(null);
     tuck(900);
   };
   const flashHit = (id: string) => { setHit(id); window.setTimeout(() => setHit((h) => (h === id ? '' : h)), 4200); };
@@ -381,14 +388,40 @@ function Shelf() {
   const dropClip = async (id: string) => { setPicks((p) => p.filter((x) => x !== id)); if (look?.id === id) setLook({ id, open: false }); setClips(await api.mneme.drop(id)); };
   const lastPick = React.useRef('');
   const pick = (id: string, range = false) => {
+    setGone(null);
     const a = list.findIndex((c) => c.id === lastPick.current), b = list.findIndex((c) => c.id === id);
     if (range && a >= 0 && b >= 0 && picks.length) { const run = list.slice(Math.min(a, b), Math.max(a, b) + 1).map((c) => c.id); setPicks((p) => [...p, ...run.filter((x) => !p.includes(x))]); }
     else setPicks((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
     lastPick.current = id;
   };
   const doneChoosing = () => { setPicks([]); setChoosing(false); };
-  const picked = list.filter((c) => picks.includes(c.id));
+  // In the order they were picked, also those that the search or another collection hides now.
+  const picked = picks.flatMap((id) => cardOf(id) || []), allPicked = list.every((c) => picks.includes(c.id));
+  const pickAll = () => { setChoosing(true); setGone(null); setPicks((p) => [...p, ...list.map((c) => c.id).filter((id) => !p.includes(id))]); };
   const joinPicks = async () => { const ids = picked.flatMap((c) => c.its.map((i) => i.id)); doneChoosing(); await api.mneme.join(ids); announce(`${ids.length} kept as one card`); };
+  const noted = (t: string) => { window.clearTimeout(noteTimer.current); setTrayNote(t); announce(t); noteTimer.current = window.setTimeout(() => setTrayNote(''), 5000); };
+  /** All of it to Trash at once. The tray stays a while with only Undo in it, instead of asking first. */
+  const deletePicks = async () => {
+    const ids = picked.flatMap((c) => c.its.map((i) => i.id)), was = picks;
+    if (!ids.length) return;
+    setGone({ ids, picks: was }); setTook(''); doneChoosing(); if (look?.open) setLook({ ...look, open: false });
+    try { for (const id of ids) await api.deleteItem(id); announce(`${ids.length} in Trash`); }
+    catch (e) { setGone(null); tell({ kind: 'fail', title: 'Couldn’t delete', sub: errText(e), retry: () => { setNews(null); setPicks(was); } }); }
+  };
+  const undelete = async () => { if (!gone) return; const { ids, picks: was } = gone; await api.restoreFromTrash(ids); setGone(null); setPicks(was); announce('Back on your Shelf, and still selected'); };
+  const [nearTray, setNearTray] = React.useState(false);
+  React.useEffect(() => { if (!gone || nearTray) return; const t = window.setTimeout(() => setGone(null), 7000); return () => window.clearTimeout(t); }, [gone, nearTray]);
+  /** For somebody else. Private saves stay out, and it says so. */
+  const share = async (as: ShareAs) => {
+    const its = picked.flatMap((c) => c.its), out = (n: number) => (n ? `, ${n} private left out` : '');
+    if (as === 'links') { const l = its.filter((i) => i.kind === 'link' && i.url && !i.masked); await api.mneme.copy(l.map((i) => i.url).join('\n')); noted(`${l.length} ${l.length === 1 ? 'link' : 'links'} copied`); return; }
+    if (as === 'folder') { away.current = true; shut(); } // or the Shelf would lie over the window that asks where
+    try {
+      const r = await api.shareItems(its.map((i) => i.id), as);
+      if (as === 'folder') { if (r) tell({ kind: 'none', title: r.count ? `${r.count} saved to a folder` : 'Nothing to share', sub: r.left ? `${r.left} private left out` : undefined }, 3600); return; }
+      if (r) noted(!r.count ? 'Private saves are not shared' : r.shown ? r.left ? `Zip ready${out(r.left)}` : 'The zip is in the open folder' : r.left ? `Zip copied${out(r.left)}` : 'Zip copied, paste it anywhere');
+    } catch (e) { tell({ kind: 'fail', title: 'Couldn’t share', sub: errText(e), retry: () => { setNews(null); void share(as); } }); } finally { away.current = false; }
+  };
   const dragOut = (c: Card) => (e: React.DragEvent) => {
     const its = (picks.includes(c.id) ? picked : [c]).flatMap((x) => x.its);
     dragging.current = true;
@@ -438,12 +471,14 @@ function Shelf() {
     }
     if (el.tagName === 'TEXTAREA' || el.closest('.pd-note')) return;
     if (cmd && /^[1-9]$/.test(e.key)) { e.preventDefault(); const c = list[+e.key - 1]; if (c) void copy([c]).then(() => window.setTimeout(shut, 260)); return; }
-    if (cmd && e.key.toLowerCase() === 'a' && !writing) { e.preventDefault(); setChoosing(true); setPicks(list.map((c) => c.id)); return; }
+    if (cmd && e.key.toLowerCase() === 'a' && !writing) { e.preventDefault(); pickAll(); return; }
+    if (cmd && e.key.toLowerCase() === 'z' && gone && !writing) { e.preventDefault(); void undelete(); return; }
     if (cmd && e.key.toLowerCase() === 'c' && !String(getSelection())) { const c = picked.length ? picked : list.filter((x) => x.id === on); if (c.length) { e.preventDefault(); void copy(c); } return; }
     if (cmd && e.key.toLowerCase() === 'v' && !writing) { e.preventDefault(); quick(); return; }
     const does = (id: string) => hits(e, id, writing);
     const go = [...(row.current?.querySelectorAll<HTMLElement>('[data-go]') || [])], at = go.findIndex((b) => b === document.activeElement);
     if (does('shelfLook') && on) { e.preventDefault(); if (look?.open && look.id === on) unlook(); else lookAt(on); return; }
+    if (does('shelfOff') && picks.length) { e.preventDefault(); const ids = picks; doneChoosing(); void api.mneme.clear(ids).then((n) => tell(n ? { kind: 'none', title: `${n} off your Shelf, still in Pandora`, uncleared: true } : { kind: 'none', title: 'Pinned ones stay' }, n ? 7000 : 2600)); return; }
     if (does('shelfOff') && on && at >= 0) { e.preventDefault(); (go[at + 1] || go[at - 1])?.focus(); void dropClip(on); return; }
     if (does('shelfPin') && (on || look?.id)) { e.preventDefault(); const id = on || look!.id!; void api.mneme.star(id, !fav.includes(id)); return; }
     if (does('shelfNote')) { e.preventDefault(); lookAt(null); return; }
@@ -461,7 +496,7 @@ function Shelf() {
   React.useLayoutEffect(() => {
     const x = shape.current = new ShelfShape({ it: it.current!, under: under.current!, over: over.current!, edge: edge.current!, desk: desk.current! });
     x.to(SIZE.bar);
-    const ro = new ResizeObserver(() => { if (s.current.state === 'open') x.to([openWidth(), openH(), 32]); else x.draw(); sized(); });
+    const ro = new ResizeObserver(() => { if (s.current.state === 'open') { x.base = openH(); x.to([openWidth(), fullH(), 32]); } else x.draw(); sized(); });
     ro.observe(desk.current!);
     // Another theme or mode: the same light in its colours.
     const mo = new MutationObserver(() => x.glow.redye(() => (it.current?.dataset.tone === 'red' ? 'red' : 'theme')));
@@ -473,7 +508,7 @@ function Shelf() {
     const x = shape.current!, g = x.glow, kind = news?.kind;
     endKyma.current?.(true); endKyma.current = null; x.forget();
     g.dye(tone);
-    x.to(state === 'open' ? [openWidth(), openH(), 32] : SIZE[state]);
+    x.to(state === 'open' ? [openWidth(), fullH(), 32] : SIZE[state]);
     if (state === 'bar') { g.level(0.12, 0.2, 0); g.quiet(); x.then(() => { folding.current = window.setTimeout(settle, 30); }); return; }
     if (kind === 'saving') { g.level(0.8, 0.9, 0.4); g.breathe(); return; }
     if (kind !== 'saved' && kind !== 'dupe' && kind !== 'fail') { g.quiet(); return; } // how lit it is: the next effect
@@ -491,6 +526,12 @@ function Shelf() {
     });
     return () => { gone = true; window.clearTimeout(late); window.clearTimeout(dim); };
   }, [state, news?.n, news?.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The tray comes out from under the clips, which stay where they are.
+  React.useLayoutEffect(() => {
+    const x = shape.current!; x.base = openH(); if (trayUp) x.extra = TRAY;
+    if (open) x.to([openWidth(), fullH(), 32]);
+    if (!trayUp) x.then(() => { if (!room.current) x.extra = 0; });
+  }, [trayUp, open]);
   React.useEffect(() => {
     const g = shape.current!.glow;
     // Out for the taking or wide open, it is lit while the cursor is on it and dull once it leaves (Himang, 2026-12-23).
@@ -510,7 +551,7 @@ function Shelf() {
     const dy = e.clientY - p.y, t = performance.now();
     if (!pulled.current) { if (Math.abs(dy) < 5) return; pulled.current = true; setPulling(true); try { it.current!.setPointerCapture(e.pointerId); } catch { /* it has gone already */ } }
     p.v = p.v * 0.6 + ((e.clientY - p.last) / Math.max(1, t - p.at)) * 400; p.last = e.clientY; p.at = t; // px a second, evened out
-    const lo = p.from, far = p.h + dy, h = far > openH() ? openH() + (far - openH()) * 0.12 : Math.max(48, far), k = Math.max(0, Math.min(1, (h - lo[1]) / (openH() - lo[1]))), out = 1 - (1 - k) ** 2;
+    const lo = p.from, far = p.h + dy, h = far > fullH() ? fullH() + (far - fullH()) * 0.12 : Math.max(48, far), k = Math.max(0, Math.min(1, (h - lo[1]) / (fullH() - lo[1]))), out = 1 - (1 - k) ** 2;
     shape.current!.hold([lo[0] + (openWidth() - lo[0]) * out, h, lo[2] + (32 - lo[2]) * k]);
     if (!p.now && k > 0.08) { p.now = true; openShelf(p.hit); }
   };
@@ -518,7 +559,7 @@ function Shelf() {
     const p = pull.current; pull.current = null; letGo.current?.(); letGo.current = null; if (!p) return; setPulling(false); setHolding(false);
     if (s.current.news && !s.current.open) leave(s.current.news.n, 2400); // let go again: the message goes in its own time
     if (!pulled.current) { if (!p.was && !s.current.hov) tuck(900); return; } // a click
-    const far = shape.current!.height - p.from[1], k = far / (openH() - p.from[1]), stay = p.v > 350 || (p.v > -350 && (p.was ? k > 0.75 : far > 56));
+    const far = shape.current!.height - p.from[1], k = far / (fullH() - p.from[1]), stay = p.v > 350 || (p.v > -350 && (p.was ? k > 0.75 : far > 56));
     if (!stay && p.now) { s.current.open = true; shut(); } else if (stay && !p.now) openShelf(p.hit);
     requestAnimationFrame(() => requestAnimationFrame(() => shape.current!.free(p.v))); // once React has said where it goes
     if (!stay) tuck(900);
@@ -551,12 +592,12 @@ function Shelf() {
   React.useEffect(() => {
     if (!full.current) return;
     if (menus || holding) { api.mneme.solid(null); return; }
-    const [w, h] = state === 'open' ? [openWidth(), openH()] : SIZE[state], W = innerWidth, round = small ? REACH : 0, rects: [number, number, number, number][] = [[(W - w) / 2 - round, 0, w + 2 * round, h]];
+    const [w, h] = state === 'open' ? [openWidth(), fullH()] : SIZE[state], W = innerWidth, round = small ? REACH : 0, rects: [number, number, number, number][] = [[(W - w) / 2 - round, 0, w + 2 * round, h]];
     if (handle) rects.push(small ? [(W - w) / 2 - round, h, w + 2 * round, freshH ? LOOK_GAP : REACH] : [W / 2 - 100, h, 200, 12]);
     if (freshH) rects.push([(W - w) / 2, h, w, LOOK_GAP + freshH]);
-    if (look?.open && open) rects.push([(W - PREVIEW_W) / 2, openH(), PREVIEW_W, GAP + previewHeight(looked, writing)]);
+    if (look?.open && open) rects.push([(W - PREVIEW_W) / 2, fullH(), PREVIEW_W, GAP + previewHeight(looked, writing)]);
     api.mneme.solid(rects);
-  }, [state, menus, holding, handle, small, look, open, looked, writing, news?.n, freshH, innerWidth]); // the window grows a moment after the state changes: measured again then, or clicks fall through
+  }, [state, menus, holding, handle, small, look, open, looked, writing, news?.n, freshH, innerWidth, trayUp]); // the window grows a moment after the state changes: measured again then, or clicks fall through
   React.useEffect(() => { document.documentElement.dataset.shelf = state; }, [state]);
 
   const measure = () => { const r = row.current; if (r) { setMore(r.scrollWidth - r.scrollLeft - r.clientWidth > 24); if (r.scrollLeft + r.clientWidth * 2 > r.scrollWidth && many < list.length) setMany((n) => n + 24); } };
@@ -596,11 +637,11 @@ function Shelf() {
   function openView() {
     const slot = news?.kind === 'saving' || news?.kind === 'fail' ? news : null, shows = list.slice(0, many), appNames = [...new Set(base.map(app).filter(Boolean))];
     const hint = (id: string) => (kmap[id] ? <DropdownMenuShortcut className='tracking-normal'>{sayKeys(kmap[id])}</DropdownMenuShortcut> : null);
-    const selecting = picked.length > 0 || choosing, type = [...TYPES, SETS].find(([, , g]) => g.join() === groups.join()), count = (g: Group[]) => base.filter((c) => g.includes(groupOf(kindOf(c)))).length;
+    const selecting = picks.length > 0 || choosing, type = [...TYPES, SETS].find(([, , g]) => g.join() === groups.join()), count = (g: Group[]) => base.filter((c) => g.includes(groupOf(kindOf(c)))).length;
     // Clear takes what is showing: all of it, or only the links while links are showing. A collection's page isn't the Shelf's to clear.
     const off = view === 'all' ? list.filter((c) => !fav.includes(c.id)) : [];
     const clearThem = async () => { const n = await api.mneme.clear(off.map((c) => c.id)); tell({ kind: 'none', title: `${n} off your Shelf, still in Pandora`, uncleared: true }, 7000); };
-    return (
+    return (<>
       <div data-snug={snug() || undefined} className='pd-open'>
         <div data-kyma-still='' className='pd-bar flex min-w-0 items-center'>
           <label className='pd-bar-find flex min-w-24 flex-1 items-center text-sm text-muted-foreground' title={`Kept ${KEPT[keep] || 'for a while'}`}>
@@ -628,38 +669,30 @@ function Shelf() {
           </DropdownMenu>
         </div>
         <div data-kyma-still='' role='group' aria-label='What to show' className='pd-bar-2 flex min-w-0 items-center'>
-          {selecting ? <>
-            <span className='min-w-20 flex-none px-2 text-sm font-medium tabular-nums'>{picked.length ? `${picked.length} selected` : 'Pick clips'}</span>
-            <button type='button' className='pd-pill pd-pill-copy' data-on='' data-done={took ? '' : undefined} disabled={!picked.length} title='Copy (Ctrl C). Pictures paste as files, words as text. You can also drag them out together.' onClick={() => { void copy(picked); }}>{took ? <CheckIcon className='pd-act-tick size-4' /> : <CopyIcon className='size-4' />}{took ? `${picked.length} copied` : 'Copy'}</button>
-            <button type='button' className='pd-pill' disabled={picked.length < 2} onClick={joinPicks}>Keep as one card</button>
-            {picked.length < list.length && <button type='button' className='pd-pill' title='Select all (Ctrl A)' onClick={() => setPicks(list.map((c) => c.id))}>Select all</button>}
-            <button type='button' className='pd-pill ml-auto' onClick={doneChoosing}>Done</button>
-          </> : <>
-            <button type='button' className='pd-pill pd-pill-round' data-on={view === 'fav' ? '' : undefined} aria-pressed={view === 'fav'} aria-label='Pinned' title='Pinned' onClick={() => { setPicks([]); setView(view === 'fav' ? 'all' : 'fav'); }}><StarIcon className='size-4' /></button>
-            <DropdownMenu onOpenChange={menu}>
-              <DropdownMenuTrigger render={<button type='button' className='pd-pill pd-pill-round' aria-label='Show one type' title='Show one type' />}><GridIcon className='size-4' /></DropdownMenuTrigger>
-              <DropdownMenuContent align='start' className='w-52'>
-                {[...TYPES, SETS].map(([t, Icon, g]) => { const n = count(g); return (n > 0 || groups.join() === g.join()) && <DropdownMenuItem key={t} onClick={() => { setPicks([]); setKinds([...g, ...apps.map((o) => `@${o}`)]); }}><Icon />{t}<DropdownMenuShortcut className='tabular-nums tracking-normal'>{n}</DropdownMenuShortcut></DropdownMenuItem>; })}
-                {!base.length && <DropdownMenuItem disabled>Nothing here yet</DropdownMenuItem>}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {(appNames.length > 0 || apps.length > 0) && <DropdownMenu onOpenChange={menu}>
-              <DropdownMenuTrigger render={<button type='button' className='pd-pill pd-pill-round' aria-label='Show what came from one app or site' title='Show what came from one app or site' />}><GlobeIcon className='size-4' /></DropdownMenuTrigger>
-              <DropdownMenuContent align='start' className='w-52'>
-                {appNames.map((a) => <DropdownMenuItem key={a} onClick={() => { setPicks([]); setKinds((l) => [...l.filter((o) => !o.startsWith('@')), `@${a}`]); }}><SourceMark source={a} size={16} className='rounded-[5px]!' />{a}<DropdownMenuShortcut className='tabular-nums tracking-normal'>{base.filter((c) => app(c) === a).length}</DropdownMenuShortcut></DropdownMenuItem>)}
-              </DropdownMenuContent>
-            </DropdownMenu>}
-            <PillRow watch={`${cats.join()}|${kinds.join()}|${view}`}>
-              {type && <Pill on icon={type[1]} name={type[0]} n={count(type[2])} title='Show every type again' onClick={() => setKinds(apps.map((o) => `@${o}`))} close />}
-              {apps.map((a) => <Pill key={a} on name={a} n={base.filter((c) => app(c) === a).length} title='Show everything again, wherever it came from' onClick={() => setKinds(groups)} close />)}
-              <Pill name='All' n={cards.length} on={view === 'all' && !kinds.length} onClick={() => { setPicks([]); setView('all'); setKinds([]); }} />
-              {cats.map((c) => <Pill key={c} name={c} n={lib.items.filter((i) => i.collections.includes(c)).length} on={view === `#${c}`} onClick={() => { setPicks([]); setView(view === `#${c}` ? 'all' : `#${c}`); }} />)}
-            </PillRow>
-            <CollectionPicker bare open={adding} onOpenChange={(on) => { setAdding(on); menu(on); }} label='Find a collection, or name a new one' list='Your collections' applied={cats} collections={lib.collections} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
-                onToggle={(c, on) => { void api.mneme.cats(on ? [...cats, c] : cats.filter((o) => o !== c)); if (!on && view === `#${c}`) setView('all'); }}
-                onCreate={async (name) => { const c = await api.addCollection(name, true); await api.mneme.cats([...cats.filter((o) => o !== c), c]); }}
-                trigger={<button type='button' className='pd-pill pd-pill-round' aria-label='Choose which collections show here' title='Choose which collections show here'><AddIcon className='size-4' /></button>} />
-          </>}
+          <button type='button' className='pd-pill pd-pill-round' data-on={view === 'fav' ? '' : undefined} aria-pressed={view === 'fav'} aria-label='Pinned' title='Pinned' onClick={() => { setView(view === 'fav' ? 'all' : 'fav'); }}><StarIcon className='size-4' /></button>
+          <DropdownMenu onOpenChange={menu}>
+            <DropdownMenuTrigger render={<button type='button' className='pd-pill pd-pill-round' aria-label='Show one type' title='Show one type' />}><GridIcon className='size-4' /></DropdownMenuTrigger>
+            <DropdownMenuContent align='start' className='w-52'>
+              {[...TYPES, SETS].map(([t, Icon, g]) => { const n = count(g); return (n > 0 || groups.join() === g.join()) && <DropdownMenuItem key={t} onClick={() => { setKinds([...g, ...apps.map((o) => `@${o}`)]); }}><Icon />{t}<DropdownMenuShortcut className='tabular-nums tracking-normal'>{n}</DropdownMenuShortcut></DropdownMenuItem>; })}
+              {!base.length && <DropdownMenuItem disabled>Nothing here yet</DropdownMenuItem>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {(appNames.length > 0 || apps.length > 0) && <DropdownMenu onOpenChange={menu}>
+            <DropdownMenuTrigger render={<button type='button' className='pd-pill pd-pill-round' aria-label='Show what came from one app or site' title='Show what came from one app or site' />}><GlobeIcon className='size-4' /></DropdownMenuTrigger>
+            <DropdownMenuContent align='start' className='w-52'>
+              {appNames.map((a) => <DropdownMenuItem key={a} onClick={() => { setKinds((l) => [...l.filter((o) => !o.startsWith('@')), `@${a}`]); }}><SourceMark source={a} size={16} className='rounded-[5px]!' />{a}<DropdownMenuShortcut className='tabular-nums tracking-normal'>{base.filter((c) => app(c) === a).length}</DropdownMenuShortcut></DropdownMenuItem>)}
+            </DropdownMenuContent>
+          </DropdownMenu>}
+          <PillRow watch={`${cats.join()}|${kinds.join()}|${view}`}>
+            {type && <Pill on icon={type[1]} name={type[0]} n={count(type[2])} title='Show every type again' onClick={() => setKinds(apps.map((o) => `@${o}`))} close />}
+            {apps.map((a) => <Pill key={a} on name={a} n={base.filter((c) => app(c) === a).length} title='Show everything again, wherever it came from' onClick={() => setKinds(groups)} close />)}
+            <Pill name='All' n={cards.length} on={view === 'all' && !kinds.length} onClick={() => { setView('all'); setKinds([]); }} />
+            {cats.map((c) => <Pill key={c} name={c} n={lib.items.filter((i) => i.collections.includes(c)).length} on={view === `#${c}`} onClick={() => { setView(view === `#${c}` ? 'all' : `#${c}`); }} />)}
+          </PillRow>
+          <CollectionPicker bare open={adding} onOpenChange={(on) => { setAdding(on); menu(on); }} label='Find a collection, or name a new one' list='Your collections' applied={cats} collections={lib.collections} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
+              onToggle={(c, on) => { void api.mneme.cats(on ? [...cats, c] : cats.filter((o) => o !== c)); if (!on && view === `#${c}`) setView('all'); }}
+              onCreate={async (name) => { const c = await api.addCollection(name, true); await api.mneme.cats([...cats.filter((o) => o !== c), c]); }}
+              trigger={<button type='button' className='pd-pill pd-pill-round' aria-label='Choose which collections show here' title='Choose which collections show here'><AddIcon className='size-4' /></button>} />
         </div>
         <div ref={row} data-kyma-still='' onScroll={measure} onWheel={(e) => { if (!e.deltaX && row.current) row.current.scrollLeft += e.deltaY; }} data-more={more || undefined} className='pd-shelf-row flex overflow-x-auto'>
           {slot && <Spot key={`slot-${slot.n}`} slot={slot.kind === 'saving'
@@ -674,6 +707,10 @@ function Shelf() {
           {list.length < 4 && !find && view === 'all' && !kinds.length && <Room empty={!list.length && !slot} save={keys.save} onNote={() => lookAt(null)} onText={grab} onColour={colour} />}
         </div>
       </div>
+      <ShelfTray on={trayUp} cards={picked} gone={gone?.ids.length || 0} note={trayNote} copied={!!took} all={allPicked}
+        onCopy={() => { setTrayNote(''); void copy(picked); }} onShare={(as) => { void share(as); }} onJoin={joinPicks} onDelete={() => { void deletePicks(); }} onUndo={() => { void undelete(); }} onAll={pickAll} onOut={pick} onDone={doneChoosing}
+        onMenu={menu} onNear={setNearTray} onDragStart={(e) => { if (picked.length) dragOut(picked[0])(e); }} onDragEnd={dragDone} />
+      </>
     );
   }
 
@@ -704,7 +741,7 @@ function Shelf() {
           shelf={{ on: fav.includes(ctx.id), pin: () => { void api.mneme.star(ctx.id, !fav.includes(ctx.id)); }, off: () => { void dropClip(ctx.id); }, here: true }} />}
       </AnimatePresence></div>
       <UnmaskAsk showToast={(t) => announce(t.text)} onOpen={menu} />
-      {look && <div className='pd-shelf pointer-events-auto'><ShelfPreview card={looked} note={writing} open={look.open && open} top={openH()} lib={lib} fav={!!look.id && fav.includes(look.id)}
+      {look && <div className='pd-shelf pointer-events-auto'><ShelfPreview card={looked} note={writing} open={look.open && open} top={fullH()} lib={lib} fav={!!look.id && fav.includes(look.id)}
         source={() => (look.id === null ? null : words.current!.querySelector(`[data-view=open] [data-clip="${CSS.escape(look.id)}"]`))} ready={() => (shape.current?.height || 0) > 250} onGone={() => setLook((l) => (l && !l.open ? null : l))} onClose={unlook} onMenu={menu}
         copyText={putText} copyPicture={(i) => { void api.copyItem(i.id); }} copyAll={(c) => { void copy([c], look.id || ''); }}
         onStar={() => look.id && api.mneme.star(look.id, !fav.includes(look.id))} onDrop={() => look.id && dropClip(look.id)} onEdit={(on) => setLook((l) => (l ? { ...l, edit: on } : l))} all={lib.items} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
@@ -721,18 +758,6 @@ function Shelf() {
 function Pill({ name, n, on = false, icon: Icon, close = false, title, onClick }: { name: string; n: number; on?: boolean; icon?: React.ElementType; close?: boolean; title?: string; onClick: () => void }) {
   return <button type='button' className='pd-pill' data-on={on ? '' : undefined} aria-pressed={on} title={title} onClick={onClick}>{Icon && <Icon className='size-4 flex-none' />}<span className='max-w-36 truncate'>{name}</span><span className='pd-pill-n'>{n}</span>{close && <CloseIcon className='-mr-1 size-3.5 flex-none' />}</button>;
 }
-/** The pills in one line. More than fit scroll sideways and fade out, so what follows them stays in reach. */
-function PillRow({ watch, children }: { watch: string; children: React.ReactNode }) {
-  const el = React.useRef<HTMLSpanElement>(null);
-  const fade = () => { const e = el.current; if (!e) return; const l = e.scrollLeft > 4, r = e.scrollWidth - e.scrollLeft - e.clientWidth > 4; if (l || r) e.dataset.fade = `${l ? 'l' : ''}${r ? 'r' : ''}`; else delete e.dataset.fade; };
-  React.useLayoutEffect(() => {
-    const e = el.current!, on = e.querySelector<HTMLElement>('[data-on]');
-    if (on && (on.offsetLeft < e.scrollLeft || on.offsetLeft + on.offsetWidth > e.scrollLeft + e.clientWidth)) e.scrollLeft = on.offsetLeft - 24;
-    fade(); const ro = new ResizeObserver(fade); ro.observe(e); return () => ro.disconnect();
-  }, [watch]);
-  return <span ref={el} onScroll={fade} onWheel={(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }} className='pd-pills'>{children}</span>;
-}
-
 /** Where there is room left: how to fill it, and the three things the Shelf can fetch by itself. */
 function Room({ empty, save, onNote, onText, onColour }: { empty: boolean; save: string; onNote: () => void; onText: () => void; onColour: () => void }) {
   const b = 'h-8 rounded-full pd-shelf-ctl px-3 text-[13px]';

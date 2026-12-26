@@ -1260,6 +1260,30 @@ function registerIpc() {
     for (const f of files) await fs.promises.copyFile(f.file, path.join(dir, f.name));
     return files.length;
   });
+  // Several for somebody else: one zip on the clipboard, ready to paste in a chat or an email, or a new folder. Pictures,
+  // videos and sounds go as they are, words and links in one text file. Masked saves never go along.
+  ipcMain.handle('items:share', async (_e, ids, as) => {
+    const its = (Array.isArray(ids) ? ids : []).map((id) => lib.data.items.find((i) => i.id === id)).filter(Boolean), open = its.filter((i) => !i.masked), left = its.length - open.length;
+    const entries = imageEntries(open.filter((i) => i.kind === 'image').map((i) => i.id)), said = open.map(wordsOf).filter(Boolean), count = entries.length + said.length;
+    if (said.length) entries.push({ name: 'Notes and links.txt', data: Buffer.from(said.join('\r\n\r\n')) });
+    if (!count) return { count, left };
+    if (as === 'folder') {
+      const parent = await pickFolder('Save to…'); if (!parent) return null;
+      let dir = path.join(parent, 'From Pandora'), n = 2;
+      while (fs.existsSync(dir)) dir = path.join(parent, `From Pandora (${n++})`);
+      fs.mkdirSync(dir, { recursive: true });
+      for (const f of entries) { const to = path.join(dir, f.name); if (f.data) await fs.promises.writeFile(to, f.data); else await fs.promises.copyFile(f.file, to); }
+      return { count, left };
+    }
+    // Each in its own place, because the app it was pasted into may still be reading the last one. Older ones go after an hour.
+    const home = path.join(dragDir(), 'zips'); fs.mkdirSync(home, { recursive: true });
+    for (const d of fs.readdirSync(home)) if (Date.now() - Number(d) > 36e5) fs.rm(path.join(home, d), { recursive: true, force: true }, () => {});
+    const zip = path.join(home, String(Date.now()), `From Pandora (${count}).zip`);
+    fs.mkdirSync(path.dirname(zip)); await writeZipAsync(zip, entries);
+    const owner = [widget, gallery].find((w) => w && !w.isDestroyed());
+    if (winkeys.available && owner && await winkeys.put(owner.getNativeWindowHandle().readBigInt64LE(), [zip], '')) return { count, left };
+    shell.showItemInFolder(zip); return { count, left, shown: true };
+  });
   ipcMain.handle('collection:export', async (_e, name, as) => {
     const ids = lib.data.items.filter((i) => (name === 'Unsorted' ? i.collections.length === 0 : i.collections.includes(name))).map((i) => i.id);
     const files = imageEntries(ids); if (!files.length) return { count: 0 };
