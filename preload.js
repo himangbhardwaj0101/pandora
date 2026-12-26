@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('pandora', {
   quickSaveLink: (text, collection) => ipcRenderer.invoke('quicksave:link', text, collection),
   quickSaveText: (text, collection, title, masked) => ipcRenderer.invoke('quicksave:text', text, collection, title, masked),
 
+  addNotePicture: (bytes, ext, small) => ipcRenderer.invoke('note:picture', bytes, ext, small),
   updateItem: (id, patch) => ipcRenderer.invoke('item:update', id, patch),
   tagItems: (ids, change) => ipcRenderer.invoke('items:tag', ids, change),
   setInCollection: (id, name, on) => ipcRenderer.invoke('item:collection', id, name, on),
@@ -131,6 +132,7 @@ contextBridge.exposeInMainWorld('pandora', {
   onTheme: (fn) => ipcRenderer.on('theme', (_e, t) => fn(t)),
   onMode: (fn) => ipcRenderer.on('mode', (_e, m) => fn(m)),
   onContrast: (fn) => ipcRenderer.on('contrast', (_e, on) => fn(!!on)),
+  onNotes: (fn) => ipcRenderer.on('notes:prefs', (_e, p) => fn(p)),
   onLite: (fn) => ipcRenderer.on('lite', (_e, on) => fn(!!on)),
   onCorner: (fn) => ipcRenderer.on('widget:corner', (_e, on) => fn(on)),
   getUpdate: () => ipcRenderer.invoke('update:get'),

@@ -22,6 +22,7 @@ import { BubbleTags, TagPicker } from './BubbleTags';
 import { ButtonCount } from './tag';
 import { Mark } from './Mark';
 import { maskText, describe } from './secrets';
+import { plainWords } from './notes';
 import { HeatLogo } from './HeatLogo';
 import { HeatTick, HeatCross } from './HeatIcons';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
@@ -781,7 +782,7 @@ function Widget() {
           <>
             <div key={pending.token} className='pd-pop-in absolute inset-0 flex flex-col gap-2 overflow-hidden p-4 pr-11 text-left'>
               <span className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'><NoteIcon className='size-3.5' />Note</span>
-              <p className='m-0 line-clamp-5 whitespace-pre-wrap text-sm leading-5 [overflow-wrap:anywhere]'>{pending.sensitive?.length ? maskText(pending.text || '') : pending.text}</p>
+              <p className='m-0 line-clamp-5 whitespace-pre-wrap text-sm leading-5 [overflow-wrap:anywhere]'>{pending.sensitive?.length ? maskText(plainWords(pending.text || '')) : plainWords(pending.text || '')}</p>
             </div>
             {!!pending.sensitive?.length && (
               <div className='pd-drop absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-xl bg-background/92 px-2.5 py-2 text-xs font-medium leading-4'>

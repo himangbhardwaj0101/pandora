@@ -2,12 +2,12 @@
 // back, a search, then headings with their pages under them. The search finds single settings and shortcuts as well.
 import * as React from 'react';
 import type { Helper } from './api';
-import { BackupIcon, ChevronLeftIcon, CloseIcon, DeleteIcon, FolderIcon, InfoIcon, KeyboardIcon, PaletteIcon, PlayIcon, PowerOnIcon, RestartIcon, SearchIcon, ShelfIcon, BubbleIcon, ClipboardIcon, ThemeIcon } from './icons';
+import { BackupIcon, ChevronLeftIcon, CloseIcon, DeleteIcon, FolderIcon, InfoIcon, KeyboardIcon, PaletteIcon, PlayIcon, PowerOnIcon, RestartIcon, SearchIcon, ShelfIcon, BubbleIcon, ClipboardIcon, NoteIcon, ThemeIcon } from './icons';
 import { useHelper } from './helper';
 import { actionsFor } from './keymap';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 
-export type SettingsPage = 'widget' | 'shortcuts' | 'library' | 'backup' | 'trash' | 'look' | 'effects' | 'windows' | 'updates' | 'tour' | 'about';
+export type SettingsPage = 'widget' | 'shortcuts' | 'notes' | 'library' | 'backup' | 'trash' | 'look' | 'effects' | 'windows' | 'updates' | 'tour' | 'about';
 type Page = { id: SettingsPage; name: string; sub: string; icon: React.ReactNode };
 // The picture of the one you chose.
 function QuickIcon() { const h = useHelper(); return h === 'mneme' ? <ShelfIcon /> : h === 'pyxis' ? <BubbleIcon /> : <ClipboardIcon />; }
@@ -15,6 +15,9 @@ const GROUPS: [string, Page[]][] = [
   ['Saving', [
     { id: 'widget', name: 'Quick save', sub: 'How things get into the box: Bubble, Shelf, or only the keys.', icon: <QuickIcon /> },
     { id: 'shortcuts', name: 'Shortcuts', sub: 'Pick your own keys for anything here.', icon: <KeyboardIcon /> },
+  ]],
+  ['Writing', [
+    { id: 'notes', name: 'Notes', sub: 'How your notes look, and how they feel to write.', icon: <NoteIcon /> },
   ]],
   ['Library', [
     { id: 'library', name: 'Folder', sub: 'Where the box lives on this PC.', icon: <FolderIcon /> },
@@ -39,6 +42,7 @@ type Setting = [page: SettingsPage, name: string, words?: string, only?: Helper]
 const SETTINGS: Setting[] = [
   ['widget', 'Show Shelf at the top', 'hide', 'mneme'], ['widget', 'Keep clips for', 'hours days forever', 'mneme'], ['widget', 'In the corner', 'eyes moody box words flame pet time clock off shelf', 'mneme'],
   ['widget', 'Show Bubble in the corner', 'hide', 'pyxis'], ['widget', 'Keep on top', 'always above', 'pyxis'], ['widget', 'Lock Bubble in place', 'drag move', 'pyxis'], ['widget', 'Lost Bubble?', 'reset position', 'pyxis'],
+  ['notes', 'Highlight colour', 'marker color yellow'], ['notes', 'Formatting bar', 'bold italic underline toolbar selected words'], ['notes', 'Text size', 'font bigger smaller large'], ['notes', 'Writing font', 'serif sans mono typeface'], ['notes', 'Finished items', 'done ticked list hide bottom checklist'], ['notes', 'Spell check', 'spelling typo dictionary'],
   ['library', 'Library folder', 'move change onedrive sync location'],
   ['backup', 'Backup', 'restore zip export'], ['backup', 'Back up every week', 'automatic'],
   ['trash', 'Empty Trash automatically', 'delete days'],

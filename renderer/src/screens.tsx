@@ -23,6 +23,7 @@ import { UpdatePanel } from './updates';
 import { WhatsNew } from './whatsNew';
 import { HelperCards } from './HelperClip';
 import { PalCards } from './ShelfCorner';
+import { NoteSettings } from './NoteSettings';
 import { Kyma } from './kyma';
 export { UpdateBanner } from './updates';
 import { Mark } from './Mark';
@@ -172,6 +173,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
         <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Nothing is saved until you click, drop or press the shortcut.</p>
       </>; }
       case 'shortcuts': return <ShortcutsPage s={s} onSettings={setS} showToast={showToast} />;
+      case 'notes': return <NoteSettings row={row} group={group} />;
       case 'look': return <>
         {group(<>
           <div data-setting='Light or dark' className='flex min-h-[124px] items-stretch gap-4 pl-4 pr-10'>

@@ -552,7 +552,38 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-code pre { color: color-mix(in oklch, var(--foreground) 80%, transparent); pointer-events: none; }
 .pd-note .pd-code textarea { min-width: 240px; color: transparent; }
 .pd-code textarea::selection { background: color-mix(in oklch, var(--heat-1) 40%, transparent); }
-/* the six dots: there when you point at a piece, or tab to them */
+/* dressed words. On the note page they are drawn over a see-through text box, which has to wrap exactly the same: nothing there may change how wide a letter is */
+.pd-mark { --m: color-mix(in oklch, var(--pd-mark, var(--heat-2)) 36%, transparent); color: inherit; background: var(--m); border-radius: 4px; box-shadow: 0 0 0 1.5px var(--m); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+[data-mode='light'] .pd-mark { --m: color-mix(in oklch, var(--pd-mark, var(--heat-2)) 34%, transparent); }
+.pd-b { font-weight: 650; }
+.pd-note .pd-b { font-weight: inherit; -webkit-text-stroke: .045em currentColor; }
+.pd-code-word { padding: 0; border-radius: 4px; background: color-mix(in oklch, var(--foreground) 11%, transparent); box-shadow: 0 0 0 2px color-mix(in oklch, var(--foreground) 11%, transparent); font-family: var(--font-mono, ui-monospace, monospace); font-size: .92em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.pd-link-word { color: var(--highlight); text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--highlight) 45%, transparent); text-underline-offset: 3px; }
+a.pd-link-word:hover { text-decoration-color: currentColor; }
+:is(u, s) > .pd-link-word, .pd-link-word :is(u, s) { text-decoration-color: currentColor; }
+.pd-quote { border-left: 2px solid color-mix(in oklch, var(--heat-2) 65%, transparent); padding-left: 12px; }
+.pd-under { position: absolute; z-index: 1; inset: 0; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; user-select: none; }
+.pd-under .pd-code-word { font: inherit; }
+.pd-note textarea[data-marked] { text-decoration: none; -webkit-text-fill-color: transparent; }
+.pd-note textarea[data-marked]::placeholder { -webkit-text-fill-color: var(--muted-foreground); }
+.pd-note textarea[data-marked]::selection { color: transparent; background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
+[data-mode='light'] .pd-note textarea[data-marked]::selection { background: color-mix(in oklch, var(--heat-1) 30%, transparent); }
+/* the words of a note, as Settings, Notes has them. The serif is one plain face on purpose: its own slanted letters are of another width */
+@font-face { font-family: 'Note Serif'; src: local('Georgia'), local('DejaVu Serif'); font-weight: 100 900; font-style: normal; }
+.pd-note { --n-size: 16px; --n-line: 27px; --n-row: 24px; --n-head: 22px; }
+[data-note-size='s'] .pd-note { --n-size: 14px; --n-line: 23px; --n-row: 22px; --n-head: 19px; }
+[data-note-size='l'] .pd-note { --n-size: 19px; --n-line: 32px; --n-row: 30px; --n-head: 26px; }
+.pd-n-text { font-size: var(--n-size); line-height: var(--n-line); }
+.pd-n-row { font-size: var(--n-size); line-height: var(--n-row); }
+.pd-n-head { font-size: var(--n-head); line-height: 1.36; }
+[data-note-font='serif'] .pd-note :is(.pd-n-text, .pd-n-row) { font-family: 'Note Serif', Georgia, serif; }
+[data-note-font='mono'] .pd-note :is(.pd-n-text, .pd-n-row) { font-family: var(--font-mono, ui-monospace, monospace); letter-spacing: -.01em; }
+/* one step between the pieces of a note, a wider one before a subheading and a narrower one after it: it belongs to what follows */
+.pd-piece[data-kind='head']:not(:first-child) { margin-top: 14px; }
+.pd-piece[data-kind='head']:not(:last-child) { margin-bottom: -6px; }
+/* the six dots: there when you point at a piece, or tab to them. Level with its first line, at every text size */
+.pd-grip-text { top: calc((var(--n-line) - 28px) / 2); }
+.pd-grip-row { top: calc((var(--n-row) - 22px) / 2); }
 .pd-grip { opacity: 0; transition: opacity 120ms ease, background-color 120ms ease; }
 .pd-row > .pd-grip { opacity: .45; }
 .pd-piece:is(:hover, :focus-within) > .pd-grip { opacity: .6; }

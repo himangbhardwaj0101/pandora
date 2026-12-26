@@ -4,6 +4,7 @@ import { collectionsRev, imgSrc, thumbSrc, UNSORTED, type Item } from './api';
 import { ImageIcon, LinkIcon, PadlockIcon, ShowIcon } from './icons';
 import { BareVideo, SoundFace } from './MediaPieces';
 import { NoteFace } from './NoteCard';
+import { plainWords } from './notes';
 import { shown } from './secrets';
 import { tagsOf } from './tags';
 import { Badge } from '@/components/ui/badge';
@@ -87,11 +88,13 @@ export function Thumb({ it, className = '', full = false, fit = 'cover', reveal 
 // Built once per save (a changed save arrives as a new object), and again when a collection changes (its tags
 // are searched too), so typing doesn't put 10,000 texts together for every letter.
 const searchCache = new WeakMap<Item, { rev: number; text: string }>();
+/** The words of a save: what was read in a picture, or a note without its signs and picture lines. */
+export const textIn = (i: Item) => (i.kind === 'note' && i.text ? plainWords(i.text) : i.text);
 export function searchable(i: Item) {
   const rev = collectionsRev(), had = searchCache.get(i);
   if (had && had.rev === rev) return had.text;
   // Notes, note text and words read from pictures are all searchable; while a save is masked, its secrets aren't.
-  const text = [shown(i, i.title), i.site, shown(i, i.url), shown(i, i.text), ...i.collections, ...tagsOf(i).map((t) => `#${t}`), ...i.comments.map((c) => shown(i, c.text))].join('\n').toLowerCase();
+  const text = [shown(i, i.title), i.site, shown(i, i.url), shown(i, textIn(i)), ...i.collections, ...tagsOf(i).map((t) => `#${t}`), ...i.comments.map((c) => shown(i, c.text))].join('\n').toLowerCase();
   searchCache.set(i, { rev, text });
   return text;
 }
