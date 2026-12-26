@@ -13,7 +13,7 @@ import { cleanTag, SAVE_TAGS, showTag, tagList, tagsFromCollections } from './ta
 const NONE: string[] = [];
 const saves = (n: number) => `${n} ${n === 1 ? 'save' : 'saves'}`;
 /** The look of a tag, in the theme's own colour. */
-export const TAG_TINT = 'bg-[color-mix(in_oklch,var(--sidebar-primary)_17%,transparent)] text-highlight';
+export const TAG_TINT = 'bg-[color-mix(in_oklch,var(--sidebar-primary)_17%,transparent)] text-[color-mix(in_oklab,var(--highlight),var(--foreground)_28%)] dark:text-highlight';
 const TAG_HOVER = 'hover:bg-[color-mix(in_oklch,var(--sidebar-primary)_27%,transparent)]';
 
 /** A tag you can press to see what has it. `n` is how many do; `on` is the one being shown. */
