@@ -694,6 +694,8 @@ function mockFetch(routes) {
     const s = 'Staging login\n\npassword: hunter2024\ntoken = abcdef1234567890\n\nAsk Anya for access';
     const b = N.toBlocks(s, { hide: true });
     assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'secret', 'text']);
+    const own = 'ana.r@studio.example\nmarble\n\n- door 12', o = N.toBlocks(own, { hide: true }); // masked by hand, nothing in it looks private
+    assert.ok(o.every((x) => x.kind === 'secret')); assert.strictEqual(N.toText(o), own);
     assert.deepStrictEqual(b[1].lines.map((l) => N.secretRows(l)[0].label), ['password', 'token']);
     assert.strictEqual(N.toText(b), s);
     const code = '```js\nconst password = "hunter2024";\n```\n\nok';
