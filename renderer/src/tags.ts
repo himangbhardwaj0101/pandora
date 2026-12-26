@@ -1,3 +1,4 @@
+// People read "labels" everywhere; in the code and in pandora.json they are tags.
 // Tags say what a save is; collections say where it belongs. A collection can have tags too, and then every save in
 // it counts as having them, so there is one list of tags and a tag always finds everything it is about.
 // @ts-expect-error plain CommonJS file, bundled by Vite (see commonjsOptions in vite.config.mts)

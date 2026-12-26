@@ -140,7 +140,7 @@ export function DropSave({ run, bare = false, asLi = false, onCancel, onUndo, on
         <Button variant='ghost' size='icon-lg' className='relative z-[1] rounded-full text-muted-foreground hover:text-foreground' aria-label={run.done > 1 ? 'Undo, take these out' : 'Undo, take it out'} title='Undo' onClick={onUndo}><UndoIcon /></Button>
       )}
       {done && !run.dupe && onTag && (
-        <Button variant='ghost' size='icon-lg' className='relative z-[1] -ml-1.5 rounded-full text-muted-foreground hover:text-foreground' aria-label={run.done > 1 ? 'Tag these' : 'Tag it'} title='Add tags' onClick={(e) => onTag(e.currentTarget.getBoundingClientRect())}><TagIcon /></Button>
+        <Button variant='ghost' size='icon-lg' className='relative z-[1] -ml-1.5 rounded-full text-muted-foreground hover:text-foreground' aria-label={run.done > 1 ? 'Label these' : 'Label it'} title='Add labels' onClick={(e) => onTag(e.currentTarget.getBoundingClientRect())}><TagIcon /></Button>
       )}
       {done && onView && (
         <Button variant='secondary' size='icon-lg' className='relative z-[1] rounded-full' aria-label='View in Pandora' onClick={onView}><ArrowUpRightIcon /></Button>

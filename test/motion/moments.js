@@ -16,7 +16,7 @@ const GALLERY = [
   { name: 'save-closes', before: (p) => openSave(p, PIC), go: (p) => p.keyboard.press('Escape') },
   { name: 'save-next', before: (p) => openSave(p, PIC), go: (p) => p.keyboard.press('ArrowRight') },
   { name: 'details-panel', before: (p) => openSave(p, PIC), go: (p) => press(p, 'Details', true) },
-  { name: 'details-tags', before: (p) => S.withDetails(p, NEXT), go: (p) => press(p, /Change tags$/) },
+  { name: 'details-tags', before: (p) => S.withDetails(p, NEXT), go: (p) => press(p, /Change labels$/) },
   { name: 'save-bar', before: (p) => openSave(p, PIC), go: (p) => p.locator('.pd-save-bar').getByRole('button', { name: /^Copy/ }).hover() },
   { name: 'comment-opens', before: (p) => openSave(p, PIC), go: (p) => press(p, /^Comment 1:/) },
   { name: 'sidebar-closes', go: (p) => press(p, 'Hide sidebar', true) },
