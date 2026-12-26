@@ -12,7 +12,7 @@ import { CollDot, CollectionPicker, CollFace } from './CollectionPicker';
 import type { Toast } from './pieces';
 import { SourceMark } from './SourceMark';
 import { SoundWide, VideoPlayer } from './MediaPieces';
-import { Marked, Painted, SecretRow, TickBox, Words } from './NoteCard';
+import { Marked, Painted, SecretRow, Points, TickBox, Words } from './NoteCard';
 import { NotePicture } from './NoteParts';
 import { bare, blockText, colourRows, plainWords, copyText, cssOf, inkOn, isFull, noteOf, parseColour, secretRows, toText, type Block } from './notes';
 import { QuickComment } from './QuickComment';
@@ -201,6 +201,8 @@ function Blocks({ it, pick }: { it: Item; pick: (t: string) => void }) {
         : b.kind === 'head' ? <b key={n} className='-mb-1.5 font-heading text-[17px] font-semibold leading-6 [overflow-wrap:anywhere]'><Marked text={b.text} /></b>
         : b.kind === 'image' ? <span key={n} className='block max-w-full' style={{ width: `min(100%, ${b.w || 480}px, ${Math.round((280 * (b.w || 4)) / (b.h || 3))}px)`, aspectRatio: `${b.w || 4} / ${b.h || 3}` }}><NotePicture pic={b} veiled={it.masked} className='size-full rounded-[14px]' /></span>
         : b.kind === 'list' ? <ul key={n} className='m-0 flex list-none flex-col p-0'>{b.items.map((i, j) => <li key={j}><button type='button' role='checkbox' aria-checked={i.done} onClick={() => tick(b, j)} className='flex min-h-8 w-full items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><TickBox on={i.done} /><span className={`min-w-0 [overflow-wrap:anywhere] ${i.done ? 'text-muted-foreground line-through' : ''}`}><Marked text={i.t} /></span></button></li>)}</ul>
+        : b.kind === 'dots' || b.kind === 'nums' ? <Points key={n} b={b} className='gap-1.5' />
+        : b.kind === 'quote' ? <p key={n} className='pd-quote m-0 whitespace-pre-wrap [overflow-wrap:anywhere]'><Words text={b.text} live /></p>
         : b.kind === 'code' ? <pre key={n} tabIndex={0} className={`pd-thin outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring m-0 overflow-x-auto font-mono text-xs leading-[19px] ${lone ? '' : 'rounded-xl bg-background px-3 py-2.5'}`}><span className='flex gap-4'><span aria-hidden className='flex-none select-none text-right text-muted-foreground/60'>{b.text.split('\n').map((_, i) => <span key={i} className='block'>{i + 1}</span>)}</span><span><Painted text={b.text} lang={b.lang} /></span></span></pre>
         : b.kind === 'colour' ? <span key={n} className='flex h-10 gap-1 overflow-hidden rounded-xl'>{b.cols.map((c, j) => { const v = parseColour(c)!; return <button key={j} type='button' title={`Copy ${c}`} onClick={() => pick(c)} className='flex min-w-0 flex-1 items-center rounded-[5px] px-2.5 font-mono text-[11px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' style={{ background: cssOf(v), color: inkOn(v) }}><span className='truncate'>{c}</span></button>; })}</span>
         : b.kind === 'link' ? <span key={n}><Words text={blockText(b, true)} live /></span>

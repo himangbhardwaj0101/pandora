@@ -31,7 +31,7 @@ const NEW: { title: string; lines: string[] }[] = [
     'They play right in Pandora, one at a time: on a sound’s own card, on the Shelf, or opened large, where you can change a sound’s speed.',
   ] },
   { title: 'Notes', lines: [
-    'Notes have a page of their own. Press / to add a subheading, a picture, a list, a colour or code, and drag the pieces into order. Select words to highlight them.',
+    'Notes have a page of their own. Press / to add a subheading, a picture, a list, a colour or code, and drag the pieces into order. Select words to make them bold, highlight or link them, and make notes your own in Settings, Notes.',
     'Start from a template, or from a blank page.',
   ] },
   { title: 'Labels, collections and Settings', lines: [

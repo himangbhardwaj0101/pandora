@@ -15,6 +15,7 @@ if (TEST_HOME && process.env.PANDORA_TEST_NOW) require('./lib/test-clock').freez
 const { Library, suggestCollection } = require('./lib/library');
 const { kindsIn, maskText } = require('./lib/sensitive');
 const { noteTitle, copyText, picturesIn } = require('./lib/notes');
+const { tidyPrefs } = require('./lib/noteprefs');
 const { Mneme, KEEPS } = require('./lib/mneme');
 const keys = require('./lib/keys');
 const winkeys = require('./lib/winkeys');
@@ -361,6 +362,15 @@ function openGallery(focusId) {
     if (input.key === '=' || input.key === '+' || input.code === 'NumpadAdd') { e.preventDefault(); zoomTo(z + 0.1); }
     else if (input.key === '-' || input.code === 'NumpadSubtract') { e.preventDefault(); zoomTo(z - 0.1); }
     else if (input.key === '0' || input.code === 'Numpad0') { e.preventDefault(); zoomTo(1); }
+  });
+  // A right click on a word that is underlined as misspelled offers the right ones. Everywhere else Pandora has menus of its own.
+  gallery.webContents.on('context-menu', (_e, p) => {
+    if (!p.isEditable || !p.misspelledWord) return;
+    const wc = gallery.webContents, words = p.dictionarySuggestions.slice(0, 5);
+    Menu.buildFromTemplate([
+      ...(words.length ? words.map((label) => ({ label, click: () => wc.replaceMisspelling(label) })) : [{ label: 'No suggestions', enabled: false }]),
+      { type: 'separator' }, { label: `Add “${p.misspelledWord}” to the dictionary`, click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) },
+    ]).popup({ window: gallery });
   });
   gallery.webContents.on('zoom-changed', (_e, dir) => zoomTo(gallery.webContents.getZoomFactor() + (dir === 'in' ? 0.1 : -0.1)));
 }
@@ -1096,7 +1106,7 @@ function registerIpc() {
     keys: keys.keymap(settings), taken: Object.keys(taken).filter((k) => taken[k]), saveKeyNew: settings.saveKeyTold === false, helper: settings.helper, mnemeKeep: settings.mnemeKeep, mnemePal: PALS.includes(settings.mnemePal) ? settings.mnemePal : 'eyes', alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: startup.get(), version: app.getVersion(), libraryMissing,
     autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
-    trashDays: settings.trashDays, theme: settings.theme, mode: settings.mode, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false,
+    trashDays: settings.trashDays, theme: settings.theme, mode: settings.mode, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false, notes: tidyPrefs(settings.notes),
   });
   ipcMain.handle('settings:get', () => settingsSnap());
   ipcMain.handle('keys:set', (_e, changes) => { setKeys(Object(changes)); return settingsSnap(); });
@@ -1120,6 +1130,7 @@ function registerIpc() {
     else if (key === 'mode') { settings.mode = ['light', 'system'].includes(value) ? value : 'dark'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mode', settings.mode); if (gallery && !gallery.isDestroyed()) gallery.setBackgroundColor(lightNow() ? '#FAFAFC' : '#0F0F0F'); }
     else if (key === 'lite') { settings.lite = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('lite', settings.lite); }
     else if (key === 'highContrast') { settings.highContrast = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('contrast', settings.highContrast); }
+    else if (key === 'notes') { settings.notes = tidyPrefs(value); saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('notes:prefs', settings.notes); }
     else if (key === 'autoUpdate') { settings.autoUpdate = !!value; saveSettings(); if (value) updates.check({ quiet: true }); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
     else if (key === 'setupDone') {

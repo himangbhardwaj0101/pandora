@@ -729,6 +729,25 @@ function mockFetch(routes) {
     // whatever is highlighted and typed, the signs are never left showing
     const words = 'ab (c) d-e, f=g ==h i\nj'; for (let a = 0; a < words.length; a++) for (let z = a + 1; z <= words.length; z++) assert.strictEqual(M.bare(M.toggle(words, a, z)), words, `${a}-${z}`);
   });
+  await t('notes: bold, links and the rest share words, and are never left as signs', () => {
+    const M = require('../lib/marks'), N = require('../lib/notes'), words = 'ab (c) d-e, f=g ==h i\nj snake_case a**b `x https://a.com/b, naïve हिन्दी ok', kinds = ['mark', 'b', 'i', 'u', 's', 'code', 'link'];
+    let seed = 7; const any = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+    for (let k = 0; k < 3000; k++) {
+      let raw = words; for (let n = 0; n <= any(5); n++) { const a = any(words.length), kind = kinds[any(7)]; raw = M.toggle(raw, a, a + 1 + any(20), kind, kind === 'link' ? 'https://x.dev/a(b)' : undefined); }
+      assert.strictEqual(M.bare(raw), words, raw); assert.deepStrictEqual(M.read(M.cut(raw, 0)), M.read(raw), raw);
+    }
+    const s = M.toggle('one two three four', 4, 13, 'b'); assert.strictEqual(M.toggle(s, 8, 18), 'one **two** ==**three** four==');
+    assert.strictEqual(M.retype('one ==two== x', 'one two x **y**'), 'one ==two== x **y**', 'signs typed out'); assert.strictEqual(M.linkAt('see [docs](https://a.dev)', 5), 'https://a.dev');
+    assert.strictEqual(N.copyText('see [the docs](https://a.dev/x), **now**'), 'see the docs (https://a.dev/x), now');
+    for (const w of ['2**3 and 4**5', '**kwargs and **args', 'it`s', 'https://a.com/**x**', '__init__', '~~', 'a <b> c']) assert.strictEqual(M.bare(w), w);
+    assert.strictEqual(require('../lib/sensitive').findSecrets('[here](https://a.dev/?token=abcdef1234567890)').length, 1, 'behind a link too');
+  });
+  await t('notes: bullets, numbers and quotes come back as written; dashes still make a list to tick', () => {
+    const N = require('../lib/notes'), s = 'Buy\n\n• a **b**\n• c\n\n1. x\n2. y\n\n> q\n>\n> r', b = N.toBlocks(s);
+    assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'dots', 'nums', 'quote']); assert.strictEqual(N.toText(b), s); assert.deepStrictEqual(N.kindsOf(b), { label: 'plain', has: ['plain'], done: 0, items: 0 });
+    assert.deepStrictEqual(N.toBlocks('- a\n- b').map((x) => x.kind), ['list']); assert.deepStrictEqual(N.toBlocks('5. a').map((x) => x.kind), ['text']); assert.deepStrictEqual(N.toBlocks(s, { kind: 'plain' }).map((x) => x.kind), ['text']);
+    const P = require('../lib/noteprefs'); assert.deepStrictEqual(P.tidyPrefs({ mark: 'red', size: 'xl', bar: 0 }), P.tidyPrefs()); assert.strictEqual(P.tidyPrefs({ mark: '#facc15' }).mark, '#FACC15');
+  });
   await t('notes: a highlight never hides a password from the check', () => {
     const N = require('../lib/notes'), S = require('../lib/sensitive');
     assert.deepStrictEqual(S.kindsIn('Wifi\n==Sunrise@4821=='), ['password']); assert.strictEqual(S.maskText('password: ==hunter22=='), 'password: ==••••••••==');

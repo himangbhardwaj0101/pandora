@@ -2,14 +2,14 @@
 // what only the screens need (colour formats, code colours, a small cache).
 // @ts-expect-error plain CommonJS file, bundled by Vite (see commonjsOptions in vite.config.mts)
 import N from '../../lib/notes.js';
-// @ts-expect-error the same, for highlights
+// @ts-expect-error the same, for bold, highlights and links
 import M from '../../lib/marks.js';
 import type { Item } from './api';
 
 export type ListItem = { t: string; done: boolean };
 export type Block =
   | { kind: 'text'; text: string } | { kind: 'link'; text: string } | { kind: 'code'; text: string; lang: string }
-  | { kind: 'list'; items: ListItem[] } | { kind: 'colour'; cols: string[] } | { kind: 'secret'; lines: string[] }
+  | { kind: 'list'; items: ListItem[] } | { kind: 'dots'; items: ListItem[] } | { kind: 'nums'; items: ListItem[] } | { kind: 'quote'; text: string } | { kind: 'colour'; cols: string[] } | { kind: 'secret'; lines: string[] }
   | { kind: 'head'; text: string } | { kind: 'image'; file: string; alt: string; w: number; h: number };
 export type BlockKind = Block['kind'];
 export type NoteHas = 'plain' | 'list' | 'code' | 'colour' | 'link' | 'image' | 'masked';
@@ -24,13 +24,20 @@ export const kindsOf: (blocks: Block[]) => NoteSum = N.kindsOf;
 export const secretRows: (line: string) => { label: string; value: string }[] = N.secretRows;
 export const parseColour: (s: string) => Rgba | null = N.parseColour;
 export const lineColours: (s: string) => string[] | null = N.lineColours;
-// Text, list items and subheadings carry highlights as ==signs==. `bare` is what a person reads; positions are in those words.
-export const read: (raw: string) => { text: string; marks: [number, number][] } = M.read;
+export const isRows = (kind: string): kind is 'list' | 'dots' | 'nums' => N.isRows(kind);
+// Text, items, quotes and subheadings carry their dressing (bold, a highlight, a link…) as signs. `bare` is what a person
+// reads; positions are in those words.
+export type Dress = 'mark' | 'b' | 'i' | 'u' | 's' | 'code' | 'link';
+export type Mark = [start: number, end: number, kind: Dress, url?: string];
+/** The words and their marks, for drawing: no two marks cross. */
+export const layers: (raw: string) => { text: string; marks: Mark[] } = M.layers;
+export const toBare: (raw: string, at: number) => number = M.toBare;
 export const bare: (raw: string) => string = M.bare;
 export const cut: (raw: string, from: number, to?: number) => string = M.cut;
 export const retype: (raw: string, next: string) => string = M.retype;
-export const toggleMark: (raw: string, from: number, to: number) => string = M.toggle;
-export const isMarked: (raw: string, from: number, to: number) => boolean = M.isOn;
+export const toggleMark: (raw: string, from: number, to: number, kind?: Dress, url?: string) => string = M.toggle;
+export const isMarked: (raw: string, from: number, to: number, kind?: Dress) => boolean = M.isOn;
+export const linkAt: (raw: string, from: number, to?: number) => string | null = M.linkAt;
 /** A note as words only: no signs, no picture lines. */
 export const plainWords: (text: string) => string = N.plainWords;
 export const linkOf: (s: string) => string | null = N.linkOf;

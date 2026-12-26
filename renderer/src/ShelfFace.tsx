@@ -5,7 +5,7 @@ import { SOURCE_META, sourceOf, type Item } from './api';
 import { CodeIcon, ImageIcon, LinkIcon, SelectIcon, NoteIcon, PadlockIcon, PaletteIcon, PlayIcon, SoundIcon, StackIcon, VideoIcon } from './icons';
 import { SoundPill } from './MediaPieces';
 import { clock, formatOf } from './media';
-import { Marked, Painted, TickBox } from './NoteCard';
+import { Marked, Painted, Points, TickBox } from './NoteCard';
 import { NotePicture } from './NoteParts';
 import { bare, blockText, colourRows, plainWords, cssOf, firstPieces, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
 import { shown } from './secrets';
@@ -59,6 +59,8 @@ function Words({ b, alone, veiled }: { b: Block; alone: boolean; veiled: boolean
   if (b.kind === 'image') return <NotePicture pic={b} small veiled={veiled} className={`w-full flex-none rounded-[10px] ${alone ? 'h-full' : 'h-[72px]'}`} />;
   if (b.kind === 'head') return <b className='line-clamp-2 flex-none font-heading text-[15px] font-semibold leading-5 [overflow-wrap:anywhere]'><Marked text={b.text} /></b>;
   if (b.kind === 'list') return <span className='flex flex-col gap-2'>{b.items.slice(0, alone ? 4 : 2).map((i, n) => <span key={n} className='flex min-w-0 items-center gap-2.5'><TickBox on={i.done} className='size-4!' /><span className={`truncate ${i.done ? 'text-muted-foreground line-through' : ''}`}><Marked text={i.t} /></span></span>)}</span>;
+  if (b.kind === 'dots' || b.kind === 'nums') return <Points b={b} max={alone ? 5 : 2} clip className='gap-1.5' />;
+  if (b.kind === 'quote') return <span className={`pd-quote whitespace-pre-line [overflow-wrap:anywhere] ${alone ? 'line-clamp-6 text-[16px] font-medium leading-[22px]' : 'line-clamp-3'}`}><Marked text={b.text} /></span>;
   if (b.kind === 'code') return <span className='flex gap-2.5 overflow-hidden rounded-[10px] bg-[var(--shelf-well)] p-2.5 font-mono text-[11px] leading-4'>
     <span aria-hidden className='flex-none select-none text-right text-muted-foreground/60'>{b.text.split('\n').slice(0, alone ? 7 : 2).map((_, n) => <span key={n} className='block'>{n + 1}</span>)}</span>
     <span className='min-w-0 overflow-hidden whitespace-pre'><Painted text={b.text.split('\n').slice(0, alone ? 7 : 2).join('\n')} lang={b.lang} /></span></span>;

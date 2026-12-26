@@ -151,6 +151,7 @@ const GALLERY = [
   { name: 'settings-widget', sizes: 'all', go: (p) => settingsPage(p, 'widget') },
   { name: 'settings-shortcuts', sizes: 'all', go: (p) => settingsPage(p, 'shortcuts') },
   { name: 'settings-shortcuts-recording', sizes: 'half', go: async (p) => { await settingsPage(p, 'shortcuts'); await p.getByRole('button', { name: /Change$/ }).first().click(); await settle(p, 500); } },
+  { name: 'settings-notes', sizes: 'all', go: (p) => settingsPage(p, 'notes') },
   { name: 'settings-look', sizes: 'all', go: (p) => settingsPage(p, 'look') },
   { name: 'settings-windows', sizes: 'all', go: (p) => settingsPage(p, 'windows') },
   { name: 'settings-about', sizes: 'all', go: (p) => settingsPage(p, 'about') },

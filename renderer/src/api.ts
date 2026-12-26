@@ -1,3 +1,5 @@
+import type { NotePrefs } from './noteprefs';
+
 /** box: the part of the picture it is about, as [left, top, width, height] out of 1 */
 export type Comment = { text: string; at: string; box?: [number, number, number, number] };
 export type Item = {
@@ -126,7 +128,7 @@ type Api = {
   askKeys(id: string, acc: string): Promise<{ wrong?: string; warn?: string; clash?: { id: string; name: string; /** the keys it would get in a swap, '' for none */ gets: string } }>;
   setKeys(changes: Record<string, string>): Promise<Settings>; listenKeys(on: boolean): void;
   getGraphics?(): Promise<{ hardware: boolean; webgl: string; compositing: string } | null>;
-  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'saveKeyTold' | 'helper' | 'mnemeKeep' | 'mnemePal' | 'autoBackup' | 'trashDays' | 'theme' | 'mode' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone', value: boolean | string | number): Promise<Settings>;
+  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'saveKeyTold' | 'helper' | 'mnemeKeep' | 'mnemePal' | 'autoBackup' | 'trashDays' | 'theme' | 'mode' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone' | 'notes', value: boolean | string | number | NotePrefs): Promise<Settings>;
   restoreFromTrash(ids: string[]): Promise<number>;
   deleteForever(ids: string[]): Promise<number>;
   win(action: 'min' | 'toggle-max' | 'close'): void;
@@ -139,6 +141,7 @@ type Api = {
   onMode?(fn: (m: string) => void): void;
   onContrast?(fn: (on: boolean) => void): void;
   onLite?(fn: (on: boolean) => void): void;
+  onNotes?(fn: (p: NotePrefs) => void): void;
   onCorner(fn: (on: boolean) => void): void;
   resetWidgetPosition(): Promise<void>;
   openLibraryFolder(): Promise<void>;
@@ -176,7 +179,7 @@ export type Peek = { sig: string; kind: 'image' | 'link' | 'text'; text: string;
 /** What rests on the screen: Bubble, Shelf, or nothing. */
 export type Helper = 'pyxis' | 'mneme' | 'none';
 export type Settings = { libraryPath: string; shortcut: string; canCopy: boolean; copyShortcut: string; saveShortcut: string; mnemeShortcut: string; /** every action's keys, by its id (keymap.ts) */ keys: Record<string, string>; taken: string[]; saveKeyNew: boolean; helper: Helper; mnemeKeep: number; mnemePal: 'eyes' | 'words' | 'box' | 'flame' | 'time' | 'off'; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
-  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; mode?: 'light' | 'dark' | 'system'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean };
+  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; mode?: 'light' | 'dark' | 'system'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean; /** how someone likes to write (noteprefs.ts) */ notes?: NotePrefs };
 
 declare global { interface Window { pandora: Api } }
 export const api = window.pandora;

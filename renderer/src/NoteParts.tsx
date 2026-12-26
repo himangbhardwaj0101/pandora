@@ -1,37 +1,68 @@
-// What the note page is made of besides plain boxes: a text box that shows highlights while you type, the button that
-// makes them, and pictures.
+// What the note page is made of besides plain boxes: words in bold, highlights and links, a text box that shows them while
+// you type, the bar over selected words, and pictures.
 import * as React from 'react';
 import { api } from './api';
-import { AddIcon, DeleteIcon, HighlightIcon, ImageIcon, PadlockIcon } from './icons';
-import { read, retype } from './notes';
+import { AddIcon, BoldIcon, CodeBlockIcon, CodeIcon, DeleteIcon, DotsIcon, ExternalIcon, HeadIcon, HighlightIcon, ImageIcon, ItalicIcon, LinkIcon, NumsIcon, PadlockIcon, QuoteIcon, StrikeIcon, UnderlineIcon, UnlinkIcon } from './icons';
+import { bare, layers, linkAt, linkOf, retype, toBare, toggleMark, type BlockKind, type Mark } from './notes';
+import { useNotePrefs } from './noteprefs';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
-// ---------- a text box with highlights ----------
+// ---------- dressed words ----------
+type Leaf = (text: string, from: number, bare: boolean) => React.ReactNode;
+/** Words in bold, highlighted, linked and so on. `leaf` draws the words themselves (`bare`: they stand in code or a link). Links open only where `live`. */
+export function Dressed({ raw, live = false, leaf = (t) => t }: { raw: string; live?: boolean; leaf?: Leaf }) {
+  const { text, marks } = layers(raw);
+  const draw = (from: number, to: number, own: Mark[], bare: boolean): React.ReactNode => {
+    const out: React.ReactNode[] = []; let at = from;
+    const words = (z: number) => { if (z > at) out.push(<React.Fragment key={at}>{leaf(text.slice(at, z), at, bare)}</React.Fragment>); };
+    for (let k = 0; k < own.length;) {
+      const [a, b, kind, url] = own[k]; let j = k + 1; while (j < own.length && own[j][0] < b) j++;
+      words(a); out.push(<Dress key={`${a}${kind}`} kind={kind} url={live ? url : undefined}>{draw(a, b, own.slice(k + 1, j), bare || kind === 'code' || kind === 'link')}</Dress>);
+      at = b; k = j;
+    }
+    words(to); return out;
+  };
+  return <>{draw(0, text.length, marks, false)}</>;
+}
+function Dress({ kind, url, children }: { kind: Mark[2]; url?: string; children: React.ReactNode }) {
+  if (kind === 'mark') return <mark className='pd-mark'>{children}</mark>;
+  if (kind === 'b') return <b className='pd-b'>{children}</b>;
+  if (kind === 'i') return <em>{children}</em>;
+  if (kind === 'u') return <u>{children}</u>;
+  if (kind === 's') return <s>{children}</s>;
+  if (kind === 'code') return <code className='pd-code-word'>{children}</code>;
+  return url ? <a href={url} title={url} className='pd-link-word' onClick={(e) => { e.preventDefault(); e.stopPropagation(); api.openExternal(url); }}>{children}</a> : <span className='pd-link-word'>{children}</span>;
+}
+
+// ---------- a text box with dressed words ----------
 type Box = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & {
-  /** the text with its highlight signs; the box itself only ever shows the words */
+  /** the text with its signs; the box itself only ever holds the words */
   raw: string; onRaw: (raw: string, words: string, pos: number) => void; wrap?: string;
 };
-/** The highlights are drawn behind a see-through text box of exactly the same shape. */
-export function MarkedBox({ raw, onRaw, className = '', wrap = '', ...rest }: Box) {
-  const { text, marks } = read(raw);
+/** The words are drawn, dressed, over a see-through text box of exactly the same shape (`wrap` never has padding: the drawing would miss it). So nothing here may make a letter wider: bold is drawn thicker in place. */
+export function MarkedBox({ raw, onRaw, className = '', wrap = '', onPaste, onClick, ...rest }: Box) {
+  const text = bare(raw), { spell } = useNotePrefs();
   const ref = React.useRef<HTMLTextAreaElement>(null), at = React.useRef<number | null>(null);
   React.useLayoutEffect(() => { if (at.current !== null) { ref.current?.setSelectionRange(at.current, at.current); at.current = null; } });
   return (
     <span className={`relative block min-w-0 ${wrap}`}>
-      <span aria-hidden data-words className={`pd-under ${className}`}><Shades text={text} marks={marks} />{'\n'}</span>
-      <textarea ref={ref} data-marked rows={1} value={text} className={`relative ${className}`} {...rest}
+      <span aria-hidden data-words className={`pd-under ${className}`}><Dressed raw={raw} />{'\n'}</span>
+      <textarea ref={ref} data-marked rows={1} spellCheck={spell} value={text} className={`relative ${className}`} {...rest}
+        onClick={(e) => { const url = (e.ctrlKey || e.metaKey) && linkAt(raw, e.currentTarget.selectionStart); if (url) api.openExternal(url); onClick?.(e); }}
+        onPaste={(e) => {
+          // A link pasted over words goes behind them.
+          const f = e.currentTarget, url = linkOf(e.clipboardData.getData('text/plain')), a = f.selectionStart, z = f.selectionEnd;
+          if (url && z > a && !linkOf(text.slice(a, z))) { const next = toggleMark(raw, a, z, 'link', url); if (next !== raw) { e.preventDefault(); at.current = z; onRaw(next, text, z); return; } }
+          onPaste?.(e);
+        }}
         onChange={(e) => {
-          const next = retype(raw, e.target.value), pos = e.target.selectionStart, off = e.target.value.length - read(next).text.length;
-          if (off > 0) at.current = Math.max(0, pos - off); // ==words== was typed out: the signs go, the highlight stays
-          onRaw(next, read(next).text, Math.max(0, pos - off));
+          const said = e.target.value, next = retype(raw, said), words = bare(next); let pos = e.target.selectionStart;
+          if (words !== said) { pos = Math.min(words.length, toBare(said, pos)); at.current = pos; } // **words** was typed out: the signs go, the bold stays
+          onRaw(next, words, pos);
         }} />
     </span>
   );
-}
-function Shades({ text, marks }: { text: string; marks: [number, number][] }) {
-  let at = 0;
-  return <>{marks.map(([a, b]) => { const pre = text.slice(at, a); at = b; return <React.Fragment key={a}>{pre}<mark className='pd-mark'>{text.slice(a, b)}</mark></React.Fragment>; })}{text.slice(at)}</>;
 }
 
 /** Where a spot in shown words is, counted in the note's own words (a link chip shows less than what is written). */
@@ -44,8 +75,8 @@ export function wordAt(box: Element, node: Node, offset: number, end = false): n
   return el.dataset.n ? o + (end ? Number(el.dataset.n) : 0) : o + (node.nodeType === 3 ? offset : offset ? el.textContent!.length : 0);
 }
 
-// ---------- the button over selected words ----------
-export type Picked = { piece: number; row: number | null; from: number; to: number; x: number; y: number; below: boolean };
+// ---------- the bar over selected words ----------
+export type Picked = { piece: number; row: number | null; from: number; to: number; /** middle of the first line of them, and its edge */ x: number; y: number; below: boolean };
 /** Which words of the note are selected, and where on the page they are. */
 export function pickedIn(root: HTMLElement): Picked | null {
   const el = document.activeElement, range = document.createRange(); let box: HTMLElement | null = null, from = 0, to = 0;
@@ -63,14 +94,53 @@ export function pickedIn(root: HTMLElement): Picked | null {
   }
   const piece = box.closest<HTMLElement>('[data-piece]'), row = box.closest<HTMLElement>('[data-row]'), at = range.getClientRects()[0];
   if (!piece || !at || from >= to) return null;
-  const page = root.getBoundingClientRect(), below = at.top - page.top < 48;
-  return { piece: Number(piece.dataset.piece), row: row ? Number(row.dataset.row) : null, from, to, below, x: Math.max(0, Math.min(at.left - page.left, page.width - 190)), y: (below ? range.getBoundingClientRect().bottom + 8 : at.top - 46) - page.top };
+  const page = root.getBoundingClientRect(), below = at.top - page.top < (page.width < 460 ? 88 : 52);
+  return { piece: Number(piece.dataset.piece), row: row ? Number(row.dataset.row) : null, from, to, below, x: at.left - page.left, y: (below ? range.getBoundingClientRect().bottom + 8 : at.top - 8) - page.top };
 }
-export function HighlightButton({ at, on, onPress }: { at: Picked; on: boolean; onPress: () => void }) {
+export type Shape = Extract<BlockKind, 'head' | 'dots' | 'nums' | 'quote' | 'code'>;
+const DRESS: [Mark[2], string, string, React.ElementType][] = [['b', 'Bold', 'Ctrl B', BoldIcon], ['i', 'Italic', 'Ctrl I', ItalicIcon], ['u', 'Underline', 'Ctrl U', UnderlineIcon], ['s', 'Strikethrough', 'Ctrl Shift X', StrikeIcon],
+  ['mark', 'Highlight', 'Ctrl Shift H', HighlightIcon], ['code', 'Code', 'Ctrl E', CodeIcon], ['link', 'Link', 'Ctrl K', LinkIcon]];
+const SHAPES: [Shape, string, string, React.ElementType][] = [['head', 'Subheading', '', HeadIcon], ['dots', 'Bulleted list', 'Ctrl Shift 8', DotsIcon], ['nums', 'Numbered list', 'Ctrl Shift 7', NumsIcon], ['quote', 'Quote', 'Ctrl Shift 9', QuoteIcon], ['code', 'Code block', '', CodeBlockIcon]];
+/** Everything that can be done to the words that are selected. `linking`: the bar is a field for a link instead. */
+export function FormatBar({ at, isOn, shape, url, linking, onDress, onShape, onLinking, onLink }: {
+  at: Picked; isOn: (k: Mark[2]) => boolean; shape: BlockKind; url: string | null; linking: boolean;
+  onDress: (k: Mark[2]) => void; onShape: (k: Shape) => void; onLinking: (on: boolean) => void; onLink: (url: string | null) => void;
+}) {
+  const ref = React.useRef<HTMLDivElement>(null), [left, setLeft] = React.useState(0);
+  React.useLayoutEffect(() => { const el = ref.current, page = el?.offsetParent as HTMLElement | null; if (el && page) setLeft(Math.max(0, Math.min(at.x, page.clientWidth - el.offsetWidth))); }, [at.x, linking]);
+  const Tool = ([k, name, keys, Icon]: [string, string, string, React.ElementType], on: boolean, go: () => void) => (
+    <button key={name} type='button' aria-label={name} aria-pressed={on} title={keys ? `${name} (${keys})` : name} onMouseDown={(e) => e.preventDefault()} onClick={go} data-tool={k}
+      className={`flex size-8 flex-none items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${on ? 'bg-foreground/15 text-foreground' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}><Icon className='size-4' /></button>
+  );
+  const line = <span aria-hidden className='mx-1 h-4 w-px flex-none bg-foreground/10' />;
   return (
-    <div className='pd-pop-in absolute z-[7] rounded-full border border-foreground/10 bg-popover p-1 shadow-lg ring-1 ring-black/50' style={{ left: at.x, top: at.y }} onPointerDown={(e) => e.stopPropagation()}>
-      <Button variant='ghost' size='sm' className='h-7 rounded-full' title='Ctrl Shift H' onMouseDown={(e) => e.preventDefault()} onClick={onPress}><HighlightIcon data-icon='inline-start' />{on ? 'Remove highlight' : 'Highlight'}</Button>
+    <div ref={ref} className='absolute z-[7] w-max max-w-full' style={{ left, top: at.y, transform: at.below ? undefined : 'translateY(-100%)' }} onPointerDown={(e) => e.stopPropagation()}>
+      <div role='toolbar' aria-label='Format the selected words' className='pd-pop-in flex max-w-full flex-wrap items-center rounded-[21px] border border-foreground/10 bg-popover p-1 shadow-lg ring-1 ring-black/50'>
+        {linking ? <LinkField url={url} onLink={onLink} onBack={() => onLinking(false)} /> : <>
+          {DRESS.map((d) => Tool(d, isOn(d[0]), () => (d[0] === 'link' ? onLinking(true) : onDress(d[0]))))}
+          {line}
+          {SHAPES.map((d) => Tool(d, shape === d[0], () => onShape(d[0])))}
+        </>}
+      </div>
     </div>
+  );
+}
+function LinkField({ url, onLink, onBack }: { url: string | null; onLink: (url: string | null) => void; onBack: () => void }) {
+  const [v, setV] = React.useState(url || ''), [bad, setBad] = React.useState(false);
+  const t = v.trim(), good = linkOf(t) || (/^mailto:\S+@\S+$/i.test(t) ? t : /^[^\s@/]+@[^\s@]+\.[a-z]{2,}$/i.test(t) ? `mailto:${t}` : /^[\w-]+(\.[\w-]+)+(?:[/?#]\S*)?$/.test(t) ? `https://${t}` : null);
+  const go = () => { if (good) onLink(good); else if (!t && url) onLink(null); else setBad(true); };
+  return (
+    <span className='flex h-8 w-[340px] max-w-full items-center gap-1 pl-2.5'>
+      <LinkIcon className='size-4 flex-none text-muted-foreground' />
+      <input autoFocus type='text' spellCheck={false} aria-label='Link address' aria-invalid={bad || undefined} placeholder='Paste or type a link' value={v} onChange={(e) => { setV(e.target.value); setBad(false); }}
+        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(); } else if (e.key === 'Escape') { e.preventDefault(); onBack(); } }} className='min-w-0 flex-1 px-1 text-sm' />
+      {bad && <span role='alert' className='flex-none text-xs text-destructive'>Not a link yet</span>}
+      {url && t === url && <>
+        <Button variant='ghost' size='icon-sm' className='rounded-full' aria-label='Open the link' title='Open' onClick={() => api.openExternal(url)}><ExternalIcon /></Button>
+        <Button variant='ghost' size='icon-sm' className='rounded-full' aria-label='Remove the link' title='Remove the link' onClick={() => onLink(null)}><UnlinkIcon /></Button>
+      </>}
+      {t !== (url || '') && <Button size='sm' className='h-7 rounded-full px-3' onClick={go}>Save</Button>}
+    </span>
   );
 }
 

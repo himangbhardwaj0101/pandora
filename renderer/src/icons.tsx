@@ -10,6 +10,7 @@ import {
   ArrowLeft02Icon, ArrowUp02Icon, ArrowDown02Icon, SourceCodeIcon, CircleIcon as RoundIcon, DragDropVerticalIcon, PanelRightIcon, CopyPlusIcon, PreferenceHorizontalIcon, PinOffIcon as HugePinOffIcon, CommentAdd01Icon, ClipboardIcon as ClipIcon, BubblesIcon,
   HistoryIcon as History, Tag01Icon as Tag, StarIcon as Star, NoteAddIcon as NoteAdd, ScanTextIcon as ScanText, PipetteIcon as Pipette, Alert02Icon as Alert,
   PauseIcon as PauseI, MinusSignIcon, MinusSignCircleIcon, Video01Icon, MusicNote03Icon, VolumeHighIcon, VolumeOffIcon, FullScreenIcon as FullI, HeadingIcon as Head, HighlighterIcon,
+  TextBoldIcon, TextItalicIcon, TextUnderlineIcon, TextStrikethroughIcon, LeftToRightListBulletIcon, LeftToRightListNumberIcon, LeftToRightBlockQuoteIcon, CodeSquareIcon, Unlink01Icon,
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -47,6 +48,15 @@ export const AppsIcon = make(DashboardSquare01Icon);
 export const ImageIcon = make(Image01Icon);
 export const HeadIcon = make(Head);
 export const HighlightIcon = make(HighlighterIcon);
+export const BoldIcon = make(TextBoldIcon);
+export const ItalicIcon = make(TextItalicIcon);
+export const UnderlineIcon = make(TextUnderlineIcon);
+export const StrikeIcon = make(TextStrikethroughIcon);
+export const DotsIcon = make(LeftToRightListBulletIcon);
+export const NumsIcon = make(LeftToRightListNumberIcon);
+export const QuoteIcon = make(LeftToRightBlockQuoteIcon);
+export const CodeBlockIcon = make(CodeSquareIcon);
+export const UnlinkIcon = make(Unlink01Icon);
 export const SpinnerIcon = make(Loading03Icon);
 export const RetryIcon = make(RefreshIcon);
 export const SnipIcon = make(Scissor01Icon);

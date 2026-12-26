@@ -8,7 +8,7 @@ import { CheckIcon, CloseIcon, CopyIcon, LinkIcon, PadlockIcon, ShowIcon, TakeOf
 import { Button } from '@/components/ui/button';
 import { tip } from './keymap';
 import { BareVideo, Length, SoundFace } from './MediaPieces';
-import { Marked, Painted, TickBox } from './NoteCard';
+import { Marked, Painted, Points, TickBox } from './NoteCard';
 import { NotePicture } from './NoteParts';
 import { blockText, cssOf, firstPieces, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
 import { shown } from './secrets';
@@ -50,6 +50,8 @@ function Lines({ b, alone, veiled }: { b: Block; alone: boolean; veiled: boolean
   if (b.kind === 'image') return <NotePicture pic={b} small veiled={veiled} className={`w-full rounded-lg ${alone ? 'h-24' : 'h-12'}`} />;
   if (b.kind === 'head') return <b className='truncate font-semibold text-foreground'><Marked text={b.text} /></b>;
   if (b.kind === 'list') return <span className='flex flex-col gap-1.5'>{b.items.slice(0, alone ? 5 : 2).map((i, n) => <span key={n} className='flex min-w-0 items-center gap-2'><TickBox on={i.done} className='size-4!' /><span className={`truncate ${i.done ? 'line-through opacity-60' : ''}`}><Marked text={i.t} /></span></span>)}</span>;
+  if (b.kind === 'dots' || b.kind === 'nums') return <Points b={b} max={alone ? 5 : 2} clip />;
+  if (b.kind === 'quote') return <span className={`pd-quote whitespace-pre-line [overflow-wrap:anywhere] ${alone ? 'line-clamp-6' : 'line-clamp-3'}`}><Marked text={b.text} /></span>;
   if (b.kind === 'code') return <span className='block overflow-hidden whitespace-pre font-mono text-[11px] leading-4'><Painted text={b.text.split('\n').slice(0, alone ? 6 : 2).join('\n')} lang={b.lang} /></span>;
   if (b.kind === 'colour') return <span className='flex h-6 gap-1 overflow-hidden rounded-lg'>{b.cols.slice(0, 6).map((c, n) => <i key={n} className='flex-1 rounded-[4px]' style={{ background: cssOf(parseColour(c)!) }} />)}</span>;
   if (b.kind === 'secret') return <span className='flex items-center gap-2'><PadlockIcon className='size-3.5 flex-none' /><Dots /></span>;
