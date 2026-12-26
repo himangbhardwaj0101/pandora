@@ -46,7 +46,7 @@ const showSide = async (p) => { const b = p.getByRole('button', { name: 'Show si
 const sidebar = async (p, label) => { await showSide(p); await openSections(p); await settle(p, 500); await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: label }).first().click(); await settle(p, 900); };
 // a page on the icon strip: Gallery, Notes, Collections
 const strip = async (p, label) => { await p.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: label, exact: true }).click(); await settle(p, 900); };
-const PAGES = { library: 'Folder', backup: 'Backup', trash: 'Trash', widget: 'Quick save', shortcuts: 'Shortcuts', look: 'Theme', effects: 'Contrast & effects', windows: 'Start-up', updates: 'Updates', tour: 'Tour & setup', about: 'About' };
+const PAGES = { notes: 'Notes', library: 'Folder', backup: 'Backup', trash: 'Trash', widget: 'Quick save', shortcuts: 'Shortcuts', look: 'Theme', effects: 'Contrast & effects', windows: 'Start-up', updates: 'Updates', tour: 'Tour & setup', about: 'About' };
 const settingsPage = async (p, page) => { await btn(p, 'Settings', true).click(); await settle(p, 900); if (page) { await showSide(p); await p.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: PAGES[page], exact: true }).click(); await settle(p, 700); } };
 const still = (p) => p.evaluate(async () => { for (const v of document.querySelectorAll('video')) { v.pause(); if (v.readyState) { v.currentTime = 0; await new Promise((r) => { v.onseeked = r; setTimeout(r, 800); }); } } });
 const T0 = '2026-12-01T10:00:00.000Z';

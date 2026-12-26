@@ -38,7 +38,7 @@ export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNo
           <Dot name='Your theme’s colour' on={p.mark === 'theme'} colour='var(--heat-2)' onPick={() => setNotePrefs({ mark: 'theme' })} />
           {COLOURS.map(([name, c]) => <Dot key={c} name={name} on={p.mark === c} colour={c} onPick={() => setNotePrefs({ mark: c })} />)}
           <Popover>
-            <PopoverTrigger render={<button type='button' role='radio' aria-checked={own} aria-label='Your own colour' title='Your own colour' className={`${DOT} ${own ? RING : 'pd-cp-any'}`} style={own ? { background: p.mark } : undefined}>{own && <CheckIcon className='size-3.5 text-black' />}</button>} />
+            <PopoverTrigger render={<button type='button' aria-pressed={own} aria-label='Your own colour' title='Your own colour' className={`${DOT} ${own ? RING : 'pd-cp-any'}`} style={own ? { background: p.mark } : undefined}>{own && <CheckIcon className='size-3.5 text-black' />}</button>} />
             <PopoverContent align='end' className='w-[272px]' aria-label='Your own highlight colour'><ColourPick value={p.mark === 'theme' ? '#D44DFF' : p.mark} onValue={(c) => setNotePrefs({ mark: c.slice(0, 7) })} ready={COLOURS} /></PopoverContent>
           </Popover>
         </span>)}
