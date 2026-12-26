@@ -700,6 +700,54 @@ function mockFetch(routes) {
     assert.deepStrictEqual(N.toBlocks(code, { hide: true }).map((x) => x.kind), ['secret', 'text']); assert.strictEqual(N.toText(N.toBlocks(code, { hide: true })), code);
   });
 
+  await t('notes: subheadings, pictures and highlights come back as written, and read as plain words', () => {
+    const N = require('../lib/notes'), M = require('../lib/marks');
+    const pic = '![Hero shot|1200x800](images/notes/0a1b2c3d.png)';
+    const s = `Try ==two weights== here.\n\n## Type ==scale==\n\n${pic}\n\n- [ ] Ask ==Anya==\n- [x] Done\n\n\`\`\`js\nif (a ==b== c) x();\n## not a heading\n\`\`\``;
+    const b = N.toBlocks(s);
+    assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'head', 'image', 'list', 'code']);
+    assert.deepStrictEqual(b[2], { kind: 'image', file: '0a1b2c3d.png', alt: 'Hero shot', w: 1200, h: 800 });
+    assert.strictEqual(N.toText(b), s);
+    assert.deepStrictEqual(N.kindsOf(b).has, ['plain', 'image', 'list', 'code']);
+    assert.strictEqual(N.copyText(s), 'Try two weights here.\n\nType scale\n\n- [ ] Ask Anya\n- [x] Done\n\n```js\nif (a ==b== c) x();\n## not a heading\n```');
+    assert.deepStrictEqual(N.picturesIn(s), ['0a1b2c3d.png']);
+    assert.strictEqual(N.noteTitle(`${pic}\n\n## Moodboard`), 'Moodboard'); assert.strictEqual(N.noteTitle(pic), 'Picture'); assert.strictEqual(N.copyText(pic), '');
+    assert.deepStrictEqual(N.toBlocks('![x](https://a.com/b.png)').map((x) => x.kind), ['text'], 'only Pandora’s own pictures'); assert.deepStrictEqual(N.toBlocks('![x](images/notes/../../a.png)').map((x) => x.kind), ['text']);
+    // words that only look like it stay as they are
+    for (const w of ['if a == b and c == d', 'a==b and c==d', '====', 'x ==\n== y', '##hash', '#### four']) { assert.strictEqual(M.bare(w), w); assert.strictEqual(N.copyText(w), w); assert.deepStrictEqual(N.toBlocks(w), [{ kind: 'text', text: w }]); }
+    assert.ok(N.isAutoTitle('## Type', '## Type\n\nx'), 'a title an older version made');
+  });
+  await t('notes: highlights follow the words while you type', () => {
+    const M = require('../lib/marks');
+    const s = M.toggle('one two three', 4, 7); assert.strictEqual(s, 'one ==two== three'); assert.strictEqual(M.toggle(s, 4, 7), 'one two three');
+    assert.strictEqual(M.toggle('one two three', 5, 10), 'one ==two three==', 'whole words'); assert.strictEqual(M.toggle('a\n\nb c', 0, 6), '==a==\n\n==b c==', 'line by line');
+    assert.strictEqual(M.toggle('one ==two three==', 8, 13), 'one ==two== three'); assert.ok(M.isOn('one ==two three==', 4, 7)); assert.ok(!M.isOn(s, 0, 7));
+    assert.strictEqual(M.toggle('f(x) y', 1, 4), '==f(x)== y');
+    assert.strictEqual(M.retype(s, 'one two! three'), 'one ==two==! three'); assert.strictEqual(M.retype(s, 'one tWwo three'), 'one ==tWwo== three');
+    assert.strictEqual(M.retype(s, 'zero one two three'), 'zero one ==two== three'); assert.strictEqual(M.retype(s, 'one  three'), 'one  three'); assert.strictEqual(M.retype(s, ''), '');
+    assert.strictEqual(M.cut(s, 0, 5) + '|' + M.cut(s, 5), 'one ==t==|==wo== three');
+    // whatever is highlighted and typed, the signs are never left showing
+    const words = 'ab (c) d-e, f=g ==h i\nj'; for (let a = 0; a < words.length; a++) for (let z = a + 1; z <= words.length; z++) assert.strictEqual(M.bare(M.toggle(words, a, z)), words, `${a}-${z}`);
+  });
+  await t('notes: a highlight never hides a password from the check', () => {
+    const N = require('../lib/notes'), S = require('../lib/sensitive');
+    assert.deepStrictEqual(S.kindsIn('Wifi\n==Sunrise@4821=='), ['password']); assert.strictEqual(S.maskText('password: ==hunter22=='), 'password: ==••••••••==');
+    const s = 'Login\n\npassword: ==hunter2024==', b = N.toBlocks(s, { hide: true }); assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'secret']);
+    assert.deepStrictEqual(N.secretRows(b[1].lines[0]), [{ label: 'password', value: 'hunter2024' }]); assert.strictEqual(N.toText(b), s);
+  });
+  await t('notes: a picture’s file stays as long as a note or Trash has it, then goes', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-np-')), lib = new Library(dir), line = (f) => `![|2x2](images/notes/${f})`, day = 86400e3;
+    const a = lib.addNotePicture(Buffer.from('one'), 'png', Buffer.from('s')), b = lib.addNotePicture(Buffer.from('two'), 'jpg'); assert.strictEqual(lib.addNotePicture(Buffer.from('one'), 'png'), a);
+    const has = (f) => fs.existsSync(lib.notePath(f)); assert.throws(() => lib.addNotePicture(Buffer.from('x'), 'exe'));
+    const n = lib.addItem({ kind: 'note', title: 'n', text: `${line(a)}\n\n${line(b)}` }), m = lib.addItem({ kind: 'note', title: 'm', text: line(a) });
+    assert.strictEqual(lib.sweepNotePictures(Date.now() + 99 * day), 0);
+    const old = new Date(Date.now() - 90 * day); fs.utimesSync(lib.notePath(b), old, old);
+    lib.updateItem(n.id, { text: line(a) }); assert.strictEqual(lib.sweepNotePictures(), 0, 'counted from when it was taken out'); assert.ok(has(b));
+    assert.strictEqual(lib.sweepNotePictures(Date.now() + 31 * day), 1); assert.ok(!has(b));
+    lib.deleteItem(n.id); assert.ok(has(a)); lib.purgeItems([n.id]); assert.ok(has(a), 'the other note still has it');
+    lib.deleteItem(m.id); assert.strictEqual(lib.sweepNotePictures(Date.now() + 99 * day), 0); lib.purgeItems([m.id]); assert.ok(!has(a) && !fs.existsSync(lib.notePath(a, true)));
+  });
+
   await t('Mneme: newest on top, a repeat comes back up, and clips leave after their time', () => {
     const { Mneme } = require('../lib/mneme');
     const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-mn-')), 'mneme.json'), h = 3600e3;

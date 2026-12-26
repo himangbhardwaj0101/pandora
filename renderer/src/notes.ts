@@ -2,14 +2,17 @@
 // what only the screens need (colour formats, code colours, a small cache).
 // @ts-expect-error plain CommonJS file, bundled by Vite (see commonjsOptions in vite.config.mts)
 import N from '../../lib/notes.js';
+// @ts-expect-error the same, for highlights
+import M from '../../lib/marks.js';
 import type { Item } from './api';
 
 export type ListItem = { t: string; done: boolean };
 export type Block =
   | { kind: 'text'; text: string } | { kind: 'link'; text: string } | { kind: 'code'; text: string; lang: string }
-  | { kind: 'list'; items: ListItem[] } | { kind: 'colour'; cols: string[] } | { kind: 'secret'; lines: string[] };
+  | { kind: 'list'; items: ListItem[] } | { kind: 'colour'; cols: string[] } | { kind: 'secret'; lines: string[] }
+  | { kind: 'head'; text: string } | { kind: 'image'; file: string; alt: string; w: number; h: number };
 export type BlockKind = Block['kind'];
-export type NoteHas = 'plain' | 'list' | 'code' | 'colour' | 'link' | 'masked';
+export type NoteHas = 'plain' | 'list' | 'code' | 'colour' | 'link' | 'image' | 'masked';
 export type NoteSum = { label: NoteHas | 'mixed'; has: NoteHas[]; done: number; items: number };
 export type Rgba = [number, number, number, number];
 
@@ -21,6 +24,15 @@ export const kindsOf: (blocks: Block[]) => NoteSum = N.kindsOf;
 export const secretRows: (line: string) => { label: string; value: string }[] = N.secretRows;
 export const parseColour: (s: string) => Rgba | null = N.parseColour;
 export const lineColours: (s: string) => string[] | null = N.lineColours;
+// Text, list items and subheadings carry highlights as ==signs==. `bare` is what a person reads; positions are in those words.
+export const read: (raw: string) => { text: string; marks: [number, number][] } = M.read;
+export const bare: (raw: string) => string = M.bare;
+export const cut: (raw: string, from: number, to?: number) => string = M.cut;
+export const retype: (raw: string, next: string) => string = M.retype;
+export const toggleMark: (raw: string, from: number, to: number) => string = M.toggle;
+export const isMarked: (raw: string, from: number, to: number) => boolean = M.isOn;
+/** A note as words only: no signs, no picture lines. */
+export const plainWords: (text: string) => string = N.plainWords;
 export const linkOf: (s: string) => string | null = N.linkOf;
 export const noteTitle: (body: string) => string = N.noteTitle;
 export const isAutoTitle: (title: string, body: string) => boolean = N.isAutoTitle;
@@ -35,7 +47,13 @@ export function noteOf(it: Item) {
   return n;
 }
 
-export const KIND_NAME: Record<NoteSum['label'], string> = { plain: 'Note', list: 'List', code: 'Code', colour: 'Colour', link: 'Link', masked: 'Masked', mixed: 'Note' };
+/** The pieces a small card has room for: the first few, with a picture among them when the note has one further down. */
+export function firstPieces(full: Block[], n: number): Block[] {
+  const first = full.slice(0, n), pic = full.slice(n).find((b) => b.kind === 'image');
+  return pic && n > 1 && !first.some((b) => b.kind === 'image') ? [...first.slice(0, n - 1), pic] : first;
+}
+
+export const KIND_NAME: Record<NoteSum['label'], string> = { plain: 'Note', list: 'List', code: 'Code', colour: 'Colour', link: 'Link', image: 'Picture', masked: 'Masked', mixed: 'Note' };
 
 const hex2 = (n: number) => Math.round(n).toString(16).padStart(2, '0').toUpperCase();
 export const cssOf = ([r, g, b, a]: Rgba) => `rgb(${r} ${g} ${b} / ${a})`;

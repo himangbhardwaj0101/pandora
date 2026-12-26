@@ -5,8 +5,9 @@ import { SOURCE_META, sourceOf, type Item } from './api';
 import { CodeIcon, ImageIcon, LinkIcon, SelectIcon, NoteIcon, PadlockIcon, PaletteIcon, PlayIcon, SoundIcon, StackIcon, VideoIcon } from './icons';
 import { SoundPill } from './MediaPieces';
 import { clock, formatOf } from './media';
-import { Painted, TickBox } from './NoteCard';
-import { blockText, colourRows, cssOf, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
+import { Marked, Painted, TickBox } from './NoteCard';
+import { NotePicture } from './NoteParts';
+import { bare, blockText, colourRows, plainWords, cssOf, firstPieces, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
 import { shown } from './secrets';
 import { coloursIn, Face, hostOf, kindOf, Pic, type Card, type Kind } from './ShelfClip';
 import { SoftFoot } from './SoftPicture';
@@ -54,8 +55,10 @@ const Cover = ({ it, badge }: { it: Item; badge?: React.ReactNode }) => (
   </span>
 );
 
-function Words({ b, alone }: { b: Block; alone: boolean }) {
-  if (b.kind === 'list') return <span className='flex flex-col gap-2'>{b.items.slice(0, alone ? 4 : 2).map((i, n) => <span key={n} className='flex min-w-0 items-center gap-2.5'><TickBox on={i.done} className='size-4!' /><span className={`truncate ${i.done ? 'text-muted-foreground line-through' : ''}`}>{i.t}</span></span>)}</span>;
+function Words({ b, alone, veiled }: { b: Block; alone: boolean; veiled: boolean }) {
+  if (b.kind === 'image') return <NotePicture pic={b} small veiled={veiled} className={`w-full flex-none rounded-[10px] ${alone ? 'h-full' : 'h-[72px]'}`} />;
+  if (b.kind === 'head') return <b className='line-clamp-2 flex-none font-heading text-[15px] font-semibold leading-5 [overflow-wrap:anywhere]'><Marked text={b.text} /></b>;
+  if (b.kind === 'list') return <span className='flex flex-col gap-2'>{b.items.slice(0, alone ? 4 : 2).map((i, n) => <span key={n} className='flex min-w-0 items-center gap-2.5'><TickBox on={i.done} className='size-4!' /><span className={`truncate ${i.done ? 'text-muted-foreground line-through' : ''}`}><Marked text={i.t} /></span></span>)}</span>;
   if (b.kind === 'code') return <span className='flex gap-2.5 overflow-hidden rounded-[10px] bg-[var(--shelf-well)] p-2.5 font-mono text-[11px] leading-4'>
     <span aria-hidden className='flex-none select-none text-right text-muted-foreground/60'>{b.text.split('\n').slice(0, alone ? 7 : 2).map((_, n) => <span key={n} className='block'>{n + 1}</span>)}</span>
     <span className='min-w-0 overflow-hidden whitespace-pre'><Painted text={b.text.split('\n').slice(0, alone ? 7 : 2).join('\n')} lang={b.lang} /></span></span>;
@@ -63,9 +66,9 @@ function Words({ b, alone }: { b: Block; alone: boolean }) {
   if (b.kind === 'secret') return <span className='flex items-center gap-2 text-muted-foreground'><PadlockIcon className='size-3.5 flex-none' /><span className='font-mono tracking-[.2em]'>••••••••</span></span>;
   const t = blockText(b, true).replace(/^https?:\/\/(www\.)?/, '').trim(), [head, ...rest] = t.split('\n'), body = rest.join('\n').trim();
   // A few words stand large. A heading with lines under it reads as one. Anything longer is simply text, fading out at the end.
-  if (!alone) return <span className='line-clamp-3 whitespace-pre-line [overflow-wrap:anywhere]'>{t}</span>;
-  if (body && head.length < 48) return <><b className='line-clamp-2 font-heading text-[15px] font-semibold leading-5 [overflow-wrap:anywhere]'>{head}</b><span className='line-clamp-5 whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]'>{body}</span></>;
-  return <span className={`whitespace-pre-line [overflow-wrap:anywhere] ${t.length < 44 ? 'line-clamp-4 font-heading text-[21px] font-semibold leading-[26px] tracking-[-.01em]' : t.length < 110 ? 'line-clamp-5 text-[16px] font-medium leading-[22px]' : 'line-clamp-7'}`}>{t}</span>;
+  if (!alone) return <span className='line-clamp-3 whitespace-pre-line [overflow-wrap:anywhere]'><Marked text={t} /></span>;
+  if (body && bare(head).length < 48) return <><b className='line-clamp-2 font-heading text-[15px] font-semibold leading-5 [overflow-wrap:anywhere]'><Marked text={head} /></b><span className='line-clamp-5 whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]'><Marked text={body} /></span></>;
+  return <span className={`whitespace-pre-line [overflow-wrap:anywhere] ${t.length < 44 ? 'line-clamp-4 font-heading text-[21px] font-semibold leading-[26px] tracking-[-.01em]' : t.length < 110 ? 'line-clamp-5 text-[16px] font-medium leading-[22px]' : 'line-clamp-7'}`}><Marked text={t} /></span>;
 }
 
 export function ShelfFace({ card, live }: { card: Card; live: boolean }) {
@@ -97,7 +100,7 @@ export function ShelfFace({ card, live }: { card: Card; live: boolean }) {
   }
   if (k === 'private') return <span className='pd-stage'><span className='flex flex-col items-center gap-2.5 text-muted-foreground'><span className='flex size-12 items-center justify-center rounded-full bg-foreground/10 text-foreground'><PadlockIcon className='size-5' /></span><span className='font-mono text-sm tracking-[.25em]'>••••••••</span></span></span>;
   const full = noteOf(it).blocks.filter(isFull), alone = full.length === 1;
-  return <span className='pd-words' data-long={(it.text || '').length > 150 || undefined}>{full.slice(0, alone ? 1 : 3).map((b, n) => <Words key={n} b={b} alone={alone} />)}</span>;
+  return <span className='pd-words' data-long={(it.text || '').length > 150 || undefined}>{firstPieces(full, alone ? 1 : 3).map((b, n) => <Words key={n} b={b} alone={alone} veiled={!!it.masked} />)}</span>;
 }
 
 /** Cards that are the thing itself, to the edges: a picture, or one colour. */
@@ -116,6 +119,6 @@ export function detailOf(card: Card): string {
   if (k === 'picture') return it.width && it.height ? `${it.width} × ${it.height}` : '';
   if (k === 'link') return it.image ? siteName(it) : '';
   if (it.kind !== 'note') return '';
-  const s = noteOf(it).sum, words = (it.text || '').split(/\s+/).filter(Boolean).length;
+  const s = noteOf(it).sum, words = plainWords(it.text || '').split(/\s+/).filter(Boolean).length;
   return k === 'list' ? `${s.done} of ${s.items} done` : k === 'code' ? `${(it.text || '').trim().split('\n').length} lines` : k === 'colour' ? (coloursIn(it).length > 1 ? `${coloursIn(it).length} shades` : '') : words > 5 ? `${words} words` : '';
 }

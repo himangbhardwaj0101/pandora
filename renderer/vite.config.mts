@@ -17,8 +17,8 @@ export default defineConfig({
     // Fonts go inline (data: URLs): Kyma pictures the pill as an SVG, and an SVG picture can't load
     // fonts from file://, so without this the wave shows the pill in a fallback font (wider, cut off).
     assetsInlineLimit: (file) => (file.endsWith('.woff2') ? true : undefined),
-    // lib/sensitive.js, lib/notes.js and lib/tags.js are shared with main (CommonJS); let Rollup turn them into modules.
-    commonjsOptions: { include: [/node_modules/, /lib[\\/](?:sensitive|notes|tags)\.js$/] },
+    // lib/sensitive.js, lib/notes.js, lib/marks.js and lib/tags.js are shared with main (CommonJS); let Rollup turn them into modules.
+    commonjsOptions: { include: [/node_modules/, /lib[\\/](?:sensitive|notes|marks|tags)\.js$/] },
     rollupOptions: { input: { widget: path.resolve(__dirname, 'widget.html'), mneme: path.resolve(__dirname, 'mneme.html'), grab: path.resolve(__dirname, 'grab.html'), gallery: path.resolve(__dirname, 'gallery.html'), preview: path.resolve(__dirname, 'preview.html'), startup: path.resolve(__dirname, 'startup.html'), splash: path.resolve(__dirname, 'splash.html') } }
   }
 });

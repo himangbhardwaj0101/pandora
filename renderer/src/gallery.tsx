@@ -24,7 +24,7 @@ import {
   SettingsView, type ShortcutInfo, LibraryMissing, UpdateBanner, OfflineBanner, Tour, CardMenu, SelectionBar, FolderAsk, UnmaskAsk, RevealAsk, askUnmask,
 } from './screens';
 import { DropSave, tagOf, type DropRun } from './DropSave';
-import { collCount, memberOf, searchable, Thumb, type Toast } from './pieces';
+import { collCount, memberOf, searchable, textIn, Thumb, type Toast } from './pieces';
 import { NoteFace, noteHeight, noteWords, KIND_ICON } from './NoteCard';
 import { noteOf } from './notes';
 import { NotePage } from './NotePage';
@@ -71,10 +71,10 @@ type Sort = 'recent' | 'oldest' | 'az' | 'colour';
 const BROWSE_NAME: Record<Browse, string> = { all: 'All saves', images: 'Screenshots', videos: 'Videos', sounds: 'Sounds', links: 'Links', notes: 'Notes', recent: 'Recently saved', shelf: 'Shelf', bubble: 'Bubble' };
 const DAY = 86400e3;
 // On the Notes page only: what a note is, or (Open ticks) lists with something left to do.
-type NoteKind = 'plain' | 'list' | 'open' | 'colour' | 'link' | 'code' | 'masked';
+type NoteKind = 'plain' | 'list' | 'open' | 'image' | 'colour' | 'link' | 'code' | 'masked';
 const NOTE_KINDS: [NoteKind, string, React.ElementType, string][] = [
   ['plain', 'Plain', KIND_ICON.plain, 'plain notes'], ['list', 'Lists', KIND_ICON.list, 'lists'], ['open', 'Open ticks', OpenTicksIcon, 'open ticks'],
-  ['colour', 'Colours', KIND_ICON.colour, 'colours'], ['link', 'Links', KIND_ICON.link, 'links'], ['code', 'Code', KIND_ICON.code, 'code'], ['masked', 'Masked', KIND_ICON.masked, 'masked notes'],
+  ['image', 'Pictures', KIND_ICON.image, 'notes with pictures'], ['colour', 'Colours', KIND_ICON.colour, 'colours'], ['link', 'Links', KIND_ICON.link, 'links'], ['code', 'Code', KIND_ICON.code, 'code'], ['masked', 'Masked', KIND_ICON.masked, 'masked notes'],
 ];
 const isNoteKind = (i: Item, k: NoteKind) => {
   if (i.kind !== 'note') return false;
@@ -754,15 +754,16 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     <>
     <div
       inert={setup || undefined}
-      className='pd-window-in relative flex h-screen overflow-hidden bg-sidebar text-foreground'
+      className='pd-window-in relative flex h-screen overflow-clip bg-sidebar text-foreground'
       style={{ '--pd-grid': side.cols } as React.CSSProperties}
       onDragOver={(e) => {
         if (dragId) return;
+        if (e.isDefaultPrevented()) { if (fileOver) setFileOver(null); return; } // the note that is open takes it
         const types = [...e.dataTransfer.types];
         if (types.includes('Files') || types.includes('text/uri-list')) { e.preventDefault(); if (!fileOver) setFileOver(peekDrag(e.dataTransfer)); }
       }}
       onDragLeave={(e) => { if (!e.relatedTarget || !(e.currentTarget as Node).contains(e.relatedTarget as Node)) setFileOver(null); }}
-      onDrop={(e) => { if (setup) { e.preventDefault(); return; } onWindowDrop(e); }}
+      onDrop={(e) => { if (e.isDefaultPrevented()) { setFileOver(null); return; } if (setup) { e.preventDefault(); return; } onWindowDrop(e); }}
     >
       <Strip onHome={goHome} place={page} sideOpen={side.open} onSearch={() => setSearchOpen(true)} onCustomize={() => setCustomOpen(true)} onSettings={() => (settingsAt ? setSettingsAt(null) : showSettings())} onSide={() => side.setOpen(!side.open)} onGo={goPage} />
 
@@ -1518,7 +1519,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   const hits = React.useMemo(() => (dq ? pool.filter((i) => searchable(i).includes(dq)) : []), [pool, dq]);
   const why = (i: Item) => {
     if (shown(i, i.title).toLowerCase().includes(dq)) return null;
-    const line = shown(i, i.text).split('\n').find((l) => l.toLowerCase().includes(dq));
+    const line = shown(i, textIn(i)).split('\n').find((l) => l.toLowerCase().includes(dq));
     if (line) return { label: i.kind === 'note' ? 'in note' : i.media ? 'in its picture' : 'in image', text: line };
     const tg = tagsOf(i).find((x) => `#${x}`.includes(dq)); if (tg) return { label: 'tag', text: tg };
     const c = i.collections.find((x) => x.toLowerCase().includes(dq)); if (c) return { label: 'collection', text: c };
@@ -1536,7 +1537,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
     const m = new Map<string, { label: string; n: number }>();
     for (const i of all) {
       const seen = new Set<string>();
-      for (const line of shown(i, i.text).split('\n')) {
+      for (const line of shown(i, textIn(i)).split('\n')) {
         const words = line.split(' ').filter(Boolean);
         if (words.length < 1 || words.length > 4 || line.length < 4 || line.length > 28) continue;
         if (words.length === 1 && (STOP.has(line.toLowerCase()) || line.length < 5)) continue;
@@ -1579,7 +1580,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
     : sec === 'tags' ? baseTags.list.filter((t) => baseTags.n.get(t)).map((t) => ({ label: t, count: baseTags.n.get(t)!, desc: `Everything tagged ${t}.`, pick: () => pick({ tags: [t] }), match: (i: Item) => tagsOf(i).includes(t) }))
     : sec === 'kinds' ? kinds.map(({ k, label, n }) => ({ label, count: n, desc: '', pick: () => pick({ note: k }), match: (i: Item) => isNoteKind(i, k) }))
     : sec === 'sources' ? sources.map(({ s, n }) => ({ label: s, count: n, desc: `Saves that came from ${s}.`, pick: () => onFilter({ source: s }), match: (i: Item) => sourceOf(i) === s }))
-    : sec === 'text' ? phrases.map((p) => ({ label: `“${p.label}”`, count: p.n, desc: 'Screenshots where these exact words appear.', pick: () => setQ(p.label), match: (i: Item) => shown(i, i.text).toLowerCase().includes(p.label.toLowerCase()) }))
+    : sec === 'text' ? phrases.map((p) => ({ label: `“${p.label}”`, count: p.n, desc: 'Screenshots where these exact words appear.', pick: () => setQ(p.label), match: (i: Item) => shown(i, textIn(i)).toLowerCase().includes(p.label.toLowerCase()) }))
     : sec === 'theme' ? ([['dark', 'Dark mode', 'Dark backgrounds with light text and UI.'], ['light', 'Light mode', 'Light backgrounds with dark text.']] as const).map(([k, label, desc]) => ({ label, count: all.filter((i) => i.tone === k).length, desc, pick: () => onFilter({ bg: k }), match: (i: Item) => i.tone === k }))
     : sec === 'colours' ? colours.map(({ n, hex, c }) => ({ label: n, hex, count: c, desc: `Saves where ${n.toLowerCase()} is the main colour.`, pick: () => onFilter({ color: n }), match: (i: Item) => i.color === n }))
     : [];

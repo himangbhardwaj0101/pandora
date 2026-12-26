@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('pandora', {
   quickSaveLink: (text, collection) => ipcRenderer.invoke('quicksave:link', text, collection),
   quickSaveText: (text, collection, title, masked) => ipcRenderer.invoke('quicksave:text', text, collection, title, masked),
 
+  addNotePicture: (bytes, ext, small) => ipcRenderer.invoke('note:picture', bytes, ext, small),
   updateItem: (id, patch) => ipcRenderer.invoke('item:update', id, patch),
   tagItems: (ids, change) => ipcRenderer.invoke('items:tag', ids, change),
   setInCollection: (id, name, on) => ipcRenderer.invoke('item:collection', id, name, on),

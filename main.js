@@ -14,7 +14,7 @@ if (TEST_HOME) { app.setPath('documents', path.join(TEST_HOME, 'Documents')); ap
 if (TEST_HOME && process.env.PANDORA_TEST_NOW) require('./lib/test-clock').freezeClock(Date.parse(process.env.PANDORA_TEST_NOW));
 const { Library, suggestCollection } = require('./lib/library');
 const { kindsIn, maskText } = require('./lib/sensitive');
-const { noteTitle, copyText } = require('./lib/notes');
+const { noteTitle, copyText, picturesIn } = require('./lib/notes');
 const { Mneme, KEEPS } = require('./lib/mneme');
 const keys = require('./lib/keys');
 const winkeys = require('./lib/winkeys');
@@ -922,6 +922,14 @@ function registerIpc() {
     return item;
   });
 
+  // A picture put in a note. Its file is kept beside the library's other pictures; the note's words say where it goes.
+  ipcMain.handle('note:picture', (_e, bytes, ext, small) => {
+    const buf = Buffer.from(bytes || []);
+    if (buf.length > 25 * 1024 * 1024) throw new Error('Image is larger than 25 MB');
+    try { return lib.addNotePicture(buf, ext, small && Buffer.from(small)); }
+    catch (e) { if (e && e.code === 'ENOSPC') throw new Error('There isn’t enough free space for it'); throw e; }
+  });
+
   ipcMain.handle('discard', (_e, token) => { dropTemp(pending.get(token)); pending.delete(token); });
   ipcMain.handle('items:tag', (_e, ids, change) => { const r = lib.tagItems(ids, change); broadcast(); return r; });
   ipcMain.handle('item:update', (_e, id, patch) => { const r = lib.updateItem(id, patch); broadcast(); return r; });
@@ -942,7 +950,13 @@ function registerIpc() {
     const it = lib.data.items.find((i) => i.id === id);
     if (it && it.media) { const r = await copyTogether([id]); return r && r.files ? 'file' : null; }
     if (it && it.image) { const img = nativeImage.createFromPath(lib.imagePath(it.image)); if (!img.isEmpty()) { await clip.writeImage(img); return 'image'; } }
-    if (it && it.kind === 'note' && it.text) { await clip.writeText(copyText(it.text, it.noteKind)); return 'text'; }
+    if (it && it.kind === 'note' && it.text) {
+      const words = copyText(it.text, it.noteKind);
+      if (words) { await clip.writeText(words); return 'text'; }
+      const pic = picturesIn(it.text)[0], img = pic && nativeImage.createFromPath(lib.notePath(pic)); // a note that is only a picture
+      if (img && !img.isEmpty()) { await clip.writeImage(img); return 'image'; }
+      return null;
+    }
     if (it && it.url) { await clip.writeText(it.url); return 'link'; }
     return null;
   });
@@ -1177,7 +1191,7 @@ function registerIpc() {
     if (!fs.existsSync(path.join(dir, 'pandora.json'))) {
       // copy the current library across so nothing is left behind; the old folder stays as a backup
       fs.mkdirSync(path.join(dir, 'images', 'thumbs'), { recursive: true });
-      for (const sub of ['images', path.join('images', 'thumbs'), path.join('images', 'covers')]) {
+      for (const sub of ['images', path.join('images', 'thumbs'), path.join('images', 'covers'), path.join('images', 'notes'), path.join('images', 'notes', 'thumbs')]) {
         const from = path.join(lib.root, sub);
         if (fs.existsSync(from)) fs.mkdirSync(path.join(dir, sub), { recursive: true });
         if (fs.existsSync(from)) for (const f of fs.readdirSync(from)) { const src = path.join(from, f); if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(dir, sub, f)); }
@@ -1300,7 +1314,8 @@ app.whenReady().then(() => {
     const name = decodeURIComponent(u.pathname.replace(/^\//, ''));
     if (u.host === 'pending') { const p = pending.get(name.replace(/\.\w+$/, '')); return p && p.file ? media.serve(p.file, req.headers.get('range')) : new Response(null, { status: 404 }); }
     if (u.host === 'img' && media.mediaOf(name)) return media.serve(lib.imagePath(name), req.headers.get('range'));
-    const file = u.host === 'thumb' ? lib.thumbPath(name) : u.host === 'cover' ? lib.coverPath(name) : lib.imagePath(name);
+    const small = u.host === 'notethumb' && lib.notePath(name, true);
+    const file = small ? (fs.existsSync(small) ? small : lib.notePath(name)) : u.host === 'note' ? lib.notePath(name) : u.host === 'thumb' ? lib.thumbPath(name) : u.host === 'cover' ? lib.coverPath(name) : lib.imagePath(name);
     // CORS so Kyma (distortion-waves) can picture saves: it fetches images to draw the pill.
     return net.fetch(pathToFileURL(file).toString()).then((r) => { const h = new Headers(r.headers); h.set('Access-Control-Allow-Origin', '*'); return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h }); });
   });
@@ -1402,7 +1417,7 @@ function openLibrary(root) {
 
 function purgeTrash() {
   if (!lib || libraryMissing) return;
-  try { if (lib.purgeExpired(settings.trashDays)) broadcast(); } catch (e) { console.error('trash purge failed', e && e.message); }
+  try { if (lib.purgeExpired(settings.trashDays)) broadcast(); lib.sweepNotePictures(); } catch (e) { console.error('trash purge failed', e && e.message); }
 }
 
 // Saves made before colour analysis existed get their palette filled in once.

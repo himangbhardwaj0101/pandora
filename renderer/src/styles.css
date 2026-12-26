@@ -552,6 +552,10 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-code pre { color: color-mix(in oklch, var(--foreground) 80%, transparent); pointer-events: none; }
 .pd-note .pd-code textarea { min-width: 240px; color: transparent; }
 .pd-code textarea::selection { background: color-mix(in oklch, var(--heat-1) 40%, transparent); }
+/* highlighted words; on the note page they are drawn behind the text box, which has to wrap exactly the same */
+.pd-mark { color: inherit; background: color-mix(in oklch, var(--heat-2) 36%, transparent); border-radius: 4px; box-shadow: 0 0 0 1.5px color-mix(in oklch, var(--heat-2) 36%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+[data-mode='light'] .pd-mark { background: color-mix(in oklch, var(--heat-2) 28%, transparent); box-shadow: 0 0 0 1.5px color-mix(in oklch, var(--heat-2) 28%, transparent); }
+.pd-under { position: absolute; inset: 0; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; user-select: none; -webkit-text-fill-color: transparent; text-decoration: none !important; }
 /* the six dots: there when you point at a piece, or tab to them */
 .pd-grip { opacity: 0; transition: opacity 120ms ease, background-color 120ms ease; }
 .pd-row > .pd-grip { opacity: .45; }

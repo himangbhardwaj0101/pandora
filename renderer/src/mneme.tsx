@@ -706,7 +706,7 @@ function Shelf() {
       <UnmaskAsk showToast={(t) => announce(t.text)} onOpen={menu} />
       {look && <div className='pd-shelf pointer-events-auto'><ShelfPreview card={looked} note={writing} open={look.open && open} top={openH()} lib={lib} fav={!!look.id && fav.includes(look.id)}
         source={() => (look.id === null ? null : words.current!.querySelector(`[data-view=open] [data-clip="${CSS.escape(look.id)}"]`))} ready={() => (shape.current?.height || 0) > 250} onGone={() => setLook((l) => (l && !l.open ? null : l))} onClose={unlook} onMenu={menu}
-        copyText={putText} copyPicture={(i) => { void api.copyItem(i.id); }} copyAll={(c) => { void copy([c], look.id || ''); }}
+        onAway={(on) => { away.current = on; }} copyText={putText} copyPicture={(i) => { void api.copyItem(i.id); }} copyAll={(c) => { void copy([c], look.id || ''); }}
         onStar={() => look.id && api.mneme.star(look.id, !fav.includes(look.id))} onDrop={() => look.id && dropClip(look.id)} onEdit={(on) => setLook((l) => (l ? { ...l, edit: on } : l))} all={lib.items} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
         onMade={(id) => { void api.mneme.add(id).then(setClips); }} onFull={(id) => { api.openGallery(id || 'note:new'); shut(); }}
         onWritten={(id) => { if (look.id !== null) { setLook((l) => (l ? { ...l, edit: false } : l)); return; } unlook(); if (!id) return;

@@ -6,22 +6,37 @@
 import { Eye, RevealText } from './Reveal';
 import * as React from 'react';
 import { api, type Item } from './api';
-import { CheckIcon, CodeIcon, ExternalIcon, LinkIcon, NoteIcon, PadlockIcon, PaletteIcon, SelectIcon } from './icons';
+import { CheckIcon, CodeIcon, ExternalIcon, ImageIcon, LinkIcon, NoteIcon, PadlockIcon, PaletteIcon, SelectIcon } from './icons';
+import { NotePicture } from './NoteParts';
 import { PinMark } from './pins';
-import { bitsOf, blockText, cssOf, inkOn, isAutoTitle, isFull, KIND_NAME, langOf, linkOf, noteOf, paint, parseColour, secretRows, toText, type Block, type NoteHas, type NoteSum } from './notes';
+import { bare, bitsOf, blockText, cssOf, firstPieces, inkOn, isAutoTitle, isFull, KIND_NAME, langOf, linkOf, noteOf, paint, parseColour, plainWords, read, secretRows, toText, type Block, type NoteHas, type NoteSum } from './notes';
 import { askReveal } from './screens';
 import { shown } from './secrets';
 
-export const KIND_ICON: Record<NoteSum['label'], React.ElementType> = { plain: NoteIcon, mixed: NoteIcon, list: SelectIcon, code: CodeIcon, colour: PaletteIcon, link: LinkIcon, masked: PadlockIcon };
+export const KIND_ICON: Record<NoteSum['label'], React.ElementType> = { plain: NoteIcon, mixed: NoteIcon, list: SelectIcon, code: CodeIcon, colour: PaletteIcon, link: LinkIcon, image: ImageIcon, masked: PadlockIcon };
 
-/** Words with colour codes and links as chips. Links open only where `live`. */
+/** Words with their highlights, and colour codes and links as chips. Links open only where `live`. */
 export function Words({ text, live = false }: { text: string; live?: boolean }) {
-  return <>{bitsOf(text).map((b, k) => b.hex
-    ? <span key={k} className='pd-bit'><i style={{ background: cssOf(b.hex) }} />{b.t}</span>
+  const { text: words, marks } = read(text);
+  let at = 0; const out: React.ReactNode[] = [];
+  for (const [a, b] of marks) { if (a > at) out.push(<Bits key={at} text={words.slice(at, a)} from={at} live={live} />); out.push(<mark key={`m${a}`} className='pd-mark'><Bits text={words.slice(a, b)} from={a} live={live} /></mark>); at = b; }
+  return <>{out}{at < words.length && <Bits key={at} text={words.slice(at)} from={at} live={live} />}</>;
+}
+/** The same words with highlights only, for small places. */
+export function Marked({ text }: { text: string }) {
+  const { text: words, marks } = read(text); if (!marks.length) return <>{words}</>;
+  let at = 0;
+  return <>{marks.map(([a, b]) => { const pre = words.slice(at, a); at = b; return <React.Fragment key={a}>{pre}<mark className='pd-mark'>{words.slice(a, b)}</mark></React.Fragment>; })}{words.slice(at)}</>;
+}
+// data-o: where each bit starts in the words, data-n: how long a chip really is. The note page finds selected words by them.
+function Bits({ text, from, live }: { text: string; from: number; live: boolean }) {
+  let at = from;
+  return <>{bitsOf(text).map((b, k) => { const o = at; at += b.t.length; const pos = live ? { 'data-o': o, ...(b.hex || b.url ? { 'data-n': b.t.length } : {}) } : {}; return b.hex
+    ? <span key={k} {...pos} className='pd-bit'><i style={{ background: cssOf(b.hex) }} />{b.t}</span>
     : b.url ? (live
-      ? <a key={k} href={b.url} title={b.url} onClick={(e) => { e.preventDefault(); e.stopPropagation(); api.openExternal(b.url!); }} className='pd-bit pd-bit-link'><LinkIcon className='size-3' /><span className='truncate'>{b.t.replace(/^https?:\/\/(www\.)?/, '')}</span></a>
+      ? <a key={k} {...pos} href={b.url} title={b.url} onClick={(e) => { e.preventDefault(); e.stopPropagation(); api.openExternal(b.url!); }} className='pd-bit pd-bit-link'><LinkIcon className='size-3' /><span className='truncate'>{b.t.replace(/^https?:\/\/(www\.)?/, '')}</span></a>
       : <span key={k} className='pd-bit pd-bit-link'><LinkIcon className='size-3' /><span className='truncate'>{b.t.replace(/^https?:\/\/(www\.)?/, '')}</span></span>)
-    : <React.Fragment key={k}>{b.t}</React.Fragment>)}</>;
+    : live ? <span key={k} {...pos}>{b.t}</span> : <React.Fragment key={k}>{b.t}</React.Fragment>; })}</>;
 }
 
 export function Painted({ text, lang }: { text: string; lang?: string }) {
@@ -64,11 +79,12 @@ function layout(it: Item, w: number): { title: string; faces: Face[]; rest: numb
   const title = isAutoTitle(it.title, it.text || '') ? '' : shown(it, it.title);
   let h = 16 + 16 + 16; // padding, top line, padding
   if (title) h += 8 + Math.min(2, Math.ceil(title.length / (per * 0.92))) * 20;
-  const faces: Face[] = []; let rest = 0;
-  for (const b of full) {
-    if (faces.length >= 3) { rest++; continue; }
+  const faces: Face[] = [], shownOnes = firstPieces(full, 3), rest = full.length - shownOnes.length;
+  for (const b of shownOnes) {
     let lines = 0, bh = 0, more = 0;
-    if (b.kind === 'text') { const n = wrapped(b.text, per); lines = Math.min(n, mixed ? 3 : 9); more = n - lines; bh = lines * LINE; }
+    if (b.kind === 'head') { lines = Math.min(2, wrapped(bare(b.text), per * 0.92)); bh = lines * LINE; }
+    else if (b.kind === 'image') bh = Math.round(b.w && b.h ? Math.max(64, Math.min(mixed ? 132 : 300, ((w - 32) * b.h) / b.w)) : 120);
+    else if (b.kind === 'text') { const n = wrapped(bare(b.text), per); lines = Math.min(n, mixed ? 3 : 9); more = n - lines; bh = lines * LINE; }
     else if (b.kind === 'list') { const n = b.items.length, max = mixed ? 3 : 6; lines = Math.min(n, max); more = n - lines; bh = lines * ROW + (more ? 18 : 0); }
     else if (b.kind === 'code') { const n = b.text.split('\n').length; lines = Math.min(n, mixed ? 3 : 9); more = n - lines; bh = lines * 19 + (mixed ? 20 : 0); }
     else if (b.kind === 'colour') bh = mixed ? 36 : 112;
@@ -87,11 +103,11 @@ export const noteHeight = (it: Item, w: number) => layout(it, w).height;
 export function noteWords(it: Item) {
   const { blocks, sum } = noteOf(it);
   const title = isAutoTitle(it.title, it.text || '') ? '' : shown(it, it.title);
-  const body = blocks.filter((b) => b.kind !== 'secret').map((b) => (b.kind === 'list' ? b.items.map((i) => i.t).join(', ') : b.kind === 'code' ? b.text : blockText(b, true))).join(' ');
+  const body = blocks.filter((b) => b.kind !== 'secret').map((b) => (b.kind === 'list' ? b.items.map((i) => bare(i.t)).join(', ') : b.kind === 'code' ? b.text : b.kind === 'image' ? 'picture' : plainWords(blockText(b, true)))).join(' ');
   return [KIND_NAME[sum.label], title, body].filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 400);
 }
 
-const HAS_ORDER: NoteHas[] = ['list', 'code', 'colour', 'link', 'masked'];
+const HAS_ORDER: NoteHas[] = ['image', 'list', 'code', 'colour', 'link', 'masked'];
 
 /** The face of a note. width: the card's width, where the caller knows it (it decides how much is shown). */
 export function NoteFace({ it, width, live = false, className = '' }: { it: Item; width?: number; live?: boolean; className?: string }) {
@@ -117,16 +133,18 @@ export function NoteFace({ it, width, live = false, className = '' }: { it: Item
       {title && <span className='mt-2 line-clamp-2 flex-none font-heading font-semibold [overflow-wrap:anywhere]'>{title}</span>}
       <div className='mt-2.5 flex min-h-0 flex-col gap-3'>
         {faces.map(({ b, lines, h, more }, k) => (
-          b.kind === 'text' ? <p key={k} className={`m-0 flex-none overflow-hidden whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere] ${more ? '[mask-image:linear-gradient(to_bottom,black_55%,transparent)]' : ''}`} style={{ maxHeight: h }}><Words text={b.text} /></p>
+          b.kind === 'head' ? <b key={k} className='-mb-1 line-clamp-2 flex-none font-heading font-semibold [overflow-wrap:anywhere]'><Marked text={b.text} /></b>
+          : b.kind === 'image' ? <span key={k} className='block flex-none' style={{ height: h }}><NotePicture pic={b} small veiled={it.masked} className='size-full rounded-xl' /></span>
+          : b.kind === 'text' ? <p key={k} className={`m-0 flex-none overflow-hidden whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere] ${more ? '[mask-image:linear-gradient(to_bottom,black_55%,transparent)]' : ''}`} style={{ maxHeight: h }}><Words text={b.text} /></p>
           : b.kind === 'list' ? (
             <span key={k} className='-my-1 flex flex-none flex-col'>
               {b.items.slice(0, lines).map((i, n) => (
                 <span key={n} className='flex h-7 min-w-0 items-center gap-2.5'>
                   {live ? (
-                    <button type='button' role='checkbox' aria-checked={i.done} aria-label={i.t || `Item ${n + 1}`} onClick={(e) => { e.stopPropagation(); tick(b, n); }}
+                    <button type='button' role='checkbox' aria-checked={i.done} aria-label={bare(i.t) || `Item ${n + 1}`} onClick={(e) => { e.stopPropagation(); tick(b, n); }}
                       className='pointer-events-auto relative z-[2] -m-1 flex flex-none rounded-lg p-1 outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50'><TickBox on={i.done} /></button>
                   ) : <TickBox on={i.done} />}
-                  <span className={`min-w-0 truncate ${i.done ? 'text-muted-foreground line-through' : ''}`}>{i.t}</span>
+                  <span className={`min-w-0 truncate ${i.done ? 'text-muted-foreground line-through' : ''}`}><Marked text={i.t} /></span>
                 </span>
               ))}
               {more > 0 && <span className='text-xs text-muted-foreground'>{more} more</span>}

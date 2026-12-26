@@ -87,6 +87,8 @@ type Api = {
   quickSaveImage(bytes: Uint8Array, ext: string, collection: string | null): Promise<Item>;
   quickSaveLink(text: string, collection: string | null): Promise<{ item: Item; warning: string | null }>;
   quickSaveText(text: string, collection: string | null, title?: string, masked?: boolean): Promise<Item>;
+  /** A picture for inside a note. Gives back its file's name. small: a little one for the cards. */
+  addNotePicture(bytes: Uint8Array, ext: string, small: Uint8Array | null): Promise<string>;
   updateItem(id: string, patch: { title?: string; url?: string; collections?: string[]; text?: string; masked?: boolean; pinned?: boolean | string; noteKind?: 'plain' | 'link' | 'colour' | 'list' | null }): Promise<Item>;
   /** Tags on one or several saves. Gives back the tags each changed save had; `set` puts those back. */
   tagItems(ids: string[], change: { add?: string[]; remove?: string[]; set?: Record<string, string[]> }): Promise<Record<string, string[]>>;

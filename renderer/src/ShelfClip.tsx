@@ -8,8 +8,9 @@ import { CheckIcon, CloseIcon, CopyIcon, LinkIcon, PadlockIcon, ShowIcon, TakeOf
 import { Button } from '@/components/ui/button';
 import { tip } from './keymap';
 import { BareVideo, Length, SoundFace } from './MediaPieces';
-import { Painted, TickBox } from './NoteCard';
-import { blockText, cssOf, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
+import { Marked, Painted, TickBox } from './NoteCard';
+import { NotePicture } from './NoteParts';
+import { blockText, cssOf, firstPieces, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
 import { shown } from './secrets';
 import { detailOf, KIND_ICON, KIND_TINT, pageName, ShelfFace, tintOf, wearsOf } from './ShelfFace';
 
@@ -25,7 +26,7 @@ export function kindOf(c: Card): Kind {
   if (it.media) return it.media;
   if (it.kind !== 'note') return it.kind === 'image' ? 'picture' : 'link';
   const l = noteOf(it).sum.label;
-  return l === 'plain' ? 'text' : l === 'masked' ? 'private' : l;
+  return l === 'plain' ? 'text' : l === 'masked' ? 'private' : l === 'image' ? 'mixed' : l;
 }
 export const groupOf = (k: Kind): Group => (k === 'picture' ? 'Pictures' : k === 'video' ? 'Videos' : k === 'sound' ? 'Sounds' : k === 'link' ? 'Links' : k === 'colour' ? 'Colours' : k === 'set' ? 'Sets' : 'Text');
 export const KIND_LABEL: Record<Kind, string> = { picture: 'Picture', video: 'Video', sound: 'Sound', link: 'Link', colour: 'Colour', list: 'List', code: 'Code', text: 'Text', private: 'Private', mixed: 'Note', set: 'Kept together' };
@@ -45,12 +46,14 @@ export function Pic({ it, full = false, reveal = false, cors = false, fit = 'obj
 }
 
 const Dots = () => <span className='font-mono tracking-[.2em]'>••••••••</span>;
-function Lines({ b, alone }: { b: Block; alone: boolean }) {
-  if (b.kind === 'list') return <span className='flex flex-col gap-1.5'>{b.items.slice(0, alone ? 5 : 2).map((i, n) => <span key={n} className='flex min-w-0 items-center gap-2'><TickBox on={i.done} className='size-4!' /><span className={`truncate ${i.done ? 'line-through opacity-60' : ''}`}>{i.t}</span></span>)}</span>;
+function Lines({ b, alone, veiled }: { b: Block; alone: boolean; veiled: boolean }) {
+  if (b.kind === 'image') return <NotePicture pic={b} small veiled={veiled} className={`w-full rounded-lg ${alone ? 'h-24' : 'h-12'}`} />;
+  if (b.kind === 'head') return <b className='truncate font-semibold text-foreground'><Marked text={b.text} /></b>;
+  if (b.kind === 'list') return <span className='flex flex-col gap-1.5'>{b.items.slice(0, alone ? 5 : 2).map((i, n) => <span key={n} className='flex min-w-0 items-center gap-2'><TickBox on={i.done} className='size-4!' /><span className={`truncate ${i.done ? 'line-through opacity-60' : ''}`}><Marked text={i.t} /></span></span>)}</span>;
   if (b.kind === 'code') return <span className='block overflow-hidden whitespace-pre font-mono text-[11px] leading-4'><Painted text={b.text.split('\n').slice(0, alone ? 6 : 2).join('\n')} lang={b.lang} /></span>;
   if (b.kind === 'colour') return <span className='flex h-6 gap-1 overflow-hidden rounded-lg'>{b.cols.slice(0, 6).map((c, n) => <i key={n} className='flex-1 rounded-[4px]' style={{ background: cssOf(parseColour(c)!) }} />)}</span>;
   if (b.kind === 'secret') return <span className='flex items-center gap-2'><PadlockIcon className='size-3.5 flex-none' /><Dots /></span>;
-  return <span className={`block whitespace-pre-line [overflow-wrap:anywhere] ${alone ? 'line-clamp-7' : 'line-clamp-3'}`}>{blockText(b, true).replace(/^https?:\/\/(www\.)?/, '')}</span>;
+  return <span className={`block whitespace-pre-line [overflow-wrap:anywhere] ${alone ? 'line-clamp-7' : 'line-clamp-3'}`}><Marked text={blockText(b, true).replace(/^https?:\/\/(www\.)?/, '')} /></span>;
 }
 
 /** What a clip looks like, with nothing to press: on its card, small in a card of several, and in the tray. */
@@ -68,7 +71,7 @@ export function Face({ card, small = false, live = false }: { card: Card; small?
   if (k === 'link') { const h = shown(it, hostOf(it.url)); return small ? <span className='flex size-full items-center justify-center text-sm font-semibold uppercase'>{h[0]}</span> : <span className='absolute left-3 top-3 flex size-9 items-center justify-center rounded-[10px] bg-foreground/10 text-sm font-semibold uppercase'>{h[0]}</span>; }
   const full = noteOf(it).blocks.filter(isFull);
   return <span className={`block overflow-hidden text-left text-muted-foreground ${small ? 'p-1.5 text-[9px] leading-3' : 'h-[146px] px-3 pt-3 text-[13px] leading-[18px]'}`}>
-    <span className='flex flex-col gap-2'>{full.slice(0, small ? 1 : 2).map((b, n) => <Lines key={n} b={b} alone={full.length === 1} />)}</span>
+    <span className='flex flex-col gap-2'>{firstPieces(full, small ? 1 : 2).map((b, n) => <Lines key={n} b={b} alone={full.length === 1} veiled={!!it.masked} />)}</span>
   </span>;
 }
 

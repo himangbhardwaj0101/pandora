@@ -13,7 +13,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **Your own shortcuts.** Settings, Shortcuts lists everything Pandora does with a key. Click one and press the keys you like. If they’re taken, Pandora says by what and offers to swap, and you can reset one or all.
 - **Settings, easier to find your way in.** Pages sit under headings, and the search finds any single setting.
 - **Videos and sounds.** Drop them in, or copy them and press Alt V: MP4, MOV and WebM, and MP3, WAV, M4A, OGG and FLAC. A video shows a still and its length, a sound shows its shape, and both play right in Pandora, one at a time. Open a sound large to change its speed or download it. Videos can be up to 200 MB and sounds up to 100 MB.
-- **Notes, with a page of their own.** Mix words, lists, colours, code, links and pictures in one note. Press / to add a piece, drag to reorder, or start from a template.
+- **Notes, with a page of their own.** Mix words, subheadings, lists, colours, code, links and pictures in one note. Paste or drop a picture right where you want it, and select words to highlight them. Press / to add a piece, drag to reorder, or start from a template.
 - **Light mode**, in all four themes. Pull the cord in Settings, Theme, or let Pandora match Windows.
 - **The taskbar follows your theme.** Pick a theme, and Pandora's icon on the taskbar changes with it.
 - **Collections** have their own page, and you can make a new one wherever you pick one. The menu stays where it opened while you tick, so you can file a save under several in one go.
