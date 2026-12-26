@@ -7,7 +7,7 @@ import { PinButton } from './PinButton';
 import { pinSaves } from './pins';
 import { CommentLayer, useComments } from './Comments';
 import { BackIcon, ChevronLeftIcon, ChevronRightIcon, CommentIcon, CopyIcon, DeleteIcon, DetailsIcon, DownloadIcon, ExternalIcon, HideIcon, PadlockIcon, PlayIcon } from './icons';
-import { ItemAside, setMasked, useDetails } from './ItemAside';
+import { ItemAside, type PickNow, setMasked, useDetails } from './ItemAside';
 import { SoundPlayer, VideoPlayer } from './MediaPieces';
 import { hits, tip } from './keymap';
 import { Act, NamePill } from './NamePill';
@@ -28,7 +28,7 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
   onBack: () => void; onStep: (d: number) => void; onOpen: (id: string) => void; onDelete: () => void; onCopy: () => void; showToast: (t: Toast) => void;
 }) {
   const details = useDetails();
-  const pick = React.useRef<(() => void) | null>(null);
+  const pick = React.useRef<PickNow | null>(null);
   // A masked save is shown again only while this page is on it.
   const [seen, setSeen] = React.useState<string | null>(null);
   const reveal = seen === it.id, masked = !!it.masked && !reveal;
@@ -53,7 +53,8 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
       if (does('comment')) { e.preventDefault(); cm.toggle(); }
       if (does('copy') && !typing && !String(getSelection())) { e.preventDefault(); onCopy(); }
       if (does('remove') && !typing) { e.preventDefault(); onDelete(); }
-      if (does('labels')) { e.preventDefault(); if (!details.open) details.setOpen(true); window.setTimeout(() => pick.current?.()); }
+      const w = does('labels') ? 'labels' : does('collections') ? 'collections' : null;
+      if (w) { e.preventDefault(); if (!details.open) details.setOpen(true); window.setTimeout(() => pick.current?.(w)); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);

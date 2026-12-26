@@ -78,12 +78,15 @@ function TextInside({ it, reveal, masked, showToast }: { it: Item; reveal: boole
   );
 }
 
+/** Opens the labels or the collections of what is shown, from the keyboard. */
+export type PickNow = (what: 'labels' | 'collections') => void;
+
 export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, words, contains, pickRef, comments, showToast, onOpen }: {
   it: Item; lib: Library; all: Item[]; narrow: boolean; reveal?: boolean; onReveal?: () => void;
   /** a note's text as it is being written, and what it holds in words */
   words?: string; contains?: string;
   /** L opens the collection picker from the page */
-  pickRef?: React.RefObject<(() => void) | null>;
+  pickRef?: React.RefObject<PickNow | null>;
   comments?: Comments;
   showToast: (t: Toast) => void; onOpen?: (id: string) => void;
 }) {
@@ -92,9 +95,15 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
   const plain = useComments(it, { can: false, reveal, showToast }); // a note has no picture to mark
   const [editing, setEditing] = React.useState(false);
   const [titleDraft, setTitleDraft] = React.useState(it.title);
-  const [pop, setPop] = React.useState(false);
+  const [pop, setPop] = React.useState(false), [tagPop, setTagPop] = React.useState(false);
+  const tagsRef = React.useRef<HTMLDivElement>(null);
   const chipsRef = React.useRef<HTMLDivElement>(null);
-  if (pickRef) pickRef.current = () => { chipsRef.current?.scrollIntoView({ block: 'center' }); requestAnimationFrame(() => setPop(true)); };
+  if (pickRef) pickRef.current = (what) => {
+    const tags = what === 'labels', el = (tags ? tagsRef : chipsRef).current, page = el?.closest('.pd-thin');
+    // Only Details scrolls: scrollIntoView would push the whole window up.
+    if (el && page) { const a = page.getBoundingClientRect(), b = el.getBoundingClientRect(); page.scrollTop += (b.top + b.bottom - a.top - a.bottom) / 2; }
+    requestAnimationFrame(() => { setPop(!tags); setTagPop(tags); });
+  };
   const [note, setNote] = React.useState('');
   const [src, setSrc] = React.useState(it.url || '');
   const [copied, setCopied] = React.useState<string | null>(null);
@@ -199,7 +208,7 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
           </div>
         )}
 
-          <TagField key={`tags-${it.id}`} it={it} lib={lib} all={all} showToast={showToast} />
+          <TagField key={`tags-${it.id}`} box={tagsRef} open={tagPop} onOpenChange={setTagPop} it={it} lib={lib} all={all} showToast={showToast} />
 
           <div className='flex flex-col gap-2'>
             <span className='text-xs text-muted-foreground'>Collections</span>
@@ -207,7 +216,7 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
               <CollectionPicker open={pop} onOpenChange={setPop} applied={it.collections} collections={lib.collections}
                 count={(c) => all.filter((v) => v.collections.includes(c)).length}
                 onToggle={(c, on) => api.setInCollection(it.id, c, on)} onCreate={createAndAdd}
-                trigger={<CollPill names={it.collections} title={tip(it.collections.length > 1 ? it.collections.join(', ') : it.collections.length ? 'Change collections' : 'Add to a collection', 'labels')} />} />
+                trigger={<CollPill names={it.collections} title={tip(it.collections.length > 1 ? it.collections.join(', ') : it.collections.length ? 'Change collections' : 'Add to a collection', 'collections')} />} />
             </div>
           </div>
 

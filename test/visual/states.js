@@ -77,12 +77,12 @@ const GALLERY = [
   { name: 'details-unbroken-title', sizes: 'half', go: (p) => openSave(p, 'Supercalifragilisticexpialidocious-design-system-tokens-v2-final-FINAL-reallyfinal.png') },
   { name: 'details-many-collections', sizes: 'half', go: (p) => openSave(p, 'Saved everywhere') },
   { name: 'details-analysing', sizes: 'half', go: (p) => openSave(p, 'Analysing a fresh grab') },
-  // the collection picker (Linear-style labels): L in the details panel, typing a new name, and the chip on a card
-  { name: 'details-collections', sizes: 'all', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('l'); await settle(p, 900); } },
-  { name: 'details-collections-new', sizes: 'half', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('l'); await settle(p, 600); await p.keyboard.type('Moodboard for spring'); await settle(p, 700); } },
+  // the collection picker (Linear-style labels): M in the details panel, typing a new name, and the chip on a card
+  { name: 'details-collections', sizes: 'all', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('m'); await settle(p, 900); } },
+  { name: 'details-collections-new', sizes: 'half', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('m'); await settle(p, 600); await p.keyboard.type('Moodboard for spring'); await settle(p, 700); } },
   { name: 'card-collections', sizes: 'half', go: async (p) => { await bring(p, 'Saved everywhere'); const a = article(p, 'Saved everywhere'); await a.hover(); await settle(p, 400); await a.locator('[data-slot=popover-trigger]').first().click(); await settle(p, 900); } },
   // tags: the list in Details, a new name, several saves at once, from a card's menu, and the page a tag opens
-  { name: 'details-tags', sizes: 'all', go: async (p) => { await withDetails(p, 'Saved everywhere'); await clickBtn(p, /Change labels$/); } },
+  { name: 'details-tags', sizes: 'all', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('l'); await settle(p, 900); } },
   { name: 'details-tags-new', sizes: 'half', go: async (p) => { await withDetails(p, 'Pricing table snippet'); await clickBtn(p, /Change labels$/); await p.keyboard.type('Moodboard'); await settle(p); } },
   { name: 'save-bar-copy', sizes: 'half', keepMouse: true, go: async (p) => { await openSave(p, 'Saved everywhere'); await p.locator('.pd-save-bar').getByRole('button', { name: /^Copy/ }).hover(); await settle(p); } },
   { name: 'save-text', sizes: 'half', go: async (p) => { await withDetails(p, 'Pricing table snippet'); await clickBtn(p, /^Text in image/); } },

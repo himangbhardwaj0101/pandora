@@ -16,7 +16,7 @@ import { ColourPick } from './ColourPick';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { PinButton } from './PinButton';
 import { pinSaves } from './pins';
-import { ItemAside, setMasked, useDetails } from './ItemAside';
+import { ItemAside, type PickNow, setMasked, useDetails } from './ItemAside';
 import { Painted, SecretRow, TickBox, Words } from './NoteCard';
 import {
   blockText, colourRows, cssOf, inkOn, isAutoTitle, isFull, kindsOf, langOf, LANGS, lineColours, linkOf, noteTitle, parseColour, secretRows, toBlocks, toText,
@@ -244,7 +244,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
 
   // ---------- the page ----------
   const details = useDetails();
-  const pick = React.useRef<(() => void) | null>(null);
+  const pick = React.useRef<PickNow | null>(null);
   const [asked, setAsked] = React.useState(false); // Show was agreed to once on this page
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -254,7 +254,8 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
       if (e.key === 'Escape') { if (details.narrow && details.open) details.setOpen(false); else onBack(); }
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !(el?.id === 'note-input')) { e.preventDefault(); onBack(); }
       if (it && document.activeElement === document.body && hits(e, 'remove')) { e.preventDefault(); onDelete(it); return; }
-      if (it && hits(e, 'labels', typing)) { e.preventDefault(); if (!details.open) details.setOpen(true); window.setTimeout(() => pick.current?.()); }
+      const w = it && hits(e, 'labels', typing) ? 'labels' : it && hits(e, 'collections', typing) ? 'collections' : null;
+      if (w) { e.preventDefault(); if (!details.open) details.setOpen(true); window.setTimeout(() => pick.current?.(w)); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);

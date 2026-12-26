@@ -28,7 +28,8 @@
   { "id": "remove", "in": "app", "group": "saves", "name": "Delete", "note": "What is selected, or the save that is open. It goes to Trash.", "keys": "Delete" },
   { "id": "prev", "in": "save", "group": "saves", "name": "Previous save", "keys": "Left" },
   { "id": "next", "in": "save", "group": "saves", "name": "Next save", "keys": "Right" },
-  { "id": "labels", "in": "save", "group": "saves", "name": "Change its collections", "keys": "L" },
+  { "id": "labels", "in": "save", "group": "saves", "name": "Change its labels", "keys": "L" },
+  { "id": "collections", "in": "save", "group": "saves", "name": "Change its collections", "keys": "M" },
   { "id": "comment", "in": "save", "group": "saves", "name": "Comment on a part", "keys": "C" },
 
   { "id": "shelfLook", "in": "shelf", "for": ["mneme"], "name": "Preview a clip", "keys": "Space" },
