@@ -1000,7 +1000,7 @@ function registerIpc() {
     const l = mneme.list(settings.mnemeKeep);
     if (settings.helper === 'mneme' && widget && !widget.isDestroyed()) widget.webContents.send('library:changed', forWidget()); // the saves behind the list, first
     for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mneme:changed', l, mnemeOwn()); return l; };
-  const mnemeOwn = () => ({ fav: mneme.fav, cats: mneme.cats });
+  const mnemeOwn = () => ({ fav: mneme.fav, cats: mneme.cats, sets: mneme.sets });
   ipcMain.handle('mneme:own', mnemeOwn);
   ipcMain.handle('mneme:get', () => mneme.list(settings.mnemeKeep));
   const partsOf = (id) => { const c = mneme.clips.find((x) => x.id === id); return (c && c.parts) || [id]; };

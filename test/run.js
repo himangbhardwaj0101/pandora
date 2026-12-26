@@ -694,6 +694,8 @@ function mockFetch(routes) {
     const s = 'Staging login\n\npassword: hunter2024\ntoken = abcdef1234567890\n\nAsk Anya for access';
     const b = N.toBlocks(s, { hide: true });
     assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'secret', 'text']);
+    const own = 'ana.r@studio.example\nmarble\n\n- door 12', o = N.toBlocks(own, { hide: true }); // masked by hand, nothing in it looks private
+    assert.ok(o.every((x) => x.kind === 'secret')); assert.strictEqual(N.toText(o), own);
     assert.deepStrictEqual(b[1].lines.map((l) => N.secretRows(l)[0].label), ['password', 'token']);
     assert.strictEqual(N.toText(b), s);
     const code = '```js\nconst password = "hunter2024";\n```\n\nok';
@@ -743,6 +745,8 @@ function mockFetch(routes) {
     assert.deepStrictEqual(m.list(0).map((c) => c.id), [set, 'c'], 'its parts leave the list by themselves');
     assert.deepStrictEqual(new Mneme(f).list(0)[0].parts, ['a', 'b']);
     assert.strictEqual(m.join(['c'], 3 * h), 'c', 'one alone is not a set');
+    const old = new Mneme(f); assert.deepStrictEqual(old.list(24, 99 * h), []); assert.deepStrictEqual(new Mneme(f).sets, [{ id: set, parts: ['a', 'b'] }], 'the card leaves after its time, what belongs together is still known');
+    old.drop('a'); assert.deepStrictEqual(new Mneme(f).sets, [], 'one alone is no longer a set'); m.write();
     m.star(set, true); m.star('c', true); m.star('c', false);
     assert.deepStrictEqual(m.list(24, 99 * h).map((c) => c.id), [set], 'a star outlasts the 24 hours');
     m.setCats(['Icons', 'Icons', 'Dark UI', 7]); m.renamed('Icons', 'Signs'); m.renamed('Dark UI', null);

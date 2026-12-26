@@ -13,7 +13,7 @@ export type Item = {
   sensitive?: SecretKind[]; masked?: boolean; /** when it was pinned to the top of its list */ pinned?: string; noteKind?: 'plain' | 'link' | 'colour' | 'list';
 };
 /** What's pinned on the Shelf, and the collections it shows as tags. */
-export type ShelfOwn = { fav: string[]; cats: string[] };
+export type ShelfOwn = { fav: string[]; cats: string[]; /** saves kept together, also after the card left the Shelf */ sets: { id: string; parts: string[] }[] };
 export type SecretKind = 'password' | 'key' | 'card';
 export type Trashed = Item & { deletedAt: string };
 export type CollInfo = { parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
