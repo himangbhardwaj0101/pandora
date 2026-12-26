@@ -16,6 +16,7 @@ import { actionOf, hits, said, tip, useKeys } from './keymap';
 import { api, applyLibraryUpdate, collArt, COLOR_SWATCHES, errText, fileExt, infoOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type ShelfOwn, type Duplicate, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
+import { Face } from './ShelfClip';
 import { Crumbs, GRID_GAP, SIDE_W, STRIP_W, Strip, useSidebar, type Place as PageName } from './shell';
 import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
@@ -154,7 +155,8 @@ function Gallery() {
   const [rowMenu, setRowMenu] = React.useState<{ name: string; x: number; y: number; open: boolean } | null>(null);
   const [customOpen, setCustomOpen] = React.useState(false);
   const [clips, setClips] = React.useState<Clip[]>([]);
-  const [shelf, setShelf] = React.useState<ShelfOwn>({ fav: [], cats: [] });
+  const [shelf, setShelf] = React.useState<ShelfOwn>({ fav: [], cats: [], sets: [] });
+  const [batch, setBatch] = React.useState<string | null>(null); // on the Shelf's page: only what was kept together in this one
   const [choosing, setChoosing] = React.useState(false); // Select was pressed: a click picks a save
   const [keysOpen, setKeysOpen] = React.useState(false);
   const [tourStep, setTourStep] = React.useState<number | null>(null);
@@ -331,11 +333,22 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     (skip.includes('source') || !f.source || sourceOf(i) === f.source) &&
     (skip.includes('q') || !nameQ || searchable(i).includes(nameQ));
 
-  const filtered = all.filter((i) => matches(i));
+  const inBatch = box === 'shelf' && batch ? shelf.sets.find((s) => s.id === batch) : undefined;
+  React.useEffect(() => { setBatch(null); }, [f, view]);
+  const filtered = all.filter((i) => matches(i) && (!inBatch || inBatch.parts.includes(i.id)));
   const visible = box ? [...filtered].sort((a, b) => (b.via?.[box] || Date.parse(b.createdAt)) - (a.via?.[box] || Date.parse(a.createdAt))) : pinnedFirst(sort === 'oldest' ? [...filtered].reverse()
     : sort === 'az' ? [...filtered].sort((a, b) => (a.title || '').localeCompare(b.title || ''))
     : sort === 'colour' && f.browse !== 'notes' ? [...filtered].sort((a, b) => CORDER.indexOf(a.color || '') - CORDER.indexOf(b.color || ''))
     : filtered);
+
+  // On the Shelf's page, saves that were kept together are one card, where the newest of them would be.
+  const tiles = React.useMemo((): (Item & { batch?: Item[] })[] => {
+    if (box !== 'shelf' || inBatch || !shelf.sets.length) return visible;
+    const of = new Map(shelf.sets.flatMap((s) => s.parts.map((p) => [p, s.id] as const))), its = new Map<string, Item[]>();
+    for (const i of visible) { const s = of.get(i.id); if (s) its.set(s, [...(its.get(s) || []), i]); }
+    return visible.flatMap((i) => { const s = of.get(i.id), l = s ? its.get(s)! : []; return l.length < 2 ? [i] : l[0] === i ? [{ ...i, id: s!, kind: 'image' as const, media: undefined, width: 7, height: 6, batch: l }] : []; });
+  }, [visible, box, inBatch, shelf.sets]);
+  const batchOf = (id: string) => tiles.find((t) => t.id === id)?.batch;
 
   const openIdx = openId ? visible.findIndex((i) => i.id === openId) : -1;
   const openItem = openId ? (visible[openIdx] || all.find((i) => i.id === openId) || null) : null;
@@ -386,6 +399,12 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     }
     showToast({ kind: 'ok', icon: 'pin', text: on ? 'Pinned on your Shelf' : 'Unpinned from your Shelf', sub: on ? 'It stays there until you unpin it.' : undefined, ms: 2600 });
   };
+  const pinBatch = async (id: string, its: Item[], on: boolean) => {
+    if (on && clips.some((c) => c.id === id)) { await api.mneme.star(id, true); showToast({ kind: 'ok', icon: 'pin', text: 'Pinned on your Shelf', sub: 'It stays there until you unpin it.', ms: 2600 }); return; } // still one card there
+    await pinOnShelf(its.map((i) => i.id), on);
+  };
+  const toggleBatch = (its: Item[]) => { const ids = its.map((i) => i.id); setSelected((sel) => (ids.every((id) => sel.includes(id)) ? sel.filter((x) => !ids.includes(x)) : [...new Set([...sel, ...ids])])); };
+  const openBatch = (id: string) => { setBatch(id); window.requestAnimationFrame(() => (document.querySelector('[data-grid-cell]') as HTMLElement | null)?.focus({ preventScroll: true })); };
   const offShelf = async (it: Item) => { await api.mneme.drop(it.id); showToast({ kind: 'ok', text: 'Off your Shelf', sub: 'It’s still in Pandora.', action: 'Undo', act: () => { api.mneme.add(it.id); } }); };
   const copyOne = async (id: string) => { const r = await api.copyItem(id); showToast({ kind: 'ok', text: r === 'image' ? 'Image copied' : r === 'file' ? `${all.find((i) => i.id === id)?.media === 'sound' ? 'Sound' : 'Video'} copied` : r === 'link' ? 'Link copied' : r === 'text' ? 'Text copied' : 'Nothing to copy', sub: r === 'image' ? 'Paste it into Figma, Slack or anywhere' : r === 'file' ? 'Paste it into a folder or a chat' : undefined, ms: 2600 }); };
 
@@ -500,7 +519,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       if (does('choose') && view === 'gallery') { go(() => { if (choosing || selected.length) { setSelected([]); setChoosing(false); } else setChoosing(true); }); return; }
       if (does('copy') && selected.length && !String(getSelection())) { go(() => copySaves(selected)); return; }
       if (does('remove') && selected.length) { go(() => deleteMany(selected)); return; }
-      if (e.key === 'Escape') { if (ctx) setCtx(null); else if (side.narrow && side.open) side.setOpen(false); else if (selected.length || choosing) { setSelected([]); setChoosing(false); } else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); }
+      if (e.key === 'Escape') { if (ctx) setCtx(null); else if (side.narrow && side.open) side.setOpen(false); else if (selected.length || choosing) { setSelected([]); setChoosing(false); } else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); else if (batch && !openId) setBatch(null); }
     };
     const onPaste = (e: ClipboardEvent) => {
       if (openId || noteNew || setup) return;
@@ -713,13 +732,14 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const chips: { label: string; kind?: string; hex?: string; clear: () => void }[] = [];
   if (nameQ) chips.push({ label: `“${q.trim()}”`, kind: 'Search', clear: () => setQ('') });
   // Where you are (a collection, or Screenshots / Links / Notes on its own) is in the title and the breadcrumbs, so it isn't a chip.
+  if (inBatch) chips.push({ label: `${visible.length} saves`, kind: 'Kept together', clear: () => setBatch(null) });
   if (f.color) chips.push({ label: f.color, hex: (COLOR_SWATCHES.find(([n]) => n === f.color) || [])[1], clear: () => setF({ ...f, color: null }) });
   if (f.browse !== 'all' && f.coll && !onNotes && !box) chips.push({ label: BROWSE_NAME[f.browse], clear: () => setF({ ...f, browse: 'all' }) });
   if (f.bg !== 'any') chips.push({ label: f.bg === 'dark' ? 'Dark backgrounds' : 'Light backgrounds', clear: () => setF({ ...f, bg: 'any' }) });
   if (f.source) chips.push({ label: f.source, kind: 'From', clear: () => setF({ ...f, source: null }) });
   if (!inTag) for (const t of f.tags) chips.push({ label: t, kind: 'Label', clear: () => setF({ ...f, tags: f.tags.filter((x) => x !== t) }) });
-  const clearAll = () => { setF({ ...NO_FILTERS, browse: onNotes ? 'notes' : box || 'all', days: f.days }); setQ(''); };
-  const clearFilters = () => { setF({ ...NO_FILTERS, coll: f.coll, note: f.note, fav: f.fav, days: f.days, browse: onNotes || box || !f.coll ? f.browse : 'all' }); setQ(''); }; // stays on this page
+  const clearAll = () => { setBatch(null); setF({ ...NO_FILTERS, browse: onNotes ? 'notes' : box || 'all', days: f.days }); setQ(''); };
+  const clearFilters = () => { setBatch(null); setF({ ...NO_FILTERS, coll: f.coll, note: f.note, fav: f.fav, days: f.days, browse: onNotes || box || !f.coll ? f.browse : 'all' }); setQ(''); }; // stays on this page
   const extraCount = (inTag ? 0 : f.tags.length) + [f.color, f.source, f.bg !== 'any', f.browse !== 'all' && !onNotes && !box && f.coll].filter(Boolean).length;
   const here = all.filter((i) => (inTag ? tagsOf(i).includes(inTag) && (!onNotes || i.kind === 'note') : onNotes ? isBrowse(i, 'notes') && (!f.coll || memberOf(i, f.coll)) && (!f.note || isNoteKind(i, f.note)) : box ? inBox(i, box) && (!f.coll || memberOf(i, f.coll)) : f.coll ? memberOf(i, f.coll) : isBrowse(i, f.browse))).length;
 
@@ -1015,8 +1035,11 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
                     </div>
                   </article>
                 ) }))]}
-                items={visible}
-                render={(it, k, w) => (
+                items={tiles}
+                render={(it, k, w) => it.batch ? (
+                  <BatchCard key={it.id} its={it.batch} index={k} star={it.batch.every((i) => favs.has(i.id))} selected={it.batch.every((i) => selected.includes(i.id))} selecting={choosing || selected.length > 0}
+                    onOpen={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || choosing || selected.length) toggleBatch(it.batch!); else openBatch(it.id); }} onMenu={(e) => cardOn.menu(it, e)} onCopy={() => copySaves(it.batch!.map((i) => i.id))} onPin={(to) => pinBatch(it.id, it.batch!, to)} />
+                ) : (
                   <Card key={it.id} it={it} index={k} width={it.kind === 'note' ? w : 0} fresh={fresh.includes(it.id)} dragging={dragId === it.id}
                     collections={lib.collections} selected={selected.includes(it.id)} selecting={choosing || selected.length > 0} star={box === 'shelf' ? favs.has(it.id) : undefined} on={cardOn} />
                 )}
@@ -1114,7 +1137,12 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       })()}
 
       <AnimatePresence>
-        {ctx && (() => { const it = all.find((i) => i.id === ctx.id); return it ? (
+        {ctx && (() => { const its = batchOf(ctx.id), on = !!its?.every((i) => favs.has(i.id)); return its ? (
+          <CardMenu key={ctx.id + ctx.x} it={its[0]} many={its} x={ctx.x} y={ctx.y} collections={lib.collections} onClose={() => setCtx(null)}
+            onOpen={() => openBatch(ctx.id)} onCopy={() => copySaves(its.map((i) => i.id))} onToggleColl={(n, to) => its.forEach((i) => api.setInCollection(i.id, n, to))} onDownload={() => {}}
+            onTags={() => askTags(its.map((i) => i.id), new DOMRect(ctx.x, ctx.y, 0, 0))} onSelect={() => toggleBatch(its)} onPin={() => {}} shelf={{ on, pin: () => pinBatch(ctx.id, its, !on) }} onDelete={() => deleteMany(its.map((i) => i.id))} />
+        ) : null; })()}
+        {ctx && !batchOf(ctx.id) && (() => { const it = all.find((i) => i.id === ctx.id); return it ? (
           <CardMenu key={ctx.id + ctx.x} it={it} x={ctx.x} y={ctx.y} collections={lib.collections} onClose={() => setCtx(null)}
             onOpen={() => setOpenId(it.id)} onCopy={() => copyOne(it.id)} onToggleColl={(n, on) => api.setInCollection(it.id, n, on)}
             onDownload={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}
@@ -1310,6 +1338,33 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
     </article>
   );
 });
+
+// Saves kept together on the Shelf, as one card: up to four of them side by side, how many there are, and a click shows them all.
+function BatchCard({ its, index, star, selected, selecting, onOpen, onMenu, onCopy, onPin }: {
+  its: Item[]; index: number; star: boolean; selected: boolean; selecting: boolean; onOpen: (e: React.MouseEvent) => void; onMenu: (e: React.MouseEvent) => void; onCopy: () => void; onPin: (to: boolean) => void;
+}) {
+  const n = its.length, some = its.slice(0, n > 4 ? 3 : 4), show = selecting ? 'opacity-0 invisible' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
+  return (
+    <article onContextMenu={onMenu} style={{ '--d': `${Math.min(index, 12) * 10}ms` } as React.CSSProperties}
+      className={`pd-card pd-batch block size-full min-w-0 group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-picked' : 'border-foreground/10'}`}>
+      <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1 }} className='pointer-events-none flex size-full flex-col gap-2 p-2'>
+        <div className='pd-batch-grid min-h-0 flex-1' data-n={Math.min(4, n)}>
+          {some.map((i) => <span key={i.id} className='relative min-h-0 min-w-0 overflow-hidden rounded-[10px] bg-foreground/[.06]'>{i.image ? <Thumb it={i} fit='cover' /> : <Face card={{ id: i.id, at: 0, its: [i], set: false }} />}</span>)}
+          {n > 4 && <span className='flex items-center justify-center rounded-[10px] bg-foreground/[.06] text-sm font-medium tabular-nums text-muted-foreground'>+{n - 3}</span>}
+        </div>
+        <span className='flex h-7 flex-none items-center gap-2 px-1.5 text-sm group-focus-within:pr-[72px] group-hover:pr-[72px]'><StackIcon className='size-4 flex-none text-muted-foreground' /><span className='truncate font-medium'>{n} kept together</span></span>
+      </motion.div>
+      <button type='button' data-grid-cell onClick={onOpen} aria-pressed={selecting ? selected : undefined} aria-label={`${selecting ? 'Select' : 'Open'} ${n} saves kept together`}
+        className='absolute inset-0 z-[1] block size-full cursor-pointer rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50' />
+      {selecting ? <span aria-hidden className={`pointer-events-none absolute left-3.5 top-3.5 z-[2] flex size-6 items-center justify-center rounded-full ring-2 ${selected ? 'pd-heat ring-transparent' : 'bg-background/92 ring-foreground/40'}`}>{selected && <HeatTick size={14} on />}</span>
+        : star && <span className='pointer-events-none absolute bottom-2 right-2 z-[2] flex size-7 items-center justify-center rounded-full bg-background/92 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0'><StarMark /></span>}
+      <div className={`absolute bottom-1.5 right-1.5 z-[2] flex items-center gap-1 rounded-full bg-card pl-1 transition-opacity ${show}`}>
+        <Button size='icon' variant='ghost' className='size-8 rounded-full' aria-label='Copy all' title='Copy all' onClick={onCopy}><CopyIcon /></Button>
+        <PinButton on={star} star label='Pin on your Shelf' className='size-8 flex-none rounded-full px-0' onChange={onPin} />
+      </div>
+    </article>
+  );
+}
 
 // Masonry that fills left-to-right, newest first, by always adding to the
 // shortest column (estimated from each image's shape).

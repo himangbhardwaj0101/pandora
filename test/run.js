@@ -745,6 +745,8 @@ function mockFetch(routes) {
     assert.deepStrictEqual(m.list(0).map((c) => c.id), [set, 'c'], 'its parts leave the list by themselves');
     assert.deepStrictEqual(new Mneme(f).list(0)[0].parts, ['a', 'b']);
     assert.strictEqual(m.join(['c'], 3 * h), 'c', 'one alone is not a set');
+    const old = new Mneme(f); assert.deepStrictEqual(old.list(24, 99 * h), []); assert.deepStrictEqual(new Mneme(f).sets, [{ id: set, parts: ['a', 'b'] }], 'the card leaves after its time, what belongs together is still known');
+    old.drop('a'); assert.deepStrictEqual(new Mneme(f).sets, [], 'one alone is no longer a set'); m.write();
     m.star(set, true); m.star('c', true); m.star('c', false);
     assert.deepStrictEqual(m.list(24, 99 * h).map((c) => c.id), [set], 'a star outlasts the 24 hours');
     m.setCats(['Icons', 'Icons', 'Dark UI', 7]); m.renamed('Icons', 'Signs'); m.renamed('Dark UI', null);

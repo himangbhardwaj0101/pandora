@@ -958,3 +958,8 @@ html[data-mode='light'] { --pd-guide: oklch(0.72 0.03 var(--pd-t-h)); }
 .pd-pill[data-on], .pd-pill[data-on]:hover { background: var(--primary); color: var(--primary-foreground); }
 .pd-pill-n { color: var(--muted-foreground); font-weight: 400; font-variant-numeric: tabular-nums; }
 .pd-pill[data-on] .pd-pill-n { color: inherit; opacity: .62; }
+
+/* Saves kept together, as one card on the Shelf's page: two beside each other, one large and two small, or four. */
+.pd-batch-grid { display: grid; gap: 6px; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
+.pd-batch-grid[data-n='2'] { grid-template-rows: minmax(0, 1fr); }
+.pd-batch-grid[data-n='3'] > :first-child { grid-row: span 2; }
