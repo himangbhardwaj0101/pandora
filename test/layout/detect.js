@@ -119,7 +119,7 @@ function pandoraDetectLayout(opts) {
           } else if (!fades(s) && !(s.webkitLineClamp && s.webkitLineClamp !== 'none')) add('clipped', a, t.n.nodeValue, { by: Math.round(Math.max(R - cr, cl - L)) });
           boxDone = true;
         }
-        if (s.overflowY !== 'visible' && !scrolls({ overflowX: s.overflowY }) && !fades(s) && !thumb(el) && (B > r.bottom + LEAD) && !(s.webkitLineClamp && s.webkitLineClamp !== 'none')) { add('clipped', a, t.n.nodeValue, { by: Math.round(B - r.bottom), axis: 'y' }); boxDone = true; }
+        if (s.overflowY !== 'visible' && !scrolls({ overflowX: s.overflowY }) && !fades(s) && !thumb(el) && (B > r.bottom + LEAD + (s.overflowY === 'clip' ? parseFloat(s.overflowClipMargin) || 0 : 0)) && !(s.webkitLineClamp && s.webkitLineClamp !== 'none')) { add('clipped', a, t.n.nodeValue, { by: Math.round(B - r.bottom), axis: 'y' }); boxDone = true; }
         break;
       }
       if (!boxDone && a !== el && isBox(a, s) && a !== document.body) {
