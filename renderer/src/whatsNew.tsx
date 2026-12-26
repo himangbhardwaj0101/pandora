@@ -34,8 +34,8 @@ const NEW: { title: string; lines: string[] }[] = [
     'Notes have a page of their own. Press / to add a subheading, a picture, a list, a colour or code, and drag the pieces into order. Select words to highlight them.',
     'Start from a template, or from a blank page.',
   ] },
-  { title: 'Tags, collections and Settings', lines: [
-    'Tag saves in their Details, several at once, or while you save with Bubble. Type a new name and it’s made on the spot. Press a tag in the sidebar to see everything that has it.',
+  { title: 'Labels, collections and Settings', lines: [
+    'Label saves in their Details, several at once, or while you save with Bubble. Type a new name and it’s made on the spot. Press a label in the sidebar to see everything that has it.',
     'An open save has one bar under the picture. Point at a button and it says its name.',
     'Collections have their own page, and you can make a new one wherever you pick one. The menu stays put while you tick several. Give it any colour you like.',
     'Settings is a full page now, sorted by what you came to change.',

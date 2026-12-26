@@ -279,17 +279,17 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
           </div>
 
           <div className='flex flex-col gap-2'>
-            <label htmlFor='c-tag' className={label}>Tags</label>
+            <label htmlFor='c-tag' className={label}>Labels</label>
             <div className='flex min-h-10 flex-wrap items-center gap-1.5 rounded-[20px] border border-input bg-input/30 px-1.5 py-1.5 transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50'>
               <Tags>
-                {tags.map((g) => <RemovableTag key={g} gap={6} label={`Remove tag ${g}`} onRemove={() => setTags(tags.filter((x) => x !== g))}><span className='pd-tag-text'>{g}</span></RemovableTag>)}
+                {tags.map((g) => <RemovableTag key={g} gap={6} label={`Remove label ${g}`} onRemove={() => setTags(tags.filter((x) => x !== g))}><span className='pd-tag-text'>{g}</span></RemovableTag>)}
               </Tags>
               <input id='c-tag' value={tag} maxLength={24} disabled={tags.length >= 8} onChange={(e) => (e.target.value.includes(',') ? addTag(e.target.value) : setTag(e.target.value))} placeholder={tags.length >= 8 ? 'That’s all eight' : tags.length ? 'Add another' : 'Type one and press Enter'}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (tag.trim()) addTag(tag); else submit(); } else if (e.key === 'Backspace' && !tag && tags.length) setTags(tags.slice(0, -1)); }}
                 className='h-6.5 min-w-32 flex-1 bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground' />
             </div>
             {hints.length > 0 && tags.length < 8 && (
-              <div role='group' aria-label='Tags you already use' className='flex flex-wrap gap-1.5'>
+              <div role='group' aria-label='Labels you already use' className='flex flex-wrap gap-1.5'>
                 {hints.map((g) => <button key={g} type='button' onClick={() => addTag(g)} className='flex h-6 items-center gap-1 rounded-full border border-foreground/12 pl-2 pr-2.5 text-xs text-muted-foreground outline-none transition-colors hover:bg-foreground/8 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'><AddIcon className='size-3' />{g}</button>)}
               </div>
             )}
@@ -371,12 +371,12 @@ export function CollectionsPage({ lib, all, colls, onOpen }: { lib: Library; all
         </div>
         <InputGroup className='h-9 w-[236px] max-w-full'>
           <InputGroupAddon><SearchIcon /></InputGroupAddon>
-          <InputGroupInput value={q} aria-label='Filter collections by name or tag' onChange={(e) => setQ(e.target.value)} placeholder='Filter collections' onKeyDown={(e) => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } }} />
+          <InputGroupInput value={q} aria-label='Filter collections by name or label' onChange={(e) => setQ(e.target.value)} placeholder='Filter collections' onKeyDown={(e) => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } }} />
           {q && <InputGroupAddon align='inline-end'><InputGroupButton size='icon-xs' aria-label='Clear' title='Clear' onClick={() => setQ('')}><CloseIcon /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
       </div>
       {known.length > 0 && (
-        <div data-fold='move' role='group' aria-label='Show collections tagged' className='flex flex-wrap gap-1.5'>
+        <div data-fold='move' role='group' aria-label='Show collections labelled' className='flex flex-wrap gap-1.5'>
           {known.map((g) => (
             <button key={g} type='button' aria-pressed={at === g} onClick={() => setTag(at === g ? null : g)}
               className='h-7 rounded-full border border-foreground/12 px-3 text-xs text-foreground/80 outline-none transition-colors hover:bg-foreground/8 focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-transparent aria-pressed:bg-foreground aria-pressed:text-background'>{g}</button>

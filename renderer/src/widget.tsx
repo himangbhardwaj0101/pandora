@@ -648,7 +648,7 @@ function Widget() {
         <span className='truncate text-xs text-muted-foreground'>{saved.to} · {saved.note}</span>
       </span>
       <Button variant='ghost' size='lg' className='rounded-full px-3' onClick={() => { window.clearTimeout(timer.current); setStep('move'); }}>Change</Button>
-      <Button variant='ghost' size='icon-lg' className={`rounded-full ${saved.tags?.length ? 'text-highlight' : 'text-muted-foreground hover:text-foreground'}`} aria-label={saved.tags?.length ? `Tags: ${saved.tags.join(', ')}` : 'Add tags'} title={saved.tags?.length ? `Tags: ${saved.tags.join(', ')}` : 'Add tags'} onClick={() => { window.clearTimeout(timer.current); setStep('tag'); }}><TagIcon /></Button>
+      <Button variant='ghost' size='icon-lg' className={`rounded-full ${saved.tags?.length ? 'text-highlight' : 'text-muted-foreground hover:text-foreground'}`} aria-label={saved.tags?.length ? `Labels: ${saved.tags.join(', ')}` : 'Add labels'} title={saved.tags?.length ? `Labels: ${saved.tags.join(', ')}` : 'Add labels'} onClick={() => { window.clearTimeout(timer.current); setStep('tag'); }}><TagIcon /></Button>
       <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground hover:text-foreground' aria-label={saved.ids.length > 1 ? 'Undo, take these out' : 'Undo, take it out'} title='Undo' onClick={undoSave}><UndoIcon /></Button>
       <Button variant='secondary' size='icon-lg' className='rounded-full' aria-label='View in Pandora' onClick={() => { api.openGallery(saved.id); reset(); }}><ArrowUpRightIcon /></Button>
       {bar.ms > 0 && (
@@ -697,7 +697,7 @@ function Widget() {
       <div className='flex h-[300px] w-[min(360px,100vw)] flex-col'>
         <div className='flex flex-none items-center gap-2.5 border-b border-divider p-2'>
           {thumb(saved.thumb, saved.kind, null)}
-          <span className='min-w-0 flex-1 truncate font-heading text-sm font-semibold'>{saved.ids.length > 1 ? `Tag these ${saved.ids.length}` : 'Tag it'}</span>
+          <span className='min-w-0 flex-1 truncate font-heading text-sm font-semibold'>{saved.ids.length > 1 ? `Label these ${saved.ids.length}` : 'Label it'}</span>
           <Button variant='ghost' size='icon-lg' className='rounded-full text-muted-foreground' aria-label='Done' onClick={done}><CloseIcon /></Button>
         </div>
         <TagPicker known={lib.tags || []} value={saved.tags || []} onChange={tagSaved} onDone={done} className='min-h-0 flex-1 p-3' />
@@ -907,7 +907,7 @@ function Widget() {
           <span className='min-w-0 flex-1 truncate text-left'>{coll || UNSORTED}</span>
           <ChevronDownIcon className={`size-3.5 text-muted-foreground transition-transform ${menu ? 'rotate-180' : ''}`} />
         </Button>
-        <Button variant='outline' disabled={pillDisabled} aria-expanded={tagging} aria-label={tags.length ? `Tags: ${tags.join(', ')}` : 'Add tags'} title={tags.length ? `Tags: ${tags.join(', ')}` : 'Add tags'}
+        <Button variant='outline' disabled={pillDisabled} aria-expanded={tagging} aria-label={tags.length ? `Labels: ${tags.join(', ')}` : 'Add labels'} title={tags.length ? `Labels: ${tags.join(', ')}` : 'Add labels'}
           onClick={() => { setTagging(!tagging); setMenu(false); setNaming(false); }} className={`h-10 flex-none rounded-full ${tags.length ? 'gap-1.5 px-2.5' : 'w-10 px-0'}`}>
           <TagIcon className={`size-4 ${tags.length ? 'text-highlight' : 'text-muted-foreground'}`} />{tags.length > 0 && <ButtonCount n={tags.length} />}
         </Button>

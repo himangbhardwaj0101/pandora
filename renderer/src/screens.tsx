@@ -547,7 +547,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
           )}
         </AnimatePresence>
       </div>
-      {onTags && <button type='button' role='menuitem' className={item} onClick={act(onTags)}><TagIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Tags…</span></button>}
+      {onTags && <button type='button' role='menuitem' className={item} onClick={act(onTags)}><TagIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Labels…</span></button>}
       {!set && (it.image || it.media) && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
       {!set && (it.image || it.media) && <button type='button' role='menuitem' className={item} onClick={act(() => api.revealItem(it.id))}><FolderOpenIcon2 className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Show in folder</span></button>}
       <button type='button' role='menuitem' className={item} onClick={act(() => { if (masked) askUnmask(its.map((i) => i.id)); else for (const i of its) void api.updateItem(i.id, { masked: true }); })}>{masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{masked ? 'Stop masking' : 'Mask'}</span></button>
@@ -584,7 +584,7 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Add or remove tags' onClick={(e) => onTag(e.currentTarget.getBoundingClientRect())}><TagIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Tag</span></Button>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Add or remove labels' onClick={(e) => onTag(e.currentTarget.getBoundingClientRect())}><TagIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Label</span></Button>
       <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={onShelf ? (allPinned ? 'Unpin from the Shelf' : 'Pin on the Shelf') : allPinned ? 'Unpin' : 'Pin to the top'} onClick={onPin}>{allPinned ? <UnpinIcon data-icon='inline-start' /> : <PinIcon data-icon='inline-start' />}<span className='max-[1060px]:sr-only'>{allPinned ? 'Unpin' : 'Pin'}</span></Button>
       <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={allMasked ? 'Stop masking' : 'Mask'} onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}<span className='max-[1060px]:sr-only'>{allMasked ? 'Stop masking' : 'Mask'}</span></Button>
       <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={`${tip('Copy together', 'copy')}: pictures paste as files, words as text`} onClick={onCopy}><CopyIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Copy</span></Button>

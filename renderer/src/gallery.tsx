@@ -690,7 +690,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     : [{ id: 'all', label: 'Everything', icon: <GridIcon />, n: libN('all') }, { id: 'images', label: 'Screenshots', icon: <ImageIcon />, n: libN('images') }, ...(all.some((i) => i.media === 'video') ? [{ id: 'videos', label: 'Videos', icon: <VideoIcon />, n: libN('videos') }] : []), ...(all.some((i) => i.media === 'sound') ? [{ id: 'sounds', label: 'Sounds', icon: <SoundIcon />, n: libN('sounds') }] : []), { id: 'links', label: 'Links', icon: <LinkIcon />, n: libN('links') },
       { id: 'trash', label: 'Trash', icon: <DeleteIcon />, n: trash.length }, { id: 'recent', label: 'Recently saved', icon: <TimerIcon />, n: libN('recent'), off: true }];
   const tags = tagList(onNotes ? allNotes : all, lib.collections), tagged = tags.list.filter((t) => tags.n.get(t) || f.tags.includes(t)); // one only an empty collection has would find nothing
-  const secRows: SideItem[] = [{ id: 'colls', label: 'Collections', icon: <FolderIcon />, n: lib.collections.length }, { id: 'tags', label: 'Tags', icon: <TagIcon />, n: tagged.length }, ...(onNotes ? [] : [
+  const secRows: SideItem[] = [{ id: 'colls', label: 'Collections', icon: <FolderIcon />, n: lib.collections.length }, { id: 'tags', label: 'Labels', icon: <TagIcon />, n: tagged.length }, ...(onNotes ? [] : [
     { id: 'bg', label: 'Background', icon: <ThemeIcon />, badge: false }, { id: 'colour', label: 'Colour', icon: <PaletteIcon />, badge: false },
     { id: 'sources', label: 'Sources', icon: <GlobeIcon />, n: SOURCES.filter((s) => all.some((i) => sourceOf(i) === s)).length }])];
   const openRow = (id: string) => {
@@ -717,7 +717,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   if (f.browse !== 'all' && f.coll && !onNotes && !box) chips.push({ label: BROWSE_NAME[f.browse], clear: () => setF({ ...f, browse: 'all' }) });
   if (f.bg !== 'any') chips.push({ label: f.bg === 'dark' ? 'Dark backgrounds' : 'Light backgrounds', clear: () => setF({ ...f, bg: 'any' }) });
   if (f.source) chips.push({ label: f.source, kind: 'From', clear: () => setF({ ...f, source: null }) });
-  if (!inTag) for (const t of f.tags) chips.push({ label: t, kind: 'Tag', clear: () => setF({ ...f, tags: f.tags.filter((x) => x !== t) }) });
+  if (!inTag) for (const t of f.tags) chips.push({ label: t, kind: 'Label', clear: () => setF({ ...f, tags: f.tags.filter((x) => x !== t) }) });
   const clearAll = () => { setF({ ...NO_FILTERS, browse: onNotes ? 'notes' : box || 'all', days: f.days }); setQ(''); };
   const clearFilters = () => { setF({ ...NO_FILTERS, coll: f.coll, note: f.note, fav: f.fav, days: f.days, browse: onNotes || box || !f.coll ? f.browse : 'all' }); setQ(''); }; // stays on this page
   const extraCount = (inTag ? 0 : f.tags.length) + [f.color, f.source, f.bg !== 'any', f.browse !== 'all' && !onNotes && !box && f.coll].filter(Boolean).length;
@@ -734,7 +734,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
 
   const heading = inTag ?? (onNotes ? [kindName?.[1], f.coll].filter(Boolean).join(' in ') || 'Notes' : box ? BROWSE_NAME[box] : f.coll || BROWSE_NAME[f.browse]);
 
-  const searchHint = onNotes ? 'Search notes…' : 'Search titles, notes, tags, text in screenshots…';
+  const searchHint = onNotes ? 'Search notes…' : 'Search titles, notes, labels, text in screenshots…';
   const page: PageName = settingsAt ? 'settings' : view === 'trash' ? 'trash' : box || (onNotes ? 'notes' : view === 'collections' || f.coll ? 'collections' : 'gallery');
   // The logo: the Gallery with everything in it, whatever was open, searched or filtered.
   const goHome = () => { setOpenId(null); setNoteNew(false); setSettingsAt(null); setSearchOpen(false); setQ(''); setF({ ...NO_FILTERS }); setView('gallery'); };
@@ -784,7 +784,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         )}
 
         {sidePrefs.rows(secRows).map((r) => (r.id === 'tags' ? (tagRow ? (
-        <Section key='tags' id='tags' title='Tags' collapsed={collapsed} setCollapsed={setCollapsed}>
+        <Section key='tags' id='tags' title='Labels' collapsed={collapsed} setCollapsed={setCollapsed}>
           <TagCloud list={tagged} n={tags.n} on={view === 'gallery' ? f.tags : []} onTag={(t, more) => { openTag(t, more); if (side.narrow) side.setOpen(false); }} />
         </Section>
         ) : null) : r.id === 'colls' ? (
@@ -945,7 +945,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
                     <FiltersIcon data-icon={extraCount ? 'inline-start' : undefined} />
                     {extraCount > 0 && <ButtonCount n={extraCount} on={filtersOpen} />}
                   </Button>
-                  {box && <Button variant={choosing ? 'default' : 'outline'} size='lg' className='rounded-full' aria-pressed={choosing} disabled={!visible.length && !choosing} title='Pick several, then copy, tag or pin them together' onClick={() => { setChoosing(!choosing); setSelected([]); }}>{choosing ? 'Done' : 'Select'}</Button>}
+                  {box && <Button variant={choosing ? 'default' : 'outline'} size='lg' className='rounded-full' aria-pressed={choosing} disabled={!visible.length && !choosing} title='Pick several, then copy, label or pin them together' onClick={() => { setChoosing(!choosing); setSelected([]); }}>{choosing ? 'Done' : 'Select'}</Button>}
                   {!box && <DropdownMenu open={sortOpen} onOpenChange={(o) => { setSortOpen(o); if (o) setFiltersOpen(false); }}>
                     <DropdownMenuTrigger render={<Button variant='outline' size='lg' className='rounded-full' />}>
                       {{ recent: 'Recent', oldest: 'Oldest', az: 'Title', colour: 'Colour' }[onNotes && sort === 'colour' ? 'recent' : sort]}
@@ -1521,7 +1521,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
     if (shown(i, i.title).toLowerCase().includes(dq)) return null;
     const line = shown(i, textIn(i)).split('\n').find((l) => l.toLowerCase().includes(dq));
     if (line) return { label: i.kind === 'note' ? 'in note' : i.media ? 'in its picture' : 'in image', text: line };
-    const tg = tagsOf(i).find((x) => `#${x}`.includes(dq)); if (tg) return { label: 'tag', text: tg };
+    const tg = tagsOf(i).find((x) => `#${x}`.includes(dq)); if (tg) return { label: 'label', text: tg };
     const c = i.collections.find((x) => x.toLowerCase().includes(dq)); if (c) return { label: 'collection', text: c };
     const cm = i.comments.map((x) => shown(i, x.text)).find((x) => x.toLowerCase().includes(dq)); if (cm) return { label: 'note', text: cm };
     if ((i.site || '').toLowerCase().includes(dq) || (i.url || '').toLowerCase().includes(dq)) return { label: 'from', text: i.site || i.url || '' };
@@ -1570,14 +1570,14 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
   const colours = React.useMemo(() => COLOR_SWATCHES.map(([n, hex]) => ({ n, hex, c: all.filter((i) => i.color === n).length })).filter((x) => x.c), [all]);
   const head = (t: string, extra?: React.ReactNode) => <div className='flex items-center gap-2 pb-3'><span className='flex-1 text-sm text-muted-foreground'>{t}</span>{extra}</div>;
   const kinds = notes ? NOTE_KINDS.map(([k, label, Icon]) => ({ k, label, Icon, n: pool.filter((i) => isNoteKind(i, k)).length })).filter((x) => x.n) : [];
-  const navs: [Sec, string, React.ElementType][] = notes ? [['all', 'Suggested', TrendIcon], ['colls', 'Collections', StackIcon], ['tags', 'Tags', TagIcon], ['kinds', 'Kinds', NoteIcon]] : [
-    ['all', 'Suggested', TrendIcon], ['colls', 'Collections', StackIcon], ['tags', 'Tags', TagIcon], ['sources', 'Sources', GlobeIcon],
+  const navs: [Sec, string, React.ElementType][] = notes ? [['all', 'Suggested', TrendIcon], ['colls', 'Collections', StackIcon], ['tags', 'Labels', TagIcon], ['kinds', 'Kinds', NoteIcon]] : [
+    ['all', 'Suggested', TrendIcon], ['colls', 'Collections', StackIcon], ['tags', 'Labels', TagIcon], ['sources', 'Sources', GlobeIcon],
     ['text', 'Text in screenshot', TextInIcon], ['theme', 'Theme', ThemeIcon], ['colours', 'Colours', PaletteIcon],
   ];
   // List sections: rows with counts, and a preview of two saves on hover.
   type Row = { label: string; count: number; hex?: string; desc: string; pick: () => void; match: (i: Item) => boolean };
   const rows: Row[] = sec === 'colls' ? [...lib.collections, UNSORTED].map((c) => ({ label: c, count: collCount(base, c), desc: `Everything in ${c}.`, pick: () => pick({ coll: c }), match: (i: Item) => memberOf(i, c) }))
-    : sec === 'tags' ? baseTags.list.filter((t) => baseTags.n.get(t)).map((t) => ({ label: t, count: baseTags.n.get(t)!, desc: `Everything tagged ${t}.`, pick: () => pick({ tags: [t] }), match: (i: Item) => tagsOf(i).includes(t) }))
+    : sec === 'tags' ? baseTags.list.filter((t) => baseTags.n.get(t)).map((t) => ({ label: t, count: baseTags.n.get(t)!, desc: `Everything labelled ${t}.`, pick: () => pick({ tags: [t] }), match: (i: Item) => tagsOf(i).includes(t) }))
     : sec === 'kinds' ? kinds.map(({ k, label, n }) => ({ label, count: n, desc: '', pick: () => pick({ note: k }), match: (i: Item) => isNoteKind(i, k) }))
     : sec === 'sources' ? sources.map(({ s, n }) => ({ label: s, count: n, desc: `Saves that came from ${s}.`, pick: () => onFilter({ source: s }), match: (i: Item) => sourceOf(i) === s }))
     : sec === 'text' ? phrases.map((p) => ({ label: `“${p.label}”`, count: p.n, desc: 'Screenshots where these exact words appear.', pick: () => setQ(p.label), match: (i: Item) => shown(i, textIn(i)).toLowerCase().includes(p.label.toLowerCase()) }))
@@ -1602,7 +1602,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
           <SearchIcon className='size-4.5 flex-none text-muted-foreground' />
           <label htmlFor='sq' className='sr-only'>Search your saves</label>
           <input id='sq' autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }}
-            placeholder={type === 'notes' ? 'Search notes…' : 'Search titles, notes, tags, text in screenshots…'} className='h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground' />
+            placeholder={type === 'notes' ? 'Search notes…' : 'Search titles, notes, labels, text in screenshots…'} className='h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground' />
           <ToggleGroup aria-label='Kind' value={[type]} onValueChange={(v: string[]) => { if (v[0]) setType(v[0] as Browse); }} spacing={0.5} pill='rounded-full bg-muted' className='flex-none'>
             {([['all', 'Everything', GridIcon], ['images', 'Screenshots', ImageIcon], ...(all.some((i) => i.media === 'video') ? [['videos', 'Videos', VideoIcon]] : []), ...(all.some((i) => i.media === 'sound') ? [['sounds', 'Sounds', SoundIcon]] : []), ['links', 'Links', LinkIcon], ['notes', 'Notes', NoteIcon]] as [Browse, string, React.ElementType][]).map(([k, label, Icon]) => (
               <ToggleGroupItem key={k} value={k} size='sm' aria-label={label} className='pd-named size-8 rounded-full! px-0 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground'><Icon className='size-4.5' /><Name>{label}</Name></ToggleGroupItem>
@@ -1632,7 +1632,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
               <>
                 {(collHits.length > 0 || tagHits.length > 0 || colourHits.length > 0) && (
                   <div className='flex flex-wrap gap-2 pt-1.5 [&>*]:max-w-full'>
-                    {tagHits.map((t) => <Button key={`#${t}`} variant='secondary' className={`${chip} pl-3`} onClick={() => pick({ tags: [t] })}><TagIcon data-icon='inline-start' className='text-highlight' /><span className='text-muted-foreground'>Tag</span><span className='truncate'>{t}</span></Button>)}
+                    {tagHits.map((t) => <Button key={`#${t}`} variant='secondary' className={`${chip} pl-3`} onClick={() => pick({ tags: [t] })}><TagIcon data-icon='inline-start' className='text-highlight' /><span className='text-muted-foreground'>Label</span><span className='truncate'>{t}</span></Button>)}
                     {collHits.map((c) => <Button key={c} variant='secondary' className={`${chip} pl-2.5`} onClick={() => pick({ coll: c })}><span className='size-5 flex-none rounded-md' style={{ background: collArt(c) }} /><span className='text-muted-foreground'>Collection</span><span className='truncate'>{c}</span></Button>)}
                     {colourHits.map(([n, hex]) => <Button key={n} variant='secondary' className={`${chip} pl-2.5`} onClick={() => onFilter({ color: n })}><span className='size-5 rounded-full' style={{ background: hex }} /><span className='text-muted-foreground'>Colour</span>{n}</Button>)}
                   </div>
@@ -1643,7 +1643,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                     <div className='pd-rise flex flex-col items-center gap-3 py-10 text-center'>
                       <HeatEmpty size={52} />
                       <div className='font-heading text-base font-semibold'>Nothing for “{q.trim()}” yet</div>
-                      <p className='m-0 max-w-[380px] text-sm leading-5 text-muted-foreground'>Pandora looked in titles, notes, tags, the text inside your screenshots, collections and sites.{type !== 'all' ? ' You are only searching ' + (type === 'images' ? 'screenshots' : type === 'videos' ? 'videos' : type === 'sounds' ? 'sounds' : type === 'notes' ? 'notes' : 'links') + '.' : ''}</p>
+                      <p className='m-0 max-w-[380px] text-sm leading-5 text-muted-foreground'>Pandora looked in titles, notes, labels, the text inside your screenshots, collections and sites.{type !== 'all' ? ' You are only searching ' + (type === 'images' ? 'screenshots' : type === 'videos' ? 'videos' : type === 'sounds' ? 'sounds' : type === 'notes' ? 'notes' : 'links') + '.' : ''}</p>
                       <div className='flex flex-wrap justify-center gap-2'>
                         {type !== 'all' && <Button variant='secondary' className={chip} onClick={() => setType('all')}>Search everything</Button>}
                         {q.trim().includes(' ') && <Button variant='secondary' className={chip} onClick={() => setQ(q.trim().split(/\s+/)[0])}>Try “{q.trim().split(/\s+/)[0]}”</Button>}
@@ -1718,7 +1718,7 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                 )}
                 {baseTags.list.some((t) => baseTags.n.get(t)) && (
                   <section>
-                    {head('Tags')}
+                    {head('Labels')}
                     <div className='flex flex-wrap gap-2'>
                       {baseTags.list.filter((t) => baseTags.n.get(t)).slice(0, 12).map((t) => <TagButton key={t} tag={t} n={baseTags.n.get(t)!} onClick={() => pick({ tags: [t] })} className='h-8! px-3.5! text-[13px]!' />)}
                     </div>
@@ -1897,8 +1897,8 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
   // Notes have no app, main colour or light and dark background to go by.
   const notes = f.browse === 'notes';
   const box = f.browse === 'shelf' || f.browse === 'bubble'; // its tags are above the list already
-  const groups: [FilterGroup, string, React.ElementType, boolean][] = notes ? [['note', 'By kind', NoteIcon, !!f.note], ['tags', 'By tag', TagIcon, !!f.tags.length], ['coll', 'By collection', FolderIcon, !!f.coll]] : [
-    ['source', 'By app', AppsIcon, !!f.source], ['tags', 'By tag', TagIcon, !!f.tags.length], ['coll', 'By collection', FolderIcon, !!f.coll], ['color', 'By colour', PaletteIcon, !!f.color], ['bg', 'By theme', ThemeIcon, f.bg !== 'any'],
+  const groups: [FilterGroup, string, React.ElementType, boolean][] = notes ? [['note', 'By kind', NoteIcon, !!f.note], ['tags', 'By label', TagIcon, !!f.tags.length], ['coll', 'By collection', FolderIcon, !!f.coll]] : [
+    ['source', 'By app', AppsIcon, !!f.source], ['tags', 'By label', TagIcon, !!f.tags.length], ['coll', 'By collection', FolderIcon, !!f.coll], ['color', 'By colour', PaletteIcon, !!f.color], ['bg', 'By theme', ThemeIcon, f.bg !== 'any'],
   ].filter(([k]) => k !== 'coll' || !box) as [FilterGroup, string, React.ElementType, boolean][];
   const group = groups.some(([k]) => k === picked) ? picked : groups[0][0];
   const showing = all.filter((i) => matches(i)).length;
@@ -1920,7 +1920,7 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
           ))}
         </nav>
         <div className='flex min-w-0 flex-1 flex-col gap-3 px-5 py-4'>
-          <div className='text-sm text-muted-foreground'>{{ source: 'Where you saved it from', tags: tagRows.length ? 'Pick several to narrow it down' : 'Tags', coll: 'Collection', color: 'Dominant colour', bg: 'Theme of the image', note: 'What the note holds' }[group]}</div>
+          <div className='text-sm text-muted-foreground'>{{ source: 'Where you saved it from', tags: tagRows.length ? 'Pick several to narrow it down' : 'Labels', coll: 'Collection', color: 'Dominant colour', bg: 'Theme of the image', note: 'What the note holds' }[group]}</div>
           <div key={group} className='pd-chips-in flex flex-wrap gap-2'>
             {group === 'source' && SOURCES.map((s) => {
               const on = f.source === s;
@@ -1928,7 +1928,7 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
                 <SourceChip key={s} source={s} on={on} n={all.filter((i) => matches(i, 'source') && sourceOf(i) === s).length} onClick={() => setF({ ...f, source: on ? null : s })} />
               );
             })}
-            {group === 'tags' && !tagRows.length && <p className='m-0 text-sm text-muted-foreground'>No tags yet. Open a save and add one in its Details.</p>}
+            {group === 'tags' && !tagRows.length && <p className='m-0 text-sm text-muted-foreground'>No labels yet. Open a save and add one in its Details.</p>}
             {group === 'tags' && tagRows.map((t) => {
               const on = f.tags.includes(t), n = left.get(t) || 0;
               return <Button key={t} variant={on ? 'default' : 'secondary'} size='lg' aria-pressed={on} disabled={!on && !n} className='max-w-full rounded-full' onClick={() => setF({ ...f, tags: on ? f.tags.filter((x) => x !== t) : [...f.tags, t] })}>

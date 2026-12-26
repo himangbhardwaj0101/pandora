@@ -4,6 +4,7 @@ import * as React from 'react';
 import { announce } from './announce';
 import { api, errText, hueOf, type Item, type Library } from './api';
 import { FolderIcon } from './icons';
+import { keysNow, said, tip } from './keymap';
 import { PickMenu, PickPill, type PickWords } from './PickMenu';
 import type { Toast } from './pieces';
 import { Roll } from './tag';
@@ -25,26 +26,25 @@ export function TagButton({ tag, n, on = false, onClick, className = '' }: { tag
   );
 }
 
-const WORDS: PickWords = { one: 'tag', many: 'tags' };
-const failed = (showToast: (t: Toast) => void) => (e: unknown) => showToast({ kind: 'bad', text: 'Couldn’t change the tags', sub: errText(e) });
+const WORDS: PickWords = { one: 'label', many: 'labels' };
+const failed = (showToast: (t: Toast) => void) => (e: unknown) => showToast({ kind: 'bad', text: 'Couldn’t change the labels', sub: errText(e) });
 
 // ---------------- in Details ----------------
 /** One pill that opens the list, like Collections below it. Tags that come from a collection stand beside it. */
-export function TagField({ it, lib, all, showToast }: { it: Item; lib: Library; all: Item[]; showToast: (t: Toast) => void }) {
-  const [open, setOpen] = React.useState(false);
+export function TagField({ box, open, onOpenChange, it, lib, all, showToast }: { box?: React.Ref<HTMLDivElement>; open: boolean; onOpenChange: (v: boolean) => void; it: Item; lib: Library; all: Item[]; showToast: (t: Toast) => void }) {
   const own = it.tags || NONE, given = tagsFromCollections(it), { list, n } = tagList(all, lib.collections);
   const put = (tag: string, on: boolean) => {
-    if (on && own.length >= SAVE_TAGS) { showToast({ kind: 'info', text: `A save can have ${SAVE_TAGS} tags`, sub: 'Take one off first.' }); return; }
+    if (on && own.length >= SAVE_TAGS) { showToast({ kind: 'info', text: `A save can have ${SAVE_TAGS} labels`, sub: 'Take one off first.' }); return; }
     void api.tagItems([it.id], on ? { add: [tag] } : { remove: [tag] }).catch(failed(showToast));
     announce(`${on ? 'Added' : 'Removed'} ${tag}`);
   };
   return (
     <div className='flex flex-col gap-2'>
-      <span className='text-xs text-muted-foreground'>Tags</span>
-      <div className='flex flex-wrap items-center gap-1.5'>
-        <PickMenu open={open} onOpenChange={setOpen} words={WORDS} art={hueOf} clean={cleanTag} clear={52} applied={own} names={list} tally={(t) => n.get(t) || 0}
+      <span className='text-xs text-muted-foreground'>Labels</span>
+      <div ref={box} className='flex flex-wrap items-center gap-1.5'>
+        <PickMenu keys={keysNow().labels ? said(keysNow().labels) : undefined} open={open} onOpenChange={onOpenChange} words={WORDS} art={hueOf} clean={cleanTag} clear={52} applied={own} names={list} tally={(t) => n.get(t) || 0}
           onToggle={put} onCreate={(t) => put(t, true)}
-          trigger={<PickPill names={own} words={WORDS} art={hueOf} none='Add tags' title={own.length > 1 ? own.join(', ') : own.length ? 'Change tags' : 'Add tags'} />} />
+          trigger={<PickPill names={own} words={WORDS} art={hueOf} none='Add labels' title={tip(own.length > 1 ? own.join(', ') : own.length ? 'Change labels' : 'Add labels', 'labels')} />} />
         {given.map(({ tag, from }) => (
           <button key={tag} type='button' title={`From the collection ${from}`} aria-label={`${tag}, from the collection ${from}`} onClick={() => showTag(tag)}
             className='flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-foreground/12 pl-3 pr-3.5 text-[13px] text-muted-foreground outline-none transition-colors hover:bg-foreground/8 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>
@@ -81,7 +81,7 @@ export function TagAsk({ lib, all, showToast, onOpen }: { lib: Library; all: Ite
     setOpen(false); onOpen?.(false);
     await new Promise((r) => { window.setTimeout(r); }); await busy.current; // picking a name shuts the menu before the name is written
     const old = was.current, ids = Object.keys(old); was.current = {};
-    if (ask && ask.ids.length > 1 && ids.length) showToast({ kind: 'ok', text: `Changed the tags on ${saves(ids.length)}`, action: 'Undo', act: () => { void api.tagItems(ids, { set: old }); } });
+    if (ask && ask.ids.length > 1 && ids.length) showToast({ kind: 'ok', text: `Changed the labels on ${saves(ids.length)}`, action: 'Undo', act: () => { void api.tagItems(ids, { set: old }); } });
   };
   const put = (tag: string, to: boolean) => {
     if (!ask) return;
@@ -91,7 +91,7 @@ export function TagAsk({ lib, all, showToast, onOpen }: { lib: Library; all: Ite
     }).catch(failed(showToast));
   };
   return <PickMenu open={open} onOpenChange={(o) => { if (!o) void close(); }} spot={ask?.at} side={ask?.side} words={WORDS} art={hueOf} clean={cleanTag} clear={52}
-    applied={on} mixed={some} names={list} tally={(t) => n.get(t) || 0} label={its.length > 1 ? `Tag ${its.length} saves` : undefined} onToggle={put} onCreate={(t) => put(t, true)} />;
+    applied={on} mixed={some} names={list} tally={(t) => n.get(t) || 0} label={its.length > 1 ? `Label ${its.length} saves` : undefined} onToggle={put} onCreate={(t) => put(t, true)} />;
 }
 
 // ---------------- in the sidebar ----------------

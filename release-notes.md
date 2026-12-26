@@ -17,7 +17,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **Light mode**, in all four themes. Pull the cord in Settings, Theme, or let Pandora match Windows.
 - **The taskbar follows your theme.** Pick a theme, and Pandora's icon on the taskbar changes with it.
 - **Collections** have their own page, and you can make a new one wherever you pick one. The menu stays where it opened while you tick, so you can file a save under several in one go.
-- **Tags.** Add them in a save’s Details, to several saves at once, or while you save with Bubble. Tick a few in one go, or type a new one and it’s made on the spot. Your tags wait in the sidebar: press one to see everything that has it. Search and filters know them too.
+- **Labels.** Add them in a save’s Details, to several saves at once, or while you save with Bubble. Tick a few in one go, or type a new one and it’s made on the spot. Your labels wait in the sidebar: press one to see everything that has it. Search and filters know them too.
 - **An open save, tidied up.** What you can do with it sits in one bar under the picture, and each button says its name when you point at it. In Details, the text found in a picture stays folded until you want it.
 - **Settings** is a full page now, sorted by what you came to change.
 - **Pin** the saves that matter right from their card, and they stay at the top.
@@ -26,7 +26,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 
 ## Better
 - **Search and filters** sit side by side: app, collection, colour, light or dark. Point at an icon in the search and its name appears.
-- **Private things stay private** on the Shelf too: passwords and keys show as dots until you ask. It now also spots a password kept under an email address, with no label on it. Ask to see one, and the dots turn into its letters.
+- **Private things stay private** on the Shelf too: passwords and keys show as dots until you ask. It now also spots a password kept under an email address, with nothing beside it to say what it is. Ask to see one, and the dots turn into its letters.
 - **Your library is safer.** If its file is ever damaged, Pandora puts it aside, opens the last good copy and tells you.
 - **Quicker and lighter.** Big boxes open fast, even with 10,000 saves, and Pandora rests when you do.
 
