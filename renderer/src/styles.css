@@ -578,7 +578,12 @@ a.pd-link-word:hover { text-decoration-color: currentColor; }
 .pd-n-head { font-size: var(--n-head); line-height: 1.36; }
 [data-note-font='serif'] .pd-note :is(.pd-n-text, .pd-n-row) { font-family: 'Note Serif', Georgia, serif; }
 [data-note-font='mono'] .pd-note :is(.pd-n-text, .pd-n-row) { font-family: var(--font-mono, ui-monospace, monospace); letter-spacing: -.01em; }
-/* the six dots: there when you point at a piece, or tab to them */
+/* one step between the pieces of a note, a wider one before a subheading and a narrower one after it: it belongs to what follows */
+.pd-piece[data-kind='head']:not(:first-child) { margin-top: 14px; }
+.pd-piece[data-kind='head']:not(:last-child) { margin-bottom: -6px; }
+/* the six dots: there when you point at a piece, or tab to them. Level with its first line, at every text size */
+.pd-grip-text { top: calc((var(--n-line) - 28px) / 2); }
+.pd-grip-row { top: calc((var(--n-row) - 22px) / 2); }
 .pd-grip { opacity: 0; transition: opacity 120ms ease, background-color 120ms ease; }
 .pd-row > .pd-grip { opacity: .45; }
 .pd-piece:is(:hover, :focus-within) > .pd-grip { opacity: .6; }

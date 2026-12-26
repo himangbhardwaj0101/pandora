@@ -76,7 +76,7 @@ export function wordAt(box: Element, node: Node, offset: number, end = false): n
 }
 
 // ---------- the bar over selected words ----------
-export type Picked = { piece: number; row: number | null; from: number; to: number; /** middle of the first line of them, and its edge */ x: number; y: number; below: boolean };
+export type Picked = { piece: number; row: number | null; from: number; to: number; /** where they start, and their upper and lower edge */ x: number; top: number; bottom: number };
 /** Which words of the note are selected, and where on the page they are. */
 export function pickedIn(root: HTMLElement): Picked | null {
   const el = document.activeElement, range = document.createRange(); let box: HTMLElement | null = null, from = 0, to = 0;
@@ -94,27 +94,45 @@ export function pickedIn(root: HTMLElement): Picked | null {
   }
   const piece = box.closest<HTMLElement>('[data-piece]'), row = box.closest<HTMLElement>('[data-row]'), at = range.getClientRects()[0];
   if (!piece || !at || from >= to) return null;
-  const page = root.getBoundingClientRect(), below = at.top - page.top < (page.width < 460 ? 88 : 52);
-  return { piece: Number(piece.dataset.piece), row: row ? Number(row.dataset.row) : null, from, to, below, x: at.left - page.left, y: (below ? range.getBoundingClientRect().bottom + 8 : at.top - 8) - page.top };
+  const page = root.getBoundingClientRect();
+  return { piece: Number(piece.dataset.piece), row: row ? Number(row.dataset.row) : null, from, to, x: at.left - page.left, top: at.top - page.top, bottom: range.getBoundingClientRect().bottom - page.top };
 }
+const GAP = 6; // between the bar and the words
 export type Shape = Extract<BlockKind, 'head' | 'dots' | 'nums' | 'quote' | 'code'>;
 const DRESS: [Mark[2], string, string, React.ElementType][] = [['b', 'Bold', 'Ctrl B', BoldIcon], ['i', 'Italic', 'Ctrl I', ItalicIcon], ['u', 'Underline', 'Ctrl U', UnderlineIcon], ['s', 'Strikethrough', 'Ctrl Shift X', StrikeIcon],
   ['mark', 'Highlight', 'Ctrl Shift H', HighlightIcon], ['code', 'Code', 'Ctrl E', CodeIcon], ['link', 'Link', 'Ctrl K', LinkIcon]];
 const SHAPES: [Shape, string, string, React.ElementType][] = [['head', 'Subheading', '', HeadIcon], ['dots', 'Bulleted list', 'Ctrl Shift 8', DotsIcon], ['nums', 'Numbered list', 'Ctrl Shift 7', NumsIcon], ['quote', 'Quote', 'Ctrl Shift 9', QuoteIcon], ['code', 'Code block', '', CodeBlockIcon]];
+/** Does a box on the page cover anything written there? */
+function covers(root: HTMLElement, left: number, top: number, w: number, h: number): boolean {
+  const page = root.getBoundingClientRect(), x = page.left + left, y = page.top + top, range = document.createRange();
+  const hit = (r: DOMRect) => r.width > 0 && r.left < x + w && r.right > x && r.top < y + h - 2 && r.bottom > y + 2;
+  return [...root.querySelectorAll<HTMLElement>('[data-words], [data-read], [aria-label=Title], .pd-code, [data-first]:not(textarea)')].some((el) => {
+    if (!hit(el.getBoundingClientRect())) return false;
+    if (!('words' in el.dataset || 'read' in el.dataset)) return true;
+    range.selectNodeContents(el); return [...range.getClientRects()].some(hit); // only the words themselves, not the empty end of a line
+  });
+}
 /** Everything that can be done to the words that are selected. `linking`: the bar is a field for a link instead. */
 export function FormatBar({ at, isOn, shape, url, linking, onDress, onShape, onLinking, onLink }: {
   at: Picked; isOn: (k: Mark[2]) => boolean; shape: BlockKind; url: string | null; linking: boolean;
   onDress: (k: Mark[2]) => void; onShape: (k: Shape) => void; onLinking: (on: boolean) => void; onLink: (url: string | null) => void;
 }) {
-  const ref = React.useRef<HTMLDivElement>(null), [left, setLeft] = React.useState(0);
-  React.useLayoutEffect(() => { const el = ref.current, page = el?.offsetParent as HTMLElement | null; if (el && page) setLeft(Math.max(0, Math.min(at.x, page.clientWidth - el.offsetWidth))); }, [at.x, linking]);
+  const ref = React.useRef<HTMLDivElement>(null), [left, setLeft] = React.useState(0), [below, setBelow] = React.useState(false);
+  const fit = (el: HTMLElement, page: HTMLElement) => Math.max(0, Math.min(at.x, page.clientWidth - el.offsetWidth));
+  React.useLayoutEffect(() => { const el = ref.current, page = el?.offsetParent as HTMLElement | null; if (el && page) setLeft(fit(el, page)); }, [at.x, linking]);
+  // Over the words, or under them when that hides nothing and over them would.
+  React.useLayoutEffect(() => {
+    const el = ref.current, page = el?.offsetParent as HTMLElement | null; if (!el || !page) return;
+    const w = el.offsetWidth, h = el.offsetHeight, x = fit(el, page), room = page.parentElement!.getBoundingClientRect().bottom - page.getBoundingClientRect().top - at.bottom;
+    setBelow(at.top < h + GAP || (room > h + GAP * 2 && covers(page, x, at.top - GAP - h, w, h) && !covers(page, x, at.bottom + GAP, w, h)));
+  }, [at.x, at.top, at.bottom]);
   const Tool = ([k, name, keys, Icon]: [string, string, string, React.ElementType], on: boolean, go: () => void) => (
     <button key={name} type='button' aria-label={name} aria-pressed={on} title={keys ? `${name} (${keys})` : name} onMouseDown={(e) => e.preventDefault()} onClick={go} data-tool={k}
       className={`flex size-8 flex-none items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${on ? 'bg-foreground/15 text-foreground' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}><Icon className='size-4' /></button>
   );
   const line = <span aria-hidden className='mx-1 h-4 w-px flex-none bg-foreground/10' />;
   return (
-    <div ref={ref} className='absolute z-[7] w-max max-w-full' style={{ left, top: at.y, transform: at.below ? undefined : 'translateY(-100%)' }} onPointerDown={(e) => e.stopPropagation()}>
+    <div ref={ref} className='absolute z-[7] w-max max-w-full' style={{ left, top: below ? at.bottom + GAP : at.top - GAP, transform: below ? undefined : 'translateY(-100%)' }} onPointerDown={(e) => e.stopPropagation()}>
       <div role='toolbar' aria-label='Format the selected words' className='pd-pop-in flex max-w-full flex-wrap items-center rounded-[21px] border border-foreground/10 bg-popover p-1 shadow-lg ring-1 ring-black/50'>
         {linking ? <LinkField url={url} onLink={onLink} onBack={() => onLinking(false)} /> : <>
           {DRESS.map((d) => Tool(d, isOn(d[0]), () => (d[0] === 'link' ? onLinking(true) : onDress(d[0]))))}
@@ -213,7 +231,7 @@ export function PicturePiece({ pic, veiled, small, onShow, onRemove, onUp, onDow
 export function landing(root: HTMLElement, y: number): { before: number | null; y: number } {
   const all = [...root.querySelectorAll<HTMLElement>('[data-piece]')], top = root.getBoundingClientRect().top;
   const boxes = all.map((el) => ({ id: Number(el.dataset.piece), r: el.getBoundingClientRect() })), hit = boxes.find(({ r }) => y < r.top + r.height / 2), last = boxes[boxes.length - 1];
-  return hit ? { before: hit.id, y: hit.r.top - top - 11 } : { before: null, y: (last ? last.r.bottom - top : 0) + 9 };
+  return hit ? { before: hit.id, y: hit.r.top - top - 8 } : { before: null, y: (last ? last.r.bottom - top : 0) + 9 };
 }
 export function LandingLine({ y }: { y: number }) {
   return <div aria-hidden className='pointer-events-none absolute inset-x-[var(--pd-in)] z-[6] flex h-0.5 items-center rounded-full bg-[var(--heat-2)]' style={{ top: y }}><span className='-ml-2.5 flex size-5 flex-none items-center justify-center rounded-full bg-[var(--heat-1)] text-white'><AddIcon className='size-3' /></span></div>;

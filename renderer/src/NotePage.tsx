@@ -295,7 +295,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
   /** Where someone is typing, for the keys that need no selection. */
   const typingAt = (): Picked | null => {
     const el = document.activeElement, box = el?.closest<HTMLElement>('[data-piece]'), r = el?.closest<HTMLElement>('[data-row]');
-    return box && el instanceof HTMLTextAreaElement && 'marked' in el.dataset && root.current?.contains(el) ? { piece: Number(box.dataset.piece), row: r ? Number(r.dataset.row) : null, from: el.selectionStart, to: el.selectionEnd, x: 0, y: 0, below: false } : null;
+    return box && el instanceof HTMLTextAreaElement && 'marked' in el.dataset && root.current?.contains(el) ? { piece: Number(box.dataset.piece), row: r ? Number(r.dataset.row) : null, from: el.selectionStart, to: el.selectionEnd, x: 0, top: 0, bottom: 0 } : null;
   };
   const frozen = React.useRef(false); frozen.current = linking;
   const held = React.useRef(false); // the button waits until the mouse has let go of the words
@@ -417,9 +417,9 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
             <textarea ref={titleRef} rows={1} spellCheck={prefs.spell} aria-label='Title' placeholder='Untitled' maxLength={200} value={secretTitle ? shown({ masked: true }, title) : title} readOnly={secretTitle}
               onChange={(e) => { setTitle(e.target.value.replace(/\n/g, ' ')); touch(); }}
               onKeyDown={(e) => { if (plainEnter(e) || (e.key === 'ArrowDown' && e.currentTarget.selectionStart === title.length)) { e.preventDefault(); caret(pieces[0].id, e.key === 'Enter' && pieces[0].kind === 'text' ? 'end' : 'start'); } }}
-              className={`flex-none font-heading font-bold tracking-tight placeholder:text-foreground/20 ${small ? 'mb-2 text-xl leading-7' : 'mb-5 text-[34px] leading-[44px]'}`} />
+              className={`flex-none font-heading font-bold tracking-tight placeholder:text-foreground/20 ${small ? 'mb-2 text-xl leading-7' : 'mb-4 text-[34px] leading-[44px]'}`} />
 
-            <Reorder.Group as='div' axis='y' values={pieces.map((p) => p.id)} onReorder={(ids: number[]) => change(ids.map((id) => pieces.find((p) => p.id === id)!))} className={`flex flex-col ${small ? 'gap-3.5' : 'gap-5'}`}>
+            <Reorder.Group as='div' axis='y' values={pieces.map((p) => p.id)} onReorder={(ids: number[]) => change(ids.map((id) => pieces.find((p) => p.id === id)!))} className='flex flex-col gap-3.5'>
               {pieces.map((p) => (
                 <PieceBox key={p.id} p={p} multi={multi} gliding={gliding} lit={menuOpen && menu?.piece === p.id && menu.row === null} onDragging={setGliding}
                   onMenu={(e) => openMenu(e, p.id, null)} onMove={(d) => movePiece(p.id, d)}>
@@ -452,7 +452,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
                       }}
                       onEmpty={() => { const t = make('text'); swap(p.id, [t]); caretNew(t); }} />
                   ) : p.kind === 'head' ? (
-                    <div className={small ? '' : 'pt-1'}><MarkedBox raw={p.text} aria-label='Subheading' placeholder='Subheading' data-first className={`font-heading font-bold tracking-tight ${small ? 'text-[17px] leading-6' : 'pd-n-head'}`}
+                    <div><MarkedBox raw={p.text} aria-label='Subheading' placeholder='Subheading' data-first className={`font-heading font-bold tracking-tight ${small ? 'text-[17px] leading-6' : 'pd-n-head'}`}
                       onRaw={(raw) => put(p.id, { text: raw.replace(/\n/g, ' ') })}
                       onKeyDown={(e) => {
                         if (lift(e, p)) return;
@@ -508,11 +508,11 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
             </Reorder.Group>
 
             <div aria-hidden className={`flex-1 cursor-text ${small ? 'min-h-4' : 'min-h-16'}`} onClick={tail} />
-            <div className={small ? 'flex flex-none items-center gap-3' : 'flex flex-none flex-col gap-3'}>
+            <div className={small ? 'flex flex-none items-center gap-3' : '@container flex flex-none flex-col gap-2.5'}>
               <span className='flex-none text-sm text-muted-foreground'>{blank ? 'Start with' : 'Add'}</span>
-              <div className={`flex flex-wrap ${small ? 'gap-1.5' : 'gap-2'}`}>
-                {[...ADDS.filter(([k]) => k !== 'nums' && k !== 'quote'), ...(blank ? [['link', 'Link', '', LinkIcon] as typeof ADDS[number]] : [])].map(([k, name, , Icon]) => (
-                  <Button key={k} variant={blank && pieces[0].kind === k ? 'default' : 'secondary'} size={small ? 'sm' : 'lg'} aria-pressed={blank ? pieces[0].kind === k : undefined} onClick={() => (blank ? start(k) : addEnd(k))}><Icon data-icon='inline-start' />{name}</Button>
+              <div className={`grid w-fit justify-items-stretch ${small ? 'gap-1.5' : 'gap-2'} ${blank ? 'grid-cols-[repeat(4,auto)]' : 'grid-cols-[repeat(3,auto)] @min-[640px]:grid-cols-[repeat(6,auto)]'}`}>
+                {[...ADDS.filter(([k]) => k !== 'nums' && (blank || k !== 'quote')), ...(blank ? [['link', 'Link', '', LinkIcon] as typeof ADDS[number]] : [])].map(([k, name, , Icon]) => (
+                  <Button key={k} variant={blank && pieces[0].kind === k ? 'default' : 'secondary'} size={small ? 'sm' : blank ? 'default' : 'lg'} className='justify-start' aria-pressed={blank ? pieces[0].kind === k : undefined} onClick={() => (blank ? start(k) : addEnd(k))}><Icon data-icon='inline-start' />{name}</Button>
                 ))}
               </div>
             </div>
@@ -577,11 +577,11 @@ function Grip({ label, lit, className, onDown, onMenu, onNudge }: { label: strin
   );
 }
 
-const GRIP_TOP: Record<BlockKind, string> = { text: 'top-0 -left-8', list: 'top-0.5 -left-[52px]', dots: 'top-0.5 -left-[52px]', nums: 'top-0.5 -left-[52px]', quote: 'top-0 -left-8', code: 'top-2 -left-8', colour: 'top-2 -left-8', link: 'top-2 -left-8', secret: 'top-7 -left-8', head: 'top-1 -left-8', image: 'top-2 -left-8' };
+const GRIP_TOP: Record<BlockKind, string> = { text: 'pd-grip-text -left-8', list: 'pd-grip-row -left-[52px]', dots: 'pd-grip-row -left-[52px]', nums: 'pd-grip-row -left-[52px]', quote: 'pd-grip-text -left-8', code: 'top-2 -left-8', colour: 'top-2 -left-8', link: 'top-2 -left-8', secret: 'top-7 -left-8', head: 'top-0 -left-8', image: 'top-2 -left-8' };
 function PieceBox({ p, multi, gliding, lit, onDragging, onMenu, onMove, children }: { p: Piece; multi: boolean; gliding: boolean; lit: boolean; onDragging: Drag; onMenu: (e: React.MouseEvent) => void; onMove: (d: 1 | -1) => void; children: React.ReactNode }) {
   const g = useGrip(onDragging);
   return (
-    <Reorder.Item as='div' value={p.id} {...g.item} layout='position' transition={still(gliding)} whileDrag={{ zIndex: 3 }} data-piece={p.id} className='pd-piece relative'>
+    <Reorder.Item as='div' value={p.id} {...g.item} layout='position' transition={still(gliding)} whileDrag={{ zIndex: 3 }} data-piece={p.id} data-kind={p.kind} className='pd-piece relative'>
       {multi && <Grip label={NAME[p.kind].toLowerCase()} lit={lit} className={GRIP_TOP[p.kind]} onDown={g.down} onMenu={(e) => { if (e.type === 'contextmenu' || g.clicked()) onMenu(e); }} onNudge={onMove} />}
       {children}
     </Reorder.Item>
@@ -700,11 +700,11 @@ function ListRow({ x, n, count, p, stay, onKind, gliding, menuRow, onDragging, o
   const open = p.items.filter((y) => !y.done).length, ticks = p.kind === 'list';
   return (
     <Reorder.Item as='div' value={x.id} {...g.item} layout='position' transition={still(gliding)} whileDrag={{ zIndex: 2, backgroundColor: 'var(--secondary)', boxShadow: '0 8px 20px rgb(0 0 0 / .35)' }} data-row={x.id} className='pd-row relative -ml-2.5 flex items-start rounded-[18px]'>
-      <Grip label={words || `item ${n + 1}`} lit={menuRow === x.id} className='-left-[18px] top-1' onDown={g.down} onMenu={(e) => { if (e.type === 'contextmenu' || g.clicked()) onMenu(e, x.id); }} onNudge={(d) => onMove(x.id, d)} />
-      {!ticks ? <span aria-hidden className='pd-n-row flex h-[calc(var(--n-row)+12px)] w-9 flex-none items-center justify-center tabular-nums text-muted-foreground'>{p.kind === 'dots' ? <i className='size-1.5 rounded-full bg-current' /> : `${n + 1}.`}</span>
-        : <button type='button' role='checkbox' aria-checked={x.done} aria-label={words || `Item ${n + 1}`} onClick={() => onTick(x.id)} className='flex h-[calc(var(--n-row)+12px)] w-9 flex-none items-center justify-center rounded-full outline-none hover:bg-foreground/[0.07] focus-visible:ring-3 focus-visible:ring-ring/50'><TickBox on={x.done} /></button>}
+      <Grip label={words || `item ${n + 1}`} lit={menuRow === x.id} className='pd-grip-row -left-[18px]' onDown={g.down} onMenu={(e) => { if (e.type === 'contextmenu' || g.clicked()) onMenu(e, x.id); }} onNudge={(d) => onMove(x.id, d)} />
+      {!ticks ? <span aria-hidden className='pd-n-row flex h-[calc(var(--n-row)+6px)] w-9 flex-none items-center justify-center tabular-nums text-muted-foreground'>{p.kind === 'dots' ? <i className='size-1.5 rounded-full bg-current' /> : `${n + 1}.`}</span>
+        : <button type='button' role='checkbox' aria-checked={x.done} aria-label={words || `Item ${n + 1}`} onClick={() => onTick(x.id)} className='flex h-[calc(var(--n-row)+6px)] w-9 flex-none items-center justify-center rounded-full outline-none hover:bg-foreground/[0.07] focus-visible:ring-3 focus-visible:ring-ring/50'><TickBox on={x.done} /></button>}
       <MarkedBox data-item={n} aria-label={`Item ${n + 1}`} placeholder={n ? 'Next item' : 'First item'} raw={x.t} wrap='ml-1 mr-3 flex-1'
-        className={`pd-n-row py-1.5 ${x.done ? '!text-muted-foreground line-through' : ''}`}
+        className={`pd-n-row py-[3px] ${x.done ? '!text-muted-foreground line-through' : ''}`}
         onRaw={(raw, t) => (!ticks && /^\[ ?\] $/.test(t) ? onKind('list', p.items.map((y) => (y.id === x.id ? { ...y, t: '' } : y))) : onItems(p.items.map((y) => (y.id === x.id ? { ...y, t: raw.replace(/\n/g, ' ') } : y))))}
         onPaste={(e) => {
           const got = e.clipboardData.getData('text/plain').split(/\r?\n/).map((l) => ({ t: l.replace(/^\s*(?:[-*•]\s+(?:\[[ xX]\]\s*)?|\[[ xX]\]\s+|\d+[.)]\s+)/, '').trim(), done: /^\s*(?:[-*•]\s+)?\[[xX]\]/.test(l) })).filter((l) => l.t);

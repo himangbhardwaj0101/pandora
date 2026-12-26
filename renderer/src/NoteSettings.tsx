@@ -27,10 +27,10 @@ const DOT = 'flex size-7 flex-none items-center justify-center rounded-full bord
 export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNode, control: React.ReactNode, id?: string) => React.ReactNode; group: (children: React.ReactNode, title?: string) => React.ReactNode }) {
   const p = useNotePrefs(), own = p.mark !== 'theme' && !COLOURS.some(([, c]) => c === p.mark), list = inOrder(LIST).filter((i) => p.done !== 'hide' || !i.done);
   return <>
-    <div aria-label='How a note looks' role='img' className='pd-note flex min-h-[236px] flex-col gap-3 rounded-2xl border border-foreground/10 bg-card px-6 py-5'>
+    <div aria-label='How a note looks' role='img' className='pd-note flex min-h-[200px] flex-col justify-center gap-2.5 rounded-2xl border border-foreground/10 bg-card p-4'>
       <span className='pd-n-head font-heading font-bold tracking-tight'>Launch post</span>
       <span className='pd-n-text'><Marked text='Keep it ==short and warm==, and **lead with the picture**.' /></span>
-      <span className='flex flex-col'>{list.map((i) => <span key={i.t} className='pd-n-row flex items-center gap-3 py-1'><TickBox on={i.done} /><span className={i.done ? 'text-muted-foreground line-through' : ''}><Marked text={i.t} /></span></span>)}</span>
+      <span className='flex flex-col'>{list.map((i) => <span key={i.t} className='pd-n-row flex items-center gap-3 py-[3px]'><TickBox on={i.done} /><span className={i.done ? 'text-muted-foreground line-through' : ''}><Marked text={i.t} /></span></span>)}</span>
     </div>
     {group(<>
       {row('Highlight colour', 'For words you highlight, in every note.',
