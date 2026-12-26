@@ -622,7 +622,27 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-view { position: absolute; bottom: 0; left: calc(50% - var(--wide) / 2); width: var(--wide); height: var(--vh); --wide: clamp(var(--vw) - 36px, 100%, var(--vw) + 36px);
   opacity: 0; visibility: hidden; transition: opacity 130ms ease-out, visibility 0s 130ms; }
 .pd-view[data-on] { opacity: 1; visibility: visible; transition: opacity 220ms ease-out 60ms, visibility 0s; @starting-style { opacity: 0; } }
-.pd-view[data-view=open] { --wide: var(--vw); }
+.pd-view[data-view=open] { --wide: var(--vw); bottom: var(--sink, 0px); }
+/* The tray with what is selected, under the clips (ShelfTray.tsx). */
+.pd-tray { position: absolute; top: calc(100% - 24px); left: 22px; right: 22px; display: flex; height: 56px; align-items: center; gap: 12px; padding: 0 9px 0 18px; border-radius: 999px; background: var(--shelf-ctl); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); opacity: 0; visibility: hidden; transition: opacity 140ms ease-out, visibility 0s 140ms; }
+.pd-tray[data-on] { opacity: 1; visibility: visible; transition: opacity 220ms ease-out 80ms, visibility 0s; }
+.pd-open[data-snug] + .pd-tray { top: calc(100% - 22px); left: 18px; right: 18px; }
+.pd-tray:has(> .pd-sign-off) { padding-left: 10px; }
+.pd-tray .pd-pill, .pd-tray .pd-acts { --shelf-ctl: color-mix(in oklab, var(--foreground) 8%, transparent); }
+.pd-tray .pd-acts { --act: 34px; }
+.pd-tray-say { display: grid; min-width: 104px; max-width: 210px; flex: none; }
+.pd-tray-say > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-tray-say > b { font-size: 14px; font-weight: 600; line-height: 20px; }
+.pd-tray-say > span { color: var(--muted-foreground); font-size: 12px; line-height: 16px; }
+.pd-tray-say.flex-1 { max-width: none; flex: 1; }
+.pd-tray-row { gap: 0; }
+.pd-tray-slot { display: block; flex: none; overflow: hidden; height: 40px; }
+.pd-tray-bit { position: relative; display: block; width: 56px; height: 40px; overflow: hidden; border-radius: 12px; background: var(--shelf-small, var(--background)); outline: none; cursor: pointer; }
+.pd-tray-bit::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 14%, transparent); }
+.pd-tray-bit > i { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: rgb(12 10 16 / .62); color: #fff; opacity: 0; transition: opacity 120ms; }
+.pd-tray-bit > i svg { width: 16px; height: 16px; }
+.pd-tray-bit:is(:hover, :focus-visible) > i { opacity: 1; }
+.pd-tray-bit:focus-visible::after { box-shadow: inset 0 0 0 2px var(--ring); }
 .pd-shelf-ctl { background: var(--shelf-ctl); }
 .pd-on, .pd-on:hover { background: var(--primary) !important; color: var(--primary-foreground) !important; }
 .pd-shelf-ctl:hover, .pd-shelf-ctl[aria-expanded=true] { background: var(--shelf-hover); }

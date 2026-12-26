@@ -221,6 +221,10 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await tap([VK.LCTRL], 0x41); await wait(300); const n = await shelf.locator('[data-clip][data-picked]').count(); console.log('     ', JSON.stringify(await shelf.evaluate(async () => [(await window.pandora.mneme.get()).length, [...document.querySelectorAll('[data-view=open] [data-clip]')].map((c) => c.innerText.slice(0, 30) + (c.dataset.picked ? '*' : ''))]))); await tap([VK.LCTRL], VK.C); await wait(800);
     const f = await winkeys.files(), words = await clip(); console.log('     ', n, f.length, JSON.stringify(words).slice(0, 160));
     assert.ok(n > 2 && f.length >= 1 && f.every((x) => fs.existsSync(x)), 'the pictures are not there as files'); assert.match(words, /Copied by hand/);
+    // Share, from the tray: one zip on the clipboard, with the pictures and one file of words in it
+    await shelf.getByRole('button', { name: 'Share all' }).click(); await shelf.getByRole('menuitem', { name: 'Copy as one zip' }).click(); await wait(1500);
+    const zip = await winkeys.files(), inside = zip[0] ? require('../lib/zip').listZip(zip[0]).map((x) => x.name) : []; console.log('     ', JSON.stringify([zip, inside]));
+    assert.ok(zip.length === 1 && zip[0].endsWith('.zip') && inside.includes('Notes and links.txt') && inside.length > 1, 'Share did not leave a zip on the clipboard');
     await click([320, 432]); await wait(1500);
     const more = [1, 2, 3].map((k) => { const to = path.join(home, `more-${k}.png`); fs.copyFileSync(pics[0], to); fs.appendFileSync(to, String(k)); return to; }), was = saves().length;
     const own = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getNativeWindowHandle().readBigInt64LE().toString());

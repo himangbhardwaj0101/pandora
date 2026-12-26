@@ -115,6 +115,7 @@ contextBridge.exposeInMainWorld('pandora', {
   onShortcutPressed: (fn) => { const h = (_e, which) => fn(which); ipcRenderer.on('shortcut:pressed', h); return () => ipcRenderer.removeListener('shortcut:pressed', h); },
   backupLibrary: () => ipcRenderer.invoke('library:backup'),
   restoreLibrary: () => ipcRenderer.invoke('library:restore'),
+  shareItems: (ids, as) => ipcRenderer.invoke('items:share', ids, as),
   downloadItems: (ids) => ipcRenderer.invoke('items:download', ids),
   exportCollection: (name, as) => ipcRenderer.invoke('collection:export', name, as),
   revealPath: (p) => ipcRenderer.invoke('path:reveal', p),

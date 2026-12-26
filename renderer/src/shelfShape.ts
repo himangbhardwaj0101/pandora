@@ -13,6 +13,8 @@ export type ShelfParts = { it: HTMLElement; under: HTMLElement; over: HTMLElemen
 export class ShelfShape {
   glow: Glow;
   private at: Size = [0, 0, 0]; private speed: Size = [0, 0, 0]; private goal: Size = [0, 0, 0];
+  /** The open Shelf's own height, and how much a tray under it adds: what is in it stays at the top while the tray comes out. */
+  base = 0; extra = 0;
   private frame = 0; private last = 0; private waiting: (() => void)[] = []; private held = false;
 
   constructor(private el: ShelfParts) {
@@ -57,6 +59,7 @@ export class ShelfShape {
     const r = Math.max(0, Math.min(this.at[2], H, w / 2)), px = devicePixelRatio || 1;
     s.width = `${w}px`; s.height = `${H}px`; s.borderRadius = `0 0 ${r}px ${r}px`;
     s.setProperty('--out', Math.max(0, (H - 60) / 218).toFixed(4)); // how far it is pulled out: the bar on its edge grows with it
+    s.setProperty('--sink', `${Math.max(0, Math.min(this.extra, H - this.base))}px`);
     s.transform = `translate(${this.frame ? x : Math.round(x * px) / px}px, 0)`; // at rest on a whole pixel, so words are sharp
     for (const l of this.glow.layers) this.light(l);
   }
