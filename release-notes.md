@@ -22,6 +22,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **Settings** is a full page now, sorted by what you came to change.
 - **Pin** the saves that matter right from their card, and they stay at the top.
 - **Any colour you like.** Collections and notes have a colour picker now, next to the ready-made ones.
+- **A tray for what you select.** Select clips on the Shelf and they gather in a tray under it, and stay there while you search. Copy them, share them as one zip, a folder or only their links, keep them as one card, or delete them, with Undo. Private ones are never shared.
 - **Several at once.** Select a few saves or clips and copy them together. Pictures, videos and sounds paste as files, words as text. Copy several files in Explorer, and one press saves them all.
 
 ## Better
