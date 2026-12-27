@@ -21,7 +21,8 @@ import { CollTile } from './CollectionPicker';
 import { BubbleTags, TagPicker } from './BubbleTags';
 import { ButtonCount } from './tag';
 import { Mark } from './Mark';
-import { maskText, describe } from './secrets';
+import { askHeight, ASK_W, MaskAsk } from './MaskAsk';
+import { askAbout, maskText, describe, type Part } from './secrets';
 import { plainWords } from './notes';
 import { HeatLogo } from './HeatLogo';
 import { HeatTick, HeatCross } from './HeatIcons';
@@ -47,12 +48,13 @@ import { Shimmer } from './kit';
 // quick: the star is saving what was copied · dupe: that was saved before
 // empty: nothing copied · move: picking another collection for what was just saved
 // tag: tags for what was just saved
+// mask: what was just saved holds something private
 // menu: right-click on the resting star
-type Step = 'idle' | 'mini' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dropping' | 'dupe' | 'empty' | 'undone' | 'move' | 'tag' | 'menu';
+type Step = 'idle' | 'mini' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dropping' | 'dupe' | 'empty' | 'undone' | 'move' | 'tag' | 'mask' | 'menu';
 
 const SIZES: Record<Step, [number, number]> = {
   idle: [56, 56], mini: [22, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [392, 56], savefail: [392, 56],
-  quick: [392, 56], dropping: [392, 56], dupe: [392, 56], empty: [392, 56], undone: [392, 56], move: [360, 300], tag: [360, 300], menu: [264, 318],
+  quick: [392, 56], dropping: [392, 56], dupe: [392, 56], empty: [392, 56], undone: [392, 56], move: [360, 300], tag: [360, 300], mask: [ASK_W, 184], menu: [264, 318],
 };
 
 const PILLS: Step[] = ['saved', 'savefail', 'quick', 'dropping', 'dupe', 'empty', 'undone'];
@@ -144,7 +146,7 @@ function Widget() {
   // morphs bigger, and only shrinks once the shape has finished getting smaller.
   const win = React.useRef<[number, number]>(SIZES.idle);
   React.useLayoutEffect(() => {
-    const [w, h] = SIZES[step];
+    const [w, h] = sizeNow.current(step);
     const [cw, ch] = win.current;
     if (w > cw || h > ch) { win.current = [Math.max(w, cw), Math.max(h, ch)]; api.growWidget(...win.current); }
   }, [step]);
@@ -153,7 +155,7 @@ function Widget() {
   }, [step]);
   const minimize = (on: boolean) => { restRef.current = on ? 'mini' : 'idle'; api.setSetting('widgetMini', on).catch(() => {}); setStep(restRef.current); };
   const settle = () => {
-    const [w, h] = SIZES[stepRef.current];
+    const [w, h] = sizeNow.current(stepRef.current);
     if (w !== win.current[0] || h !== win.current[1]) { win.current = [w, h]; api.sizeWidget(w, h); }
   };
   // Before anything is pasted the pill shows the last collection used.
@@ -252,14 +254,14 @@ function Widget() {
   };
   const commit = async (p: Pending, to: string, land?: (to: string) => Promise<void>) => {
     try {
-      const { item } = await api.save(p.token, to ? [to] : [], p.title || '', p.sensitive?.length ? true : undefined, tags);
+      const { item } = await api.save(p.token, to ? [to] : [], p.title || '', undefined, tags);
       if (land) await land(to || UNSORTED);
       setPending(null);
       setSaved({
         id: item.id, ids: [item.id], to: to || UNSORTED, thumb: p.preview, kind: p.media || p.kind,
         note: savedNote(p), tags,
       });
-      finish('saved', () => armSaved(3200));
+      if (!askMask(item)) finish('saved', () => armSaved(3200));
     } catch (e) { setSaveError(errText(e)); finish('savefail'); }
   };
   const pasteFromStar = async () => {
@@ -416,15 +418,31 @@ function Widget() {
     const p = pendingRef.current;
     if (!p || !(stepRef.current === 'preview' || stepRef.current === 'failed' || stepRef.current === 'savefail')) return;
     try {
-      const { item } = await api.save(p.token, coll ? [coll] : [], p.title || '', p.sensitive?.length ? true : undefined, tags);
+      const { item } = await api.save(p.token, coll ? [coll] : [], p.title || '', undefined, tags);
       if (p.kind === 'image' && sourceLink.trim()) await api.updateItem(item.id, { url: sourceLink.trim() });
       setPending(null); setSourceLink('');
       setSaved({ id: item.id, ids: [item.id], to: coll || UNSORTED, thumb: p.preview, kind: p.media || p.kind, note: savedNote(p), tags });
-      setStep('saved'); armSaved(2200);
+      if (!askMask(item)) { setStep('saved'); armSaved(2200); }
     } catch (e) {
       setSaveError(errText(e)); setStep('savefail');
     }
   };
+
+  // Something private in it: Bubble opens into the popover first, and the saved pill comes after.
+  const [asking, setAsking] = React.useState<{ it: Item; ask: Part[] } | null>(null);
+  const sizeOf = (s: Step): [number, number] => (s === 'mask' && asking ? [ASK_W, askHeight(asking.ask, asking.it.kind !== 'note')] : SIZES[s]);
+  const sizeNow = React.useRef(sizeOf); sizeNow.current = sizeOf;
+  const askMask = (it: Item) => { const ask = askAbout(it); if (!ask.length) return false; window.clearTimeout(timer.current); setAsking({ it, ask }); setStep('mask'); return true; };
+  const foundRef = React.useRef<(it: Item) => void>(() => {});
+  const found = React.useRef<Item | null>(null); // read while the picture was still dropping in: said right after
+  foundRef.current = (it) => {
+    if (!['idle', 'mini', 'saved'].includes(stepRef.current)) { found.current = it; return; }
+    found.current = null;
+    if (stepRef.current !== 'saved' || saved?.id !== it.id) setSaved({ id: it.id, ids: [it.id], to: it.collections[0] || UNSORTED, thumb: null, kind: it.media || it.kind, note: 'Masked', tags: it.tags });
+    askMask(it);
+  };
+  React.useEffect(() => { api.onMaskFound?.((it) => foundRef.current(it)); }, []);
+  React.useEffect(() => { if (found.current && ['idle', 'mini', 'saved'].includes(step)) foundRef.current(found.current); }, [step]);
 
   const createColl = async () => {
     const n = newName.trim();
@@ -691,6 +709,10 @@ function Widget() {
     );
   }
 
+  if (step === 'mask' && asking) {
+    return <div style={{ width: ASK_W }}><MaskAsk key={asking.it.id} it={asking.it} ask={asking.ask} plain={asking.it.kind !== 'note'} onGone={() => { if (stepRef.current !== 'mask') return; setStep('saved'); armSaved(2200); }} /></div>;
+  }
+
   if (step === 'tag' && saved) {
     const done = () => { setStep('saved'); armSaved(2200); };
     return (
@@ -782,7 +804,7 @@ function Widget() {
           <>
             <div key={pending.token} className='pd-pop-in absolute inset-0 flex flex-col gap-2 overflow-hidden p-4 pr-11 text-left'>
               <span className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'><NoteIcon className='size-3.5' />Note</span>
-              <p className='m-0 line-clamp-5 whitespace-pre-wrap text-sm leading-5 [overflow-wrap:anywhere]'>{pending.sensitive?.length ? maskText(plainWords(pending.text || '')) : plainWords(pending.text || '')}</p>
+              <p className='m-0 line-clamp-5 whitespace-pre-wrap text-sm leading-5 [overflow-wrap:anywhere]'>{pending.sensitive?.length ? maskText(plainWords(pending.text || ''), { sure: true }) : plainWords(pending.text || '')}</p>
             </div>
             {!!pending.sensitive?.length && (
               <div className='pd-drop absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-xl bg-background/92 px-2.5 py-2 text-xs font-medium leading-4'>
@@ -930,7 +952,7 @@ function Widget() {
   );
   })();
 
-  const [w, h] = SIZES[step];
+  const [w, h] = sizeOf(step);
   // Growing out of the P uses the morph's overshoot; going back to the P is the plain close.
   const area = React.useRef(w * h); const grows = w * h >= area.current;
   React.useEffect(() => { area.current = w * h; });

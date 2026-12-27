@@ -22,11 +22,12 @@ import { Painted, SecretRow, TickBox, Words } from './NoteCard';
 import { copyPicture, FormatBar, isPicture, keepPicture, landing, LandingLine, MarkedBox, pickedIn, PicturePiece, wordAt, type Picked, type Shape } from './NoteParts';
 import { inOrder as sink, useNotePrefs } from './noteprefs';
 import {
-  bare, blockText, colourRows, copyText, cut, isMarked, isRows, linkAt, plainWords, retype, toggleMark, cssOf, inkOn, isAutoTitle, isFull, kindsOf, langOf, LANGS, lineColours, linkOf, noteTitle, parseColour, secretRows, toBlocks, toText,
+  bare, blockText, colourRows, copyText, cut, isMarked, isRows, linkAt, plainWords, retype, toggleMark, cssOf, inkOn, hideOf, isAutoTitle, isFull, kindsOf, langOf, LANGS, lineColours, linkOf, noteTitle, parseColour, secretRows, toBlocks, toText,
   type Block, type BlockKind, type Dress, type NoteHas,
 } from './notes';
 import type { Toast } from './pieces';
-import { findSecrets, shown } from './secrets';
+import { ASK_FRAME, MaskAsk } from './MaskAsk';
+import { askAbout, findSecrets, shown, wasAsked, type Part } from './secrets';
 import { askReveal } from './screens';
 import { Crumbs } from './shell';
 import { Button } from '@/components/ui/button';
@@ -69,12 +70,12 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
   const [newId, setNewId] = React.useState<string | null>(null);
   const it = opened || (newId ? all.find((i) => i.id === newId) || null : null);
   const [maskNew, setMaskNew] = React.useState(false); // a note hidden before it was first saved
-  const hide = it ? !!it.masked : maskNew;
+  const hidden = it ? hideOf(it) : maskNew, hide = !!hidden, hideKey = JSON.stringify(hidden); // `hidden` also says which private things stay readable
   const [title, setTitle] = React.useState(() => (opened && !isAutoTitle(opened.title, opened.text || '') ? opened.title : ''));
-  const [pieces, setPieces] = React.useState<Piece[]>(() => toPieces(toBlocks(opened?.text || '', { kind: opened?.noteKind, hide: !!opened?.masked })));
+  const [pieces, setPieces] = React.useState<Piece[]>(() => toPieces(toBlocks(opened?.text || '', { kind: opened?.noteKind, hide: hideOf(opened) })));
   const [edit, setEdit] = React.useState<number | null>(null); // the text piece being typed in; others show links and colours as chips
   const [state, setState] = React.useState<'' | 'saving' | 'saved' | 'bad'>('');
-  const now = React.useRef({ title, pieces, hide }); now.current = { title, pieces, hide };
+  const now = React.useRef({ title, pieces, hide, hidden, edit }); now.current = { title, pieces, hide, hidden, edit };
 
   // ---------- saving ----------
   const rec = React.useRef({ id: opened?.id || null as string | null, made: false, text: opened?.text || '', title: opened?.title || '', dirty: false, timer: 0, chain: Promise.resolve() });
@@ -84,11 +85,11 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
     if (!r.dirty) return r.chain;
     r.dirty = false;
     const run = async () => {
-      const { title: t, pieces: ps, hide: h } = now.current;
+      const { title: t, pieces: ps, hide: h, hidden: hid } = now.current;
       const text = textOf(ps), name = t.trim() || noteTitle(text);
       if (!text.trim() || (r.id && text === r.text && name === r.title)) { setState(''); return; }
       // Only "keep this as plain text" needs saying: every other kind can be read from the words.
-      const again = toBlocks(text, { hide: h }), plain = ps.filter(full).every((p) => p.kind === 'text' || p.kind === 'secret') && again.some((b) => b.kind !== 'text' && b.kind !== 'secret');
+      const again = toBlocks(text, { hide: hid }), plain = ps.filter(full).every((p) => p.kind === 'text' || p.kind === 'secret') && again.some((b) => b.kind !== 'text' && b.kind !== 'secret');
       try {
         if (r.id) await api.updateItem(r.id, { text, title: name, noteKind: plain ? 'plain' : null });
         else {
@@ -122,12 +123,25 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
     };
   }, [save]);
   // Hiding or showing the note's private lines re-reads it: those lines become (or stop being) hidden pieces.
-  const wasHidden = React.useRef(hide);
+  // The piece that is being typed in is left alone until the caret goes elsewhere.
+  const wasHidden = React.useRef(hideKey);
   React.useEffect(() => {
-    if (wasHidden.current === hide) return;
-    wasHidden.current = hide; setEdit(null);
-    setPieces((ps) => toPieces(toBlocks(textOf(ps), { hide })));
-  }, [hide]);
+    if (wasHidden.current === hideKey) return;
+    wasHidden.current = hideKey;
+    const typing = hide && !it?.whole ? now.current.edit : null, el = document.activeElement;
+    if (typing !== null && el instanceof HTMLTextAreaElement && root.current?.contains(el)) {
+      setPieces((ps) => ps.flatMap((p) => (p.id !== typing && (p.kind === 'secret' || findSecrets(textOf([p])).length) ? toPieces(toBlocks(textOf([p]), { hide: hidden })) : [p]))); return;
+    }
+    setEdit(null); setPieces((ps) => toPieces(toBlocks(textOf(ps), { hide: hidden })));
+  }, [hideKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Something private was written or pasted: once the typing pauses, a popover under it says so.
+  const [asking, setAsking] = React.useState<Part[] | null>(null), [askAt, setAskAt] = React.useState(0);
+  React.useState(() => { if (opened) wasAsked(opened); });
+  React.useEffect(() => {
+    if (!it || asking || state === 'saving') return;
+    const t = window.setTimeout(() => { const l = askAbout(it); if (l.length) setAsking(l); }, 700); return () => window.clearTimeout(t);
+  }, [it, asking, state]);
+  React.useLayoutEffect(() => { if (asking && root.current) setAskAt((y) => underWords(root.current!, pieces, asking) ?? y); }, [asking, pieces, edit]);
   const maskIt = (v: boolean) => { if (it) { save(); setMasked(it, v, showToast); } else { setMaskNew(v); if (v) showToast({ kind: 'ok', icon: 'lock', text: 'Hidden', sub: 'Use Show to see it', ms: 2400 }); } };
 
   // ---------- moving the caret ----------
@@ -380,7 +394,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
-  const secretTitle = hide && shown({ masked: true }, title) !== title;
+  const secretTitle = hide && shown({ masked: true, bare: it?.bare }, title) !== title;
   const sum = kindsOf(pieces.map(asBlock)), contains = sum.has.map((k) => HAS[k]).join(', ') || 'Nothing yet';
   const words = [title, ...pieces.map((p) => (isRows(p.kind) ? p.items.map((i) => bare(i.t)).join(' ') : p.kind === 'secret' || p.kind === 'image' ? '' : p.kind === 'code' ? p.text : bare(p.text || blockText(asBlock(p), true))))].join(' ');
   const multi = pieces.length > 1;
@@ -398,7 +412,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
         <Button variant='ghost' size='icon' className='pd-shelf-ctl' aria-label='Open full size in Pandora' title='Open full size in Pandora' onClick={async () => small.onFull(await flushed())}><ArrowUpRightIcon /></Button>
         <Button title='Ctrl Enter' onClick={done}>{opened ? 'Done' : 'Save'}</Button>
       </header> : <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
-        <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown({ masked: hide }, title.trim()) || (it ? shown(it, it.title) : 'New note')}</span>} />
+        <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown({ masked: hide, bare: it?.bare }, title.trim()) || (it ? shown(it, it.title) : 'New note')}</span>} />
         <span role='status' className='flex-none text-xs text-muted-foreground max-[760px]:sr-only'>{blank ? 'Saves as you write' : state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'bad' ? 'Not saved' : ''}</span>
         <div className='no-drag flex flex-none items-center gap-1'>
           <PinButton size='icon-lg' className='rounded-full' disabled={!it} on={!!it?.pinned} onChange={(to) => { if (it) pinSaves([it], to, showToast); }} />
@@ -414,7 +428,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null); }}
           onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setDrop(null); void addPictures([...e.dataTransfer.files], { before: drop ? drop.before : null }); }}>
           <div ref={root} data-fold='mid' tabIndex={-1} className={`pd-note relative mx-auto flex min-h-full w-full max-w-[840px] flex-col outline-none ${small ? 'pb-3 pl-[54px] pr-5 pt-4 [--pd-in:20px]' : 'px-[60px] pb-10 pt-12 [--pd-in:60px]'}`} onPointerDown={() => setSlash(null)}>
-            <textarea ref={titleRef} rows={1} spellCheck={prefs.spell} aria-label='Title' placeholder='Untitled' maxLength={200} value={secretTitle ? shown({ masked: true }, title) : title} readOnly={secretTitle}
+            <textarea ref={titleRef} rows={1} spellCheck={prefs.spell} aria-label='Title' placeholder='Untitled' maxLength={200} value={secretTitle ? shown({ masked: true, bare: it?.bare }, title) : title} readOnly={secretTitle}
               onChange={(e) => { setTitle(e.target.value.replace(/\n/g, ' ')); touch(); }}
               onKeyDown={(e) => { if (plainEnter(e) || (e.key === 'ArrowDown' && e.currentTarget.selectionStart === title.length)) { e.preventDefault(); caret(pieces[0].id, e.key === 'Enter' && pieces[0].kind === 'text' ? 'end' : 'start'); } }}
               className={`flex-none font-heading font-bold tracking-tight placeholder:text-foreground/20 ${small ? 'mb-2 text-xl leading-7' : 'mb-4 text-[34px] leading-[44px]'}`} />
@@ -429,7 +443,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
                       onEdit={(pos) => caret(p.id, pos)} onFocus={() => setEdit(p.id)}
                       onBlur={() => {
                         setEdit((x) => (x === p.id ? null : x)); setSlash(null);
-                        if (hide && findSecrets(p.text).length) setPieces((ps) => ps.flatMap((x) => (x.id === p.id ? toPieces(toBlocks(x.text, { hide })) : [x])));
+                        if (hide && findSecrets(p.text).length) setPieces((ps) => ps.flatMap((x) => (x.id === p.id ? toPieces(toBlocks(x.text, { hide: hidden })) : [x])));
                       }}
                       onText={(t) => put(p.id, { text: t })} onInsert={(a, k, z) => insert(p, a, k, z)} onPicture={(pos) => choose({ piece: p.id, at: pos })} onLift={(e) => lift(e, p)}
                       onUp={() => near(p.id, -1)} onDown={pieces[at(p.id) + 1] ? () => near(p.id, 1) : undefined}
@@ -438,8 +452,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
                         if (up.kind === 'text') { const n = bare(up.text).length; change(pieces.filter((x) => x.id !== p.id).map((x) => (x.id === up.id ? { ...up, text: up.text + (p.text ? `\n${p.text}` : '') } : x))); caret(up.id, n); return true; }
                         if (!p.text.trim()) { change(pieces.filter((x) => x.id !== p.id)); setEdit(null); caret(up.id); return true; }
                         return false;
-                      }}
-                      onHide={!hide && edit !== p.id && findSecrets(p.text).length ? () => maskIt(true) : undefined} />
+                      }} />
                   ) : isRows(p.kind) ? (
                     <ListPiece p={p} stay={stay} hideDone={prefs.done === 'hide'} onKind={(kind, items) => put(p.id, { kind, items })} gliding={gliding} menuRow={menuOpen && menu?.piece === p.id ? menu.row : null} onDragging={setGliding}
                       onItems={(items) => put(p.id, { items })} onTick={(id) => tick(p, id)} onMenu={(e, id) => openMenu(e, p.id, id)} onMove={(id, d, keep) => moveRow(p, id, d, keep)}
@@ -501,7 +514,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
                       {linkOf(p.text) && <Button size='lg' onClick={() => api.openExternal(linkOf(p.text)!)}>Open<ExternalIcon data-icon='inline-end' /></Button>}
                     </div>
                   ) : (
-                    <div className='flex max-w-[480px] flex-col gap-3'>{p.lines.flatMap(secretRows).map((r, n) => <SecretRow key={n} {...r} ask={!asked} onAsked={() => setAsked(true)} />)}</div>
+                    <div className='flex max-w-[480px] flex-col gap-3'>{p.lines.flatMap((l) => secretRows(l, hidden)).map((r, n) => <SecretRow key={n} {...r} ask={!asked} onAsked={() => setAsked(true)} />)}</div>
                   )}
                 </PieceBox>
               ))}
@@ -518,6 +531,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
             </div>
             {sel && !slash && ((prefs.bar && prefs.off.length < prefs.tools.length) || linking) && <FormatBar at={sel} isOn={(k) => (k === 'link' ? !!linkAt(rawOf(sel), sel.from, sel.to) : isMarked(rawOf(sel), sel.from, sel.to, k))} shape={pieces.find((x) => x.id === sel.piece)?.kind || 'text'} url={linkAt(rawOf(sel), sel.from, sel.to)}
               linking={linking} onDress={(k) => dress(k)} onShape={(k) => shape(k)} onLinking={(on) => { setLinking(on); if (!on) keepPicked(sel); }} onLink={(url) => dress('link', url || undefined)} />}
+            {it && asking && <div className='absolute left-[var(--pd-in)] z-[8] max-w-[calc(100%-var(--pd-in)-8px)]' style={{ top: askAt + 8 }} ref={seen} onPointerDown={(e) => e.stopPropagation()}><div className={`${ASK_FRAME} max-w-full`}><MaskAsk it={it} ask={asking} plain live onGone={() => { wasAsked(it); setAsking(null); }} /></div></div>}
             {drop && <LandingLine y={drop.y} />}
             <input ref={chooser} type='file' accept='image/png,image/jpeg,image/gif,image/webp,image/bmp,image/avif' multiple hidden aria-hidden tabIndex={-1} onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ''; onAway?.(false); if (f.length) void addPictures(f, chosenFor.current); }} />
             <span className='sr-only' role='status'>{reading ? 'Adding the picture' : say}</span>
@@ -590,17 +604,37 @@ function PieceBox({ p, multi, gliding, lit, onDragging, onMenu, onMove, children
 
 // ---------- text ----------
 /** Where the caret sits in a text box, so the "/" list can open under it. */
-function caretAt(el: HTMLTextAreaElement) {
+function caretAt(el: HTMLTextAreaElement, pos = el.selectionStart) {
   const m = document.createElement('div'), c = getComputedStyle(el), end = document.createElement('span');
   m.style.cssText = `position:absolute;visibility:hidden;left:0;top:0;white-space:pre-wrap;overflow-wrap:break-word;width:${el.offsetWidth}px;font:${c.font};line-height:${c.lineHeight};letter-spacing:${c.letterSpacing}`;
-  m.textContent = el.value.slice(0, el.selectionStart); end.textContent = '|'; m.appendChild(end); el.parentElement!.appendChild(m);
+  m.textContent = el.value.slice(0, pos); end.textContent = '|'; m.appendChild(end); el.parentElement!.appendChild(m);
   const r = { x: end.offsetLeft, y: end.offsetTop + end.offsetHeight }; m.remove(); return r;
 }
-function TextPiece({ p, typing, hint, slash, setSlash, onEdit, onFocus, onBlur, onText, onInsert, onPicture, onLift, onUp, onDown, onJoin, onHide }: {
+/** The popover comes into view when it opens under the last line of the page. */
+const seen = (el: HTMLElement | null) => { if (el && !el.dataset.seen) { el.dataset.seen = ''; el.scrollIntoView({ block: 'nearest' }); } };
+/** Where the last of these private words ends, from the top of the page. */
+function underWords(root: HTMLElement, pieces: Piece[], ask: Part[]): number | null {
+  const top = root.getBoundingClientRect().top; let y: number | null = null;
+  for (const p of pieces) {
+    const text = textOf([p]), el = root.querySelector<HTMLElement>(`[data-piece="${p.id}"]`); if (!el) continue;
+    for (const { value } of ask) {
+      if (!text.includes(value)) continue;
+      const box = el.querySelector('textarea'), last = value.split('\n').pop()!; let at = el.getBoundingClientRect().bottom;
+      if (p.kind === 'text' && box) { const to = box.value.lastIndexOf(value); if (to >= 0) at = box.getBoundingClientRect().top + caretAt(box, to + value.length).y; }
+      else if (p.kind === 'text') {
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) { const from = n.textContent!.lastIndexOf(last); if (from >= 0) { const r = document.createRange(); r.setStart(n, from); r.setEnd(n, from + last.length); at = r.getBoundingClientRect().bottom; } }
+      }
+      y = Math.max(y ?? 0, at - top);
+    }
+  }
+  return y;
+}
+function TextPiece({ p, typing, hint, slash, setSlash, onEdit, onFocus, onBlur, onText, onInsert, onPicture, onLift, onUp, onDown, onJoin }: {
   p: Piece; typing: boolean; hint: string; slash: Slash | null; setSlash: (s: Slash | null) => void;
   onEdit: (pos: number) => void; onFocus: () => void; onBlur: () => void; onText: (t: string) => void; onInsert: (before: string, add: Piece[], after: string) => void;
   /** choose a picture for this place in the words */ onPicture: (pos: number) => void;
-  onLift: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean; onUp: () => void; onDown?: () => void; onJoin: () => boolean; onHide?: () => void;
+  onLift: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean; onUp: () => void; onDown?: () => void; onJoin: () => boolean;
 }) {
   const words = bare(p.text);
   const adds = slash ? ADDS.filter((a) => found(a, slash.word)) : [];
@@ -619,12 +653,6 @@ function TextPiece({ p, typing, hint, slash, setSlash, onEdit, onFocus, onBlur, 
           onEdit(r && e.currentTarget.contains(r.startContainer) ? wordAt(e.currentTarget, r.startContainer, r.startOffset, true) : words.length);
         }}
         onKeyDown={(e) => { if (plainEnter(e) && e.target === e.currentTarget) { e.preventDefault(); onEdit(words.length); } }}><Words text={p.text} live /></div>
-      {onHide && (
-        <div className='mt-2 flex h-9 w-fit items-center gap-2 rounded-full bg-foreground/[0.055] pl-3.5 pr-1 text-[13px] text-muted-foreground'>
-          <PadlockIcon className='size-3.5 text-highlight' />That looks private.
-          <Button variant='secondary' size='sm' className='h-7 rounded-full px-3' onClick={onHide}>Hide it</Button>
-        </div>
-      )}
     </>
   );
   return (

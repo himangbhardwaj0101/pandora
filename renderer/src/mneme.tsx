@@ -22,14 +22,15 @@ import { useLogoPalette } from './logoPalette';
 import { ShelfShape, type Size } from './shelfShape';
 import { copiedFiles, KEEPS, keeps, stopSound, take } from './media';
 import { ClipCard, Face, ago, groupOf, kindOf, type Card, type Group } from './ShelfClip';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { GAP, previewHeight, PREVIEW_W, ShelfPreview } from './ShelfPreview';
 import { PillRow } from './PillRow';
 import { ShelfTray, TRAY, type ShareAs } from './ShelfTray';
 import { LOOK_GAP, lookHeight, SavedLook } from './SavedLook';
 import { kymaOn } from './kyma';
 import { noMotion, still } from './glow';
-import { describe } from './secrets';
+import { askHeight, MaskAsk } from './MaskAsk';
+import { askAbout, type Part } from './secrets';
 import { CardMenu, UnmaskAsk } from './screens';
 import { announce } from './announce';
 import './autotitle';
@@ -40,7 +41,7 @@ export const KEPT: Record<number, string> = { 0: 'forever', 24: '24 hours', 168:
 const AGAIN: 'red' | 'theme' = 'red';
 
 type Mode = 'bar' | 'tab' | 'collect';
-type News = { n: number; kind: 'saving' | 'saved' | 'dupe' | 'fail' | 'none'; title: string; sub?: string; ids?: string[]; hit?: string; retry?: () => void; /** a save that looks private and isn't masked yet */ mask?: string; /** just put in Trash: Undo brings it back */ back?: string[]; /** just cleared: Undo puts them back */ uncleared?: boolean };
+type News = { n: number; kind: 'saving' | 'saved' | 'dupe' | 'fail' | 'none'; title: string; sub?: string; ids?: string[]; hit?: string; retry?: () => void; /** just put in Trash: Undo brings it back */ back?: string[]; /** just cleared: Undo puts them back */ uncleared?: boolean };
 /** Something in the tray, drawn like the clip it will be. */
 const notYet = (p: Pending) => ({ id: p.token, kind: p.kind, title: p.title || '', text: p.text, url: p.url, site: p.site, media: p.media, length: p.length, wave: p.wave, image: null, collections: [], createdAt: new Date().toISOString(), masked: p.sensitive?.length ? true : undefined } as unknown as Item);
 /** The round buttons at the front: everything, newest first, or one kind. */
@@ -55,6 +56,7 @@ const SIZE: Record<State, Size> = {
 // On a short screen (a laptop at 150%) the open Shelf sits closer together, so a clip's preview still fits under it.
 const snug = () => screen.availHeight < 760;
 const openH = () => SIZE.open[1] - (snug() ? 42 : 0);
+const ASK_SHELF = 344;
 const REACH = 14; // px around a small one that still take hold of it (.pd-reach)
 const openWidth = () => Math.min(SIZE.open[0], innerWidth - 16);
 /** It leaves as a file. */
@@ -238,11 +240,11 @@ function Shelf() {
       return { id: old.id, had: 'pandora', at: Date.now() };
     }
     // Something that looks private is saved masked, like everywhere in Pandora.
-    const { item } = await api.save(p.token, [], p.title || '', p.sensitive?.length ? true : undefined);
+    const { item } = await api.save(p.token, [], p.title || '');
     const slot = `slot-${count.current}`;
     if (s.current.news?.kind === 'saving' && ![...places.current.values()].includes(slot)) places.current.set(item.id, slot); // it takes the place of its own "Saving…" card
     const at = await api.getLibrary(); setLib(takeLibrary(at));
-    if (!item.masked) recent.current.set(item.id, Date.now());
+    if (!item.sensitive?.length) recent.current.set(item.id, Date.now());
     setClips(await api.mneme.add(item.id));
     return { id: item.id, had: '', at: Date.now() };
   };
@@ -305,16 +307,15 @@ function Shelf() {
   };
   const undo = async () => { const ids = news?.ids || []; dismiss(); for (const id of ids) { await api.deleteItem(id); await api.mneme.drop(id); } };
 
-  // A picture is read after it is saved. If something private turns up in it, the Shelf asks to mask it: now if it's still out, else when it's opened next.
+  // A picture is read after it is saved. If something private turns up in it, it's masked, and the Shelf says so.
   const recent = React.useRef(new Map<string, number>());
   React.useEffect(() => {
-    const i = lib.items.find((x) => recent.current.has(x.id) && x.sensitive?.length && x.masked === undefined);
+    const i = lib.items.find((x) => recent.current.has(x.id) && x.sensitive?.length);
     if (!i || noting || news?.kind === 'saving' || state === 'bar') return;
     const late = Date.now() - recent.current.get(i.id)! > 60000;
     recent.current.delete(i.id);
-    if (!late) tell({ kind: 'none', title: `Looks like ${describe(i.sensitive)}`, sub: 'Mask it?', mask: i.id }, 9000);
+    if (!late && askAbout(i).length && !news?.ids?.includes(i.id)) tell({ kind: 'saved', title: 'Found something private', ids: [i.id] });
   }, [lib.items, state === 'bar', noting]); // eslint-disable-line react-hooks/exhaustive-deps
-  const maskIt = async () => { const id = news?.mask; dismiss(); if (id) { await api.updateItem(id, { masked: true }); announce('Masked'); } };
 
   // ---- collecting: every copy, until the tick, which keeps them as one card
   // Nothing is saved until then: the cross (or Esc) lets go of all of it (Himang, 2026-12-23).
@@ -545,7 +546,7 @@ function Shelf() {
   // ---- the bar to pull (Himang, 2026-12-23: on the Shelf's own bottom edge, and longer as it's pulled). Pull it down to open the Shelf and push it
   // up to shut it: the shape stays in the hand, and lets go at the speed it had. A click or Enter does the same.
   // "Saved to Shelf" and "Already on Shelf" have it too (Himang, 2026-12-23). Not a message that waits for an answer.
-  const handle = (state === 'tab' || state === 'saved' || state === 'dupe' || (state === 'none' && !news!.mask) || (state === 'open' && !look?.open)) && !hot;
+  const handle = (state === 'tab' || state === 'saved' || state === 'dupe' || state === 'none' || (state === 'open' && !look?.open)) && !hot;
   // The whole of a small one can be pulled, from anywhere on it and a little around it (Himang, 2026-12-24: "try to pull the shelf down").
   const small = state === 'bar' || (handle && state !== 'open');
   const [holding, setHolding] = React.useState(false);
@@ -592,17 +593,27 @@ function Shelf() {
   const fresh = React.useMemo(() => {
     if (state === 'saved') return (news!.ids || []).flatMap((id) => by.get(id) || []);
     return state === 'dupe' ? (cards.find((c) => c.id === news!.hit)?.its || []) : [];
-  }, [state, news, by, cards]), freshH = fresh.length ? lookHeight(fresh, SIZE[state][0]) : 0;
+  }, [state, news, by, cards]);
+  // Something private in it: the popover takes that place, one save after the other. With the Shelf open it's under the Shelf.
+  const [asking, setAsking] = React.useState<{ it: Item; ask: Part[] } | null>(null);
+  React.useEffect(() => {
+    if (asking || news?.kind !== 'saved' || look) return;
+    for (const id of news.ids || []) { const i = by.get(id), ask = askAbout(i); if (i && ask.length) { window.clearTimeout(timer.current); setNoting(true); setAsking({ it: i, ask }); return; } }
+  }, [asking, news, by, look]);
+  const asked = () => { setAsking(null); setNoting(false); const more = (news?.ids || []).some((id) => id !== asking?.it.id && askAbout(by.get(id)).length); if (!more) { if (s.current.open) dismiss(); else if (news) leave(news.n, 200); } };
+  React.useEffect(() => { if (asking && !(news?.kind === 'saved' && news.ids?.includes(asking.it.id))) { setAsking(null); setNoting(false); } }, [asking, news]);
+  const askH = asking ? askHeight(asking.ask, asking.it.kind !== 'note') : 0;
+  const freshH = askH || (fresh.length ? lookHeight(fresh, SIZE[state][0]) : 0);
   // Which parts of the big window are there for the mouse. The rest belongs to whatever is behind it.
   React.useEffect(() => {
     if (!full.current) return;
     if (menus || holding) { api.mneme.solid(null); return; }
     const [w, h] = state === 'open' ? [openWidth(), fullH()] : SIZE[state], W = innerWidth, round = small ? REACH : 0, rects: [number, number, number, number][] = [[(W - w) / 2 - round, 0, w + 2 * round, h]];
     if (handle) rects.push(small ? [(W - w) / 2 - round, h, w + 2 * round, freshH ? LOOK_GAP : REACH] : [W / 2 - 100, h, 200, 12]);
-    if (freshH) rects.push([(W - w) / 2, h, w, LOOK_GAP + freshH]);
+    if (askH) rects.push([(W - ASK_SHELF) / 2, h, ASK_SHELF, LOOK_GAP + askH]); else if (freshH) rects.push([(W - w) / 2, h, w, LOOK_GAP + freshH]);
     if (look?.open && open) rects.push([(W - PREVIEW_W) / 2, fullH(), PREVIEW_W, GAP + previewHeight(looked, writing)]);
     api.mneme.solid(rects);
-  }, [state, menus, holding, handle, small, look, open, looked, writing, news?.n, freshH, innerWidth, trayUp]); // the window grows a moment after the state changes: measured again then, or clicks fall through
+  }, [state, menus, holding, handle, small, look, open, looked, writing, news?.n, freshH, askH, innerWidth, trayUp]); // the window grows a moment after the state changes: measured again then, or clicks fall through
   React.useEffect(() => { document.documentElement.dataset.shelf = state; }, [state]);
 
   const measure = () => { const r = row.current; if (r) { setMore(r.scrollWidth - r.scrollLeft - r.clientWidth > 24); if (r.scrollLeft + r.clientWidth * 2 > r.scrollWidth && many < list.length) setMany((n) => n + 24); } };
@@ -630,7 +641,7 @@ function Shelf() {
           <Button variant='ghost' className={`${x} pd-tab-open relative h-9 flex-none`} title='Open everything you saved' onClick={() => { api.openGallery(); tuck(300); }}>Open Pandora</Button></>}
     </div>);
   else if (state === 'saving') node = <div className={ROW}><Sign icon={UploadIcon} on={false} /><Say b={news!.title} /></div>;
-  else if (state === 'none') node = <div className={ROW}><Sign icon={news!.mask ? PadlockIcon : CopyIcon} on={false} /><Say b={news!.title} sub={news!.sub} />{news!.mask && <Button className='rounded-full' onClick={maskIt}>Mask</Button>}</div>;
+  else if (state === 'none') node = <div className={ROW}><Sign icon={CopyIcon} on={false} /><Say b={news!.title} sub={news!.sub} /></div>;
   else if (state === 'saved' || state === 'dupe' || state === 'fail') node = (
     <div className={ROW}>
       <Sign icon={state === 'saved' ? CheckIcon : state === 'dupe' ? DuplicateIcon : AlertIcon} /><Say b={news!.title} sub={news!.sub} />
@@ -666,7 +677,6 @@ function Shelf() {
           {took && !selecting ? <span className='flex flex-none items-center gap-1.5 pr-2 text-xs text-muted-foreground'><CheckIcon className='size-3.5' />{took} copied</span>
             : news?.kind === 'saved' && news.ids ? <Button variant='ghost' className={`${x} h-9 flex-none`} onClick={undo}>Undo</Button>
             : news?.back || news?.uncleared ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button variant='ghost' className={`${x} h-9 flex-none`} onClick={() => { if (news.back) void putBack(news.back); else { dismiss(); void api.mneme.clear([], false).then(() => announce('Back on your Shelf')); } }}>Undo</Button></>
-            : news?.mask ? <><span className='flex-none text-xs text-muted-foreground'>{news.title}</span><Button className='h-9 rounded-full' onClick={maskIt}>Mask it</Button></>
             : news && news.kind !== 'saving' && news.kind !== 'fail' ? <span className='flex-none pr-2 text-xs text-muted-foreground'>{news.title}</span>
             : off.length > 0 && !selecting ? <Button variant='ghost' className={`${x} h-9 flex-none text-muted-foreground`} title={`Take ${off.length === cards.length ? 'everything' : 'these'} off your Shelf. Pinned ones stay, and so does all of it in Pandora.`} onClick={clearThem}><DeleteIcon />Clear</Button> : null}
           <Button variant='ghost' className={`${x} pd-bar-open h-9 flex-none`} title='Open everything you saved' onClick={() => { api.openGallery(); shut(); }}><Mark size={16} heat={heat} />Open Pandora</Button>
@@ -732,7 +742,10 @@ function Shelf() {
   const size = SIZE[state];
   return (
     <div ref={desk} className='pointer-events-none fixed inset-0 overflow-hidden text-foreground' onMouseMove={() => { if (!full.current && !dwell.current) dwell.current = window.setTimeout(() => { void api.mneme.wanted().then((ok) => { dwell.current = 0; if (ok && !full.current) act.current.hover(true); }, () => { dwell.current = 0; }); }, 350); }}>
-      <div className='pd-shelf'><AnimatePresence>{fresh.length > 0 && !pulling && <SavedLook key={news!.n} its={fresh} w={SIZE[state][0]} onOpen={() => openShelf(state === 'dupe' ? news!.hit : undefined)}
+      <div className='pd-shelf'><AnimatePresence>{asking && !pulling ? <motion.div key={`ask-${asking.it.id}`} className='pd-saved-look pointer-events-auto text-foreground' style={{ top: (open ? fullH() : SIZE[state][1]) + LOOK_GAP, width: ASK_SHELF, marginLeft: -ASK_SHELF / 2 }}
+        initial={{ opacity: 0, y: noMotion() ? 0 : -20 }} animate={{ opacity: 1, y: 0, transition: { type: 'spring', stiffness: 380, damping: 32, delay: 0.18 } }} exit={{ opacity: 0, y: noMotion() ? 0 : -14, transition: { duration: 0.16 } }}>
+        <MaskAsk it={by.get(asking.it.id) || asking.it} ask={asking.ask} plain={asking.it.kind !== 'note'} onGone={asked} /></motion.div>
+        : fresh.length > 0 && !pulling && <SavedLook key={news!.n} its={fresh} w={SIZE[state][0]} onOpen={() => openShelf(state === 'dupe' ? news!.hit : undefined)}
         onNear={() => { if (!noting) leave(news!.n, 4800); }} onBusy={(on) => { setNoting(on); if (on) window.clearTimeout(timer.current); else leave(news!.n, 2600); }} />}</AnimatePresence></div>
       <section ref={it} aria-label='Shelf' data-tone={tone === 'red' ? 'red' : undefined} className='pd-lit pd-shelf pointer-events-auto left-0 top-0'
         {...onPull}
@@ -761,8 +774,7 @@ function Shelf() {
         onStar={() => look.id && api.mneme.star(look.id, !fav.includes(look.id))} onDrop={() => look.id && dropClip(look.id)} onEdit={(on) => setLook((l) => (l ? { ...l, edit: on } : l))} all={lib.items} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
         onMade={(id) => { void api.mneme.add(id).then(setClips); }} onFull={(id) => { api.openGallery(id || 'note:new'); shut(); }}
         onWritten={(id) => { if (look.id !== null) { setLook((l) => (l ? { ...l, edit: false } : l)); return; } unlook(); if (!id) return;
-          const n = lib.items.find((i) => i.id === id), secret = n?.sensitive?.length && !n.masked;
-          if (secret) tell({ kind: 'none', title: `Looks like ${describe(n.sensitive)}`, sub: 'Mask it?', mask: id }, 9000); else tell({ kind: 'saved', title: 'Saved to Shelf', ids: [id] }); }} /></div>}
+          tell({ kind: 'saved', title: 'Saved to Shelf', ids: [id] }); }} /></div>}
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { CheckIcon, CodeIcon, ExternalIcon, ImageIcon, LinkIcon, NoteIcon, Padlo
 import { Dressed, NotePicture } from './NoteParts';
 import { inOrder, notePrefs, useNotePrefs } from './noteprefs';
 import { PinMark } from './pins';
-import { bare, bitsOf, blockText, cssOf, firstPieces, inkOn, isAutoTitle, isFull, isRows, KIND_NAME, langOf, linkOf, noteOf, paint, parseColour, plainWords, secretRows, toText, type Block, type NoteHas, type NoteSum } from './notes';
+import { bare, bitsOf, blockText, cssOf, firstPieces, hideOf, inkOn, isAutoTitle, isFull, isRows, KIND_NAME, langOf, linkOf, noteOf, paint, parseColour, plainWords, secretRows, toText, type Block, type NoteHas, type NoteSum } from './notes';
 import { askReveal } from './screens';
 import { shown } from './secrets';
 
@@ -92,7 +92,7 @@ function layout(it: Item, w: number): { title: string; faces: Face[]; rest: numb
     else if (b.kind === 'code') { const n = b.text.split('\n').length; lines = Math.min(n, mixed ? 3 : 9); more = n - lines; bh = lines * 19 + (mixed ? 20 : 0); }
     else if (b.kind === 'colour') bh = mixed ? 36 : 112;
     else if (b.kind === 'link') { lines = Math.min(2, wrapped(b.text, per)); bh = lines * LINE + 12 + 32; }
-    else { const rows = b.lines.flatMap(secretRows); lines = Math.min(rows.length, mixed ? 1 : 3); more = rows.length - lines; bh = lines * 56 + (lines - 1) * 10; }
+    else { const rows = b.lines.flatMap((l) => secretRows(l, hideOf(it))); lines = Math.min(rows.length, mixed ? 1 : 3); more = rows.length - lines; bh = lines * 56 + (lines - 1) * 10; }
     faces.push({ b, lines, h: bh, more });
     h += bh + (faces.length > 1 || title ? 12 : 10);
   }
@@ -168,7 +168,7 @@ export function NoteFace({ it, width, live = false, className = '' }: { it: Item
             </span>
           ) : (
             <span key={k} className='flex flex-none flex-col gap-2.5'>
-              {b.lines.flatMap(secretRows).slice(0, lines).map((r, n) => (live
+              {b.lines.flatMap((l) => secretRows(l, hideOf(it))).slice(0, lines).map((r, n) => (live
                 ? <span key={n} className='pointer-events-auto relative z-[2]' onClick={(e) => e.stopPropagation()}><SecretRow {...r} small /></span>
                 : <span key={n} className='flex flex-col gap-1.5'><span className='truncate text-xs text-muted-foreground first-letter:uppercase'>{r.label}</span><span className='flex h-8 items-center rounded-full border border-foreground/10 bg-background px-3 font-mono text-[13px] tracking-[.2em]'>••••••••</span></span>))}
             </span>

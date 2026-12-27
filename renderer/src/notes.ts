@@ -16,12 +16,15 @@ export type NoteHas = 'plain' | 'list' | 'code' | 'colour' | 'link' | 'image' | 
 export type NoteSum = { label: NoteHas | 'mixed'; has: NoteHas[]; done: number; items: number };
 export type Rgba = [number, number, number, number];
 
-export const toBlocks: (text: string, o?: { kind?: string | null; hide?: boolean }) => Block[] = N.toBlocks;
+/** What a masked note hides: true = what looks private, `bare` = except these, `whole` = all of it. */
+export type Hide = { bare?: string[]; whole?: boolean };
+export const hideOf = (it: Pick<Item, 'masked' | 'bare' | 'whole'> | null | undefined): false | Hide => !!it?.masked && { bare: it.bare, whole: it.whole };
+export const toBlocks: (text: string, o?: { kind?: string | null; hide?: boolean | Hide }) => Block[] = N.toBlocks;
 export const toText: (blocks: Block[]) => string = N.toText;
 export const blockText: (b: Block, alone?: boolean) => string = N.blockText;
 export const isFull: (b: Block) => boolean = N.isFull;
 export const kindsOf: (blocks: Block[]) => NoteSum = N.kindsOf;
-export const secretRows: (line: string) => { label: string; value: string }[] = N.secretRows;
+export const secretRows: (line: string, hide?: boolean | Hide) => { label: string; value: string }[] = N.secretRows;
 export const parseColour: (s: string) => Rgba | null = N.parseColour;
 export const lineColours: (s: string) => string[] | null = N.lineColours;
 export const isRows = (kind: string): kind is 'list' | 'dots' | 'nums' => N.isRows(kind);
@@ -50,7 +53,7 @@ export const LANGS: [string, string][] = N.LANGS;
 const cache = new WeakMap<Item, { blocks: Block[]; sum: NoteSum }>();
 export function noteOf(it: Item) {
   let n = cache.get(it);
-  if (!n) { const blocks = toBlocks(it.text || '', { kind: it.noteKind, hide: !!it.masked }); n = { blocks, sum: kindsOf(blocks) }; cache.set(it, n); }
+  if (!n) { const blocks = toBlocks(it.text || '', { kind: it.noteKind, hide: hideOf(it) }); n = { blocks, sum: kindsOf(blocks) }; cache.set(it, n); }
   return n;
 }
 

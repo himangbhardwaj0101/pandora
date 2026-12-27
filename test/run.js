@@ -397,10 +397,47 @@ function mockFetch(routes) {
     assert.deepStrictEqual(S.kindsIn('wifi password: hunter22'), ['password']);
     assert.deepStrictEqual(S.kindsIn('card 4242 4242 4242 4242'), ['card']);
     assert.deepStrictEqual(S.kindsIn('sk-proj-abcDEF1234567890abcdefXYZ', 'AKIAIOSFODNN7EXAMPLE', 'ghp_0123456789abcdefghijABCDEFGHIJ0123'), ['key']);
-    for (const ok of ['Forgot password? Reset it', 'order 1234 5678 9012 3456', 'pin.it/abc123', 'password is required', 'Phone +44 7700 900123']) assert.deepStrictEqual(S.kindsIn(ok), [], ok);
+    for (const ok of ['Forgot password? Reset it', 'order 1234 5678 9012 3456', 'pin.it/abc123', 'password is required', 'Phone +44 7700 900123']) assert.deepStrictEqual(S.sureIn(ok), [], ok);
     assert.strictEqual(S.maskText('wifi password: hunter22'), 'wifi password: ••••••••');
     assert.ok(S.maskText('my card 4242424242424242').endsWith('4242') && !S.maskText('my card 4242424242424242').includes('42424242'));
     assert.strictEqual(S.describe(['password', 'card']), 'a password and a card number');
+  });
+
+  await t('sensitive text: every kind on the list is found, and what only looks like one is not', () => {
+    const S = require('../lib/sensitive'); // all of these are made up
+    for (const [text, kind] of [
+      ['Wi-Fi: Studio 5G / lantern2026', 'password'], ['WIFI:T:WPA;S:Studio;P:lantern2026;;', 'password'], ['DB_PASSWORD=marble-door-9', 'password'], ['postgres://app:marble9door@db.example:5432/app', 'password'],
+      ['PIN: 4821', 'pin'], ['OTP 482913', 'otp'], ['482913 is your Acme verification code', 'otp'], ['Backup codes:\n4f9a-81bc\n77de-02fa', 'backup'], ['First pet: Biscuit', 'answer'],
+      ['STRIPE_HOOK_SECRET=whsec_1234567890abcdef', 'key'], ['-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----', 'private'], ['https://hooks.slack.com/services/T000/B000/0000', 'hook'], ['https://example.com/login?token=abc123def456ghi', 'hook'],
+      ['Licence key: AB12C-34DEF-56GH7', 'licence'], ['Seed phrase: apple river stone cloud paper light green table chair mouse house wind', 'seed'],
+      ['4242 4242 4242 4242', 'card'], ['CVV 123', 'cvv'], ['GB82 WEST 1234 5698 7654 32', 'bank'], ['Account no: 123456789012', 'bank'],
+      ['Aadhaar: 2345 6789 0124', 'aadhaar'], ['ABCPE1234F', 'pan'], ['078-05-1120', 'ssn'], ['Passport no. K1234567', 'passport'], ['Driving licence: KA01 20110012345', 'driving'],
+      ['+91 98765 43210', 'phone'], ['ana.k@okaxis', 'upi'], ['DOB: 12/05/1990', 'dob'], ['Flat 12, Rose Court, Pune 411001', 'address'], ['Flat 12\nRose Court\nPune 411001', 'address'],
+    ]) { assert.deepStrictEqual(S.kindsIn(text), [kind], text); assert.deepStrictEqual(S.sureIn(text), ['phone', 'upi', 'dob', 'address'].includes(kind) ? [] : [kind], text); assert.ok(S.maskText(text).includes('••••••••'), text); }
+    for (const ok of ['1000 2000 3000 4000', 'Sizes 1200 1600 1920 2400', 'Tracking 919876543210', 'Meeting 12-12-2026 at 10:30, room 4', 'Pin 2024 posters to the wall', 'API_KEY=process.env.API_KEY', 'password: string', 'border radius 12 16 20 24 28 32', 'ana@example.com', 'ABCDE1234F']) assert.deepStrictEqual(S.kindsIn(ok), [], ok);
+    assert.strictEqual(S.maskText('password: abc12'), S.maskText('password: abc12def34ghi56')); // the dots never give the length away
+  });
+
+  await t('masking: sure things are hidden at once, a phone number waits to be asked about, and each piece keeps its own choice', () => {
+    const S = require('../lib/sensitive'), N = require('../lib/notes'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-bare-')), lib = new Library(dir);
+    const id = S.idOf('+91 98765 43210'), again = (i) => new Library(dir).data.items.find((x) => x.id === i.id);
+    const phone = lib.addItem({ kind: 'note', title: 'p', text: 'Ana +91 98765 43210' }), both = lib.addItem({ kind: 'note', title: 'b', text: 'PIN: 4821\nAna +91 98765 43210\nhello' });
+    assert.strictEqual(phone.masked, undefined); assert.deepStrictEqual(phone.sensitive, ['phone']);
+    assert.strictEqual(both.masked, true); assert.deepStrictEqual(both.bare, [id]); assert.deepStrictEqual(S.partsOf(both).map((p) => p.kind), ['pin', 'phone']);
+    assert.deepStrictEqual(N.toBlocks(both.text, { hide: { bare: both.bare } }).map((b) => b.kind), ['secret', 'text']);
+    lib.updateItem(both.id, { bare: [] }); assert.strictEqual(again(both).bare, undefined); // and it stays hidden after a restart
+    lib.updateItem(both.id, { bare: [S.idOf('4821')] }); assert.deepStrictEqual(again(both).bare, [S.idOf('4821')]);
+    lib.updateItem(both.id, { masked: false }); assert.strictEqual(both.bare, undefined); lib.updateItem(both.id, { text: `${both.text}\nCVV 123` }); assert.strictEqual(again(both).masked, true); assert.deepStrictEqual(again(both).bare, [S.idOf('4821'), id]); // kept visible stays visible, what is new is masked
+    lib.updateItem(both.id, { text: both.text.replace('4821', '4822') }); assert.deepStrictEqual(both.bare, [S.idOf('4822'), id]); // a corrected PIN is as readable as it was
+    lib.updateItem(phone.id, { text: 'Ana +91 98765 43210\npassword: hunter22' }); assert.strictEqual(phone.masked, true); assert.deepStrictEqual(phone.bare, [id]);
+    lib.updateItem(phone.id, { text: 'nothing left' }); assert.strictEqual(phone.masked, undefined);
+    const own = lib.addItem({ kind: 'note', title: 'o', text: 'marble' }); lib.updateItem(own.id, { masked: true }); lib.updateItem(own.id, { text: 'marble\nAna +91 98765 43210' });
+    assert.strictEqual(again(own).whole, true); assert.ok(S.isWhole(own));
+    const pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')); lib.setMeta(pic.id, { text: 'Ana +91 98765 43210' }); assert.strictEqual(pic.masked, undefined); assert.strictEqual(pic.sensitive, undefined);
+    // a library from before the list grew: a note hidden whole stays whole, a phone number in a masked note stays readable
+    const file = path.join(dir, 'pandora.json'), d = JSON.parse(fs.readFileSync(file, 'utf8'));
+    d.items = [{ id: 'w', kind: 'note', title: 'w', text: 'Ana +91 98765 43210', masked: true }, { id: 'k', kind: 'note', title: 'k', text: 'password: hunter22\nAna +91 98765 43210', masked: true, sensitive: ['password'] }]; fs.writeFileSync(file, JSON.stringify(d));
+    const [w, k] = new Library(dir).data.items; assert.strictEqual(w.whole, true); assert.strictEqual(k.whole, undefined); assert.deepStrictEqual(k.bare, [id]);
   });
 
   await t('sensitive text: a password nobody labelled, beside an address or alone, and what only looks like one', () => {
@@ -414,23 +451,23 @@ function mockFetch(routes) {
       'ana@example.com', 'ana@example.com\nben@example.com', 'ana@example.com\n+44 7700 900123', 'ana@example.com\nwww.example.com', 'ana@example.com\nexample.com/ana2026', 'ana@example.com\n@ana_2026', 'ana@example.com\nDesigner', 'ana@example.com\n12 High Street',
       'ana@example.com\nINV-20418', 'ana@example.com\nreport2026.pdf', 'ana@example.com\n#FF7A00', 'Mail ana@example.com before 10:30am', 'Mail ana@example.com today', 'git@github.com:ana/box2026.git', 'ana@example.com:8080',
       'React@18.2.0', 'Icon@2x', 'Order#120456', 'Starting@499', 'Invoice\nINV-20418', 'https://example.com/Path@2026', 'Notes_2026.md', 'Q4-2026', '#ShotOniPhone15', 'Meet @Ana2026 at 5', 'const Total2026 = a * b', 'oklch(0.7 0.1 200)', 'iPhone15Pro', 'pw is short for password',
-    ]) assert.deepStrictEqual(S.kindsIn(ok), [], ok);
+    ]) assert.deepStrictEqual(S.sureIn(ok), [], ok);
   });
 
   await t('sensitive text: an old save recognised only now is hidden, and one kept visible stays visible', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-late-')), lib = new Library(dir), text = 'ana@example.com\nSunrise@4821';
-    const pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')); lib.setMeta(pic.id, { text });
+    const pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')); pic.text = ''; lib.setMeta(pic.id, { text });
     const a = lib.addItem({ kind: 'note', title: 'a', text }), b = lib.addItem({ kind: 'note', title: 'b', text }), c = lib.addItem({ kind: 'note', title: 'c', text }); lib.updateItem(b.id, { masked: false });
     const file = path.join(dir, 'pandora.json'), d = JSON.parse(fs.readFileSync(file, 'utf8')); for (const i of d.items) if (i.id !== c.id) delete i.sensitive; fs.writeFileSync(file, JSON.stringify(d));
     const now = Object.fromEntries(new Library(dir).data.items.map((i) => [i.id, i]));
-    assert.strictEqual(now[a.id].masked, true); assert.strictEqual(now[b.id].masked, false); assert.strictEqual(now[c.id].masked, undefined); assert.strictEqual(now[a.id].text, text); assert.strictEqual(now[pic.id].masked, undefined); assert.deepStrictEqual(now[pic.id].sensitive, ['password']);
+    assert.strictEqual(now[a.id].masked, true); assert.strictEqual(now[b.id].masked, false); assert.strictEqual(now[c.id].masked, true); assert.strictEqual(now[a.id].text, text); assert.strictEqual(now[pic.id].masked, undefined); assert.deepStrictEqual(now[pic.id].sensitive, ['password']); // an older picture is asked about, not hidden
   });
 
   await t('notes: text saves, flagged when they look private, masked by choice, kept across restarts', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-note-'));
     const lib = new Library(dir);
     const n = lib.addItem({ kind: 'note', title: 'Wifi', text: 'Studio wifi\nwifi password: hunter22' });
-    assert.strictEqual(n.kind, 'note'); assert.deepStrictEqual(n.sensitive, ['password']); assert.strictEqual(n.masked, undefined);
+    assert.strictEqual(n.kind, 'note'); assert.deepStrictEqual(n.sensitive, ['password']); assert.strictEqual(n.masked, true);
     lib.updateItem(n.id, { masked: true, text: 'Studio wifi\nno secrets now' });
     const img = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x'));
     lib.setMeta(img.id, { text: 'api_key: sk-live-4f9a8b7c6d5e4f3a2b1c0d9e8f7a' });

@@ -154,7 +154,7 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
               <span className='flex size-7 flex-none items-center justify-center rounded-full bg-background text-highlight'><PadlockIcon className='size-3.5' /></span>
               <div className='flex min-w-0 flex-col gap-0.5'>
                 <span className='text-sm font-semibold'>{it.masked ? 'Masked' : it.masked === false ? 'Kept visible' : 'This looks private'}</span>
-                <span className='text-xs leading-4 text-muted-foreground'>{it.sensitive?.length ? `Looks like ${describe(it.sensitive)}.` : 'You masked this save.'} {it.masked ? (it.kind === 'note' ? 'Each secret stays hidden until you choose Show.' : reveal ? 'Shown for now; it hides again when you move on.' : 'Hidden until you choose Show.') : it.masked === false ? '' : 'Mask it so it stays hidden until you choose Show?'}</span>
+                <span className='text-xs leading-4 text-muted-foreground'>{it.sensitive?.length ? `Looks like ${describe(it.sensitive)}.` : 'You masked this save.'} {it.masked ? (it.bare?.length ? 'What you left visible can be read, the rest stays hidden until you choose Show.' : it.kind === 'note' ? 'Each secret stays hidden until you choose Show.' : reveal ? 'Shown for now; it hides again when you move on.' : 'Hidden until you choose Show.') : it.masked === false ? '' : 'Mask it so it stays hidden until you choose Show?'}</span>
               </div>
             </div>
             <div className='flex flex-wrap gap-2'>

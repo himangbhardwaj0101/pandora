@@ -103,6 +103,9 @@ const GALLERY = [
   { name: 'notes-filters', sizes: 'half', go: async (p) => { await strip(p, 'Notes'); await clickBtn(p, 'Filters', true); } },
   { name: 'details-note-masked', sizes: 'all', go: (p) => openSave(p, 'Studio wifi') },
   { name: 'details-note-shown', sizes: 'half', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: /^Show (?!sidebar)/ }).first().click(); await settle(p, 600); await p.getByRole('dialog', { name: /Show this save/ }).getByRole('button', { name: 'Show', exact: true }).click(); await settle(p); } },
+  // what looks private when it's saved: beside its card, and under the words in a note
+  { name: 'mask-ask', sizes: 'half', dirty: true, go: async (p) => { await p.evaluate((t) => { const d = new DataTransfer(); d.setData('text/plain', t); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true })); }, 'Clinic login\npassword: lantern-2026\nPIN: 4821\nCall Ana +91 98765 43210'); await p.getByRole('group', { name: '3 private things in this' }).waitFor(); await settle(p, 900); } },
+  { name: 'mask-ask-note', sizes: 'half', dirty: true, go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 700); await p.keyboard.type('Call Ana +91 98765 43210'); await p.getByRole('group', { name: 'Looks like a phone number' }).waitFor(); await settle(p, 500); } },
   { name: 'reveal-ask', sizes: 'all', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: /^Show (?!sidebar)/ }).first().click(); await settle(p, 800); } },
   { name: 'unmask-ask', sizes: 'all', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: 'Stop masking', exact: true }).first().click(); await settle(p, 800); } },
   { name: 'selection-masked', sizes: 'half', go: (p) => openSave(p, 'Studio wifi', { ctrl: true }) },
@@ -219,6 +222,7 @@ const WIDGET = [
   { name: 'widget-open', go: widgetOpen },
   { name: 'widget-preview', go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c); } },
   { name: 'widget-picker', go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c); await w.locator('button[aria-haspopup=listbox]').click(); await settle(w, 800); } },
+  { name: 'widget-mask', dirty: true, go: async (w, c) => { await c.app.evaluate(({ clipboard }) => clipboard.writeText('Studio wifi\nwifi password: lantern-2026')); await c.send('widget', 'widget:quick'); await w.getByRole('group', { name: 'Looks like a password' }).waitFor(); await settle(w, 900); } },
   { name: 'widget-duplicate', go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c, true); } },
   { name: 'widget-saved', dirty: true, go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c); await w.getByRole('button', { name: /^Save/ }).first().click(); await settle(w, 1200); } },
   { name: 'widget-move', dirty: true, go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c); await w.getByRole('button', { name: /^Save/ }).first().click(); await settle(w, 1000); await w.getByRole('button', { name: /^Change/ }).first().click(); await settle(w, 900); } },

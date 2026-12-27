@@ -14,7 +14,7 @@ import { SourceMark } from './SourceMark';
 import { SoundWide, VideoPlayer } from './MediaPieces';
 import { Marked, Painted, SecretRow, Points, TickBox, Words } from './NoteCard';
 import { NotePicture } from './NoteParts';
-import { bare, blockText, colourRows, plainWords, copyText, cssOf, inkOn, isFull, noteOf, parseColour, secretRows, toText, type Block } from './notes';
+import { bare, blockText, colourRows, hideOf, plainWords, copyText, cssOf, inkOn, isFull, noteOf, parseColour, secretRows, toText, type Block } from './notes';
 import { QuickComment } from './QuickComment';
 import { askRevealWith } from './screens';
 import { describe, shown } from './secrets';
@@ -206,7 +206,7 @@ function Blocks({ it, pick }: { it: Item; pick: (t: string) => void }) {
         : b.kind === 'code' ? <pre key={n} tabIndex={0} className={`pd-thin outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring m-0 overflow-x-auto font-mono text-xs leading-[19px] ${lone ? '' : 'rounded-xl bg-background px-3 py-2.5'}`}><span className='flex gap-4'><span aria-hidden className='flex-none select-none text-right text-muted-foreground/60'>{b.text.split('\n').map((_, i) => <span key={i} className='block'>{i + 1}</span>)}</span><span><Painted text={b.text} lang={b.lang} /></span></span></pre>
         : b.kind === 'colour' ? <span key={n} className='flex h-10 gap-1 overflow-hidden rounded-xl'>{b.cols.map((c, j) => { const v = parseColour(c)!; return <button key={j} type='button' title={`Copy ${c}`} onClick={() => pick(c)} className='flex min-w-0 flex-1 items-center rounded-[5px] px-2.5 font-mono text-[11px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' style={{ background: cssOf(v), color: inkOn(v) }}><span className='truncate'>{c}</span></button>; })}</span>
         : b.kind === 'link' ? <span key={n}><Words text={blockText(b, true)} live /></span>
-        : <span key={n} className='flex flex-col gap-2.5'>{b.lines.flatMap(secretRows).map((r, j) => <SecretRow key={j} {...r} />)}</span>))}
+        : <span key={n} className='flex flex-col gap-2.5'>{b.lines.flatMap((l) => secretRows(l, hideOf(it))).map((r, j) => <SecretRow key={j} {...r} />)}</span>))}
     </div>
   );
 }

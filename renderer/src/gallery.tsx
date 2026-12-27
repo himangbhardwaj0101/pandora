@@ -41,7 +41,8 @@ import { applyMode, isLight } from './theme';
 import { Badges, CustomizeSidebar, Tally, useSidePrefs, type SideItem } from './CustomizeSidebar';
 import { CollectionPicker, CollDot, CollFace, CollTile } from './CollectionPicker';
 import { CollectionCover, CollectionsPage, CollectionTools, SubCollections, useCollections } from './Collections';
-import { describe, shown } from './secrets';
+import { MaskAskByCard } from './MaskAsk';
+import { askAbout, shown, type Part } from './secrets';
 import { PlayIcon, SoundIcon, TagIcon, VideoIcon } from './icons';
 import { ButtonCount, RemovableTag, Roll, Tags } from './tag';
 import { askTags, TagAsk, TagButton, TagCloud } from './TagPieces';
@@ -423,16 +424,23 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   };
 
   const intoColl = f.coll && f.coll !== UNSORTED ? f.coll : null;
-  // A save that turns out to hold something private (a password in a note, a key read from a
-  // screenshot) gets one toast offering to mask it. Saves already in the box when the window opened don't.
+  // A save that turns out to hold something private (a password in a note, a key read from a screenshot) gets a popover
+  // beside its card. Saves already in the box when the window opened don't, and what came in through the Shelf or
+  // Bubble was asked about there.
+  const [asking, setAsking] = React.useState<{ id: string; ask: Part[] } | null>(null);
+  const mine = React.useRef(new Set<string>()), pageNow = React.useRef(false), allNow = React.useRef(all); allNow.current = all;
+  const askFor = (id: string) => {
+    const it = allNow.current.find((i) => i.id === id), ask = askAbout(it);
+    if (it && ask.length && !pageNow.current && (mine.current.has(id) || !it.via)) setAsking((x) => x || { id, ask });
+  };
   const seenSensitive = React.useRef(new Set<string>());
   const primed = React.useRef(false);
   React.useEffect(() => {
     if (!loaded) return;
     if (!primed.current) { primed.current = true; all.forEach((i) => seenSensitive.current.add(i.id)); return; }
-    for (const i of all) if (i.sensitive?.length && i.masked === undefined && !seenSensitive.current.has(i.id)) { seenSensitive.current.add(i.id); offerMask(i); }
+    for (const i of all) if (i.sensitive?.length && i.masked !== false && !seenSensitive.current.has(i.id)) { seenSensitive.current.add(i.id); const id = i.id; window.setTimeout(() => askFor(id), 900); } // the card has landed by then
   }, [all, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
-  const markFresh = (id: string) => { if (box === 'shelf') void api.mneme.add(id); /* saved while on the Shelf's page */ setFresh((x) => [...x, id]); window.setTimeout(() => setFresh((x) => x.filter((y) => y !== id)), 2600); };
+  const markFresh = (id: string) => { mine.current.add(id); if (box === 'shelf') void api.mneme.add(id); /* saved while on the Shelf's page */ setFresh((x) => [...x, id]); window.setTimeout(() => setFresh((x) => x.filter((y) => y !== id)), 2600); };
   // How a save went is said on the "Add to Pandora" card, or in the corner while the sidebar is folded.
   const [addNews, setAddNews] = React.useState<AddNews | null>(null);
   const addSaid = React.useRef(0);
@@ -450,21 +458,18 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       saySave({ kind: 'fail', title: 'Couldn’t save', sub: errText(e), again: () => { quickLink(text); } }, { kind: 'bad', text: 'Couldn\'t save that link', sub: errText(e), action: 'Retry', act: () => { quickLink(text); } });
     } finally { setSaving((n) => n - 1); }
   };
-  // Plain text becomes a note. If it looks private, the toast offers to mask it.
+  // Plain text becomes a note.
   const quickNote = async (text: string, title?: string, masked?: boolean) => {
     setSaving((n) => n + 1);
     try {
       const item = await api.quickSaveText(text, intoColl, title, masked);
       markFresh(item.id);
-      seenSensitive.current.add(item.id);
-      if (item.sensitive?.length && item.masked === undefined) offerMask(item);
-      else saySave({ kind: 'added', title: 'Note saved', sub: item.masked ? 'Masked until you show it' : `In ${item.collections[0] || UNSORTED}`, undo: () => undoSave([item.id]) },
+      saySave({ kind: 'added', title: 'Note saved', sub: item.masked ? 'Masked until you show it' : `In ${item.collections[0] || UNSORTED}`, undo: () => undoSave([item.id]) },
         { kind: 'ok', text: `Note saved to ${item.collections[0] || UNSORTED}`, sub: item.masked ? 'Masked: it stays hidden until you show it' : undefined, action: 'Undo', act: () => undoSave([item.id]) });
     } catch (e) {
       saySave({ kind: 'fail', title: 'Couldn’t save', sub: errText(e), again: () => { quickNote(text, title, masked); } }, { kind: 'bad', text: 'Couldn\'t save that note', sub: errText(e) });
     } finally { setSaving((n) => n - 1); }
   };
-  const offerMask = (it: Item) => showToast({ kind: 'info', icon: 'lock', text: `Looks like ${describe(it.sensitive)}`, sub: `In “${shown({ masked: true }, it.title)}”. Mask it so it stays hidden until you show it?`, action: 'Mask', act: () => { api.updateItem(it.id, { masked: true }); }, ms: 9000 });
   // Saves what's on the clipboard: a picture first, else a link, else text (a note).
   const pasteCopied = async () => {
     const files = await copiedFiles();
@@ -744,7 +749,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const here = all.filter((i) => (inTag ? tagsOf(i).includes(inTag) && (!onNotes || i.kind === 'note') : onNotes ? isBrowse(i, 'notes') && (!f.coll || memberOf(i, f.coll)) && (!f.note || isNoteKind(i, f.note)) : box ? inBox(i, box) && (!f.coll || memberOf(i, f.coll)) : f.coll ? memberOf(i, f.coll) : isBrowse(i, f.browse))).length;
 
   pasteNow.current = pasteCopied; // Alt V while this window is in front
-  const paged = !!openItem || noteNew || !!settingsAt;
+  const paged = !!openItem || noteNew || !!settingsAt; pageNow.current = paged;
   const firstRun = loaded && lib.items.length === 0 && saving === 0 && !onNotes;
   const emptyColl = !onNotes && !!f.coll && !all.some((i) => memberOf(i, f.coll!)) && saving === 0;
   const kindName = NOTE_KINDS.find(([k]) => k === f.note);
@@ -1172,6 +1177,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         )}
       </AnimatePresence>
 
+      {asking && !paged && (() => { const it = all.find((i) => i.id === asking.id); return it ? <MaskAskByCard key={it.id} it={it} ask={asking.ask} onGone={() => setAsking(null)} /> : null; })()}
       {folderAsk && <FolderAsk name={folderAsk.name} count={folderAsk.files.length} into={folderAsk.into && folderAsk.into !== UNSORTED ? folderAsk.into : intoColl}
         onNo={() => setFolderAsk(null)} onYes={() => { const a = folderAsk; setFolderAsk(null); saveFiles(a.files, a.into); }} />}
       {/* right-click on a collection in the sidebar */}

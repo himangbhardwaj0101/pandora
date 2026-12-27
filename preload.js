@@ -132,6 +132,8 @@ contextBridge.exposeInMainWorld('pandora', {
   onTheme: (fn) => ipcRenderer.on('theme', (_e, t) => fn(t)),
   onMode: (fn) => ipcRenderer.on('mode', (_e, m) => fn(m)),
   onContrast: (fn) => ipcRenderer.on('contrast', (_e, on) => fn(!!on)),
+  onMaskQuiet: (fn) => ipcRenderer.on('mask:quiet', (_e, l) => fn(l)),
+  onMaskFound: (fn) => ipcRenderer.on('mask:found', (_e, it) => fn(it)),
   onNotes: (fn) => ipcRenderer.on('notes:prefs', (_e, p) => fn(p)),
   onLite: (fn) => ipcRenderer.on('lite', (_e, on) => fn(!!on)),
   onCorner: (fn) => ipcRenderer.on('widget:corner', (_e, on) => fn(on)),

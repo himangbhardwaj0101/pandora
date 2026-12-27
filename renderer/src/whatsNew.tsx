@@ -22,6 +22,11 @@ const NEW: { title: string; lines: string[] }[] = [
     'The one you use has a page at the top of the sidebar: what you saved with it lately, and on the Shelf’s, your pins.',
     'Pyxis is now called Bubble, and it’s still here. Pick Bubble, Shelf or neither in Settings, Quick save.',
   ] },
+  { title: 'Private things', lines: [
+    'Passwords, codes, cards, bank and ID numbers are masked the moment you save them, and a small popover asks if you’d like to keep it that way.',
+    'For phone numbers, addresses, dates of birth and UPI IDs it asks first. Settings, Notes turns each of those off.',
+    'Your PC does all of the checking. Nothing is sent anywhere.',
+  ] },
   { title: 'One key to know', lines: [
     'Copy with Ctrl C as always, then press Alt V to save it: to your Shelf or Bubble, or straight into Pandora.',
     'Settings, Shortcuts has every key in Pandora. Click one and press your own. There’s one that copies and saves in a single press, if you give it keys.',

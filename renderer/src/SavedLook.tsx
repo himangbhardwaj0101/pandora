@@ -27,24 +27,23 @@ function bodyHeight(its: Item[], w: number) {
   return k === 'colour' ? 72 : k === 'link' ? 60 : k === 'sound' ? 112 : k === 'text' ? 24 + 18 * Math.min(4, lines) : 112;
 }
 
-export function SavedLook({ its: all, w, onOpen, onNear, onBusy }: { its: Item[]; w: number; onOpen: () => void; onNear: () => void; onBusy: (on: boolean) => void }) {
-  // Text that looks private turns up in a picture only after it's saved: covered from then on, whatever is decided.
-  const its = all.map((i) => (i.sensitive?.length && i.masked === undefined ? { ...i, masked: true } : i)), [it] = its;
+export function SavedLook({ its, w, onOpen, onNear, onBusy }: { its: Item[]; w: number; onOpen: () => void; onNear: () => void; onBusy: (on: boolean) => void }) {
+  const [it] = its;
   const off = noMotion() ? { opacity: 0 } : { opacity: 0, y: -28, scale: 0.96 };
   return (
-    <motion.div data-saved-look='' onPointerMove={onNear} className='pd-saved-look pointer-events-auto text-foreground' style={{ top: TOP + LOOK_GAP, width: w, height: lookHeight(all, w), marginLeft: -w / 2, padding: PAD }}
+    <motion.div data-saved-look='' onPointerMove={onNear} className='pd-saved-look pointer-events-auto text-foreground' style={{ top: TOP + LOOK_GAP, width: w, height: lookHeight(its, w), marginLeft: -w / 2, padding: PAD }}
       initial={off} animate={{ opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 380, damping: 32, delay: 0.22, opacity: { duration: 0.18, delay: 0.22 } } }}
       exit={{ ...off, transition: { duration: 0.16, ease: 'easeIn' } }}>
       <button type='button' tabIndex={-1} aria-hidden title='See it on your Shelf' onClick={onOpen} className='block w-full cursor-pointer text-left outline-none'>
       {its.length > 1
         ? <span className='grid gap-1.5' style={{ gridTemplateColumns: `repeat(${Math.min(4, its.length)}, minmax(0, 1fr))` }}>{its.slice(0, its.length > 4 ? 3 : 4).map((x) => <span key={x.id} className='pd-saved-tile h-[84px]'><Face card={card(x)} small /></span>)}
           {its.length > 4 && <span className='pd-saved-tile flex h-[84px] items-center justify-center text-sm font-semibold tabular-nums text-muted-foreground'>+{its.length - 3}</span>}</span>
-        : <span className='pd-saved-tile' style={{ height: bodyHeight(all, w - PAD * 2) }}>{kind(it) === 'link' && !it.image
+        : <span className='pd-saved-tile' style={{ height: bodyHeight(its, w - PAD * 2) }}>{kind(it) === 'link' && !it.image
           ? <span className='flex size-full items-center gap-3 px-3 text-sm font-medium'><span className='flex size-9 flex-none items-center justify-center rounded-[10px] bg-foreground/10 font-semibold uppercase'>{shown(it, hostOf(it.url))[0]}</span><span className='truncate'>{shown(it, hostOf(it.url))}</span></span>
           : kind(it) === 'picture' && !it.masked ? <Pic it={it} fit='object-cover object-top' /> : <Face card={card(it)} />}</span>}
-      {named(all) && <span className='flex h-8 items-end gap-2 px-1.5 text-xs leading-5'><span className='min-w-0 flex-1 truncate font-medium'>{nameOf(card(it))}</span><span className='flex-none text-muted-foreground'>{KIND_LABEL[kind(it)]}</span></span>}
+      {named(its) && <span className='flex h-8 items-end gap-2 px-1.5 text-xs leading-5'><span className='min-w-0 flex-1 truncate font-medium'>{nameOf(card(it))}</span><span className='flex-none text-muted-foreground'>{KIND_LABEL[kind(it)]}</span></span>}
       </button>
-      <QuickComment its={all} onBusy={onBusy} />
+      <QuickComment its={its} onBusy={onBusy} />
     </motion.div>
   );
 }

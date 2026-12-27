@@ -7,12 +7,15 @@ import { AddIcon, CheckIcon } from './icons';
 import { inOrder, movedTools, setNotePrefs, shownTools, TOOL_IDS, useNotePrefs, type NotePrefs, type ToolId } from './noteprefs';
 import { Marked, TickBox } from './NoteCard';
 import { BAR, BAR_BUTTON, BarLine, lineBefore, TOOLS } from './NoteParts';
+import { KINDS, quietNow, setQuiet, watchQuiet } from './secrets';
+import type { SecretKind } from './api';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 const COLOURS: [string, string][] = [['Yellow', '#FACC15'], ['Orange', '#FB923C'], ['Pink', '#F472B6'], ['Green', '#4ADE80'], ['Blue', '#38BDF8']];
+const OFFERED = (Object.keys(KINDS) as SecretKind[]).filter((k) => KINDS[k].many);
 const LIST = [{ t: 'Pick a cover', done: false }, { t: 'Record the sidebar', done: true }, { t: 'Write ==three lines==', done: false }];
 
 function Pick<K extends 'size' | 'font' | 'done'>({ name, k, of }: { name: string; k: K; of: [NotePrefs[K], string][] }) {
@@ -53,7 +56,9 @@ function BarPreview({ ids }: { ids: ToolId[] }) {
     </Reorder.Group>
   );
 }
+const ABOUT: Partial<Record<SecretKind, string>> = { phone: 'Passwords, cards and IDs are always masked at once.', upi: 'Like name@okaxis.', dob: 'With a day, a month and a year.', address: 'With a house number and a postcode.' };
 export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNode, control: React.ReactNode, id?: string) => React.ReactNode; group: (children: React.ReactNode, title?: string) => React.ReactNode }) {
+  const quiet = React.useSyncExternalStore(watchQuiet, quietNow);
   const p = useNotePrefs(), own = p.mark !== 'theme' && !COLOURS.some(([, c]) => c === p.mark), list = inOrder(LIST).filter((i) => p.done !== 'hide' || !i.done);
   const ids = shownTools(p), same = !p.off.length && p.tools.join() === TOOL_IDS.join();
   return <>
@@ -96,5 +101,6 @@ export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNo
       {row('Finished items', 'What happens in a list when you tick something.', <Pick name='Finished items' k='done' of={[['bottom', 'To the bottom'], ['stay', 'Stay'], ['hide', 'Hide']]} />)}
       {row('Spell check', 'Underlines words that look misspelled. Right-click one to fix it.', <Switch id='st-spell' checked={p.spell} onCheckedChange={(spell) => setNotePrefs({ spell })} />, 'st-spell')}
     </>, 'Writing')}
+    {group(OFFERED.map((k) => <React.Fragment key={k}>{row(`Offer to mask ${KINDS[k].many}`, ABOUT[k]!, <Switch id={`st-mask-${k}`} checked={!quiet.includes(k)} onCheckedChange={(on) => setQuiet(k, !on)} />, `st-mask-${k}`)}</React.Fragment>), 'Private things')}
   </>;
 }

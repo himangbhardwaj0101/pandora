@@ -24,6 +24,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **A tray for what you select.** Select clips on the Shelf and they gather in a tray under it, and stay there while you search. Copy them, share them as one zip, a folder or only their links, keep them as one card, or delete them, with Undo. Private ones are never shared.
 - **Kept together, everywhere.** Clips you keep as one card on the Shelf are one card on the Shelf page in Pandora too, also after they left the Shelf. Click it to see what is in it.
 - **Open Pandora and small tips on the Shelf's bar.** The button is there as soon as the bar comes down, and the line beside it tells you one thing the Shelf can do, with your own keys.
+- **Private things, masked the moment you save them.** Passwords, one-time codes, API keys, cards, bank and ID numbers and more turn into dots at once, and a small popover asks if you’d like to keep it that way. For a phone number, an address, a date of birth or a UPI ID it asks first. If there are several, decide for each one. Your PC does all of the checking, and nothing is sent anywhere.
 - **Masked notes stay masked.** A note you mask yourself is hidden whole when Pandora can't tell which part is private.
 - **Several at once.** Select a few saves or clips and copy them together. Pictures, videos and sounds paste as files, words as text. Copy several files in Explorer, and one press saves them all.
 

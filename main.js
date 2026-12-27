@@ -13,7 +13,7 @@ if (TEST_HOME) { app.setPath('documents', path.join(TEST_HOME, 'Documents')); ap
 // Tests also fix the clock (PANDORA_TEST_NOW) so dates on screen don't change with the day the suite runs.
 if (TEST_HOME && process.env.PANDORA_TEST_NOW) require('./lib/test-clock').freezeClock(Date.parse(process.env.PANDORA_TEST_NOW));
 const { Library, suggestCollection } = require('./lib/library');
-const { kindsIn, maskText } = require('./lib/sensitive');
+const { KINDS: PRIVATE, maskText, sureIn } = require('./lib/sensitive');
 const { noteTitle, copyText, picturesIn } = require('./lib/notes');
 const { tidyPrefs } = require('./lib/noteprefs');
 const { Mneme, KEEPS } = require('./lib/mneme');
@@ -702,7 +702,9 @@ async function pumpText() {
         text = await ocr.readText(plain, flat);
       }
     } catch (e) { console.error('read text failed', e && e.message); }
-    lib.setMeta(id, { text });
+    const was = it.masked, now = lib.setMeta(id, { text });
+    // Something private turned up in a picture that Bubble just saved: it says so, like the Shelf and the gallery do.
+    if (now && now.masked && !was && settings.helper === 'pyxis' && now.via?.bubble && widget && !widget.isDestroyed()) widget.webContents.send('mask:found', now);
     if (rereads.delete(id) && !rereads.size) { settings.textVersion = 2; saveSettings(); }
     broadcastSoon();
     await new Promise((r) => setTimeout(r, 150)); // stay gentle on the CPU
@@ -839,7 +841,7 @@ function registerIpc() {
     pending.set(token, { buffer: null, ext: null, meta });
     const snap = lib.outline();
     const same = lib.data.items.find((i) => i.kind === 'note' && i.text === body);
-    return { token, ...meta, preview: null, sensitive: kindsIn(body), suggested: suggestCollection(body, snap.collections), lastCollection: snap.lastCollection,
+    return { token, ...meta, preview: null, sensitive: sureIn(body), suggested: suggestCollection(body, snap.collections), lastCollection: snap.lastCollection,
       duplicate: same ? { id: same.id, title: same.title, collections: same.collections, createdAt: same.createdAt } : null };
   });
 
@@ -1056,7 +1058,7 @@ function registerIpc() {
     }
     const text = (await clip.readText()).trim();
     if (!text) return null;
-    return { sig: sig(text), kind: normalizeUrl(text) ? 'link' : 'text', text: maskText(text).slice(0, 300), secret: kindsIn(text).length > 0 };
+    return { sig: sig(text), kind: normalizeUrl(text) ? 'link' : 'text', text: maskText(text, { sure: true }).slice(0, 300), secret: sureIn(text).length > 0 };
   });
   ipcMain.handle('mneme:copy', (_e, text) => clip.writeText(String(text || '')));
   // What is dragged out of the Shelf leaves as files: pictures as they are, and words that go with them as one text file.
@@ -1105,7 +1107,7 @@ function registerIpc() {
     libraryPath: lib.root, shortcut: sayKeys(settings.shortcut), canCopy: winkeys.available || !!TEST_HOME, copyShortcut: winkeys.available || TEST_HOME ? sayKeys(settings.copyShortcut) : '', saveShortcut: sayKeys(settings.saveShortcut), mnemeShortcut: sayKeys(settings.mnemeShortcut),
     keys: keys.keymap(settings), taken: Object.keys(taken).filter((k) => taken[k]), saveKeyNew: settings.saveKeyTold === false, helper: settings.helper, mnemeKeep: settings.mnemeKeep, alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: startup.get(), version: app.getVersion(), libraryMissing,
-    autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
+    maskQuiet: settings.maskQuiet || [], autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
     trashDays: settings.trashDays, theme: settings.theme, mode: settings.mode, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false, notes: tidyPrefs(settings.notes),
   });
   ipcMain.handle('settings:get', () => settingsSnap());
@@ -1131,6 +1133,8 @@ function registerIpc() {
     else if (key === 'lite') { settings.lite = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('lite', settings.lite); }
     else if (key === 'highContrast') { settings.highContrast = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('contrast', settings.highContrast); }
     else if (key === 'notes') { settings.notes = tidyPrefs(value); saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('notes:prefs', settings.notes); }
+    // "Don't ask about phone numbers": the kinds Pandora no longer offers to mask.
+    else if (key === 'maskQuiet') { settings.maskQuiet = (Array.isArray(value) ? value : []).filter((k) => PRIVATE[k]?.ask); saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mask:quiet', settings.maskQuiet); }
     else if (key === 'autoUpdate') { settings.autoUpdate = !!value; saveSettings(); if (value) updates.check({ quiet: true }); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
     else if (key === 'setupDone') {
