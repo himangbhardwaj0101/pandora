@@ -32,7 +32,6 @@ const NEW: { title: string; lines: string[] }[] = [
   ] },
   { title: 'Notes', lines: [
     'Notes have a page of their own. Press / to add a subheading, a picture, a list, a colour or code, and drag the pieces into order. Select words to make them bold, highlight or link them, and make notes your own in Settings, Notes.',
-    'Start from a template, or from a blank page.',
   ] },
   { title: 'Labels, collections and Settings', lines: [
     'Label saves in their Details, several at once, or while you save with Bubble. Type a new name and it’s made on the spot. Press a label in the sidebar to see everything that has it.',
