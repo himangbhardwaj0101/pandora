@@ -42,7 +42,7 @@ type Setting = [page: SettingsPage, name: string, words?: string, only?: Helper]
 const SETTINGS: Setting[] = [
   ['widget', 'Show Shelf at the top', 'hide', 'mneme'], ['widget', 'Keep clips for', 'hours days forever', 'mneme'],
   ['widget', 'Show Bubble in the corner', 'hide', 'pyxis'], ['widget', 'Keep on top', 'always above', 'pyxis'], ['widget', 'Lock Bubble in place', 'drag move', 'pyxis'], ['widget', 'Lost Bubble?', 'reset position', 'pyxis'],
-  ['notes', 'Highlight colour', 'marker color yellow'], ['notes', 'Formatting bar', 'bold italic underline toolbar selected words'], ['notes', 'Text size', 'font bigger smaller large'], ['notes', 'Writing font', 'serif sans mono typeface'], ['notes', 'Finished items', 'done ticked list hide bottom checklist'], ['notes', 'Spell check', 'spelling typo dictionary'],
+  ['notes', 'Highlight colour', 'marker color yellow'], ['notes', 'Show the bar', 'formatting bar toolbar selected words'], ['notes', 'Buttons in the bar', 'formatting bar bold italic underline customize reorder hide reset toolbar'], ['notes', 'Text size', 'font bigger smaller large'], ['notes', 'Writing font', 'serif sans mono typeface'], ['notes', 'Finished items', 'done ticked list hide bottom checklist'], ['notes', 'Spell check', 'spelling typo dictionary'],
   ['library', 'Library folder', 'move change onedrive sync location'],
   ['backup', 'Backup', 'restore zip export'], ['backup', 'Back up every week', 'automatic'],
   ['trash', 'Empty Trash automatically', 'delete days'],

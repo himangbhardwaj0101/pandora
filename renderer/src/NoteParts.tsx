@@ -4,7 +4,7 @@ import * as React from 'react';
 import { api } from './api';
 import { AddIcon, BoldIcon, CodeBlockIcon, CodeIcon, DeleteIcon, DotsIcon, ExternalIcon, HeadIcon, HighlightIcon, ImageIcon, ItalicIcon, LinkIcon, NumsIcon, PadlockIcon, QuoteIcon, StrikeIcon, UnderlineIcon, UnlinkIcon } from './icons';
 import { bare, layers, linkAt, linkOf, retype, toBare, toggleMark, type BlockKind, type Mark } from './notes';
-import { useNotePrefs } from './noteprefs';
+import { shownTools, useNotePrefs, type ToolId } from './noteprefs';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
@@ -99,9 +99,22 @@ export function pickedIn(root: HTMLElement): Picked | null {
 }
 const GAP = 6; // between the bar and the words
 export type Shape = Extract<BlockKind, 'head' | 'dots' | 'nums' | 'quote' | 'code'>;
-const DRESS: [Mark[2], string, string, React.ElementType][] = [['b', 'Bold', 'Ctrl B', BoldIcon], ['i', 'Italic', 'Ctrl I', ItalicIcon], ['u', 'Underline', 'Ctrl U', UnderlineIcon], ['s', 'Strikethrough', 'Ctrl Shift X', StrikeIcon],
-  ['mark', 'Highlight', 'Ctrl Shift H', HighlightIcon], ['code', 'Code', 'Ctrl E', CodeIcon], ['link', 'Link', 'Ctrl K', LinkIcon]];
-const SHAPES: [Shape, string, string, React.ElementType][] = [['head', 'Subheading', '', HeadIcon], ['dots', 'Bulleted list', 'Ctrl Shift 8', DotsIcon], ['nums', 'Numbered list', 'Ctrl Shift 7', NumsIcon], ['quote', 'Quote', 'Ctrl Shift 9', QuoteIcon], ['code', 'Code block', '', CodeBlockIcon]];
+type Tool = { name: string; keys: string; Icon: React.ElementType; /** what it does to the words, or to the whole piece */ dress?: Mark[2]; shape?: Shape };
+export const TOOLS: Record<ToolId, Tool> = {
+  b: { name: 'Bold', keys: 'Ctrl B', Icon: BoldIcon, dress: 'b' }, i: { name: 'Italic', keys: 'Ctrl I', Icon: ItalicIcon, dress: 'i' }, u: { name: 'Underline', keys: 'Ctrl U', Icon: UnderlineIcon, dress: 'u' }, s: { name: 'Strikethrough', keys: 'Ctrl Shift X', Icon: StrikeIcon, dress: 's' },
+  mark: { name: 'Highlight', keys: 'Ctrl Shift H', Icon: HighlightIcon, dress: 'mark' }, code: { name: 'Code', keys: 'Ctrl E', Icon: CodeIcon, dress: 'code' }, link: { name: 'Link', keys: 'Ctrl K', Icon: LinkIcon, dress: 'link' },
+  head: { name: 'Subheading', keys: '', Icon: HeadIcon, shape: 'head' }, dots: { name: 'Bulleted list', keys: 'Ctrl Shift 8', Icon: DotsIcon, shape: 'dots' }, nums: { name: 'Numbered list', keys: 'Ctrl Shift 7', Icon: NumsIcon, shape: 'nums' },
+  quote: { name: 'Quote', keys: 'Ctrl Shift 9', Icon: QuoteIcon, shape: 'quote' }, block: { name: 'Code block', keys: '', Icon: CodeBlockIcon, shape: 'code' },
+};
+/** The bar's look, also worn by the one in Settings, Notes. */
+export const BAR = 'flex max-w-full flex-wrap items-center rounded-[21px] border border-foreground/10 bg-popover p-1 shadow-lg ring-1 ring-black/50';
+export const BAR_BUTTON = 'flex size-8 flex-none items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50';
+export const BarLine = () => <span aria-hidden className='mx-1 h-4 w-px flex-none bg-foreground/10' />;
+/** Which button has the thin line before it: where words end and pieces begin (or the other way round). None once someone mixes them. */
+export function lineBefore(ids: ToolId[]): ToolId | null {
+  const turns = ids.filter((id, k) => k > 0 && !TOOLS[id].dress !== !TOOLS[ids[k - 1]].dress);
+  return turns.length === 1 ? turns[0] : null;
+}
 /** Does a box on the page cover anything written there? */
 function covers(root: HTMLElement, left: number, top: number, w: number, h: number): boolean {
   const page = root.getBoundingClientRect(), x = page.left + left, y = page.top + top, range = document.createRange();
@@ -126,18 +139,16 @@ export function FormatBar({ at, isOn, shape, url, linking, onDress, onShape, onL
     const w = el.offsetWidth, h = el.offsetHeight, x = fit(el, page), room = page.parentElement!.getBoundingClientRect().bottom - page.getBoundingClientRect().top - at.bottom;
     setBelow(at.top < h + GAP || (room > h + GAP * 2 && covers(page, x, at.top - GAP - h, w, h) && !covers(page, x, at.bottom + GAP, w, h)));
   }, [at.x, at.top, at.bottom]);
-  const Tool = ([k, name, keys, Icon]: [string, string, string, React.ElementType], on: boolean, go: () => void) => (
-    <button key={name} type='button' aria-label={name} aria-pressed={on} title={keys ? `${name} (${keys})` : name} onMouseDown={(e) => e.preventDefault()} onClick={go} data-tool={k}
-      className={`flex size-8 flex-none items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${on ? 'bg-foreground/15 text-foreground' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}><Icon className='size-4' /></button>
-  );
-  const line = <span aria-hidden className='mx-1 h-4 w-px flex-none bg-foreground/10' />;
+  const ids = shownTools(useNotePrefs()), line = lineBefore(ids);
   return (
     <div ref={ref} className='absolute z-[7] w-max max-w-full' style={{ left, top: below ? at.bottom + GAP : at.top - GAP, transform: below ? undefined : 'translateY(-100%)' }} onPointerDown={(e) => e.stopPropagation()}>
-      <div role='toolbar' aria-label='Format the selected words' className='pd-pop-in flex max-w-full flex-wrap items-center rounded-[21px] border border-foreground/10 bg-popover p-1 shadow-lg ring-1 ring-black/50'>
+      <div role='toolbar' aria-label='Format the selected words' className={`pd-pop-in ${BAR}`}>
         {linking ? <LinkField url={url} onLink={onLink} onBack={() => onLinking(false)} /> : <>
-          {DRESS.map((d) => Tool(d, isOn(d[0]), () => (d[0] === 'link' ? onLinking(true) : onDress(d[0]))))}
-          {line}
-          {SHAPES.map((d) => Tool(d, shape === d[0], () => onShape(d[0])))}
+          {ids.map((id) => {
+            const { name, keys, Icon, dress, shape: to } = TOOLS[id], on = dress ? isOn(dress) : shape === to;
+            return <React.Fragment key={id}>{line === id && <BarLine />}<button type='button' aria-label={name} aria-pressed={on} title={keys ? `${name} (${keys})` : name} data-tool={id} onMouseDown={(e) => e.preventDefault()}
+              onClick={() => (dress === 'link' ? onLinking(true) : dress ? onDress(dress) : onShape(to!))} className={`${BAR_BUTTON} ${on ? 'bg-foreground/15 text-foreground' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}><Icon className='size-4' /></button></React.Fragment>;
+          })}
         </>}
       </div>
     </div>

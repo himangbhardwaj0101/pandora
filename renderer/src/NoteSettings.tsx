@@ -1,9 +1,13 @@
 // Settings, Notes: how a note looks and how it feels to write. A small note at the top wears every choice at once.
 import * as React from 'react';
+import { Reorder } from 'motion/react';
+import { announce } from './announce';
 import { ColourPick } from './ColourPick';
-import { CheckIcon } from './icons';
-import { inOrder, setNotePrefs, useNotePrefs, type NotePrefs } from './noteprefs';
+import { AddIcon, CheckIcon } from './icons';
+import { inOrder, movedTools, setNotePrefs, shownTools, TOOL_IDS, useNotePrefs, type NotePrefs, type ToolId } from './noteprefs';
 import { Marked, TickBox } from './NoteCard';
+import { BAR, BAR_BUTTON, BarLine, lineBefore, TOOLS } from './NoteParts';
+import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -24,14 +28,57 @@ function Dot({ name, on, colour, onPick }: { name: string; on: boolean; colour: 
 }
 const DOT = 'flex size-7 flex-none items-center justify-center rounded-full border border-foreground/15 outline-none focus-visible:ring-3 focus-visible:ring-ring/50', RING = 'ring-2 ring-foreground/70 ring-offset-2 ring-offset-card';
 
+/** The bar as it will be, over the words it would be for. Its buttons are dragged into another order right here. */
+function BarPreview({ ids }: { ids: ToolId[] }) {
+  const p = useNotePrefs(), line = lineBefore(ids), ref = React.useRef<HTMLDivElement>(null), [left, setLeft] = React.useState(0);
+  const move = (next: ToolId[]) => setNotePrefs({ tools: movedTools(p, next) });
+  const nudge = (id: ToolId, by: number) => {
+    const at = ids.indexOf(id), to = at + by; if (to < 0 || to >= ids.length) return;
+    const next = [...ids]; next.splice(at, 1); next.splice(to, 0, id); move(next); announce(`${TOOLS[id].name}, ${to + 1} of ${ids.length}`);
+  };
+  // It starts where the picked words start, as in a note, as far as there is room.
+  React.useLayoutEffect(() => {
+    const el = ref.current, box = el?.parentElement; if (!el || !box) return;
+    const fit = () => { const words = box.querySelector<HTMLElement>('.pd-picked'); setLeft(Math.max(0, Math.min((words?.getClientRects()[0]?.left ?? 0) - box.getBoundingClientRect().left, box.clientWidth - el.offsetWidth))); };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(box); ro.observe(el); return () => ro.disconnect();
+  }, [p.size, p.font]);
+  return (
+    <Reorder.Group ref={ref} as='div' axis='x' values={ids} onReorder={move} role='group' aria-label='The bar. Drag its buttons, or use the left and right arrow keys, to change their order' className={`${BAR} w-max`} style={{ marginLeft: left }}>
+      {ids.map((id) => { const { name, Icon } = TOOLS[id]; return (
+        <React.Fragment key={id}>{line === id && <BarLine />}
+          <Reorder.Item as='button' value={id} type='button' aria-label={`Move ${name}`} title={`${name}. Drag to move it`} data-tool={id} whileDrag={{ zIndex: 1, scale: 1.12 }} transition={{ layout: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
+            onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); nudge(id, e.key === 'ArrowLeft' ? -1 : 1); } }}
+            className={`${BAR_BUTTON} relative cursor-grab touch-none text-muted-foreground hover:bg-foreground/10 hover:text-foreground active:cursor-grabbing active:bg-secondary active:text-foreground`}><Icon className='size-4' /></Reorder.Item>
+        </React.Fragment>); })}
+    </Reorder.Group>
+  );
+}
 export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNode, control: React.ReactNode, id?: string) => React.ReactNode; group: (children: React.ReactNode, title?: string) => React.ReactNode }) {
   const p = useNotePrefs(), own = p.mark !== 'theme' && !COLOURS.some(([, c]) => c === p.mark), list = inOrder(LIST).filter((i) => p.done !== 'hide' || !i.done);
+  const ids = shownTools(p), same = !p.off.length && p.tools.join() === TOOL_IDS.join();
   return <>
-    <div aria-label='How a note looks' role='img' className='pd-note flex min-h-[200px] flex-col justify-center gap-2.5 rounded-2xl border border-foreground/10 bg-card p-4'>
+    <div aria-label='How a note looks' role='group' className='pd-note flex min-h-[248px] flex-col justify-center gap-2.5 rounded-2xl border border-foreground/10 bg-card p-4'>
       <span className='pd-n-head font-heading font-bold tracking-tight'>Launch post</span>
-      <span className='pd-n-text'><Marked text='Keep it ==short and warm==, and **lead with the picture**.' /></span>
+      <span className='pd-n-text flex flex-col gap-1.5'>
+        {p.bar && ids.length > 0 && <BarPreview ids={ids} />}
+        <span><Marked text='Keep it ==short and warm==, and ' /><span className={p.bar && ids.length ? 'pd-picked' : ''}><Marked text='**lead with the picture**' /></span>.</span>
+      </span>
       <span className='flex flex-col'>{list.map((i) => <span key={i.t} className='pd-n-row flex items-center gap-3 py-[3px]'><TickBox on={i.done} /><span className={i.done ? 'text-muted-foreground line-through' : ''}><Marked text={i.t} /></span></span>)}</span>
     </div>
+    {group(<>
+      {row('Show the bar', 'When you select words. Off: the shortcuts, like Ctrl B, still work.', <Switch id='st-bar' checked={p.bar} onCheckedChange={(bar) => setNotePrefs({ bar })} />, 'st-bar')}
+      {p.bar && <div className='flex flex-col pb-4'>
+        {row('Buttons in the bar', ids.length ? 'Press one to add it or take it out. Drag them in the preview above to change the order.' : 'With no buttons, the bar stays hidden. Press one to add it.',
+          <Button variant='secondary' className='flex-none rounded-full' disabled={same} onClick={() => { setNotePrefs({ tools: TOOL_IDS, off: [] }); announce('The bar is as it was at the start'); }}>Reset</Button>)}
+        <div role='group' aria-label='Buttons in the bar' className='grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-2 px-4'>
+          {TOOL_IDS.map((id) => { const { name, Icon } = TOOLS[id], on = !p.off.includes(id); return (
+            <button key={id} type='button' aria-pressed={on} onClick={() => setNotePrefs({ off: on ? [...p.off, id] : p.off.filter((x) => x !== id) })}
+              className={`flex h-9 min-w-0 items-center gap-2 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${on ? 'border-transparent bg-secondary text-foreground hover:bg-foreground/15' : 'border-foreground/15 text-muted-foreground hover:bg-foreground/5 hover:text-foreground'}`}>
+              <Icon className='size-4 flex-none' /><span className='min-w-0 flex-1 truncate text-left'>{name}</span>{on ? <CheckIcon className='size-3.5 flex-none' /> : <AddIcon className='size-3.5 flex-none' />}
+            </button>); })}
+        </div>
+      </div>}
+    </>, 'Formatting bar')}
     {group(<>
       {row('Highlight colour', 'For words you highlight, in every note.',
         <span role='radiogroup' aria-label='Highlight colour' className='flex flex-none flex-wrap items-center justify-end gap-2.5'>
@@ -46,7 +93,6 @@ export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNo
       {row('Writing font', 'For the words. Titles keep Pandora’s own.', <Pick name='Writing font' k='font' of={[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']]} />)}
     </>, 'Look')}
     {group(<>
-      {row('Formatting bar', 'Shows when you select words. Off: the shortcuts, like Ctrl B, still work.', <Switch id='st-bar' checked={p.bar} onCheckedChange={(bar) => setNotePrefs({ bar })} />, 'st-bar')}
       {row('Finished items', 'What happens in a list when you tick something.', <Pick name='Finished items' k='done' of={[['bottom', 'To the bottom'], ['stay', 'Stay'], ['hide', 'Hide']]} />)}
       {row('Spell check', 'Underlines words that look misspelled. Right-click one to fix it.', <Switch id='st-spell' checked={p.spell} onCheckedChange={(spell) => setNotePrefs({ spell })} />, 'st-spell')}
     </>, 'Writing')}

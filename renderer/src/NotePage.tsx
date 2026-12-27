@@ -516,7 +516,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
                 ))}
               </div>
             </div>
-            {sel && !slash && (prefs.bar || linking) && <FormatBar at={sel} isOn={(k) => (k === 'link' ? !!linkAt(rawOf(sel), sel.from, sel.to) : isMarked(rawOf(sel), sel.from, sel.to, k))} shape={pieces.find((x) => x.id === sel.piece)?.kind || 'text'} url={linkAt(rawOf(sel), sel.from, sel.to)}
+            {sel && !slash && ((prefs.bar && prefs.off.length < prefs.tools.length) || linking) && <FormatBar at={sel} isOn={(k) => (k === 'link' ? !!linkAt(rawOf(sel), sel.from, sel.to) : isMarked(rawOf(sel), sel.from, sel.to, k))} shape={pieces.find((x) => x.id === sel.piece)?.kind || 'text'} url={linkAt(rawOf(sel), sel.from, sel.to)}
               linking={linking} onDress={(k) => dress(k)} onShape={(k) => shape(k)} onLinking={(on) => { setLinking(on); if (!on) keepPicked(sel); }} onLink={(url) => dress('link', url || undefined)} />}
             {drop && <LandingLine y={drop.y} />}
             <input ref={chooser} type='file' accept='image/png,image/jpeg,image/gif,image/webp,image/bmp,image/avif' multiple hidden aria-hidden tabIndex={-1} onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ''; onAway?.(false); if (f.length) void addPictures(f, chosenFor.current); }} />

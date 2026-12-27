@@ -4,8 +4,13 @@ import * as React from 'react';
 // @ts-expect-error plain CommonJS file, bundled by Vite (see commonjsOptions in vite.config.mts)
 import P from '../../lib/noteprefs.js';
 
-export type NotePrefs = { mark: string; bar: boolean; size: 's' | 'm' | 'l'; font: 'sans' | 'serif' | 'mono'; done: 'bottom' | 'stay' | 'hide'; spell: boolean };
+/** A button of the formatting bar. */
+export type ToolId = 'b' | 'i' | 'u' | 's' | 'mark' | 'code' | 'link' | 'head' | 'dots' | 'nums' | 'quote' | 'block';
+export type NotePrefs = { mark: string; bar: boolean; /** every button, in order */ tools: ToolId[]; /** the ones left out */ off: ToolId[]; size: 's' | 'm' | 'l'; font: 'sans' | 'serif' | 'mono'; done: 'bottom' | 'stay' | 'hide'; spell: boolean };
 const tidy: (p: unknown) => NotePrefs = P.tidyPrefs;
+export const TOOL_IDS: ToolId[] = P.TOOLS;
+export const shownTools: (p: NotePrefs) => ToolId[] = P.shownTools;
+export const movedTools: (p: NotePrefs, shown: ToolId[]) => ToolId[] = P.movedTools;
 const before = () => { try { return JSON.parse(localStorage.getItem('pd-notes') || 'null'); } catch { return null; } };
 let now = tidy(before());
 const told = new Set<() => void>();

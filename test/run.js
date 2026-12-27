@@ -750,6 +750,12 @@ function mockFetch(routes) {
     assert.deepStrictEqual(N.toBlocks('- a\n- b').map((x) => x.kind), ['list']); assert.deepStrictEqual(N.toBlocks('5. a').map((x) => x.kind), ['text']); assert.deepStrictEqual(N.toBlocks(s, { kind: 'plain' }).map((x) => x.kind), ['text']);
     const P = require('../lib/noteprefs'); assert.deepStrictEqual(P.tidyPrefs({ mark: 'red', size: 'xl', bar: 0 }), P.tidyPrefs()); assert.strictEqual(P.tidyPrefs({ mark: '#facc15' }).mark, '#FACC15');
   });
+  await t('notes: the bar keeps every button once, in the chosen order, with the hidden ones in their places', () => {
+    const P = require('../lib/noteprefs'), p = P.tidyPrefs({ tools: ['link', 'b', 'nope', 'b', 7], off: ['i', 'zz', 'i'] });
+    assert.deepStrictEqual(P.tidyPrefs().tools, P.TOOLS); assert.deepStrictEqual(P.tidyPrefs({ tools: 'b', off: {} }), P.tidyPrefs());
+    assert.deepStrictEqual(p.tools.slice(0, 4), ['link', 'b', 'i', 'u']); assert.strictEqual(new Set(p.tools).size, P.TOOLS.length); assert.deepStrictEqual(p.off, ['i']);
+    const shown = P.shownTools(p); assert(!shown.includes('i')); assert.deepStrictEqual(P.movedTools(p, [shown[1], shown[0], ...shown.slice(2)]).slice(0, 4), ['b', 'link', 'i', 'u']);
+  });
   await t('notes: a highlight never hides a password from the check', () => {
     const N = require('../lib/notes'), S = require('../lib/sensitive');
     assert.deepStrictEqual(S.kindsIn('Wifi\n==Sunrise@4821=='), ['password']); assert.strictEqual(S.maskText('password: ==hunter22=='), 'password: ==••••••••==');
