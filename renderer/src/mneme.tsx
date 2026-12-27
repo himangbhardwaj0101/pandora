@@ -20,7 +20,6 @@ import { copyText as noteOut } from './notes';
 import { Mark } from './Mark';
 import { useLogoPalette } from './logoPalette';
 import { ShelfShape, type Size } from './shelfShape';
-import { ShelfPal, type PalPick } from './ShelfCorner';
 import { copiedFiles, KEEPS, keeps, stopSound, take } from './media';
 import { ClipCard, Face, ago, groupOf, kindOf, type Card, type Group } from './ShelfClip';
 import { AnimatePresence } from 'motion/react';
@@ -106,7 +105,6 @@ function Shelf() {
   const [pulling, setPulling] = React.useState(false);
   const [hot, setHot] = React.useState(false);
   const [keep, setKeep] = React.useState(24);
-  const [pal, setPal] = React.useState<PalPick>('off'); // who lives in the bar's corner, once the settings are read
   const kmap = useKeys(), keys = { open: sayKeys(kmap.mnemeShortcut), save: sayKeys(kmap.saveShortcut) };
   // the open Shelf
   const [q, setQ] = React.useState('');
@@ -138,11 +136,8 @@ function Shelf() {
   const busy = React.useRef(false), dragging = React.useRef(false), seen = React.useRef(''), away = React.useRef(false), places = React.useRef(new Map<string, string>());
 
   const state: State = open ? 'open' : news ? news.kind : mode;
-  // Room for whoever lives in the corner, beside Undo.
-  SIZE.saved = [pal === 'words' ? 412 : pal === 'off' ? 333 : 372, 60, 26];
-  SIZE.tab = [pal === 'words' ? 516 : pal === 'off' ? 392 : 464, 60, 26];
-  const palRoom = pal === 'off' ? null : <span className={pal === 'words' ? 'w-[112px] flex-none' : 'w-[60px] flex-none'} />;
-  const today = React.useMemo(() => { const from = new Date().setHours(0, 0, 0, 0); return clips.filter((c) => c.at >= from).length; }, [clips, state]);
+  SIZE.saved = [333, 60, 26];
+  SIZE.tab = [392, 60, 26];
   // Something is selected, or was just deleted: the open Shelf is taller, with the tray under the clips.
   const trayUp = open && (picks.length > 0 || choosing || !!gone), room = React.useRef(0); room.current = trayUp ? TRAY : 0;
   const fullH = () => openH() + room.current;
@@ -160,7 +155,7 @@ function Shelf() {
     look();
   };
   const load = () => {
-    api.getSettings().then((x) => { setKeep(x.mnemeKeep); setPal(x.mnemePal); }).catch(() => {});
+    api.getSettings().then((x) => setKeep(x.mnemeKeep)).catch(() => {});
     api.mneme.get().then(setClips).catch(() => {});
   };
   const rest = () => { window.clearTimeout(leaving.current); s.current.mode = 'bar'; setMode('bar'); }; // known at once: the mouse may come back before React has drawn it
@@ -187,7 +182,7 @@ function Shelf() {
   React.useEffect(() => {
     api.onLibrary((l) => { if (!('patch' in l)) setLib(takeLibrary(l)); }); // main always sends this window a whole (small) one
     api.getLibrary().then((l) => setLib(takeLibrary(l)));
-    api.mneme.onChange((l) => { setClips(l); api.getSettings().then((x) => { setKeep(x.mnemeKeep); setPal(x.mnemePal); }).catch(() => {}); });
+    api.mneme.onChange((l) => { setClips(l); api.getSettings().then((x) => setKeep(x.mnemeKeep)).catch(() => {}); });
     api.mneme.onDo((what) => act.current.take(what));
     api.mneme.onToggle(() => (s.current.open ? act.current.shut() : act.current.openShelf()));
     api.mneme.onOver((on) => act.current.hover(on));
@@ -630,17 +625,16 @@ function Shelf() {
     <div className={`${ROW} relative`}>
       <button type='button' tabIndex={-1} aria-hidden title={keys.open ? `Open Shelf (${keys.open})` : 'Open Shelf'} onClick={() => openShelf()} className='pd-plain absolute inset-0 cursor-pointer rounded-b-[26px] outline-none' />
       <span data-src='' className='pointer-events-none flex size-9 flex-none items-center justify-center'><Mark size={26} heat={heat} /></span>
-      {hot ? <><Say b='Drop it here' sub='It goes on your Shelf' />{!palRoom && <DropIcon className='pointer-events-none size-[18px] text-muted-foreground' />}</>
+      {hot ? <><Say b='Drop it here' sub='It goes on your Shelf' /><DropIcon className='pointer-events-none size-[18px] text-muted-foreground' /></>
         : <><span className='pointer-events-none grid min-w-0 flex-1 text-left'><b className='truncate text-sm font-semibold leading-5'>Pandora</b><Tips list={tips} /></span>
           <Button variant='ghost' className={`${x} pd-tab-open relative h-9 flex-none`} title='Open everything you saved' onClick={() => { api.openGallery(); tuck(300); }}>Open Pandora</Button></>}
-      {palRoom && <span className='pointer-events-none flex flex-none'>{palRoom}</span>}
     </div>);
-  else if (state === 'saving') node = <div className={ROW}><Sign icon={UploadIcon} on={false} /><Say b={news!.title} />{palRoom}</div>;
+  else if (state === 'saving') node = <div className={ROW}><Sign icon={UploadIcon} on={false} /><Say b={news!.title} /></div>;
   else if (state === 'none') node = <div className={ROW}><Sign icon={news!.mask ? PadlockIcon : CopyIcon} on={false} /><Say b={news!.title} sub={news!.sub} />{news!.mask && <Button className='rounded-full' onClick={maskIt}>Mask</Button>}</div>;
   else if (state === 'saved' || state === 'dupe' || state === 'fail') node = (
     <div className={ROW}>
       <Sign icon={state === 'saved' ? CheckIcon : state === 'dupe' ? DuplicateIcon : AlertIcon} /><Say b={news!.title} sub={news!.sub} />
-      {state === 'saved' && news!.ids && <Button variant='ghost' className={x} onClick={undo}>Undo</Button>}{state === 'saved' && palRoom}
+      {state === 'saved' && news!.ids && <Button variant='ghost' className={x} onClick={undo}>Undo</Button>}
       {state === 'dupe' && <Button variant='ghost' className={x} onClick={() => openShelf(news!.hit)}>View it</Button>}
       {state === 'fail' && <span className='flex gap-1.5'><Button className='rounded-full' onClick={news!.retry}>Try again</Button><Button variant='ghost' size='icon' className={x} aria-label='Close' onClick={dismiss}><CloseIcon /></Button></span>}
     </div>);
@@ -747,8 +741,7 @@ function Shelf() {
         {small && <div aria-hidden className='pd-reach' data-short={freshH ? '' : undefined} />}<div ref={under} aria-hidden className='pd-glow-fill' /><div aria-hidden className='pd-shelf-hair' />
         <button type='button' className='pd-pull' data-out={handle || undefined} data-short={news && !open ? '' : undefined} data-kyma-still='' tabIndex={handle ? 0 : -1} aria-label={open ? 'Shut Shelf' : 'Open Shelf'} aria-expanded={open} title={open ? 'Push up to shut it' : `Pull down to open it${keys.open ? ` (${keys.open})` : ''}`} onClick={() => { if (open) shut(); else openShelf(news?.hit); }}><i /></button>
         <div className='pd-lit-clip'><div ref={face} className='pd-lit-face'>
-          <div ref={words} className='pd-shelf-words'><Views now={node ? { key: state, w: state === 'open' ? openWidth() : size[0], h: state === 'open' ? openH() : size[1], node } : null} />
-            {pal !== 'off' && <ShelfPal kind={pal} on={state === 'tab' || state === 'saving' || state === 'saved'} mood={hot ? 'near' : hov || news ? 'here' : 'away'} today={today} ate={state === 'saved' ? news!.n : 0} />}</div>
+          <div ref={words} className='pd-shelf-words'><Views now={node ? { key: state, w: state === 'open' ? openWidth() : size[0], h: state === 'open' ? openH() : size[1], node } : null} /></div>
           <div ref={over} data-dw-skip='' aria-hidden className='pd-lit-over' />
         </div></div>
         <div ref={edge} aria-hidden className='pd-lit-edge' />

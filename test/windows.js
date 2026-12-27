@@ -103,18 +103,13 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     setPos(b.x + 80, b.y + 2); nudge(); await wait(200); await move([b.x + 80, b.y + 2], [320, 432], 120); await wait(900); assert.strictEqual(await state(), 'bar', 'passing by brought it out');
     await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => (await state()) === 'tab', 3000); setPos(320, 432); nudge(); assert.strictEqual(saves().length, n);
   });
-  await t('who lives in the corner: awake with the mouse, gone at rest, and changed or off in Settings', async () => {
-    const pal = () => shelf.evaluate(() => document.querySelector('.pd-pal')?.dataset.pal + ' ' + document.querySelector('.pd-pal')?.dataset.mood), moving = () => shelf.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
-    let early = 0, dx = 60; // every other time the mouse comes while the bar is only just folding, and never twice to the same pixel: Chromium tells a page nothing about a move that ends where the last one did
-    const come = async () => { const b = await until('the small window', async () => { const x = await box(); return x.width < 200 && x; }, 12000); await wait(early); early = early ? 0 : 400; dx += 7; await move([320, 432], [b.x + dx, b.y + 2], 200); await until('the tab', async () => (await state()) === 'tab', 3000); await wait(400); };
-    const leave = async () => { setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 12000); await wait(500); };
-    assert.strictEqual((await shelf.evaluate(() => window.pandora.getSettings())).mnemePal, 'eyes');
-    for (const k of ['eyes', 'words', 'box', 'flame', 'time', 'off']) {
-      await shelf.evaluate((v) => window.pandora.setSetting('mnemePal', v), k); await come();
-      assert.strictEqual(await pal(), k === 'off' ? 'undefined undefined' : `${k} here`); await leave();
-      assert.strictEqual(await pal(), 'undefined undefined', `${k} is still there at rest`); assert.strictEqual(await moving(), 0, `${k}: something still moves at rest`);
+  await t('nothing moves on the bar at rest, also when the mouse comes back while it is only just folding', async () => {
+    let dx = 60; // never twice to the same pixel: Chromium tells a page nothing about a move that ends where the last one did
+    for (const early of [0, 400, 0]) {
+      const b = await until('the small window', async () => { const x = await box(); return x.width < 200 && x; }, 12000); await wait(early); dx += 7; await move([320, 432], [b.x + dx, b.y + 2], 200);
+      await until('the tab', async () => (await state()) === 'tab', 3000); await wait(400); setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 12000); await wait(500);
+      assert.strictEqual(await shelf.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0, 'something still moves at rest');
     }
-    await shelf.evaluate(() => window.pandora.setSetting('mnemePal', 'eyes'));
   });
   await t('collecting: the cross saves nothing, Save keeps them as one card', async () => {
     const n = saves().length, go = async () => { await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700); await more('Collect several copies'); await until('the tray', async () => (await state()) === 'collect'); await wait(700); await click([320, 432]); };

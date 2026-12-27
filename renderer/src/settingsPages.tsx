@@ -40,7 +40,7 @@ export const SETTINGS_PAGES = GROUPS.flatMap(([, l]) => l);
 // Every single setting, by the words on its row (that is how the page finds it), and other words people use for it.
 type Setting = [page: SettingsPage, name: string, words?: string, only?: Helper];
 const SETTINGS: Setting[] = [
-  ['widget', 'Show Shelf at the top', 'hide', 'mneme'], ['widget', 'Keep clips for', 'hours days forever', 'mneme'], ['widget', 'In the corner', 'eyes moody box words flame pet time clock off shelf', 'mneme'],
+  ['widget', 'Show Shelf at the top', 'hide', 'mneme'], ['widget', 'Keep clips for', 'hours days forever', 'mneme'],
   ['widget', 'Show Bubble in the corner', 'hide', 'pyxis'], ['widget', 'Keep on top', 'always above', 'pyxis'], ['widget', 'Lock Bubble in place', 'drag move', 'pyxis'], ['widget', 'Lost Bubble?', 'reset position', 'pyxis'],
   ['notes', 'Highlight colour', 'marker color yellow'], ['notes', 'Formatting bar', 'bold italic underline toolbar selected words'], ['notes', 'Text size', 'font bigger smaller large'], ['notes', 'Writing font', 'serif sans mono typeface'], ['notes', 'Finished items', 'done ticked list hide bottom checklist'], ['notes', 'Spell check', 'spelling typo dictionary'],
   ['library', 'Library folder', 'move change onedrive sync location'],
