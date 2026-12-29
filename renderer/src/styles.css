@@ -230,6 +230,7 @@ body.pd-widget ::-webkit-scrollbar { width: 6px; }
 /* The shadow under the pointer's card fades as a finished picture behind it. Growing the card's own shadow
    painted the page again for every frame. */
 .pd-place { position: absolute; inset-inline: 0; isolation: isolate; }
+@media (prefers-reduced-motion: no-preference) { [data-grow] .pd-place { transition: top .2s cubic-bezier(.2, .8, .2, 1), height .2s cubic-bezier(.2, .8, .2, 1); } }
 .pd-place::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--radius-2xl); pointer-events: none; opacity: 0;
   box-shadow: var(--pd-lift, 0 14px 30px rgba(0, 0, 0, .45)); transition: opacity var(--pd-med) var(--pd-ease), transform var(--pd-med) var(--pd-ease); }
 .pd-place:hover::before { opacity: 1; transform: translateY(-3px); }
@@ -561,7 +562,10 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-note .pd-code textarea { min-width: 240px; color: transparent; }
 .pd-code textarea::selection { background: color-mix(in oklch, var(--heat-1) 40%, transparent); }
 /* dressed words. On the note page they are drawn over a see-through text box, which has to wrap exactly the same: nothing there may change how wide a letter is */
-.pd-mark { --m: color-mix(in oklch, var(--pd-mark, var(--heat-2)) 36%, transparent); color: inherit; background: var(--m); border-radius: 4px; box-shadow: 0 0 0 1.5px var(--m); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.pd-mark { --m: color-mix(in oklch, var(--pd-mark, var(--heat-2)) 36%, transparent); color: inherit; background: linear-gradient(var(--m) 0 0) center / 100% min(100%, calc(1lh - 2px)) no-repeat; border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; } /* never taller than its line: see-through paint over the next line's shows as a darker band */
+/* The heading font's boxes are taller than its lines, which would cut a marker's round corners off. The same letters, in a lower box. */
+@font-face { font-family: 'Manrope Marked'; font-weight: 200 800; src: url('../../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2-variations'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; ascent-override: 94.6%; descent-override: 18%; line-gap-override: 0%; }
+.font-heading .pd-mark, .pd-n-head .pd-mark { font-family: 'Manrope Marked', var(--font-heading); }
 [data-mode='light'] .pd-mark { --m: color-mix(in oklch, var(--pd-mark, var(--heat-2)) 34%, transparent); }
 .pd-b { font-weight: 650; }
 .pd-b [data-l] { font-kerning: none; font-variant-ligatures: none; }
@@ -571,6 +575,7 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 :is(.pd-under, [data-read]) .pd-b .pd-b-thick { -webkit-text-stroke: .03em currentColor; }
 .pd-code-word { padding: 0; border-radius: 4px; background: color-mix(in oklch, var(--foreground) 11%, transparent); box-shadow: 0 0 0 2px color-mix(in oklch, var(--foreground) 11%, transparent); font-family: var(--font-mono, ui-monospace, monospace); font-size: .92em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .pd-link-word { color: var(--highlight); text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--highlight) 45%, transparent); text-underline-offset: 3px; }
+.pd-hue-word { text-decoration: underline 3px var(--hue); text-underline-offset: 3px; text-decoration-skip-ink: none; }
 a.pd-link-word:hover { text-decoration-color: currentColor; }
 :is(u, s) > .pd-link-word, .pd-link-word :is(u, s) { text-decoration-color: currentColor; }
 .pd-quote { border-left: 2px solid color-mix(in oklch, var(--heat-2) 65%, transparent); padding-left: 12px; }
@@ -581,7 +586,7 @@ a.pd-link-word:hover { text-decoration-color: currentColor; }
 .pd-words-held { background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
 [data-mode='light'] .pd-words-held { background: color-mix(in oklch, var(--heat-1) 30%, transparent); }
 .pd-under { position: absolute; z-index: 1; inset: 0; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; user-select: none; }
-.pd-under .pd-code-word { font: inherit; }
+:is(.pd-under, [data-read]) .pd-code-word { font: inherit; }
 .pd-note textarea[data-marked] { text-decoration: none; -webkit-text-fill-color: transparent; }
 .pd-note textarea[data-marked]::placeholder { -webkit-text-fill-color: var(--muted-foreground); }
 .pd-note textarea[data-marked]::selection { color: transparent; background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
@@ -796,6 +801,7 @@ button.pd-pilled-go:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / .5);
 .pd-site { display: flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border-radius: 11px; font-weight: 700; font-size: 16px; color: #fff; background: linear-gradient(160deg, color-mix(in oklab, var(--tint) 84%, white), color-mix(in oklab, var(--tint) 74%, black)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3); }
 .pd-words { position: absolute; inset: var(--in) var(--in) calc(var(--in) + 26px); display: flex; flex-direction: column; gap: 6px; overflow: hidden; font-size: 13px; line-height: 19px; }
 .pd-words[data-long] { mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+.pd-words[data-long] > * { flex: none; } /* the end fades out: a piece above it isn't squeezed to half a line */
 .pd-clip-key, .pd-clip-when, .pd-clip-detail { transition: opacity 150ms; }
 .pd-clip-key { opacity: 0; white-space: nowrap; }
 .pd-clip:not([data-words]):is(:hover, :focus-within) .pd-clip-key { opacity: 1; } /* on a card of words the buttons are there; Copy's tip has the key */

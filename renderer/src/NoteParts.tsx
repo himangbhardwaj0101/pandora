@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { api } from './api';
 import { AddIcon, BoldIcon, CodeBlockIcon, CodeIcon, DeleteIcon, DotsIcon, ExternalIcon, HeadIcon, HighlightIcon, ImageIcon, ItalicIcon, LinkIcon, NumsIcon, PadlockIcon, QuoteIcon, StrikeIcon, UnderlineIcon, UnlinkIcon } from './icons';
-import { bare, layers, linkAt, linkOf, retype, TINTS, toBare, toggleMark, type BlockKind, type Mark, type Tint } from './notes';
+import { bare, bitsOf, cssOf, layers, linkAt, linkOf, retype, TINTS, toBare, toggleMark, type Bit, type BlockKind, type Mark, type Tint } from './notes';
 import { shownTools, useNotePrefs, type ToolId } from './noteprefs';
 import { lettersOf, onFonts, placeBold } from './realBold';
 import { Button } from '@/components/ui/button';
@@ -44,6 +44,21 @@ function Dress({ kind, url, children }: { kind: Mark[2]; url?: string; children:
   return url ? <a href={url} title={url} className='pd-link-word' onClick={(e) => { e.preventDefault(); e.stopPropagation(); api.openExternal(url); }}>{children}</a> : <span className='pd-link-word'>{children}</span>;
 }
 
+/** Links and colours in the words of an open note. They only get a colour, never another size, so reading and writing look the same and nothing moves on a click. */
+function Bits({ text, from, bare, bold, live }: { text: string; from: number; bare: boolean; bold: boolean; live: boolean }) {
+  const say = (t: string) => (bold ? letters(t) : t); let at = from;
+  return <>{(bare ? [{ t: text } as Bit] : bitsOf(text)).map((b, k) => {
+    const pos = live ? { 'data-o': at } : {}; at += b.t.length;
+    if (b.hex) return <span key={k} {...pos} className='pd-hue-word' style={{ '--hue': cssOf(b.hex) } as React.CSSProperties}>{say(b.t)}</span>;
+    if (b.url && live) return <a key={k} {...pos} href={b.url} title={b.url} className='pd-link-word' onClick={(e) => { e.preventDefault(); e.stopPropagation(); api.openExternal(b.url!); }}>{say(b.t)}</a>;
+    return b.url || live ? <span key={k} {...pos} className={b.url ? 'pd-link-word' : undefined}>{say(b.t)}</span> : <React.Fragment key={k}>{say(b.t)}</React.Fragment>;
+  })}</>;
+}
+/** The address written at a place in the words, or null. */
+function addressAt(text: string, pos: number) { let at = 0; for (const b of bitsOf(text)) { const z = at + b.t.length; if (b.url && pos >= at && pos <= z) return b.url; at = z; } return null; }
+/** The words of an open note, to read (live: its links open) or drawn under the box they are written in. */
+export const Inked = ({ raw, live = false }: { raw: string; live?: boolean }) => <Dressed raw={raw} live={live} leaf={(t, from, bare, bold) => <Bits text={t} from={from} bare={bare} bold={bold} live={live} />} />;
+
 // ---------- a text box with dressed words ----------
 type Box = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & {
   /** the text with its signs; the box itself only ever holds the words */
@@ -57,9 +72,9 @@ export function MarkedBox({ raw, onRaw, className = '', wrap = '', onPaste, onCl
   React.useLayoutEffect(() => { if (at.current !== null) { ref.current?.setSelectionRange(at.current, at.current); at.current = null; } });
   return (
     <span className={`relative block min-w-0 ${wrap}`}>
-      <span ref={drawn} aria-hidden data-words className={`pd-under ${className}`}><Dressed raw={raw} leaf={(t, _from, _bare, bold) => (bold ? letters(t) : t)} />{'\n'}</span>
+      <span ref={drawn} aria-hidden data-words className={`pd-under ${className}`}><Inked raw={raw} />{'\n'}</span>
       <textarea ref={ref} data-marked rows={1} spellCheck={spell} value={text} className={`relative ${className}`} {...rest}
-        onClick={(e) => { const url = (e.ctrlKey || e.metaKey) && linkAt(raw, e.currentTarget.selectionStart); if (url) api.openExternal(url); onClick?.(e); }}
+        onClick={(e) => { const at = e.currentTarget.selectionStart, url = (e.ctrlKey || e.metaKey) && (linkAt(raw, at) || addressAt(text, at)); if (url) api.openExternal(url); onClick?.(e); }}
         onPaste={(e) => {
           // A link pasted over words goes behind them.
           const f = e.currentTarget, url = linkOf(e.clipboardData.getData('text/plain')), a = f.selectionStart, z = f.selectionEnd;

@@ -4,6 +4,7 @@ import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { shown } from './secrets';
 import { api, canHold, chainOf, collArt, collDot, errText, fileExt, homeOf, HUES, imgSrc, infoOf, isIn, labelOf, pathOf, thumbSrc, UNSORTED, type Item, type Library } from './api';
+import { CollSubs } from './CollMenus';
 import { AddIcon, CheckIcon, PinIcon, UnpinIcon, CloseIcon, DeleteIcon, EditIcon, FolderIcon, FolderOpenIcon2, MoreIcon, SearchIcon, UploadIcon, ZipIcon } from './icons';
 import { ColourPick } from './ColourPick';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -130,9 +131,9 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted, onAd
         {!top && (mains.length > 0 || parent) && (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger><FolderIcon />Move to</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className='pd-thin max-h-80 w-64 overflow-y-auto'>
+            <DropdownMenuSubContent className='pd-thin max-h-(--available-height) w-56 overflow-y-auto'>
               {parent && <><DropdownMenuItem onClick={() => move(name, null)}><FolderIcon />Main collections</DropdownMenuItem>{mains.length > 0 && <DropdownMenuSeparator />}</>}
-              {mains.map((c) => <DropdownMenuItem key={c} onClick={() => move(name, c)}><span className='flex w-4 justify-center'><CollDot name={c} /></span><span title={pathOf(c)} className='truncate'>{homeOf(c) && <span className='text-muted-foreground'>{homeOf(c)} - </span>}{labelOf(c)}</span></DropdownMenuItem>)}
+              <CollSubs names={lib.collections.filter((c) => !infoOf(c).parent)} art={(c) => <span className='flex w-4 justify-center'><CollDot name={c} /></span>} can={(c) => mains.includes(c)} onPick={(c) => move(name, c)} />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         )}

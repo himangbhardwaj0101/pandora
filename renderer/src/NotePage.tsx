@@ -19,8 +19,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { PinButton } from './PinButton';
 import { pinSaves } from './pins';
 import { ItemAside, type PickNow, setMasked, useDetails } from './ItemAside';
-import { Painted, SecretRow, TickBox, Words } from './NoteCard';
-import { copyPicture, FormatBar, isPicture, keepPicture, landing, LandingLine, MarkedBox, pickedIn, PicturePiece, useBold, wordAt, type Picked, type Shape } from './NoteParts';
+import { Painted, SecretRow, TickBox } from './NoteCard';
+import { copyPicture, FormatBar, Inked, isPicture, keepPicture, landing, LandingLine, MarkedBox, pickedIn, PicturePiece, useBold, wordAt, type Picked, type Shape } from './NoteParts';
 import { inOrder as sink, useNotePrefs } from './noteprefs';
 import {
   bare, blockText, colourRows, copyText, cut, isMarked, isRows, linkAt, plainWords, retype, toggleMark, cssOf, inkOn, hideOf, isAutoTitle, isFull, kindsOf, langOf, LANGS, lineColours, linkOf, noteTitle, parseColour, secretRows, toBlocks, toText, wholeWords,
@@ -512,6 +512,10 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
       </header>}
       <div ref={details.ref} className='pd-page-body relative flex min-h-0 flex-1'>
         <div className='pd-thin min-w-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]' onDragEnter={hasFiles}
+          onMouseDown={(e) => { // a press beside the words isn't leaving them: the cursor stays
+            const f = document.activeElement, on = e.target as Element, side = e.currentTarget.getBoundingClientRect();
+            if (e.button === 0 && f instanceof HTMLTextAreaElement && root.current?.contains(f) && !on.closest('textarea, input, button, a, img, video, [role], [tabindex="0"]') && e.clientX < side.left + e.currentTarget.clientWidth) e.preventDefault();
+          }}
           onDragOver={(e) => { if (!hasFiles(e) || !root.current) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const to = landing(root.current, e.clientY); if (drop?.before !== to.before || drop?.y !== to.y) setDrop(to); }}
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null); }}
           onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setDrop(null); void addPictures([...e.dataTransfer.files], { before: drop ? drop.before : null }); }}>
@@ -743,7 +747,7 @@ function TextPiece({ p, typing, hint, slash, setSlash, onEdit, onFocus, onBlur, 
           const r = document.caretRangeFromPoint(e.clientX, e.clientY);
           onEdit(r && e.currentTarget.contains(r.startContainer) ? wordAt(e.currentTarget, r.startContainer, r.startOffset, true) : words.length);
         }}
-        onKeyDown={(e) => { if (plainEnter(e) && e.target === e.currentTarget) { e.preventDefault(); onEdit(words.length); } }}><Words text={p.text} live /></div>
+        onKeyDown={(e) => { if (plainEnter(e) && e.target === e.currentTarget) { e.preventDefault(); onEdit(words.length); } }}><Inked raw={p.text} live /></div>
     </>
   );
   return (
