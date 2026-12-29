@@ -1,6 +1,7 @@
 // Settings › Shortcuts and the ? sheet: every action with its keys, from one list (lib/actions.json, keymap.ts), so both
 // always match. Main decides what is allowed (lib/keys.js); this asks first, and offers to swap when keys are in use.
 import * as React from 'react';
+import { os } from './os';
 import { api, errText } from './api';
 import type { Helper, Settings } from './api';
 import { Button } from '@/components/ui/button';
@@ -21,12 +22,12 @@ type Group = { name: string; acts: Action[]; fixed: Fixed[] };
 function groupsFor(h?: Helper): Group[] {
   const l = actionsFor(h), of = (f: (a: Action) => boolean) => l.filter(f);
   return [
-    { name: 'From any app', acts: of((a) => a.in === 'win'), fixed: [['Take a screenshot (Windows)', ['Win Shift S']]] },
+    { name: 'From any app', acts: of((a) => a.in === 'win'), fixed: [[os('Take a screenshot (Windows)'), ['Win Shift S']]] },
     { name: 'In Pandora', acts: of((a) => a.in === 'app' && !a.group), fixed: [['Paste into this window', ['Ctrl V']], ['Close whatever is open', ['Esc']], ['Bigger or smaller text', ['Ctrl +', 'Ctrl −']], ['Normal text size', ['Ctrl 0']]] },
     { name: 'Your saves', acts: of((a) => a.group === 'saves'), fixed: [['Add or remove a save', ['Ctrl Click']], ['Select a range', ['Shift Click']]] },
     ...(h === 'mneme' ? [{ name: 'On the Shelf', acts: of((a) => a.in === 'shelf'), fixed: [['Save what you copied', ['Ctrl V']], ['Copy one of the first nine clips', ['Ctrl 1–9']], ['Copy', ['Ctrl C']], ['Select everything', ['Ctrl A']], ['Select several', ['Ctrl Click']], ['Close', ['Esc']]] as Fixed[] }] : []),
     ...(h === 'pyxis' ? [{ name: 'On Bubble', acts: [], fixed: [['Paste in', ['Ctrl V']], ['Save', ['Enter']], ['Close', ['Esc']]] as Fixed[] }] : []),
-  ];
+  ].map((g) => ({ ...g, fixed: (g.fixed as Fixed[]).map(([n, l]): Fixed => [n, l.map(os)]) }));
 }
 const cell = 'flex min-h-14 items-center gap-4 px-4 py-2.5';
 
@@ -85,7 +86,7 @@ export function KeyRow({ id, note, s, live, onLive, onSettings, showToast }: {
           : live && ask ? <span className='text-pretty text-sm leading-5 text-foreground'>{ask.text}</span>
           : live ? <span className='text-sm leading-5 text-muted-foreground'>Press the new keys. Esc to cancel.</span>
           : taken ? <span className='text-sm leading-5 text-destructive'>Another app already uses these. Pick others.</span>
-          : note || a.note ? <span className='text-pretty text-sm leading-5 text-muted-foreground'>{note || a.note}</span> : null}
+          : note || a.note ? <span className='text-pretty text-sm leading-5 text-muted-foreground'>{note || os(a.note || '')}</span> : null}
       </span>
       <span className='flex flex-none items-center gap-1'>
         {live && ask ? <>
@@ -109,7 +110,7 @@ export function ShortcutsPage({ s, onSettings, showToast }: { s: Settings; onSet
   const map = useKeys(), [q, setQ] = React.useState(''), [live, setLive] = React.useState<string | null>(null);
   const mine = actionsFor(s.helper).filter((a) => a.id !== 'copyShortcut' || s.canCopy), changed = mine.filter((a) => map[a.id] !== a.keys);
   const words = q.trim().toLowerCase().split(/[\s+]+/).filter(Boolean), has = (...t: (string | undefined)[]) => { const x = t.join(' ').toLowerCase(); return words.every((w) => x.includes(w)); };
-  const shown = groupsFor(s.helper).map((g) => ({ ...g, acts: g.acts.filter((a) => mine.includes(a) && has(a.name, a.note, g.name, said(map[a.id] || ''))), fixed: g.fixed.filter(([n, l]) => has(n, g.name, ...l)) })).filter((g) => g.acts.length || g.fixed.length);
+  const shown = groupsFor(s.helper).map((g) => ({ ...g, acts: g.acts.filter((a) => mine.includes(a) && has(a.name, os(a.note || ''), g.name, said(map[a.id] || ''))), fixed: g.fixed.filter(([n, l]) => has(n, g.name, ...l)) })).filter((g) => g.acts.length || g.fixed.length);
   const resetAll = async () => {
     setLive(null);
     const was = Object.fromEntries(changed.map((a) => [a.id, map[a.id]])), to = (l: Action[]) => Object.fromEntries(l.map((a) => [a.id, a.keys]));

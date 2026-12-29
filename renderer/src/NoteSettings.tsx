@@ -1,4 +1,5 @@
 // Settings, Notes: how a note looks and how it feels to write. A small note under Dial or Bar wears every choice at once.
+import { os } from './os';
 import * as React from 'react';
 import { Reorder } from 'motion/react';
 import { announce } from './announce';
@@ -113,7 +114,7 @@ export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNo
         </span>
         {items}</>}
       </div>
-      {row('Show it for selected words', 'Off: the shortcuts, like Ctrl B, still work.', <Switch id='st-bar' checked={p.bar} onCheckedChange={(bar) => setNotePrefs({ bar })} />, 'st-bar')}
+      {row('Show it for selected words', os('Off: the shortcuts, like Ctrl B, still work.'), <Switch id='st-bar' checked={p.bar} onCheckedChange={(bar) => setNotePrefs({ bar })} />, 'st-bar')}
       {row('With part of a word selected', 'Format the whole word, or only the letters you selected.', <Exact />)}
       {p.bar && !dial && <div className='flex flex-col pb-4'>
         {row('Buttons in the bar', ids.length ? 'Press one to add it or take it out. Drag them in the preview to change the order.' : 'With no buttons, the bar stays hidden. Press one to add it.',

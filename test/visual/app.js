@@ -29,6 +29,7 @@ async function launch({ scale = 1, fixture = {}, name = 'box' } = {}) {
   const lib = buildMessyLibrary(home, { now: Date.parse(TEST_NOW), ...fixture });
   const args = [REPO, `--force-device-scale-factor=${scale}`, '--disable-gpu-vsync', '--font-render-hinting=none', '--lang=en-GB'];
   if (process.platform === 'linux') args.push('--no-sandbox');
+  if (process.platform === 'darwin' && process.env.CI) args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader'); // GitHub's Macs have no graphics card to draw Kyma and the heat with
   const app = await electron.launch({ args, cwd: REPO, env: { ...process.env, PANDORA_TEST_HOME: home, PANDORA_TEST_NOW: TEST_NOW, TZ: 'UTC' }, timeout: 60000 });
   const clock = `(${freezeClock})(${Date.parse(TEST_NOW)})`, known = new Set();
   app.context().setDefaultTimeout(8000); // a button that isn't there any more fails in seconds

@@ -1,5 +1,6 @@
 // What the note page is made of besides plain boxes: words in bold, highlights and links, a text box that shows them while
 // you type, the bar over selected words, and pictures.
+import { os } from './os';
 import * as React from 'react';
 import { api } from './api';
 import { AddIcon, BoldIcon, CodeBlockIcon, CodeIcon, DeleteIcon, DotsIcon, ExternalIcon, HeadIcon, HighlightIcon, ImageIcon, ItalicIcon, LinkIcon, NumsIcon, PadlockIcon, QuoteIcon, StrikeIcon, UnderlineIcon, UnlinkIcon } from './icons';
@@ -173,7 +174,7 @@ export function FormatBar({ at, isOn, shape, url, linking, onDress, onShape, onL
         {linking ? <LinkField url={url} onLink={onLink} onBack={() => onLinking(false)} /> : <>
           {ids.map((id) => {
             const { name, keys, Icon, dress, shape: to } = TOOLS[id], on = dress ? isOn(dress) : shape === to;
-            return <React.Fragment key={id}>{line === id && <BarLine />}<button type='button' aria-label={name} aria-pressed={on} title={keys ? `${name} (${keys})` : name} data-tool={id} onMouseDown={(e) => e.preventDefault()}
+            return <React.Fragment key={id}>{line === id && <BarLine />}<button type='button' aria-label={name} aria-pressed={on} title={keys ? os(`${name} (${keys})`) : name} data-tool={id} onMouseDown={(e) => e.preventDefault()}
               onClick={() => (dress === 'link' ? onLinking(true) : dress ? onDress(dress) : onShape(to!))} className={`${BAR_BUTTON} ${on ? 'bg-foreground/15 text-foreground' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}><Icon className='size-4' /></button></React.Fragment>;
           })}
         </>}

@@ -1,9 +1,10 @@
 // The gallery's own minimise / maximise / close. The window is created with
 // frame:false; the page header and the top of the sidebar are its drag areas
 // (class `drag`), and these three float over the header's right end, above
-// any dialog.
+// any dialog. A Mac window keeps its own three, at the top left (main.js).
 import * as React from 'react';
 import './api';
+import { MAC } from './os';
 
 const q = new URLSearchParams(location.search);
 const noDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties;
@@ -40,6 +41,7 @@ export function WindowControls() {
     const p = window.pandora; if (!p?.isMaximized) return;
     p.isMaximized().then(setMax); p.onMaximized(setMax);
   }, []);
+  if (MAC) return null;
   const win = (a: 'min' | 'toggle-max' | 'close') => window.pandora?.win?.(a);
   return (
     <div style={noDrag} className={`fixed right-6 top-5 z-[70] flex select-none gap-1 transition-opacity duration-200 ${focused ? '' : 'opacity-55'}`}>

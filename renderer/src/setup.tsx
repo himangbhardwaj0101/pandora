@@ -5,7 +5,8 @@
 // to the empty gallery and the first-save tour.
 // The design preview (startup.html) renders the same component with a pretend backend.
 import * as React from 'react';
-import { pressed } from './keymap';
+import { MAC, os } from './os';
+import { caps, pressed } from './keymap';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -176,7 +177,7 @@ const tile = (icon: React.ReactNode) => <span className='flex size-10 flex-none 
 const shortDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 // "C:\Users\x\Documents\Pandora" → "Documents\Pandora"
-const shortPath = (p: string) => { const parts = p.split(/[\\/]/).filter(Boolean); return parts.slice(-2).join('\\'); };
+const shortPath = (p: string) => { const parts = p.split(/[\\/]/).filter(Boolean); return parts.slice(-2).join(MAC ? '/' : '\\'); };
 
 // One answer in a short list of them.
 function Opt({ on, onPick, title, children }: { on: boolean; onPick: () => void; title: string; children: React.ReactNode }) {
@@ -208,7 +209,7 @@ function Library({ box, path, choice, setChoice, onChange, err }: {
   }
   return (
     <div className='flex w-full flex-col gap-5'>
-      <StepHead n={1} title='Where should your box live?' body='Plain files in one folder on this PC. Nothing is uploaded.' />
+      <StepHead n={1} title='Where should your box live?' body={os('Plain files in one folder on this PC. Nothing is uploaded.')} />
       <div className='flex flex-col gap-3 rounded-3xl bg-card p-5 ring-1 ring-foreground/10'>
         <div className='flex items-center gap-3'>
           {tile(<FolderIcon className='size-5' />)}
@@ -220,7 +221,7 @@ function Library({ box, path, choice, setChoice, onChange, err }: {
         </div>
       </div>
       {err ? <p role='alert' className='m-0 text-center text-sm text-destructive'>{err}</p>
-        : <p className='m-0 text-center text-sm leading-[22px] text-muted-foreground'>Tip: a folder in OneDrive or Dropbox backs your box up for free.</p>}
+        : <p className='m-0 text-center text-sm leading-[22px] text-muted-foreground'>{os('Tip: a folder in OneDrive or Dropbox backs your box up for free.')}</p>}
     </div>
   );
 }
@@ -254,7 +255,7 @@ function Theme({ theme, setTheme }: { theme: ThemeName; setTheme: (t: ThemeName)
 }
 
 const PressKeys = () => <span className='pd-pulse flex h-8 items-center rounded-xl bg-primary px-3 text-sm text-primary-foreground'>Press the new keys…</span>;
-const Keys = ({ acc, className = '' }: { acc: string; className?: string }) => <>{acc.split('+').map((k) => <Kbd key={k} className={`h-8 min-w-8 rounded-xl px-2.5 text-sm text-foreground ${className}`}>{k}</Kbd>)}</>;
+const Keys = ({ acc, className = '' }: { acc: string; className?: string }) => <>{(MAC ? caps(acc) : acc.split('+')).map((k) => <Kbd key={k} className={`h-8 min-w-8 rounded-xl px-2.5 text-sm text-foreground ${className}`}>{k}</Kbd>)}</>;
 
 type Toggles = { showP: boolean; onTop: boolean; login: boolean };
 function ShortcutStep({ helper, tried, keyName, recording, setRecording, keyErr, o, set }: {
@@ -311,7 +312,7 @@ function ShortcutStep({ helper, tried, keyName, recording, setRecording, keyErr,
       <div className='flex flex-col px-1'>
         {!none && <><div className={row}>{label(`Show ${name} on screen`, 'Off? Drop things straight into Pandora. The shortcut still works.', 'su-show')}<Switch id='su-show' checked={o.showP} onCheckedChange={(v) => set({ ...o, showP: v })} /></div>
         {name !== 'Shelf' && <div className={`${row} transition-opacity ${o.showP ? '' : 'opacity-50'}`}>{label(`Keep ${name} on top`, 'It stays above other windows, ready for a drop.', 'su-top')}<Switch id='su-top' disabled={!o.showP} checked={o.onTop && o.showP} onCheckedChange={(v) => set({ ...o, onTop: v })} /></div>}</>}
-        <div className={row}>{label('Start with Windows', 'Pandora waits quietly in the tray when you sign in.', 'su-login')}<Switch id='su-login' checked={o.login} onCheckedChange={(v) => set({ ...o, login: v })} /></div>
+        <div className={row}>{label(os('Start with Windows'), os('Pandora waits quietly in the tray when you sign in.'), 'su-login')}<Switch id='su-login' checked={o.login} onCheckedChange={(v) => set({ ...o, login: v })} /></div>
       </div>
     </div>
   );
@@ -323,12 +324,12 @@ function Paste({ helper, pick, setPick, acc, recording, err }: { helper: Helper;
   const none = helper === 'none', bad = err && <span role='alert' className='text-destructive'>{err}</span>;
   return (
     <div className='flex w-full flex-col gap-5'>
-      <StepHead n={5} title='Save without opening anything' body={`Copy something in any app, then press Alt V. It goes ${none ? 'into your box' : helper === 'mneme' ? 'onto your Shelf' : 'into Bubble'} in one go.`} />
+      <StepHead n={5} title='Save without opening anything' body={os(`Copy something in any app, then press Alt V. It goes ${none ? 'into your box' : helper === 'mneme' ? 'onto your Shelf' : 'into Bubble'} in one go.`)} />
       <div role='radiogroup' aria-label='Shortcut for saving what you copied' className='flex flex-col gap-3'>
-        <Opt on={pick === 'keep'} onPick={() => setPick('keep')} title='Use Alt V'>{(pick === 'keep' && bad) || <span>Ctrl C, then Alt V. Some apps open their View menu with it, and Pandora takes over while it runs.</span>}</Opt>
+        <Opt on={pick === 'keep'} onPick={() => setPick('keep')} title={os('Use Alt V')}>{(pick === 'keep' && bad) || <span>{os('Ctrl C, then Alt V. Some apps open their View menu with it, and Pandora takes over while it runs.')}</span>}</Opt>
         <Opt on={pick === 'other'} onPick={() => setPick('other')} title='Pick other keys'>
           {pick === 'other' && (recording || acc) && <span className='flex items-center gap-1.5 py-1' aria-live='polite'>{recording ? <PressKeys /> : <Keys acc={acc} className='bg-background/70' />}</span>}
-          {(pick === 'other' && bad) || <span>{pick === 'other' && acc && !recording ? 'Click to change them.' : 'Ctrl or Alt, plus a letter or number.'}</span>}
+          {(pick === 'other' && bad) || <span>{pick === 'other' && acc && !recording ? 'Click to change them.' : os('Ctrl or Alt, plus a letter or number.')}</span>}
         </Opt>
         <Opt on={pick === 'off'} onPick={() => setPick('off')} title='Leave it off'><span>You can turn it on later in Settings, under Shortcuts.</span></Opt>
       </div>
@@ -378,9 +379,11 @@ function Bar({ win }: { win: SetupBackend['win'] }) {
   const c = 'flex h-full w-[46px] items-center justify-center text-muted-foreground outline-none transition-colors duration-150 focus-visible:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring';
   return (
     <header style={drag} onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button')) win('toggle-max'); }} className='fixed inset-x-0 top-0 z-[70] flex h-11 select-none justify-end'>
-      <button type='button' style={noDrag} aria-label='Minimise' title='Minimise' onClick={() => win('min')} className={`${c} hover:bg-foreground/[0.07] hover:text-foreground`}><G d={<path d='M0 5.5h10' />} /></button>
-      <button type='button' style={noDrag} aria-label='Maximise' title='Maximise' onClick={() => win('toggle-max')} className={`${c} hover:bg-foreground/[0.07] hover:text-foreground`}><G d={<rect x='0.5' y='0.5' width='9' height='9' rx='1.5' />} /></button>
-      <button type='button' style={noDrag} aria-label='Close' title='Close' onClick={() => win('close')} className={`${c} hover:bg-[#c42b1c] hover:text-white`}><G d={<path d='M.5.5l9 9M9.5.5l-9 9' />} /></button>
+      {!MAC && <>
+        <button type='button' style={noDrag} aria-label='Minimise' title='Minimise' onClick={() => win('min')} className={`${c} hover:bg-foreground/[0.07] hover:text-foreground`}><G d={<path d='M0 5.5h10' />} /></button>
+        <button type='button' style={noDrag} aria-label='Maximise' title='Maximise' onClick={() => win('toggle-max')} className={`${c} hover:bg-foreground/[0.07] hover:text-foreground`}><G d={<rect x='0.5' y='0.5' width='9' height='9' rx='1.5' />} /></button>
+        <button type='button' style={noDrag} aria-label='Close' title='Close' onClick={() => win('close')} className={`${c} hover:bg-[#c42b1c] hover:text-white`}><G d={<path d='M.5.5l9 9M9.5.5l-9 9' />} /></button>
+      </>}
     </header>
   );
 }
@@ -473,7 +476,7 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
       if (e.key === 'Escape') { setRecording(false); setKeyErr(''); if (step === 'paste' && !saveAcc) setPick0('keep'); return; }
       const acc = pressed(e);
       if (acc === null) return;
-      if (!/^(Ctrl|Alt)\+/.test(acc)) { setKeyErr('Use Ctrl or Alt, plus another key'); return; }
+      if (!/^(Ctrl|Alt)\+/.test(acc)) { setKeyErr(os('Use Ctrl or Alt, plus another key')); return; }
       if (step === 'paste' && acc === keyName) { setKeyErr(OPENS(helper)); return; }
       (step === 'paste' ? backend.setSaveShortcut(acc).then(() => setSaveAcc(acc)) : backend.setShortcut(acc).then(() => { setKeyName(acc); setTried(false); }))
         .then(() => { setKeyErr(''); setRecording(false); }, (err) => setKeyErr(why(err)));

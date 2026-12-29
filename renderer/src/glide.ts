@@ -1,5 +1,8 @@
 // A mouse wheel moves things in steps of a hundred pixels or so. Here they glide to where they are going instead.
-// A touchpad already sends small steps, so it is left alone.
+// A touchpad already sends small steps, so it is left alone. On a Mac everything is: macOS smooths a wheel by itself, and
+// there a quick swipe on the touchpad can look just like a wheel.
+import { MAC } from './os';
+
 type Way = 'scrollLeft' | 'scrollTop';
 type Going = { to: number; at: number; raf: number; last: number };
 const going = new WeakMap<Element, Going>();
@@ -7,7 +10,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 type Wheel = WheelEvent & { wheelDeltaY?: number };
 const stepOf = (n: Wheel, page: number) => (n.deltaMode === 1 ? n.deltaY * 33 : n.deltaMode === 2 ? n.deltaY * page : n.deltaY);
-const notched = (n: Wheel, step: number) => n.deltaMode !== 0 || (Math.abs(step) >= 40 && !!n.wheelDeltaY && n.wheelDeltaY % 120 === 0);
+const notched = (n: Wheel, step: number) => !MAC && (n.deltaMode !== 0 || (Math.abs(step) >= 40 && !!n.wheelDeltaY && n.wheelDeltaY % 120 === 0));
 const endOf = (el: Element, way: Way) => (way === 'scrollLeft' ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight);
 const stop = (el: Element) => { const g = going.get(el); if (g) { cancelAnimationFrame(g.raf); going.delete(el); } };
 

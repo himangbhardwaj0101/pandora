@@ -1,0 +1,159 @@
+# The Mac version: builds Pandora on GitHub's Macs, one download for Apple chips and one for Intel, installs it there,
+# and tries it with real keys, a real mouse and other apps. Nothing is published: the downloads are on the run's page.
+name: Mac
+
+on:
+  push:
+    branches: ['claude/project-thread-cjsr36']
+    paths-ignore: ['**/*.md', '.github/workflows/package.yml', '.github/workflows/checks.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}-${{ github.sha }}
+
+jobs:
+  build:
+    if: ${{ !contains(github.event.head_commit.message, '[looks only]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { chip: Apple-silicon, arch: arm64, on: macos-15 }
+          - { chip: Apple-silicon-on-26, arch: arm64, on: macos-26 }
+          - { chip: Intel, arch: x64, on: macos-26-intel }
+    name: Pandora for ${{ matrix.chip }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron --no # npm ci doesn't download it (Electron 42)
+      - run: npm test || npm test # its speed check is about a computer that has nothing else to do
+      - run: npm run dist:mac -- --${{ matrix.arch }}
+        if: ${{ !contains(github.event.head_commit.message, '[try]') }}
+        timeout-minutes: 12
+      - name: The name it has on the Releases page
+        if: ${{ !contains(github.event.head_commit.message, '[try]') }}
+        run: mv dist/*.dmg "dist/Pandora-$(node -p "require('./package.json').version")-Mac-${{ matrix.arch == 'arm64' && 'Apple-silicon' || 'Intel' }}.dmg"
+      - name: The app alone, for a quick try
+        if: ${{ contains(github.event.head_commit.message, '[try]') }}
+        run: npm run build:ui && npx electron-builder --mac dir --publish never --${{ matrix.arch }} && cp -R dist/mac*/Pandora.app /Applications/
+      - uses: actions/upload-artifact@v4
+        if: ${{ !contains(github.event.head_commit.message, '[try]') }}
+        with:
+          name: Pandora-for-Mac-${{ matrix.chip }}
+          path: dist/*.dmg
+          compression-level: 0
+          retention-days: 90
+      - name: Install it from the download, and look at it as macOS does
+        id: app
+        if: ${{ !contains(github.event.head_commit.message, '[try]') }}
+        run: |
+          ls -la dist/*.dmg; hdiutil attach dist/*.dmg -mountpoint /tmp/dmg -nobrowse -quiet; cp -R /tmp/dmg/Pandora.app /Applications/; hdiutil detach /tmp/dmg -quiet
+          du -sh /Applications/Pandora.app; du -sh /Applications/Pandora.app/Contents/Resources/* | sort -h | tail -8; lipo -archs /Applications/Pandora.app/Contents/MacOS/Pandora
+          codesign --verify --deep --strict --verbose=1 /Applications/Pandora.app; codesign -dv /Applications/Pandora.app 2>&1 | grep -E 'Signature|Identifier|flags'
+          spctl -a -vv /Applications/Pandora.app 2>&1 || true
+          find /Applications/Pandora.app -name '*.node' -o -name '*.ico' -o -name '*win32*' | head -20
+      - name: The permissions a person gives by hand
+        run: |
+          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+            for s in kTCCServiceAccessibility kTCCServiceScreenCapture kTCCServicePostEvent kTCCServiceSystemPolicyDocumentsFolder; do
+              sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('$s','com.himang.pandora',0,2,4,1,'UNUSED',0);" || true
+              for bin in "$(which node)" "$(readlink -f "$(which node)")"; do sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('$s','$bin',1,2,4,1,'UNUSED',0);" || true; done
+            done
+          done
+          killall Dock || true; sudo killall tccd || true; csrutil status || true
+      - name: The installed app reads a picture
+        run: |
+          cp test/fixture-pricing.png /tmp/pricing.png; mkdir -p /tmp/ocr-home
+          PANDORA_TEST_HOME=/tmp/ocr-home PANDORA_OCR_SELFTEST=/tmp/pricing.png /Applications/Pandora.app/Contents/MacOS/Pandora & p=$!; for i in $(seq 60); do [ -f /tmp/pricing.png.txt ] && break; sleep 1; done; cat /tmp/pricing.png.txt; ! grep -q '^ERR' /tmp/pricing.png.txt; kill $p 2>/dev/null || true
+      - run: npx electron test/clipboard.js
+      - name: Labels and collections picked with the mouse, everywhere they can be
+        if: ${{ !cancelled() && matrix.chip == 'Intel' }} # its screen is wide enough for the Details beside a save
+        timeout-minutes: 6
+        run: npm run build:ui && npx playwright test -c test/a11y pick --trace off
+      - name: Among other Mac apps, with real keys and a real mouse
+        if: ${{ !cancelled() }}
+        timeout-minutes: 11
+        run: node test/mac.js /Applications/Pandora.app
+      - name: What it costs at rest
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        env: { PD_OUT: mac-out }
+        timeout-minutes: 8
+        run: node test/perf/rest.js /Applications/Pandora.app
+      - name: What macOS said about permissions
+        if: failure()
+        run: log show --last 12m --style compact --predicate 'process == "tccd"' 2>/dev/null | grep -iE 'pandora' | grep -iE 'result|denied|deny|prompt|csreq|mismatch|AUTHREQ_RESULT' | tail -25 | cut -c1-400
+      - name: The pictures, small, in this log too
+        if: always()
+        run: cd mac-out && for f in *.png; do sips -Z 1024 -s format jpeg -s formatOptions 45 "$f" --out /tmp/p.jpg >/dev/null; echo "PIC $f"; base64 -b 3000 -i /tmp/p.jpg; echo "END"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'looks-${{ matrix.arch }}', path: mac-out, retention-days: 30 }
+
+  screens:
+    if: ${{ !contains(github.event.head_commit.message, '[build only]') && !contains(github.event.head_commit.message, '[try]') }}
+    strategy:
+      fail-fast: false
+      matrix: { part: [1/4, 2/4, 3/4, 4/4] }
+    name: Every screen ${{ matrix.part }}
+    runs-on: macos-15-intel # the version before, so both are tried
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron --no
+      - run: npm run build:ui
+      - run: npx playwright test --update-snapshots=all
+        env: { PD_SCALES: '1', PD_PART: '${{ matrix.part }}', PD_ONLY: "${{ contains(github.event.head_commit.message, '[first screens]') && 'note|shelf|pick|label|about|mask|dial|template|project|colour|save-page|settings' || '' }}" }
+      - run: echo "name=screens-$(echo '${{ matrix.part }}' | tr / -)" >> "$GITHUB_OUTPUT"
+        if: always()
+        id: n
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: '${{ steps.n.outputs.name }}', path: "test/visual/__screenshots__/darwin", retention-days: 14 }
+      - name: The pictures, small, in this log too
+        if: always()
+        run: cd test/visual/__screenshots__/darwin && find . -name '*.png' | sed 's|^\./||' | while read -r f; do sips -Z 640 -s format jpeg -s formatOptions 40 "$f" --out /tmp/p.jpg >/dev/null; echo "PIC $(echo "$f" | tr / _)"; base64 -b 3000 -i /tmp/p.jpg; echo "END"; done
+
+  animations:
+    if: ${{ !contains(github.event.head_commit.message, '[build only]') && !contains(github.event.head_commit.message, '[try]') }}
+    strategy:
+      fail-fast: false
+      matrix: { half: [0, 1] }
+    name: Every animation, half ${{ matrix.half }}
+    runs-on: macos-15-intel # the version before, so both are tried
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron --no
+      - run: npm run build:ui
+      - run: npm run test:motion
+        env: { PD_HALF: '${{ matrix.half }}' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'animations-${{ matrix.half }}', path: motion-out, retention-days: 14 }
+
+  windows-figures:
+    if: ${{ !contains(github.event.head_commit.message, '[build only]') && !contains(github.event.head_commit.message, '[try]') }}
+    name: The same figures on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron --no
+      - run: npm run build:ui
+      - run: node test/perf/rest.js

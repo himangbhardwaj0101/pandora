@@ -4,6 +4,7 @@
 //
 // React only makes the parts. The ring is moved by hand, one frame at a time and only while something moves, so
 // pointing at it never draws the note again.
+import { os } from './os';
 import * as React from 'react';
 import { announce } from './announce';
 import { still as calm } from './glow';
@@ -189,7 +190,7 @@ function engine(host: HTMLElement, get: () => DialProps) {
     const g = SEG[hov], x = chosen(), n = get().words.split(/\s+/).filter(Boolean).length, is = !!x && on(x), now = x ? `${hov}/${sub}${nameOf(x)}${is}` : `idle${n}`; if (now === said && !first) return; said = now;
     const d = document.createElement('span'), b = document.createElement('b'), s = document.createElement('small'), c = x && tintOf(x);
     if (!x) { b.textContent = stay ? 'Aa' : String(n); s.textContent = stay ? 'Try it' : n === 1 ? 'word' : 'words'; }
-    else { b.style.cssText = x.css || ''; if (x.pre) b.append(`${x.pre} `); if (c) { const m = document.createElement('mark'); m.className = 'pd-mark'; m.style.setProperty('--pd-mark', c.startsWith('var') ? null : c); m.textContent = 'Aa'; b.append(m); } else b.append('Aa'); s.textContent = is ? 'Click to remove' : sub >= 0 || !g.of ? x.keys || nameOf(x) : nameOf(x); }
+    else { b.style.cssText = x.css || ''; if (x.pre) b.append(`${x.pre} `); if (c) { const m = document.createElement('mark'); m.className = 'pd-mark'; m.style.setProperty('--pd-mark', c.startsWith('var') ? null : c); m.textContent = 'Aa'; b.append(m); } else b.append('Aa'); s.textContent = is ? 'Click to remove' : sub >= 0 || !g.of ? (x.keys && os(x.keys)) || nameOf(x) : nameOf(x); }
     d.append(b, s); const old = mid.lastElementChild; [...mid.children].slice(0, -1).forEach((e) => e.remove()); mid.append(d);
     if (!old) return; if (first || calm()) { old.remove(); return; }
     const o = { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' };

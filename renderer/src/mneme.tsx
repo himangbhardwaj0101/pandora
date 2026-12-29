@@ -6,6 +6,7 @@
 // copies, or the open Shelf with a preview under it. Each has its own view, and views cross-fade inside the shape.
 // At rest the window is only as big as the bar and nothing runs.
 import * as React from 'react';
+import { os } from './os';
 import { createRoot } from 'react-dom/client';
 import { installTips } from './tips';
 import { AddIcon, AlertIcon, CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DropIcon, DuplicateIcon, GrabTextIcon, GlobeIcon, GridIcon, ImageIcon, LinkIcon, MoreIcon, NewNoteIcon, PadlockIcon, PaletteIcon, PipetteIcon, SearchIcon, SelectIcon, SettingsIcon, StackIcon, StarIcon, TextInIcon, UploadIcon, VideoIcon } from './icons';
@@ -180,6 +181,8 @@ function Shelf() {
     setLook((l) => (l ? { ...l, open: false } : l)); setOpen(false); stopSound(); setNews((n) => (n?.kind === 'saving' ? n : null)); setHit(''); setMenus(0); setCtx(null); setGone(null);
     tuck(900);
   };
+  const had = React.useRef(false);
+  React.useEffect(() => { if (had.current && !open) api.mneme.left?.(); had.current = open; }, [open]); // on a Mac the app you were in gets the keyboard back
   const flashHit = (id: string) => { setHit(id); window.setTimeout(() => setHit((h) => (h === id ? '' : h)), 4200); };
 
   const act = React.useRef({ openShelf, shut, quick: () => {}, reveal, load, hover: (_on: boolean) => {}, keys: (_e: KeyboardEvent) => {}, take: (_what: 'grab' | 'colour') => {} });
@@ -633,7 +636,7 @@ function Shelf() {
     keys.save && `${keys.save} saves what you copied`, 'Drag something here to save it', kmap.copyShortcut && `${sayKeys(kmap.copyShortcut)} saves what you selected`,
     'Ctrl click clips to pick several', keys.open && `${keys.open} opens the Shelf`, 'Click a clip to see all of it', 'Ctrl C copies all you picked',
     'Pin a clip and it stays for good', 'Ctrl 1 copies the first clip', 'Drag a clip into any app',
-  ].filter((t): t is string => !!t);
+  ].filter((t): t is string => !!t).map(os);
 
   // ---- what each state shows
   const x = 'rounded-full pd-shelf-ctl';
@@ -798,7 +801,7 @@ function Room({ empty, save, onNote, onText, onColour }: { empty: boolean; save:
     <div data-kyma-still='' className='pd-clip pd-room flex flex-col items-center justify-center gap-3.5 px-4 text-center'>
       <span className='flex flex-col gap-1'>
         <b className='font-heading text-[15px] font-semibold leading-5'>{empty ? 'Your Shelf is clear' : 'Room for more'}</b>
-        <span className='text-balance text-[13px] leading-[18px] text-muted-foreground'>Drop something here{save ? <>, or copy it anywhere and press <Kbd className='mx-0.5'>{save}</Kbd></> : ', or copy it and press Ctrl V'}</span>
+        <span className='text-balance text-[13px] leading-[18px] text-muted-foreground'>Drop something here{save ? <>, or copy it anywhere and press <Kbd className='mx-0.5'>{save}</Kbd></> : os(', or copy it and press Ctrl V')}</span>
       </span>
       <span className='flex flex-wrap justify-center gap-1.5'>
         <Button variant='ghost' className={b} onClick={onNote}><NewNoteIcon />New note</Button>

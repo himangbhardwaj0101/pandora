@@ -2,6 +2,7 @@
 // click selects it, Copy and Ctrl 1 to 9 copy it, and it can be dragged into any app. What
 // is private in a masked save is only ever dots or a blur here.
 import * as React from 'react';
+import { os } from './os';
 import { imgSrc, thumbSrc, type Item } from './api';
 import { Act, NamePill } from './NamePill';
 import { PinButton } from './PinButton';
@@ -86,7 +87,7 @@ export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onC
   const title = card.set || it.media || it.kind === 'image' || (k === 'link' && it.image) ? name : cols.length ? (cols.length > 1 ? cols.slice(0, 2).map((c) => c.toUpperCase()).join(', ') : it.title && it.title.toUpperCase() !== cols[0].toUpperCase() && !it.title.includes('#') ? shown(it, it.title) : '') : '';
   const said = picking ? '' : done || (hit ? 'Already here' : ''); // while selecting the tick is there, and the tray says it
   const when = said ? <span className='flex flex-none items-center gap-1 font-medium text-foreground'>{done ? <CheckIcon className='size-3.5' /> : <CopyIcon className='size-3.5' />}{said}</span> : <span className='pd-clip-when flex-none'>{ago(card.at)}</span>;
-  const key = n < 10 && !picking && !said && <span className='pd-clip-key'>Ctrl {n}</span>;
+  const key = n < 10 && !picking && !said && <span className='pd-clip-key'>{os('Ctrl')} {n}</span>;
   return (
     <div data-kyma-still='' data-wears={wears} data-kind={k} data-clip={card.id} data-hit={hit || undefined} data-picked={picked || looked || undefined} data-picking={picking || undefined} data-words={title ? undefined : ''} data-new={Date.now() - card.at < 15000 || undefined} style={{ '--tint': tintOf(card), '--of': KIND_TINT[k], ...(wears === 'colour' ? { '--ink': inkOn(parseColour(cols[0])!), '--soft': `${softOn(parseColour(cols[0])!) * 100}%` } : {}) } as React.CSSProperties} draggable onContextMenu={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); if (e.clientX || e.clientY) onMenu(e.clientX, e.clientY); else onMenu(r.left + 16, r.top + 40); }} onDragStart={onDragStart} onDragEnd={onDragEnd} className='pd-clip group/clip'>
       <ShelfFace card={card} live={!picking} />
@@ -99,7 +100,7 @@ export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onC
       {/* The tick stands where the time was, so it never lies on what the card says. */}
       {picking && <span aria-hidden className='pd-clip-tick' data-on={picked || undefined}>{picked && <CheckIcon className='size-3.5' />}</span>}
       {!picking && <NamePill small label={`What to do with ${name}`} className={`absolute! right-2 z-[4] opacity-0 ${title ? 'top-2' : 'bottom-2'} group-focus-within/clip:opacity-100 group-hover/clip:opacity-100`}>
-        <Act icon={<CopyIcon />} word='Copy' done={done} aria-label={`Copy ${name}`} title={n < 10 ? `Copy (Ctrl ${n})` : 'Copy'} onClick={onCopy} />
+        <Act icon={<CopyIcon />} word='Copy' done={done} aria-label={`Copy ${name}`} title={n < 10 ? os(`Copy (Ctrl ${n})`) : 'Copy'} onClick={onCopy} />
         <PinButton words star on={fav} label={`Pin ${name}`} offLabel={`Unpin ${name}`} title={fav ? tip('Unpin', 'shelfPin') : `${tip('Pin', 'shelfPin')}: it stays for good`} onChange={onStar} />
         <Act icon={<TakeOffIcon />} word='Remove' aria-label={`Remove ${name} from Shelf`} title={`${tip('Take off the Shelf', 'shelfOff')}. It stays in Pandora.`} onClick={onDrop} />
       </NamePill>}

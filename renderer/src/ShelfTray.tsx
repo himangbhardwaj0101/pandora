@@ -2,6 +2,7 @@
 // 2026-12-25: "show the selected things separately, in a gallery or carousel, with bulk copy, bulk delete and bulk
 // share"). The Shelf grows by TRAY to make room, so it never lies on a clip, and what is selected stays in it while
 // you search or look at another collection.
+import { os } from './os';
 import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -49,7 +50,7 @@ export function ShelfTray(now: Props) {
       {gone ? <>
         <span className='pd-sign-off flex size-9 flex-none items-center justify-center rounded-full'><DeleteIcon className='size-[18px]' /></span>
         <span className='pd-tray-say flex-1'><b>{gone} in Trash</b><span>Changed your mind? Undo brings {gone === 1 ? 'it' : 'them'} back.</span></span>
-        <Button className='h-9 rounded-full px-4' title='Undo (Ctrl Z)' onClick={p.onUndo}><UndoIcon />Undo</Button>
+        <Button className='h-9 rounded-full px-4' title={os('Undo (Ctrl Z)')} onClick={p.onUndo}><UndoIcon />Undo</Button>
       </> : <>
         <span className='pd-tray-say'><b className='tabular-nums'>{cards.length ? `${cards.length} selected` : 'Nothing selected yet'}</b><span title={p.note ? undefined : kindsIn(cards)}>{p.note || (cards.length ? kindsIn(cards) : 'Click the clips you want')}</span></span>
         <span ref={strip} className='flex min-w-0 flex-1' draggable={cards.length > 0} onDragStart={p.onDragStart} onDragEnd={p.onDragEnd}>
@@ -62,9 +63,9 @@ export function ShelfTray(now: Props) {
             </AnimatePresence>
           </PillRow>
         </span>
-        {!p.all && <button type='button' className='pd-pill' title='Select everything that is showing (Ctrl A)' onClick={p.onAll}>Select all</button>}
+        {!p.all && <button type='button' className='pd-pill' title={os('Select everything that is showing (Ctrl A)')} onClick={p.onAll}>Select all</button>}
         {cards.length > 0 && <NamePill label='What to do with all of them'>
-          <Act main icon={<CopyIcon />} word='Copy' aria-label='Copy all' done={p.copied ? 'Copied' : ''} title='Copy all (Ctrl C). Pictures paste as files, words as text. You can also drag them out together.' onClick={p.onCopy} />
+          <Act main icon={<CopyIcon />} word='Copy' aria-label='Copy all' done={p.copied ? 'Copied' : ''} title={os('Copy all (Ctrl C). Pictures paste as files, words as text. You can also drag them out together.')} onClick={p.onCopy} />
           <DropdownMenu onOpenChange={p.onMenu}>
             <DropdownMenuTrigger render={<Act icon={<ShareIcon />} word='Share' aria-label='Share all' />} />
             <DropdownMenuContent align='end' className='w-56'>

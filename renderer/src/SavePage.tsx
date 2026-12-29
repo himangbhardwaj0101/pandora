@@ -1,5 +1,6 @@
 // A save opened on its own page: the picture or video, stepping to the next
 // one, and Details at its right. Notes have their own page (NotePage.tsx).
+import { MAC } from './os';
 import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { api, imgSrc, sourceOf, thumbSrc, type Item, type Library } from './api';
@@ -69,7 +70,7 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
   const arrow = 'absolute top-1/2 z-[2] size-11 -translate-y-1/2 rounded-full bg-secondary/90';
   return (
     <>
-      <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
+      <header className={`drag flex h-14 flex-none items-center gap-3 ${MAC ? 'pr-6' : 'pr-[136px]'}`}>
         <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown(it, it.title, reveal) || 'Untitled'}</span>} />
       </header>
       <div ref={details.ref} className='pd-page-body relative flex min-h-0 flex-1'>

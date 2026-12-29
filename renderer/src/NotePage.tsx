@@ -6,6 +6,7 @@
 // The note itself stays plain text (lib/notes.js turns it into pieces and
 // back), and one that is only read is never rewritten.
 import * as React from 'react';
+import { MAC, os } from './os';
 import { Reorder, useDragControls } from 'motion/react';
 import { api, errText, HUES, labelOf, type Item, type Library } from './api';
 import {
@@ -428,8 +429,8 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
         [AddIcon, 'Add an item below', '', () => { add(below, row()); want.current = { id: p.id, at: below }; }],
         x.t.trim() ? [CopyIcon, 'Copy', '', () => copy(bare(x.t).trim(), 'Item copied')] : false,
         x.t.trim() ? [DuplicateIcon, 'Duplicate', '', () => { glide(); add(n + 1, row(x.t, x.done)); holdGrip(p.id, x.id); }] : false,
-        n > lo ? [UpIcon, 'Move up', 'Alt ↑', () => moveRow(p, x.id, -1)] : false,
-        n < hi - 1 ? [DownIcon, 'Move down', 'Alt ↓', () => moveRow(p, x.id, 1)] : false,
+        n > lo ? [UpIcon, 'Move up', os('Alt ↑'), () => moveRow(p, x.id, -1)] : false,
+        n < hi - 1 ? [DownIcon, 'Move down', os('Alt ↓'), () => moveRow(p, x.id, 1)] : false,
         null, [DeleteIcon, 'Delete', '', () => removeRow(p, x.id)],
       ] as (false | null | [React.ElementType, string, string, () => void])[]).filter((q): q is null | [React.ElementType, string, string, () => void] => q !== false);
     }
@@ -444,8 +445,8 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
       p.kind === 'text' && lines.length ? [QuoteIcon, 'Turn into a quote', '', turn(make('quote', { text: p.text }))] : false,
       p.kind === 'text' && lines.length ? [CodeIcon, 'Turn into code', '', turn(make('code', { text: bare(p.text) }))] : false,
       (isRows(p.kind) || p.kind === 'code' || p.kind === 'head' || p.kind === 'quote') && full(p) ? [TextInIcon, 'Turn into text', '', turn(make('text', { text: !isRows(p.kind) ? p.text : p.items.map((y) => y.t).filter((t) => t.trim()).join('\n') }))] : false,
-      i > 0 ? [UpIcon, 'Move up', 'Alt Shift ↑', () => movePiece(p.id, -1)] : false,
-      i < pieces.length - 1 ? [DownIcon, 'Move down', 'Alt Shift ↓', () => movePiece(p.id, 1)] : false,
+      i > 0 ? [UpIcon, 'Move up', os('Alt Shift ↑'), () => movePiece(p.id, -1)] : false,
+      i < pieces.length - 1 ? [DownIcon, 'Move down', os('Alt Shift ↓'), () => movePiece(p.id, 1)] : false,
       null, [DeleteIcon, 'Delete', '', () => removePiece(p.id)],
     ] as (false | null | [React.ElementType, string, string, () => void])[]).filter((q): q is null | [React.ElementType, string, string, () => void] => q !== false);
   };
@@ -458,7 +459,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
   // Ctrl B and the like, before the window's own shortcuts see them. Only while words are selected or being typed.
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || linking) return;
+      if (!(MAC ? e.metaKey : e.ctrlKey || e.metaKey) || e.altKey || linking) return; // on a Mac Ctrl E and the like move the cursor
       const here = sel || typingAt(), k = `${e.shiftKey ? 'shift ' : ''}${/^Digit\d$/.test(e.code) ? e.code.slice(5) : e.key.toLowerCase()}`;
       const kind = ({ b: 'b', i: 'i', u: 'u', e: 'code', k: 'link', 'shift x': 's', 'shift h': 'mark' } as Record<string, Dress>)[k], to = ({ 'shift 7': 'nums', 'shift 8': 'dots', 'shift 9': 'quote' } as Record<string, Shape>)[k];
       if (!here || (!kind && !to)) return;
@@ -498,8 +499,8 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
         <span role='status' className='flex-none text-xs text-muted-foreground'>{blank ? 'Saves as you write' : state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'bad' ? 'Not saved' : ''}</span>
         {!hide && <Button variant='ghost' size='icon' className='pd-shelf-ctl' aria-label='Mask this note' title='Mask this note (hides what looks private)' onClick={() => maskIt(true)}><HideIcon /></Button>}
         <Button variant='ghost' size='icon' className='pd-shelf-ctl' aria-label='Open full size in Pandora' title='Open full size in Pandora' onClick={async () => small.onFull(await flushed())}><ArrowUpRightIcon /></Button>
-        <Button title='Ctrl Enter' onClick={done}>{opened ? 'Done' : 'Save'}</Button>
-      </header> : <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
+        <Button title={os('Ctrl Enter')} onClick={done}>{opened ? 'Done' : 'Save'}</Button>
+      </header> : <header className={`drag flex h-14 flex-none items-center gap-3 ${MAC ? 'pr-6' : 'pr-[136px]'}`}>
         <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown({ masked: hide, bare: it?.bare }, title.trim()) || (it ? shown(it, it.title) : 'New note')}</span>} />
         <span role='status' className='flex-none text-xs text-muted-foreground max-[760px]:sr-only'>{blank ? 'Saves as you write' : state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'bad' ? 'Not saved' : ''}</span>
         <div className='no-drag flex flex-none items-center gap-1'>
