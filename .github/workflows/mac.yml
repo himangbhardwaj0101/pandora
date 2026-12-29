@@ -37,6 +37,9 @@ jobs:
       - run: npm run dist:mac -- --${{ matrix.arch }}
         if: ${{ !contains(github.event.head_commit.message, '[try]') }}
         timeout-minutes: 12
+      - name: The name it has on the Releases page
+        if: ${{ !contains(github.event.head_commit.message, '[try]') }}
+        run: mv dist/*.dmg "dist/Pandora-$(node -p "require('./package.json').version")-Mac-${{ matrix.arch == 'arm64' && 'Apple-silicon' || 'Intel' }}.dmg"
       - name: The app alone, for a quick try
         if: ${{ contains(github.event.head_commit.message, '[try]') }}
         run: npm run build:ui && npx electron-builder --mac dir --publish never --${{ matrix.arch }} && cp -R dist/mac*/Pandora.app /Applications/
