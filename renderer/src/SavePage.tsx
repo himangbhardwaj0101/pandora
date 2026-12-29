@@ -86,7 +86,7 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
                     {masked && it.media && !it.image ? <div className='relative size-full bg-card'><MaskVeil onShow={show} /></div>
                     : masked && (it.image || it.thumb) ? (
                       <div className='relative size-full overflow-hidden'><img src={imgSrc(it) || thumbSrc(it)!} alt='' className='size-full scale-110 object-cover blur-3xl' /><MaskVeil onShow={show} /></div>
-                    ) : it.video ? it.media === 'sound' ? <SoundPlayer it={it} reveal={reveal} /> : <VideoPlayer it={it} start />
+                    ) : it.video ? it.media === 'sound' ? <SoundPlayer it={it} reveal={reveal} /> : <VideoPlayer it={it} start keep />
                       : it.image ? <img src={imgSrc(it)!} alt={shown(it, it.title, reveal)} className='size-full object-contain' /> : <Thumb it={it} full reveal={reveal} />}
                     {it.isVideo && !it.video && link && !masked && (
                       <button type='button' onClick={() => api.openExternal(link)} className='absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/25 text-white outline-none transition-colors hover:bg-black/35 focus-visible:bg-black/35'>

@@ -42,7 +42,7 @@ export function TagField({ box, open, onOpenChange, it, lib, all, showToast }: {
     <div className='flex flex-col gap-2'>
       <span className='text-xs text-muted-foreground'>Labels</span>
       <div ref={box} className='flex flex-wrap items-center gap-1.5'>
-        <PickMenu keys={keysNow().labels ? said(keysNow().labels) : undefined} open={open} onOpenChange={onOpenChange} words={WORDS} art={hueOf} clean={cleanTag} clear={52} applied={own} names={list} tally={(t) => n.get(t) || 0}
+        <PickMenu keys={keysNow().labels ? said(keysNow().labels) : undefined} open={open} onOpenChange={onOpenChange} words={WORDS} art={hueOf} clean={cleanTag} clear={52} applied={own} names={list} count={(t) => n.get(t) || 0}
           onToggle={put} onCreate={(t) => put(t, true)}
           trigger={<PickPill names={own} words={WORDS} art={hueOf} none='Add label' title={tip('Add label', 'labels')} />} />
         {own.length > 0 && <PickPlus words={WORDS} open={open} onOpenChange={onOpenChange} title={tip('Add label', 'labels')} />}
@@ -92,7 +92,7 @@ export function TagAsk({ lib, all, showToast, onOpen }: { lib: Library; all: Ite
     }).catch(failed(showToast));
   };
   return <PickMenu open={open} onOpenChange={(o) => { if (!o) void close(); }} spot={ask?.at} side={ask?.side} words={WORDS} art={hueOf} clean={cleanTag} clear={52}
-    applied={on} mixed={some} names={list} tally={(t) => n.get(t) || 0} label={its.length > 1 ? `Label ${its.length} saves` : undefined} onToggle={put} onCreate={(t) => put(t, true)} />;
+    applied={on} mixed={some} names={list} count={(t) => n.get(t) || 0} label={its.length > 1 ? `Label ${its.length} saves` : undefined} onToggle={put} onCreate={(t) => put(t, true)} />;
 }
 
 // ---------------- in the sidebar ----------------

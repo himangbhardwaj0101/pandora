@@ -29,6 +29,8 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **Several at once.** Select a few saves or clips and copy them together. Pictures, videos and sounds paste as files, words as text. Copy several files in Explorer, and one press saves them all.
 
 ## Better
+- **Keep listening.** Leave a sound or video while it plays, and it carries on in a small player in the corner. Press it to go back to the save.
+- **Back means back.** One step at a time, to the page as you left it.
 - **A sidebar as wide as you like.** Drag its edge. Push it all the way in and it folds, then comes back as wide as you left it.
 - **Search and filters** sit side by side: app, collection, colour, light or dark. Point at an icon in the search and its name appears.
 - **Private things stay private** on the Shelf too: passwords and keys show as dots until you ask. It now also spots a password kept under an email address, with nothing beside it to say what it is. Ask to see one, and the dots turn into its letters.

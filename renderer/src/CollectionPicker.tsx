@@ -6,7 +6,7 @@ import { FolderIcon } from './icons';
 import { keysNow, said, tip } from './keymap';
 import { PickFace, PickMenu, PickPill, PickPlus, pickLabel, tipList, type PickWords } from './PickMenu';
 
-const WORDS: PickWords = { one: 'collection', many: 'collections', add: 'Add to a collection' };
+const WORDS: PickWords = { one: 'collection', many: 'collections' };
 const real = (names: string[]) => names.filter((c) => c !== UNSORTED);
 const parentOf = (name: string) => infoOf(name).parent || '';
 const clean = (typed: string) => { const t = typed.trim(); return t.toLowerCase() === UNSORTED.toLowerCase() ? '' : t; };
@@ -32,10 +32,10 @@ export const collTip = (names: string[], short = false) => ({ ...tipList(real(na
 
 export function CollectionPicker({ applied, collections, count, bare = false, ...props }: {
   applied: string[]; collections: string[]; count: (name: string) => number;
-  /** in the Shelf: no card beside the list and no key */
+  /** in the Shelf: no key */
   bare?: boolean;
 } & Pick<React.ComponentProps<typeof PickMenu>, 'open' | 'onOpenChange' | 'trigger' | 'onToggle' | 'onCreate' | 'align' | 'side' | 'label' | 'list'>) {
   const names = React.useMemo(() => real(collections), [collections]);
   return <PickMenu {...props} words={WORDS} art={collArt} within={parentOf} clean={clean} applied={real(applied)} names={names}
-    count={bare ? undefined : count} keys={!bare && keysNow().collections ? said(keysNow().collections) : undefined} clear={bare ? 8 : 52} />;
+    count={count} keys={!bare && keysNow().collections ? said(keysNow().collections) : undefined} clear={bare ? 8 : 52} />;
 }

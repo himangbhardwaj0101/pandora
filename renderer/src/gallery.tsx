@@ -32,8 +32,8 @@ import { NotePage } from './NotePage';
 import { PinButton } from './PinButton';
 import { IconName, IconRow, Name } from './IconName';
 import { PinMark, pinnedFirst, pinSaves } from './pins';
-import { Length, SoundFace } from './MediaPieces';
-import { clock, copiedFiles, dupeOf, fileKind, KEEPS, keeps, keepsType, letGo, saveFile, stopSound } from './media';
+import { Length, MiniPlayer, SoundFace } from './MediaPieces';
+import { clock, copiedFiles, dupeOf, fileKind, KEEPS, keeps, keepsType, letGo, saveFile, stopSound, dropFilm, isOn, useLast } from './media';
 import { SavePage } from './SavePage';
 import { SettingsSide, SETTINGS_PAGES, type SettingsPage, type Spot } from './settingsPages';
 import { ShortcutsSheet } from './shortcuts';
@@ -158,7 +158,6 @@ function Gallery() {
   const [customOpen, setCustomOpen] = React.useState(false);
   const [clips, setClips] = React.useState<Clip[]>([]);
   const [shelf, setShelf] = React.useState<ShelfOwn>({ fav: [], cats: [], sets: [] });
-  const [batch, setBatch] = React.useState<string | null>(null); // on the Shelf's page: only what was kept together in this one
   const [choosing, setChoosing] = React.useState(false); // Select was pressed: a click picks a save
   const [keysOpen, setKeysOpen] = React.useState(false);
   const [tourStep, setTourStep] = React.useState<number | null>(null);
@@ -203,7 +202,7 @@ function Gallery() {
       else if (n) showToast({ kind: 'bad', text: n === 'full' ? 'Your disk is full' : 'Couldn’t write to your library', sub: n === 'full' ? 'Free up some space, and Pandora saves your changes again.' : 'Pandora keeps your changes and tries again with the next one.', ms: 12000 });
     };
     api.onLibraryNotice?.(library); api.libraryNotice?.().then(library).catch(() => {});
-    api.onFocusItem((id) => { if (id.startsWith('settings')) { showSettings((id.split(':')[1] as SettingsPage) || 'widget'); return; } setView('gallery'); if (id === 'note:new') { setOpenId(null); setNoteNew(true); return; } setNoteNew(false); setSettingsAt(null); setOpenId(id); });
+    api.onFocusItem((id) => { if (id.startsWith('settings')) { showSettings((id.split(':')[1] as SettingsPage) || 'widget'); return; } arrive.current = id === 'note:new' ? { note: true } : { id }; setView('gallery'); if (id === 'note:new') { setOpenId(null); setNoteNew(true); return; } setNoteNew(false); setSettingsAt(null); setOpenId(id); });
     api.getSettings?.().then((st) => {
       setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); helperIs(st.helper); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
 const plain = (k: string) => k.replace(/\+/g, ' ');
@@ -258,36 +257,57 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     // back to the card it was opened from, for the keyboard
     if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-save="${id}"]`)?.focus({ preventScroll: true }));
   };
+  // On the Shelf's page: only what was kept together in this one. It belongs to the page it was opened on, so going anywhere else leaves it.
+  const [inside, setInside] = React.useState<{ id: string; f: Filters } | null>(null), batch = inside && inside.f === f && view === 'gallery' ? inside.id : null;
   // Going anywhere in the sidebar or the strip leaves the open save or note, and Settings.
+  const arrive = React.useRef<{ id?: string | null; note?: boolean } | null>(null); // what is open on the page you are being taken to
   const stay = React.useRef(false); // the page behind Settings changed, not the one you're on
-  React.useEffect(() => { setOpenId(null); setNoteNew(false); if (!stay.current) setSettingsAt(null); stay.current = false; }, [f, view]);
+  React.useEffect(() => { const next = arrive.current; setOpenId(next?.id ?? null); setNoteNew(!!next?.note); if (!stay.current) setSettingsAt(null); stay.current = false; }, [f, view]);
+  React.useEffect(() => { arrive.current = null; });
   React.useEffect(() => { if (openId || noteNew) setSettingsAt(null); }, [openId, noteNew]);
   const closeSearch = () => { setSearchLeaving(true); window.setTimeout(() => { setSearchOpen(false); setSearchLeaving(false); }, 150); };
 
   // Back and forward, like a browser: mouse side buttons, Windows app commands and
   // a two-finger sideways swipe on a touchpad. Back closes an open save first.
-  type Place = { view: typeof view; f: Filters };
-  const nav = React.useRef<{ back: Place[]; fwd: Place[]; cur: Place; moving: boolean }>({ back: [], fwd: [], cur: { view, f }, moving: false });
-  React.useEffect(() => {
-    const n = nav.current;
-    if (n.cur.view === view && n.cur.f === f) return;
-    if (!n.moving) { n.back.push(n.cur); n.back = n.back.slice(-50); n.fwd = []; }
-    n.moving = false; n.cur = { view, f };
-  }, [view, f]);
-  const goRef = React.useRef<(dir: 'back' | 'forward') => void>(() => {});
-  goRef.current = (dir) => {
-    const n = nav.current;
+  // Every step is remembered whole: the page, its filters and search, the batch it was narrowed to, the save it was left from and how far it was scrolled.
+  type Step = { view: typeof view; f: Filters; q: string; batch: string | null; open?: string | null; top?: number };
+  const nav = React.useRef<{ back: Step[]; fwd: Step[]; cur: Step; moving: boolean; last: { dir: string; via: string; at: number } }>({ back: [], fwd: [], cur: { view, f, q, batch }, moving: false, last: { dir: '', via: '', at: 0 } });
+  const list = React.useRef<HTMLElement>(null), wasOpen = React.useRef<string | null>(null);
+  const alike = (a: Step, b: Step) => a.view === b.view && a.batch === b.batch && a.q === b.q && JSON.stringify(a.f) === JSON.stringify(b.f);
+  React.useLayoutEffect(() => {
+    const n = nav.current, now: Step = { view, f, q, batch };
+    if (n.moving) { // the cards take a moment to find their places
+      n.moving = false; n.cur = { ...now, top: n.cur.top };
+      const top = n.cur.top || 0, put = () => { if (nav.current.cur.view === view && nav.current.cur.f === f && list.current) list.current.scrollTop = top; };
+      put(); requestAnimationFrame(() => { put(); requestAnimationFrame(put); }); return;
+    }
+    if (alike(n.cur, now)) { n.cur = { ...now, top: n.cur.top }; return; } // the same page once more is no step
+    n.back.push({ ...n.cur, open: wasOpen.current }); n.back = n.back.slice(-50); n.fwd = []; n.cur = now;
+  }, [view, f, q, batch]);
+  React.useLayoutEffect(() => { wasOpen.current = openId; }, [openId]);
+  const goRef = React.useRef<(dir: 'back' | 'forward', via?: string) => void>(() => {});
+  goRef.current = (dir, via = '') => {
+    const n = nav.current, at = performance.now(), l = n.last;
+    // Windows can report one press of a mouse's back button twice: as the button, and as "back"
+    if (via && l.dir === dir && l.via !== via && at - l.at < 250) return;
+    n.last = { dir, via, at };
     if (dir === 'back' && settingsAt) { setSettingsAt(null); return; }
     if (dir === 'back' && (openId || noteNew)) { closePage(); return; }
     if (dir === 'back' && searchOpen) { closeSearch(); return; }
-    const to = dir === 'back' ? n.back.pop() : n.fwd.pop();
+    let to = dir === 'back' ? n.back.pop() : n.fwd.pop();
+    while (to && alike(to, n.cur)) to = dir === 'back' ? n.back.pop() : n.fwd.pop();
     if (!to) return;
-    (dir === 'back' ? n.fwd : n.back).push(n.cur);
-    n.moving = true; setView(to.view); setF(to.f);
+    (dir === 'back' ? n.fwd : n.back).push({ ...n.cur, open: openId });
+    if (dir === 'back' && n.cur.batch && !to.batch) { const id = n.cur.batch; requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-save="${id}"]`)?.focus({ preventScroll: true })); }
+    const open = to.open && have.current?.items.some((i) => i.id === to.open) ? to.open : null;
+    n.moving = true; n.cur = to; arrive.current = { id: open }; setOpenId(open);
+    setView(to.view); setF(to.f); setQ(to.q); setInside(to.batch ? { id: to.batch, f: to.f } : null);
   };
+  /** Out of a batch: back to the page it was opened on, as it was. */
+  const closeBatch = () => { const was = nav.current.back.at(-1); if (was && alike(was, { ...nav.current.cur, batch: null })) goRef.current('back'); else setInside(null); };
   React.useEffect(() => {
-    api.onNav?.((d) => goRef.current(d));
-    const onMouse = (e: MouseEvent) => { if (e.button === 3 || e.button === 4) { e.preventDefault(); goRef.current(e.button === 3 ? 'back' : 'forward'); } };
+    api.onNav?.((d) => goRef.current(d, 'windows'));
+    const onMouse = (e: MouseEvent) => { if (e.button === 3 || e.button === 4) { e.preventDefault(); goRef.current(e.button === 3 ? 'back' : 'forward', 'button'); } };
     let acc = 0, last = 0, cool = 0;
     const onWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.5 || e.ctrlKey) return;
@@ -304,7 +324,11 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   }, []);
 
   const all = React.useMemo(() => lib.items.filter((i) => !hidden.includes(i.id)), [lib.items, hidden]);
-  React.useEffect(() => { stopSound((id) => all.some((i) => i.id === id && !i.masked)); }, [all]); // deleted or masked while it played
+  React.useEffect(() => { stopSound((id) => all.some((i) => i.id === id && !i.masked)); dropFilm((id) => all.some((i) => i.id === id && (!i.masked || id === openId))); }, [all]); // deleted or masked while it played
+  // Leaving a save, or a page, while its sound or video plays: it plays on in a small player (Himang, 2026-12-29).
+  const lastPlayed = useLast(), [mini, setMini] = React.useState<string | null>(null);
+  React.useEffect(() => { setMini((was) => (lastPlayed && lastPlayed !== openId && isOn() ? lastPlayed : was === openId || was !== lastPlayed ? null : was)); }, [openId, view, f, settingsAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const miniItem = mini && mini === lastPlayed && mini !== openId ? all.find((i) => i.id === mini) : undefined;
   // Get search ready while nothing else is happening, so the first letter typed doesn't have to read 10,000 saves first.
   React.useEffect(() => {
     let k = 0, h = 0;
@@ -335,7 +359,6 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     (skip.includes('q') || !nameQ || searchable(i).includes(nameQ));
 
   const inBatch = box === 'shelf' && batch ? shelf.sets.find((s) => s.id === batch) : undefined;
-  React.useEffect(() => { setBatch(null); }, [f, view]);
   const filtered = all.filter((i) => matches(i) && (!inBatch || inBatch.parts.includes(i.id)));
   const visible = box ? [...filtered].sort((a, b) => (b.via?.[box] || Date.parse(b.createdAt)) - (a.via?.[box] || Date.parse(a.createdAt))) : pinnedFirst(sort === 'oldest' ? [...filtered].reverse()
     : sort === 'az' ? [...filtered].sort((a, b) => (a.title || '').localeCompare(b.title || ''))
@@ -405,7 +428,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     await pinOnShelf(its.map((i) => i.id), on);
   };
   const toggleBatch = (its: Item[]) => { const ids = its.map((i) => i.id); setSelected((sel) => (ids.every((id) => sel.includes(id)) ? sel.filter((x) => !ids.includes(x)) : [...new Set([...sel, ...ids])])); };
-  const openBatch = (id: string) => { setBatch(id); window.requestAnimationFrame(() => (document.querySelector('[data-grid-cell]') as HTMLElement | null)?.focus({ preventScroll: true })); };
+  const openBatch = (id: string) => { setInside({ id, f }); window.requestAnimationFrame(() => (document.querySelector('[data-grid-cell]') as HTMLElement | null)?.focus({ preventScroll: true })); };
   const offShelf = async (it: Item) => { await api.mneme.drop(it.id); showToast({ kind: 'ok', text: 'Off your Shelf', sub: 'It’s still in Pandora.', action: 'Undo', act: () => { api.mneme.add(it.id); } }); };
   const copyOne = async (id: string) => { const r = await api.copyItem(id); showToast({ kind: 'ok', text: r === 'image' ? 'Image copied' : r === 'file' ? `${all.find((i) => i.id === id)?.media === 'sound' ? 'Sound' : 'Video'} copied` : r === 'link' ? 'Link copied' : r === 'text' ? 'Text copied' : 'Nothing to copy', sub: r === 'image' ? 'Paste it into Figma, Slack or anywhere' : r === 'file' ? 'Paste it into a folder or a chat' : undefined, ms: 2600 }); };
 
@@ -524,7 +547,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       if (does('choose') && view === 'gallery') { go(() => { if (choosing || selected.length) { setSelected([]); setChoosing(false); } else setChoosing(true); }); return; }
       if (does('copy') && selected.length && !String(getSelection())) { go(() => copySaves(selected)); return; }
       if (does('remove') && selected.length) { go(() => deleteMany(selected)); return; }
-      if (e.key === 'Escape') { if (ctx) setCtx(null); else if (side.narrow && side.open) side.setOpen(false); else if (selected.length || choosing) { setSelected([]); setChoosing(false); } else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); else if (batch && !openId) setBatch(null); }
+      if (e.key === 'Escape') { if (ctx) setCtx(null); else if (side.narrow && side.open) side.setOpen(false); else if (selected.length || choosing) { setSelected([]); setChoosing(false); } else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); else if (batch && !openId) closeBatch(); }
     };
     const onPaste = (e: ClipboardEvent) => {
       if (openId || noteNew || setup) return;
@@ -737,14 +760,14 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   const chips: { label: string; kind?: string; hex?: string; clear: () => void }[] = [];
   if (nameQ) chips.push({ label: `“${q.trim()}”`, kind: 'Search', clear: () => setQ('') });
   // Where you are (a collection, or Screenshots / Links / Notes on its own) is in the title and the breadcrumbs, so it isn't a chip.
-  if (inBatch) chips.push({ label: `${visible.length} saves`, kind: 'Kept together', clear: () => setBatch(null) });
+  if (inBatch) chips.push({ label: `${visible.length} saves`, kind: 'Kept together', clear: closeBatch });
   if (f.color) chips.push({ label: f.color, hex: (COLOR_SWATCHES.find(([n]) => n === f.color) || [])[1], clear: () => setF({ ...f, color: null }) });
   if (f.browse !== 'all' && f.coll && !onNotes && !box) chips.push({ label: BROWSE_NAME[f.browse], clear: () => setF({ ...f, browse: 'all' }) });
   if (f.bg !== 'any') chips.push({ label: f.bg === 'dark' ? 'Dark backgrounds' : 'Light backgrounds', clear: () => setF({ ...f, bg: 'any' }) });
   if (f.source) chips.push({ label: f.source, kind: 'From', clear: () => setF({ ...f, source: null }) });
   if (!inTag) for (const t of f.tags) chips.push({ label: t, kind: 'Label', clear: () => setF({ ...f, tags: f.tags.filter((x) => x !== t) }) });
-  const clearAll = () => { setBatch(null); setF({ ...NO_FILTERS, browse: onNotes ? 'notes' : box || 'all', days: f.days }); setQ(''); };
-  const clearFilters = () => { setBatch(null); setF({ ...NO_FILTERS, coll: f.coll, note: f.note, fav: f.fav, days: f.days, browse: onNotes || box || !f.coll ? f.browse : 'all' }); setQ(''); }; // stays on this page
+  const clearAll = () => { setInside(null); setF({ ...NO_FILTERS, browse: onNotes ? 'notes' : box || 'all', days: f.days }); setQ(''); };
+  const clearFilters = () => { setInside(null); setF({ ...NO_FILTERS, coll: f.coll, note: f.note, fav: f.fav, days: f.days, browse: onNotes || box || !f.coll ? f.browse : 'all' }); setQ(''); }; // stays on this page
   const extraCount = (inTag ? 0 : f.tags.length) + [f.color, f.source, f.bg !== 'any', f.browse !== 'all' && !onNotes && !box && f.coll].filter(Boolean).length;
   const here = all.filter((i) => (inTag ? tagsOf(i).includes(inTag) && (!onNotes || i.kind === 'note') : onNotes ? isBrowse(i, 'notes') && (!f.coll || memberOf(i, f.coll)) && (!f.note || isNoteKind(i, f.note)) : box ? inBox(i, box) && (!f.coll || memberOf(i, f.coll)) : f.coll ? memberOf(i, f.coll) : isBrowse(i, f.browse))).length;
 
@@ -769,7 +792,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     if (side.narrow) side.setOpen(false);
   };
   const crumbs = page === 'trash' ? { icon: <DeleteIcon />, page: 'Trash' }
-    : page === 'shelf' || page === 'bubble' ? { icon: page === 'shelf' ? <ShelfIcon /> : <BubbleIcon />, page: BROWSE_NAME[page], onPage: () => goPage(page), here: f.coll || (f.fav ? 'Pinned' : undefined) }
+    : page === 'shelf' || page === 'bubble' ? { icon: page === 'shelf' ? <ShelfIcon /> : <BubbleIcon />, page: BROWSE_NAME[page], onPage: () => (inBatch && !f.coll && !f.fav ? closeBatch() : goPage(page)), here: inBatch ? 'Kept together' : f.coll || (f.fav ? 'Pinned' : undefined) }
     : page === 'notes' ? { icon: <NoteIcon />, page: 'Notes', onPage: () => goPage('notes'), here: heading === 'Notes' ? undefined : heading }
     : page === 'collections' ? { icon: <FolderIcon />, page: 'Collections', onPage: () => goPage('collections'),
       here: view === 'gallery' && f.coll ? <>{infoOf(f.coll).parent && <><button type='button' onClick={() => openColl(infoOf(f.coll!).parent!)} className='no-drag max-w-40 truncate rounded-full font-normal text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>{infoOf(f.coll).parent}</button><span aria-hidden className='text-muted-foreground/50'>/</span></>}<CollTile name={f.coll} /><span className='truncate'>{f.coll}</span></> : undefined }
@@ -779,6 +802,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     <>
     <div
       inert={setup || undefined}
+      data-bar={(selected.length > 0 && !paged) || undefined}
       className='pd-window-in relative flex h-screen overflow-clip bg-sidebar text-foreground'
       style={{ '--pd-grid': side.cols } as React.CSSProperties}
       onDragOver={(e) => {
@@ -940,7 +964,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
           </InputGroupAddon>
         </InputGroup>
       </header>
-      <main className='pd-thin flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden pb-10 pr-3.5 pt-5 [scrollbar-gutter:stable] [&>*]:shrink-0'>
+      <main ref={list} onScroll={(e) => { nav.current.cur.top = e.currentTarget.scrollTop; }} className='pd-thin flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden pb-10 pr-3.5 pt-5 [scrollbar-gutter:stable] [&>*]:shrink-0'>
         <AnimatePresence initial={false}>
           {update && update.version && (update.phase === 'available' || update.phase === 'ready') && updateLater !== `${update.phase} ${update.version}` && !settingsAt && (
             <UpdateBanner key='update' u={update} onSee={() => showSettings('updates')} onRestart={() => api.restartToUpdate()} onLater={() => setUpdateLater(`${update.phase} ${update.version}`)} />
@@ -1179,6 +1203,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         )}
       </AnimatePresence>
 
+      {miniItem && <MiniPlayer key={miniItem.id} it={miniItem} onOpen={() => { setSettingsAt(null); setSearchOpen(false); setOpenId(miniItem.id); }} onClose={() => { setMini(null); if (miniItem.media === 'video') dropFilm(); else stopSound(); }} />}
       {asking && !paged && (() => { const it = all.find((i) => i.id === asking.id); return it ? <MaskAskByCard key={it.id} it={it} ask={asking.ask} onGone={() => setAsking(null)} /> : null; })()}
       {folderAsk && <FolderAsk name={folderAsk.name} count={folderAsk.files.length} into={folderAsk.into && folderAsk.into !== UNSORTED ? folderAsk.into : intoColl}
         onNo={() => setFolderAsk(null)} onYes={() => { const a = folderAsk; setFolderAsk(null); saveFiles(a.files, a.into); }} />}
