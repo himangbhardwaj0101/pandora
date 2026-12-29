@@ -16,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch, SwitchLook } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import { api, errText, fileExt, infoOf, shortDate, takeLibrary, UNSORTED, type Library, type Item, type Pending } from './api';
+import { api, errText, fileExt, homeOf, labelOf, shortDate, takeLibrary, UNSORTED, type Library, type Item, type Pending } from './api';
 import { CollTile } from './CollectionPicker';
 import { BubbleTags, TagPicker } from './BubbleTags';
 import { ButtonCount } from './tag';
@@ -647,7 +647,7 @@ function Widget() {
       </motion.span>
       <span className='flex min-w-0 flex-1 flex-col'>
         <span className='text-sm font-semibold'>Already saved</span>
-        <span className='truncate text-xs text-muted-foreground'>{shortDate(d.createdAt)}{d.collections.length ? ` · ${d.collections[0]}` : ''}</span>
+        <span className='truncate text-xs text-muted-foreground'>{shortDate(d.createdAt)}{d.collections.length ? ` · ${labelOf(d.collections[0])}` : ''}</span>
       </span>
       <Button size='lg' className='rounded-full' onClick={() => { setQuickNote('Saving…'); setStep('quick'); commit(pending, coll); }}>Save again</Button>
       <Button variant='secondary' size='icon-lg' className='rounded-full' aria-label='View the saved one' onClick={() => { api.openGallery(d.id); reset(); }}><ArrowUpRightIcon /></Button>
@@ -663,7 +663,7 @@ function Widget() {
       ))}
       <span className='flex min-w-0 flex-1 flex-col'>
         <span className='truncate text-sm font-semibold'>{saved.count && saved.count > 1 ? `${saved.count} in the box` : 'In the box'}</span>
-        <span className='truncate text-xs text-muted-foreground'>{saved.to} · {saved.note}</span>
+        <span className='truncate text-xs text-muted-foreground'>{labelOf(saved.to)} · {saved.note}</span>
       </span>
       <Button variant='ghost' size='lg' className='rounded-full px-3' onClick={() => { window.clearTimeout(timer.current); setStep('move'); }}>Change</Button>
       <Button variant='ghost' size='icon-lg' className={`rounded-full ${saved.tags?.length ? 'text-highlight' : 'text-muted-foreground hover:text-foreground'}`} aria-label={saved.tags?.length ? `Labels: ${saved.tags.join(', ')}` : 'Add labels'} title={saved.tags?.length ? `Labels: ${saved.tags.join(', ')}` : 'Add labels'} onClick={() => { window.clearTimeout(timer.current); setStep('tag'); }}><TagIcon /></Button>
@@ -844,7 +844,7 @@ function Widget() {
             {dup && (
               <div className='pd-drop absolute inset-x-2 top-2 flex items-center gap-2 rounded-xl bg-background/92 px-2.5 py-2 pr-10 text-xs font-medium leading-4' style={{ animationDelay: '180ms' }}>
                 <span className='flex size-5 flex-none items-center justify-center rounded-full bg-primary text-primary-foreground'><CopyIcon className='size-3' /></span>
-                <span className='min-w-0 flex-1'>Already saved on {shortDate(dup.createdAt)}{dup.collections.length ? <>, in <b className='font-semibold'>{dup.collections[0]}</b></> : ''}</span>
+                <span className='min-w-0 flex-1'>Already saved on {shortDate(dup.createdAt)}{dup.collections.length ? <>, in <b className='font-semibold'>{labelOf(dup.collections[0])}</b></> : ''}</span>
               </div>
             )}
             {closeBtn('Discard', true)}
@@ -926,7 +926,7 @@ function Widget() {
           className={`h-10 justify-start rounded-full pl-3.5 pr-3 ${withLink ? 'w-[132px] flex-none' : 'min-w-0 flex-1'} ${isSuggested ? 'border-highlight/40' : ''}`}
         >
           {isSuggested ? <Mark size={12} color='var(--highlight)' /> : <FolderIcon className='size-3.5 text-muted-foreground' />}
-          <span className='min-w-0 flex-1 truncate text-left'>{coll || UNSORTED}</span>
+          <span className='min-w-0 flex-1 truncate text-left'>{labelOf(coll || UNSORTED)}</span>
           <ChevronDownIcon className={`size-3.5 text-muted-foreground transition-transform ${menu ? 'rotate-180' : ''}`} />
         </Button>
         <Button variant='outline' disabled={pillDisabled} aria-expanded={tagging} aria-label={tags.length ? `Labels: ${tags.join(', ')}` : 'Add labels'} title={tags.length ? `Labels: ${tags.join(', ')}` : 'Add labels'}
@@ -996,7 +996,7 @@ function Row({ name, on, hint, onPick, round = 'rounded-xl' }: { name: string; o
     <button type='button' role='option' aria-selected={on} onClick={onPick}
       className={`flex h-9 w-full items-center gap-2.5 ${round} px-2.5 text-sm outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10 ${on ? 'bg-foreground/10 font-medium' : ''}`}>
       <CollTile name={name} />
-      <span className='min-w-0 flex-1 truncate text-left'>{name}{infoOf(name).parent && <span className='font-normal text-muted-foreground'> in {infoOf(name).parent}</span>}</span>
+      <span className='min-w-0 flex-1 truncate text-left'>{labelOf(name)}{homeOf(name) && <span className='font-normal text-muted-foreground'> in {homeOf(name)}</span>}</span>
       {hint && <span className='flex-none text-xs text-muted-foreground'>{hint}</span>}
       {on && <CheckIcon className='size-4 flex-none' />}
     </button>

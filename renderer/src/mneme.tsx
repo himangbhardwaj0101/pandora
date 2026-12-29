@@ -14,9 +14,9 @@ import { Button } from '@/components/ui/button';
 import { SourceMark } from './SourceMark';
 import { Kbd } from '@/components/ui/kbd';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { api, errText, sourceOf, takeLibrary, type Clip, type Item, type Library, type Pending } from './api';
+import { api, errText, labelOf, sourceOf, takeLibrary, type Clip, type Item, type Library, type Pending } from './api';
 import { CollectionPicker } from './CollectionPicker';
-import { searchable } from './pieces';
+import { collCount, memberOf, searchable } from './pieces';
 import { copyText as noteOut } from './notes';
 import { Mark } from './Mark';
 import { useLogoPalette } from './logoPalette';
@@ -361,7 +361,7 @@ function Shelf() {
   const cards = React.useMemo(() => clips.flatMap((c): Card[] => { const its = (c.parts || [c.id]).flatMap((id) => by.get(id) || []); return its.length ? [{ id: c.id, at: c.at, its, set: !!c.parts }] : []; }), [clips, by]);
   const fav = lib.shelf?.fav || [], cats = lib.shelf?.cats || [];
   const single = (i: Item): Card => ({ id: i.id, at: Date.parse(i.createdAt) || 0, its: [i], set: false });
-  const base = view === 'all' ? cards : view === 'fav' ? fav.flatMap((id) => cards.find((c) => c.id === id) || (by.has(id) ? single(by.get(id)!) : [])) : lib.items.filter((i) => i.collections.includes(view.slice(1))).map(single);
+  const base = view === 'all' ? cards : view === 'fav' ? fav.flatMap((id) => cards.find((c) => c.id === id) || (by.has(id) ? single(by.get(id)!) : [])) : lib.items.filter((i) => memberOf(i, view.slice(1))).map(single);
   const find = q.trim().toLowerCase();
   const app = (c: Card) => (c.set || c.its[0].kind === 'note' || c.its[0].media ? '' : sourceOf(c.its[0]));
   const groups = kinds.filter((k) => !k.startsWith('@')), apps = kinds.filter((k) => k.startsWith('@')).map((k) => k.slice(1));
@@ -718,11 +718,11 @@ function Shelf() {
             {type && <Pill on icon={type[1]} name={type[0]} n={count(type[2])} title='Show every type again' onClick={() => setKinds(apps.map((o) => `@${o}`))} close />}
             {apps.map((a) => <Pill key={a} on name={a} n={base.filter((c) => app(c) === a).length} title='Show everything again, wherever it came from' onClick={() => setKinds(groups)} close />)}
             <Pill name='All' n={cards.length} on={view === 'all' && !kinds.length} onClick={() => { setView('all'); setKinds([]); }} />
-            {cats.map((c) => <Pill key={c} name={c} n={lib.items.filter((i) => i.collections.includes(c)).length} on={view === `#${c}`} onClick={() => { setView(view === `#${c}` ? 'all' : `#${c}`); }} />)}
+            {cats.map((c) => <Pill key={c} name={labelOf(c)} n={collCount(lib.items, c)} on={view === `#${c}`} onClick={() => { setView(view === `#${c}` ? 'all' : `#${c}`); }} />)}
           </PillRow>
-          <CollectionPicker bare open={adding} onOpenChange={(on) => { setAdding(on); menu(on); }} label='Find a collection, or name a new one' list='Your collections' applied={cats} collections={lib.collections} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
+          <CollectionPicker bare open={adding} onOpenChange={(on) => { setAdding(on); menu(on); }} label='Find a collection, or name a new one' list='Your collections' applied={cats} collections={lib.collections} count={(c) => collCount(lib.items, c)}
               onToggle={(c, on) => { void api.mneme.cats(on ? [...cats, c] : cats.filter((o) => o !== c)); if (!on && view === `#${c}`) setView('all'); }}
-              onCreate={async (name) => { const c = await api.addCollection(name, true); await api.mneme.cats([...cats.filter((o) => o !== c), c]); }}
+              onCreate={async (name, up) => { const c = await api.addCollection(name, true, up); await api.mneme.cats([...cats.filter((o) => o !== c), c]); }}
               trigger={<button type='button' className='pd-pill pd-pill-round' aria-label='Choose which collections show here' title='Choose which collections show here'><AddIcon className='size-4' /></button>} />
         </div>
         <div ref={row} data-kyma-still='' onScroll={measure} onWheel={(e) => { if (!e.deltaX && row.current) row.current.scrollLeft += e.deltaY; }} data-more={more || undefined} className='pd-shelf-row flex overflow-x-auto'>
@@ -777,7 +777,7 @@ function Shelf() {
       {look && <div className='pd-shelf pointer-events-auto'><ShelfPreview card={looked} note={writing} open={look.open && open} top={fullH()} lib={lib} fav={!!look.id && fav.includes(look.id)}
         source={() => (look.id === null ? null : words.current!.querySelector(`[data-view=open] [data-clip="${CSS.escape(look.id)}"]`))} ready={() => (shape.current?.height || 0) > 250} onGone={() => setLook((l) => (l && !l.open ? null : l))} onClose={unlook} onMenu={menu}
         onAway={(on) => { away.current = on; }} copyText={putText} copyPicture={(i) => { void api.copyItem(i.id); }} copyAll={(c) => { void copy([c], look.id || ''); }}
-        onStar={() => look.id && api.mneme.star(look.id, !fav.includes(look.id))} onDrop={() => look.id && dropClip(look.id)} onEdit={(on) => setLook((l) => (l ? { ...l, edit: on } : l))} all={lib.items} count={(c) => lib.items.filter((i) => i.collections.includes(c)).length}
+        onStar={() => look.id && api.mneme.star(look.id, !fav.includes(look.id))} onDrop={() => look.id && dropClip(look.id)} onEdit={(on) => setLook((l) => (l ? { ...l, edit: on } : l))} all={lib.items} count={(c) => collCount(lib.items, c)}
         onMade={(id) => { void api.mneme.add(id).then(setClips); }} onFull={(id) => { api.openGallery(id || 'note:new'); shut(); }}
         onWritten={(id) => { if (look.id !== null) { setLook((l) => (l ? { ...l, edit: false } : l)); return; } unlook(); if (!id) return;
           tell({ kind: 'saved', title: 'Saved to Shelf', ids: [id] }); }} /></div>}

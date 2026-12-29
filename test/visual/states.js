@@ -182,7 +182,7 @@ const GALLERY = [
 ];
 
 // Separate app starts: a brand-new install (setup), an empty box, a library that went missing.
-// The five steps, by how many times Continue is pressed. `pick` chooses Shelf or None on the way, which changes the later steps.
+// The six steps, by how many times Continue is pressed. `pick` chooses Shelf or None on the way, which changes the later steps.
 const step = (n, pick) => async (p) => {
   await p.getByText('Welcome to Pandora').waitFor({ timeout: 15000 }); await settle(p, 900);
   await p.getByRole('dialog', { name: 'Set up Pandora' }).getByRole('button', { name: 'Get started' }).click(); await settle(p, 1000);
@@ -198,6 +198,7 @@ const SETUP = [
   { name: 'setup-shortcut-shelf', sizes: 'half', dirty: true, go: step(3, 'A drawer at the top') },
   { name: 'setup-shortcut-none', sizes: 'half', dirty: true, go: step(3, 'Nothing on your screen') },
   { name: 'setup-paste', sizes: 'all', go: step(4) },
+  { name: 'setup-templates', sizes: 'all', go: step(5) },
   { name: 'setup-ready', sizes: 'all', dirty: true, go: async (p) => { await p.getByText('Welcome to Pandora').waitFor({ timeout: 15000 }); await settle(p, 800); await clickBtn(p, 'Skip, use the defaults'); await settle(p, 1500); } },
 ];
 const EMPTY = [

@@ -14,7 +14,7 @@ import {
   PullCordIcon,
 } from './icons';
 import { shown } from './secrets';
-import { api, errText, relTime, UNSORTED, type Item, type Settings, type ShortcutKey } from './api';
+import { api, depthOf, errText, labelOf, pathOf, relTime, UNSORTED, type Item, type Settings, type ShortcutKey } from './api';
 import { CollTile } from './CollectionPicker';
 import { HeatLogo } from './HeatLogo';
 import { KeyBand } from './GreekKey';
@@ -558,8 +558,8 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
               {collections.map((c) => {
                 const on = its.every((i) => i.collections.includes(c));
                 return (
-                  <button key={c} type='button' role='menuitemcheckbox' aria-checked={on} className={item} onClick={() => onToggleColl(c, !on)}>
-                    <CollTile name={c} /><span className='min-w-0 flex-1 truncate text-left'>{c}</span>{on && <CheckIcon className='size-4 flex-none' />}
+                  <button key={c} type='button' role='menuitemcheckbox' aria-checked={on} title={pathOf(c)} className={item} style={{ paddingLeft: 10 + depthOf(c) * 14 }} onClick={() => onToggleColl(c, !on)}>
+                    <CollTile name={c} /><span className='min-w-0 flex-1 truncate text-left'>{labelOf(c)}</span>{on && <CheckIcon className='size-4 flex-none' />}
                   </button>
                 );
               })}
@@ -597,8 +597,8 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
           <DropdownMenuGroup>
             <DropdownMenuLabel>Add {count} to</DropdownMenuLabel>
             {[...collections, UNSORTED].map((c) => (
-              <DropdownMenuCheckboxItem key={c} checked={false} onCheckedChange={() => onMove(c)}>
-                <CollTile name={c} />{c}
+              <DropdownMenuCheckboxItem key={c} checked={false} title={pathOf(c)} style={{ paddingLeft: 10 + depthOf(c) * 14 }} onCheckedChange={() => onMove(c)}>
+                <CollTile name={c} /><span className='truncate'>{labelOf(c)}</span>
               </DropdownMenuCheckboxItem>
             ))}
           </DropdownMenuGroup>

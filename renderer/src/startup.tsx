@@ -1,6 +1,6 @@
 // Design preview of the first-run setup (startup.html), for the design canvas.
 // Same component as the app, with a pretend backend so it runs in a browser.
-// Open with ?step=intro|welcome|library|found|theme|shortcut|paste|ready  (&play=1 autoplays, &tried=1, &hidden=1)
+// Open with ?step=intro|welcome|library|found|theme|shortcut|paste|templates|ready  (&play=1 autoplays, &tried=1, &hidden=1)
 import './theme';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -24,6 +24,7 @@ const pretend: SetupBackend = {
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   },
+  addProject: async () => {}, projects: async () => [],
   finish: async () => {},
   win: () => {},
 };

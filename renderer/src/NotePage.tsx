@@ -7,7 +7,7 @@
 // back), and one that is only read is never rewritten.
 import * as React from 'react';
 import { Reorder, useDragControls } from 'motion/react';
-import { api, errText, HUES, type Item, type Library } from './api';
+import { api, errText, HUES, labelOf, type Item, type Library } from './api';
 import {
   AddIcon, ArrowUpRightIcon, BackIcon, CheckIcon, ChevronDownIcon, CloseIcon, CodeIcon, CopyIcon, DeleteIcon, DetailsIcon, DownIcon, DuplicateIcon,
   ExternalIcon, DotsIcon, GripIcon, HeadIcon, HideIcon, ImageIcon, LinkIcon, NumsIcon, PadlockIcon, PaletteIcon, QuoteIcon, SelectIcon, TextInIcon, UpIcon,
@@ -543,7 +543,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
           : (
             <aside aria-label='Details' className={`flex w-80 max-w-full flex-none flex-col gap-4 border-l border-divider px-5 pt-4 ${details.narrow ? 'absolute inset-y-0 right-0 z-[6] bg-[var(--pd-page)] shadow-2xl' : ''}`}>
               <span className='flex min-h-9 items-center text-sm font-medium text-muted-foreground'>Details</span>
-              <p className='m-0 text-sm leading-5 text-muted-foreground'>{into ? `Saves into ${into}. ` : ''}Collections and the rest show here once you’ve written something.</p>
+              <p className='m-0 text-sm leading-5 text-muted-foreground'>{into ? `Saves into ${labelOf(into)}. ` : ''}Collections and the rest show here once you’ve written something.</p>
             </aside>
           ))}
       </div>

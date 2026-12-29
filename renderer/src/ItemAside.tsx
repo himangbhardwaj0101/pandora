@@ -9,7 +9,7 @@ import { CommentList, useComments, type Comments } from './Comments';
 import { CollectionPicker, CollPill, CollPlus } from './CollectionPicker';
 import { Orb, Shimmer } from './kit';
 import { clock, formatOf, sizeText } from './media';
-import { copyText, isLight, Thumb, TypePill, type Toast } from './pieces';
+import { collCount, copyText, isLight, Thumb, TypePill, type Toast } from './pieces';
 import { askUnmask } from './screens';
 import { describe, shown } from './secrets';
 import { TagField } from './TagPieces';
@@ -119,7 +119,7 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
     v, s: (v.color && v.color === it.color ? 3 : 0) + (v.collections.some((c) => it.collections.includes(c)) ? 3 : 0) + (v.tone === it.tone ? 1 : 0) + (sourceOf(v) === sourceOf(it) ? 1 : 0),
   })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 6).map((x) => x.v);
 
-  const createAndAdd = async (name: string) => { try { const n = await api.addCollection(name, true); await api.setInCollection(it.id, n, true); } catch (e) { showToast({ kind: 'bad', text: errText(e) }); } };
+  const createAndAdd = async (name: string, up?: string) => { try { const n = await api.addCollection(name, true, up); await api.setInCollection(it.id, n, true); } catch (e) { showToast({ kind: 'bad', text: errText(e) }); } };
   const shape = !it.width || !it.height ? '—' : Math.abs(it.width / it.height - 1) < 0.08 ? 'Square' : it.width > it.height ? `Landscape · ${it.width} × ${it.height}` : `Portrait · ${it.width} × ${it.height}`;
 
   return (
@@ -214,7 +214,7 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
             <span className='text-xs text-muted-foreground'>Collections</span>
             <div ref={chipsRef} className='flex items-center gap-1.5'>
               <CollectionPicker open={pop} onOpenChange={setPop} applied={it.collections} collections={lib.collections}
-                count={(c) => all.filter((v) => v.collections.includes(c)).length}
+                count={(c) => collCount(all, c)}
                 onToggle={(c, on) => api.setInCollection(it.id, c, on)} onCreate={createAndAdd}
                 trigger={<CollPill names={it.collections} />} />
               <CollPlus names={it.collections} open={pop} onOpenChange={setPop} />

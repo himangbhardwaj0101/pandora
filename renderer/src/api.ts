@@ -1,4 +1,5 @@
 import type { NotePrefs } from './noteprefs';
+import { glow, stepped } from './tint';
 
 /** box: the part of the picture it is about, as [left, top, width, height] out of 1 */
 export type Comment = { text: string; at: string; box?: [number, number, number, number] };
@@ -18,7 +19,9 @@ export type Item = {
 export type ShelfOwn = { fav: string[]; cats: string[]; /** saves kept together, also after the card left the Shelf */ sets: { id: string; parts: string[] }[] };
 export type SecretKind = 'password' | 'pin' | 'otp' | 'backup' | 'answer' | 'key' | 'private' | 'hook' | 'licence' | 'seed' | 'card' | 'cvv' | 'bank' | 'aadhaar' | 'pan' | 'ssn' | 'passport' | 'driving' | 'phone' | 'upi' | 'dob' | 'address';
 export type Trashed = Item & { deletedAt: string };
-export type CollInfo = { parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
+export type CollInfo = { /** what people see, when it isn't the key */ name?: string; /** the template it was made from */ project?: string; parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
+export type ProjectSpec = { name: string; project?: string; color?: string; /** in the first setup: the five Pandora starts with go */ fresh?: boolean; inside: { name: string; color?: string; inside: string[] }[] };
+export type TreeUndo = { order: string[]; info: Record<string, CollInfo>; hidden: string[]; saves: Record<string, string[]> };
 export type CollUndo = { index: number; info: CollInfo; kids: string[] };
 export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[];
   /** only the Shelf's window gets this: its stars, its collection buttons, and how many saves each has */ shelf?: { fav: string[]; cats: string[]; n: Record<string, number> } };
@@ -103,8 +106,14 @@ type Api = {
   downloadItem(id: string): Promise<boolean>;
   revealItem(id: string): Promise<void>;
   openExternal(url: string): Promise<void>;
-  addCollection(name: string, inWidget?: boolean): Promise<string>;
-  renameCollection(from: string, to: string): Promise<void>;
+  /** Gives back its key. parent: the key of what it goes in. */
+  addCollection(name: string, inWidget?: boolean, parent?: string): Promise<string>;
+  addProject(spec: ProjectSpec): Promise<{ name: string; made: string[] }>;
+  /** It and everything inside it; the saves stay. */
+  deleteTree(name: string): Promise<{ moved: number; undo?: TreeUndo }>;
+  restoreTree(undo: TreeUndo): Promise<void>;
+  /** Gives back its key, which follows the name. */
+  renameCollection(from: string, to: string): Promise<string>;
   deleteCollection(name: string): Promise<{ moved: number; undo?: CollUndo }>;
   setCollectionInfo(name: string, patch: { [K in keyof CollInfo]: CollInfo[K] | null } | { pinned: string | boolean }): Promise<CollInfo | null>;
   addCover(bytes: Uint8Array, ext: string): Promise<string>;
@@ -228,23 +237,52 @@ export function shortDate(iso: string) {
 let info: Record<string, CollInfo> = {};
 let infoKey = '{}';
 let infoRev = 0; // goes up when anything about a collection changes, for what is remembered per save
+let inside = new Map<string, string[]>(); // what sits in each, in the order the lists show it
 export function takeLibrary(l: Library) {
   info = l.info || {};
-  const key = JSON.stringify(info);
-  if (key !== infoKey) { infoKey = key; infoRev++; }
+  const key = JSON.stringify(info) + l.collections.join('\n');
+  if (key !== infoKey) {
+    infoKey = key; infoRev++; inside = new Map();
+    for (const c of l.collections) { const up = info[c]?.parent; if (up) inside.set(up, [...(inside.get(up) || []), c]); }
+  }
   return l;
 }
 export const collectionsRev = () => infoRev;
 export const infoOf = (name: string): CollInfo => info[name] || {};
 
+// A collection is known by one key everywhere (item.collections, api calls); what people read is its label. The two differ
+// when the same name is used in two places. Anything on the screen goes through labelOf or pathOf.
+export const labelOf = (name: string) => infoOf(name).name || name;
+export const insideOf = (name: string): string[] => inside.get(name) || [];
+/** From the project down to it. */
+export function chainOf(name: string): string[] { const out = [name]; for (let up = infoOf(name).parent; up && out.length < 4; up = infoOf(up).parent) out.unshift(up); return out; }
+/** "UI/UX Design - Components - Buttons" */
+export const pathOf = (name: string) => chainOf(name).map(labelOf).join(' - ');
+/** The same, without its own name. */
+export const homeOf = (name: string) => chainOf(name).slice(0, -1).map(labelOf).join(' - ');
+export const depthOf = (name: string) => chainOf(name).length - 1;
+/** Itself, or somewhere inside it. */
+export const isIn = (name: string, top: string) => name === top || chainOf(name).includes(top);
+/** Can something be made inside it? */
+export const canHold = (name: string) => { const c = chainOf(name); return c.length === 1 || (c.length === 2 && !!infoOf(c[0]).project); };
+
 export const HUES: [string, string][] = [['Slate', '#8a8fa8'], ['Sand', '#c2a37a'], ['Sage', '#7fa892'], ['Violet', '#9a86c9'], ['Clay', '#b98a8a'], ['Sky', '#7f9fc4'], ['Moss', '#9aa37a'], ['Rose', '#c48aa6']];
-// A collection's colour. Without one picked, its name decides, so it stays the same; a sub-collection wears its parent's.
+// A collection's colour. Without one picked, its name decides, so it stays the same. A sub-collection wears its parent's;
+// in a project each has its own, worked out from the project's.
 export function collArt(name: string): string {
   if (name === UNSORTED) return '#5c6066';
   const { color, parent } = infoOf(name);
-  if (parent) return collArt(parent);
-  return color || hueOf(name);
+  if (!parent) return color || hueOf(labelOf(name));
+  const top = chainOf(name)[0];
+  return !infoOf(top).project ? collArt(parent) : color || stepped(collArt(top), insideOf(parent).indexOf(name));
 }
+/** The dot in front of its name. */
+export function collDot(name: string): string {
+  if (name === UNSORTED) return collArt(name);
+  const top = chainOf(name)[0];
+  return glow(collArt(name), top !== name && infoOf(top).project ? collArt(top) : undefined);
+}
+export const tagDot = (tag: string) => glow(hueOf(tag));
 /** The colour a name gets by itself, always the same one. Tags have no other. */
 export function hueOf(name: string): string {
   let h = 0;

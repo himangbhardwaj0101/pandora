@@ -2,7 +2,7 @@
 // (the bar for selected saves, a card's menu, and the message after a save). See tags.ts for what a tag is.
 import * as React from 'react';
 import { announce } from './announce';
-import { api, errText, hueOf, type Item, type Library } from './api';
+import { api, errText, labelOf, tagDot, type Item, type Library } from './api';
 import { FolderIcon } from './icons';
 import { keysNow, said, tip } from './keymap';
 import { PickMenu, PickPill, PickPlus, type PickWords } from './PickMenu';
@@ -42,12 +42,12 @@ export function TagField({ box, open, onOpenChange, it, lib, all, showToast }: {
     <div className='flex flex-col gap-2'>
       <span className='text-xs text-muted-foreground'>Labels</span>
       <div ref={box} className='flex flex-wrap items-center gap-1.5'>
-        <PickMenu keys={keysNow().labels ? said(keysNow().labels) : undefined} open={open} onOpenChange={onOpenChange} words={WORDS} art={hueOf} clean={cleanTag} clear={52} applied={own} names={list} count={(t) => n.get(t) || 0}
+        <PickMenu keys={keysNow().labels ? said(keysNow().labels) : undefined} open={open} onOpenChange={onOpenChange} words={WORDS} art={tagDot} clean={cleanTag} clear={52} applied={own} names={list} count={(t) => n.get(t) || 0}
           onToggle={put} onCreate={(t) => put(t, true)}
-          trigger={<PickPill names={own} words={WORDS} art={hueOf} none='Add label' title={tip('Add label', 'labels')} />} />
+          trigger={<PickPill names={own} words={WORDS} art={tagDot} none='Add label' title={tip('Add label', 'labels')} />} />
         {own.length > 0 && <PickPlus words={WORDS} open={open} onOpenChange={onOpenChange} title={tip('Add label', 'labels')} />}
         {given.map(({ tag, from }) => (
-          <button key={tag} type='button' title={`From the collection ${from}`} aria-label={`${tag}, from the collection ${from}`} onClick={() => showTag(tag)}
+          <button key={tag} type='button' title={`From the collection ${labelOf(from)}`} aria-label={`${tag}, from the collection ${labelOf(from)}`} onClick={() => showTag(tag)}
             className='flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-foreground/12 pl-3 pr-3.5 text-[13px] text-muted-foreground outline-none transition-colors hover:bg-foreground/8 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>
             <FolderIcon className='size-3 flex-none' /><span className='pd-tag-text'>{tag}</span>
           </button>
@@ -91,7 +91,7 @@ export function TagAsk({ lib, all, showToast, onOpen }: { lib: Library; all: Ite
       announce(`${to ? 'Added' : 'Removed'} ${tag}`);
     }).catch(failed(showToast));
   };
-  return <PickMenu open={open} onOpenChange={(o) => { if (!o) void close(); }} spot={ask?.at} side={ask?.side} words={WORDS} art={hueOf} clean={cleanTag} clear={52}
+  return <PickMenu open={open} onOpenChange={(o) => { if (!o) void close(); }} spot={ask?.at} side={ask?.side} words={WORDS} art={tagDot} clean={cleanTag} clear={52}
     applied={on} mixed={some} names={list} count={(t) => n.get(t) || 0} label={its.length > 1 ? `Label ${its.length} saves` : undefined} onToggle={put} onCreate={(t) => put(t, true)} />;
 }
 

@@ -142,7 +142,19 @@ function mockFetch(routes) {
     assert.ok(lib.snapshot().collections.includes('UI') && lib.snapshot().collections.includes('Branding'));
     assert.strictEqual(lib.suggest('A tidy menus page'), 'Menus');
   });
-  await t('projects: an older library opens untouched, and 1.3.0 reads one with projects', () => {
+  await t('projects: in the first setup the five starting collections make way, but never one that was used', () => {
+  const spec = (name) => ({ name, project: 'coding', fresh: true, inside: [{ name: 'UI', inside: ['Forms'] }] });
+  let lib = new Library(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-')));
+  lib.addProject(spec('Coding')); lib.addProject(spec('More'));
+  assert.deepStrictEqual(lib.data.collections.filter((c) => !lib._up(c)), ['Coding', 'More']);
+  assert.strictEqual(lib.labelOf(lib._kidsOf('More')[0]), 'UI');
+  lib = new Library(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-'))); lib.addCollection('Mine'); lib.addProject(spec('Coding'));
+  assert.ok(lib.data.collections.includes('Branding') && lib.data.collections.includes('Mine'));
+  lib = new Library(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-'))); lib.addItem({ kind: 'note', text: 'hello', title: 'hello', collections: [] }); lib.addProject(spec('Coding'));
+  assert.ok(lib.data.collections.includes('Branding'));
+});
+
+await t('projects: an older library opens untouched, and 1.3.0 reads one with projects', () => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-old-')); fs.mkdirSync(path.join(d, 'images'));
     const old = JSON.stringify({ version: 2, collections: ['UI', 'Motion', 'Pricing'], widgetHidden: ['Motion'], items: [{ id: 'a', kind: 'note', title: 't', text: 'x', collections: ['Pricing'], comments: [], createdAt: '2026-01-01T00:00:00.000Z' }], lastCollection: 'UI' });
     const info = JSON.stringify({ version: 1, info: { Pricing: { parent: 'UI', color: '#9a86c9' } } });
