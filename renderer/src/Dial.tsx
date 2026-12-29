@@ -257,8 +257,9 @@ export function Dial(p: DialProps) {
     <div ref={host} data-dial className={p.at ? 'pd-dial absolute left-0 top-0 z-[7]' : 'pd-dial relative size-[308px] flex-none'} onPointerDown={(e) => e.stopPropagation()}>
       <Ring id={id} />
       <div data-hit hidden className='pd-dial-hit' />
-      <button type='button' data-hub tabIndex={p.at ? -1 : 0} aria-label={p.at ? 'Format the selected words' : 'The dial. Use the arrow keys to look around it, and Enter to try one'} className={`pd-dial-hub ${p.at ? 'pd-dial-in' : ''}`}>
-        <span data-pill className='flex items-center gap-1.5 text-[13px] font-medium leading-5'>Style <Tab /></span>
+      <button type='button' data-hub tabIndex={p.at ? -1 : 0} className={`pd-dial-hub ${p.at ? 'pd-dial-in' : ''}`}>
+        <span className='sr-only'>{p.at ? 'Style the selected words' : 'Style dial. Use the arrow keys to look around it, and Enter to try one'}</span>
+        <span data-pill aria-hidden className='flex items-center gap-1.5 text-[13px] font-medium leading-5'>Style <Tab /></span>
         <span data-mid aria-hidden />
       </button>
     </div>
