@@ -78,6 +78,15 @@ export function useSidebar(panel: React.RefObject<HTMLElement | null>, inSetting
 // Dragging makes the sidebar wider or narrower; pushed well past the narrowest it folds, like its button does, and comes
 // back as wide as it was. Folded, the same edge pulls it out again. With the keyboard: arrows, Home, End, and Enter folds.
 const PUSH = 48;
+/** While it is dragged only the few pieces that stand by its width are moved, straight in the page; the window hears of the
+    new width once, when the hand lets go. So the cards follow without all of it being drawn again for every pixel, and they
+    keep their columns until then. */
+function moveSide(w: number, narrow: boolean) {
+  const put = (sel: string, k: 'width' | 'left' | 'marginLeft', px: number) => { const el = document.querySelector<HTMLElement>(sel); if (el) el.style[k] = `${px}px`; };
+  put('#pd-sidebar', 'width', w); put('.pd-side-edge', 'left', STRIP_W + w);
+  put('[data-side=plate]', 'left', w); put('[data-side=lip]', 'width', w * 2);
+  if (!narrow) put('[data-side=panel]', 'marginLeft', w);
+}
 export function SideEdge({ side }: { side: ReturnType<typeof useSidebar> }) {
   const now = React.useRef(side); now.current = side;
   const [held, setHeld] = React.useState(false), end = React.useRef<(() => void) | null>(null);
@@ -91,9 +100,9 @@ export function SideEdge({ side }: { side: ReturnType<typeof useSidebar> }) {
     let raf = 0, x = from, moved = false, last = was;
     const draw = () => {
       raf = 0; const s = now.current, w = start + x - from;
-      if (w < least - PUSH) { if (s.open) { s.setOpen(false); if (s.narrow) end.current?.(); } return; }
+      if (w < least - PUSH) { if (s.open) { s.setWidth(last, false); s.setOpen(false); if (s.narrow) end.current?.(); } return; }
       if (!s.open) { s.setOpen(true); last = was; return; }
-      last = Math.max(least, fitSide(w, s.narrow)); if (last !== s.width) s.setWidth(last, false);
+      const next = Math.max(least, fitSide(w, s.narrow)); if (next !== last) moveSide(last = next, s.narrow);
     };
     const move = (ev: PointerEvent) => { x = ev.clientX; if (!moved && Math.abs(x - from) < 3) return; moved = true; if (!raf) raf = requestAnimationFrame(draw); };
     const stop = () => {
@@ -119,11 +128,11 @@ export function SideEdge({ side }: { side: ReturnType<typeof useSidebar> }) {
 }
 
 // Folding. The page is laid out once, at its new size, and every marked piece then travels from
-// where it was on screen to where it belongs, all on one clock and with transforms only:
+// where it was on screen to where it belongs, all on one clock:
 //   data-fold='edge'  the panel's left part
 //   data-fold='move'  keeps its distance from the panel's left edge (titles, chips)
 //   data-fold='mid'   keeps its place in the middle (empty pages)
-//   data-fold='card'  moves and grows with its column
+//   data-fold='card'  moves, and takes the size its column has at that moment
 //   data-fold='slot'  moves, and its width changes with its column (captions, short tiles)
 //   data-fold='wide'  a layer as wide as the page, whose left edge slides
 // Pressing again halfway starts from where things are at that moment.
@@ -162,18 +171,16 @@ function useFold(panel: React.RefObject<HTMLElement | null>, left: number, width
       if (kind === 'edge') opening = b.left > a.left;
       if (kind === 'wide') { wide.push([n, a.left - b.left]); continue; }
       const x = kind === 'mid' ? (a.left + a.right - b.left - b.right) / 2 : a.left - b.left;
-      const zoom = a.width / b.width;
-      moves.push([n, { transform: kind === 'card' ? `translate(${x}px, ${a.top - b.top}px) scale(${zoom})` : kind === 'slot' ? `translate(${x}px, ${a.top - b.top}px)` : `translateX(${x}px)`,
-        ...(kind === 'slot' ? { width: `${a.width}px` } : {}) }]);
-      // A note's height follows its words, not its width: cut to its old height so it can't lie over the card below.
-      const over = kind === 'card' ? b.height - a.height / zoom : 0;
-      if (over > 2) moves.push([n, { clipPath: `inset(0px 0px ${over}px round 16px)` }]);
+      // A card gets its real size on the way, like while the edge is dragged. Stretched, its words would jump to another size at once.
+      const sized = kind === 'card' || kind === 'slot';
+      moves.push([n, { transform: sized ? `translate(${x}px, ${a.top - b.top}px)` : `translateX(${x}px)`, ...(sized ? { width: `${a.width}px` } : {}), ...(kind === 'card' ? { height: `${a.height}px` } : {}) }]);
     }
     // Opening starts with the page still over the sidebar, so it may draw past the panel's edge until it has moved off it.
     if (opening) bleed(true);
-    running.current = moves.map(([n, k]) => n.animate(k.transform
-      ? [{ ...k, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0', ...(k.width ? { width: `${n.getBoundingClientRect().width}px` } : {}) }]
-      : [k, { clipPath: 'inset(0px 0px 0px round 16px)' }], FOLD));
+    const ends = moves.map(([n, k]) => (k.width ? n.getBoundingClientRect() : null)); // all read before the first of them moves
+    // The graphics card would run the ones that only move by itself, a frame or two ahead of the ones that change size, and
+    // the cards would trail behind the panel. A property it can't do (outline-offset, nothing to see) keeps them together.
+    running.current = moves.map(([n, k], i) => n.animate([{ ...k, outlineOffset: '0px' }, { transform: 'none', outlineOffset: '1px', ...(k.width ? { width: `${ends[i]!.width}px` } : {}), ...(k.height ? { height: `${ends[i]!.height}px` } : {}) }], FOLD));
     for (const [n, x] of wide) running.current.push(n.animate([{ left: `${x}px` }, { left: '0px' }], FOLD));
     const last = running.current[0];
     if (last) last.onfinish = () => bleed(false);

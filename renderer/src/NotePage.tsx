@@ -23,7 +23,7 @@ import { Painted, SecretRow, TickBox, Words } from './NoteCard';
 import { copyPicture, FormatBar, isPicture, keepPicture, landing, LandingLine, MarkedBox, pickedIn, PicturePiece, useBold, wordAt, type Picked, type Shape } from './NoteParts';
 import { inOrder as sink, useNotePrefs } from './noteprefs';
 import {
-  bare, blockText, colourRows, copyText, cut, isMarked, isRows, linkAt, plainWords, retype, toggleMark, cssOf, inkOn, hideOf, isAutoTitle, isFull, kindsOf, langOf, LANGS, lineColours, linkOf, noteTitle, parseColour, secretRows, toBlocks, toText,
+  bare, blockText, colourRows, copyText, cut, isMarked, isRows, linkAt, plainWords, retype, toggleMark, cssOf, inkOn, hideOf, isAutoTitle, isFull, kindsOf, langOf, LANGS, lineColours, linkOf, noteTitle, parseColour, secretRows, toBlocks, toText, wholeWords,
   type Block, type BlockKind, type Dress, type NoteHas,
 } from './notes';
 import type { Toast } from './pieces';
@@ -53,6 +53,33 @@ const ADDS: [BlockKind, string, string, React.ElementType, string?][] = [['head'
 const found = (a: typeof ADDS[number], word: string) => [a[1], ...(a[4] || '').split(' ')].some((n) => !!n && n.toLowerCase().startsWith(word));
 const plainEnter = (e: React.KeyboardEvent) => e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.nativeEvent.isComposing;
 
+/** The note at one moment, to go back to. */
+type Step = { title: string; pieces: Piece[]; hideKey: string };
+const wordsOf = (kind: BlockKind, t: string) => (kind === 'code' || kind === 'link' ? t : bare(t));
+/** What changed from one moment to the next: `on` is the box someone typed a letter or two in, '' anything else; null when only empty lines did. */
+function typedIn(a: Step, b: Step): { on: string; by: number; word: boolean } | null {
+  const one = (on: string, x: string, y: string) => { const by = Math.sign(y.length - x.length); let n = 0; while (n < y.length && x[n] === y[n]) n++; return Math.abs(y.length - x.length) <= 2 && by ? { on, by, word: by > 0 && /\s/.test(y[n - 1] || ' ') && !/\s/.test(y[n] || ' ') } : { on: '', by: 0, word: false }; };
+  if (a.pieces === b.pieces) return one('title', a.title, b.title);
+  const said = (s: Step) => s.pieces.filter((p) => p.kind !== 'text' || full(p));
+  const x = said(a), y = said(b);
+  if (x.length === y.length && x.every((p, k) => p === y[k]) && a.title === b.title) return null;
+  if (a.title !== b.title || a.pieces.length !== b.pieces.length) return { on: '', by: 0, word: false };
+  const at = b.pieces.findIndex((p, k) => p !== a.pieces[k]), p = a.pieces[at], q = b.pieces[at];
+  if (p.id !== q.id || p.kind !== q.kind || b.pieces.some((z, k) => k !== at && z !== a.pieces[k])) return { on: '', by: 0, word: false };
+  if (!isRows(p.kind)) return p.text !== q.text ? one(`p${p.id}`, wordsOf(p.kind, p.text), wordsOf(p.kind, q.text)) : { on: '', by: 0, word: false };
+  const n = q.items.findIndex((r, k) => r !== p.items[k]), r = p.items[n], t = q.items[n];
+  return p.items.length === q.items.length && r.id === t.id && r.done === t.done && !q.items.some((z, k) => k !== n && z !== p.items[k]) ? one(`r${t.id}`, bare(r.t), bare(t.t)) : { on: '', by: 0, word: false };
+}
+/** Where to look after going from one moment to another: the piece that is different, the item in it, and the place in its words (null: only their dress). Nothing: the title. */
+function changedAt(a: Step, b: Step): { id: number; row?: number; at: number | null } | null {
+  if (a.pieces === b.pieces) return null;
+  const old = new Map(a.pieces.map((p) => [p.id, p])), end = (x: string, y: string) => { if (x === y) return null; let z = 0; while (z < x.length && z < y.length && x[x.length - 1 - z] === y[y.length - 1 - z]) z++; return y.length - z; };
+  const p = b.pieces.find((q) => old.get(q.id) !== q) || b.pieces[Math.min(b.pieces.length - 1, Math.max(0, a.pieces.findIndex((q, k) => q !== b.pieces[k])))]; if (!p) return null;
+  const was = old.get(p.id);
+  if (!isRows(p.kind)) return { id: p.id, at: end(was ? wordsOf(was.kind, was.text) : '', wordsOf(p.kind, p.text)) };
+  const r = p.items.find((x) => !was?.items.includes(x)) || p.items[p.items.length - 1];
+  return { id: p.id, row: r?.id, at: r ? end(bare(was?.items.find((x) => x.id === r.id)?.t ?? ''), bare(r.t)) : null };
+}
 type Menu = { piece: number; row: number | null; x: number; y: number };
 type Slash = { piece: number; at: number; word: string; n: number; x: number; y: number };
 type Where = 'start' | 'end' | number | [from: number, to: number];
@@ -131,9 +158,9 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
     wasHidden.current = hideKey;
     const typing = hide && !it?.whole ? now.current.edit : null, el = document.activeElement;
     if (typing !== null && el instanceof HTMLTextAreaElement && root.current?.contains(el)) {
-      setPieces((ps) => ps.flatMap((p) => (p.id !== typing && (p.kind === 'secret' || findSecrets(textOf([p])).length) ? toPieces(toBlocks(textOf([p]), { hide: hidden })) : [p]))); return;
+      quiet.current = true; setPieces((ps) => ps.flatMap((p) => (p.id !== typing && (p.kind === 'secret' || findSecrets(textOf([p])).length) ? toPieces(toBlocks(textOf([p]), { hide: hidden })) : [p]))); return;
     }
-    setEdit(null); setPieces((ps) => toPieces(toBlocks(textOf(ps), { hide: hidden })));
+    quiet.current = true; setEdit(null); setPieces((ps) => toPieces(toBlocks(textOf(ps), { hide: hidden })));
   }, [hideKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // Something private was written or pasted: once the typing pauses, a popover under it says so.
   const [asking, setAsking] = React.useState<Part[] | null>(null), [askAt, setAskAt] = React.useState(0);
@@ -144,6 +171,53 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
   }, [it, asking, state]);
   React.useLayoutEffect(() => { if (asking && root.current) setAskAt((y) => underWords(root.current!, pieces, asking) ?? y); }, [asking, pieces, edit]);
   const maskIt = (v: boolean) => { if (it) { save(); setMasked(it, v, showToast); } else { setMaskNew(v); if (v) showToast({ kind: 'ok', icon: 'lock', text: 'Hidden', sub: 'Use Show to see it', ms: 2400 }); } };
+
+  // ---------- back and forth ----------
+  // Ctrl Z takes back one thing at a time, whatever it was (Himang, 2026-12-29): pieces are never changed in place, so a
+  // step is just the pieces as they were. Words typed in one go are one step. It lives and ends with this open note.
+  const past = React.useRef<Step[]>([]), ahead = React.useRef<Step[]>([]), here = React.useRef<Step>({ title, pieces, hideKey }), run = React.useRef({ on: '', by: 0, at: 0, n: 0 });
+  const moving = React.useRef(0), quiet = React.useRef(false); // which drag is on; a change that isn't someone's own
+  React.useLayoutEffect(() => {
+    const was = here.current; if (was.title === title && was.pieces === pieces) return;
+    here.current = { title, pieces, hideKey };
+    if (quiet.current) { quiet.current = false; return; }
+    const what = moving.current ? { on: `drag${moving.current}`, by: 0, word: false } : typedIn(was, here.current); if (!what) return; // only an empty line came or went
+    const r = run.current, at = Date.now(), goes = what.on !== '' && r.on === what.on && (what.on.startsWith('drag') || (r.by === what.by && at - r.at < 1000 && !(what.word && r.n > 24)));
+    run.current = { on: what.on, by: what.by, at, n: goes ? r.n + 1 : 1 };
+    ahead.current = []; if (!goes) past.current = [...past.current.slice(-199), was];
+  }, [title, pieces]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dragging = (on: boolean) => { if (on) moving.current = seq++; else moving.current = 0; setGliding(on); };
+  /** One step back, or forward again. False: there is none. */
+  const travel = (by: 1 | -1) => {
+    const [from, to] = by < 0 ? [past, ahead] : [ahead, past], step = from.current[from.current.length - 1]; if (!step) return false;
+    const was = here.current; from.current = from.current.slice(0, -1); to.current = [...to.current, was]; run.current = { on: '', by: 0, at: 0, n: 0 };
+    const spot = changedAt(was, step);
+    // Masked since then, or shown: what was private is still hidden, or no longer. The words themselves are the same.
+    const next = step.hideKey !== hideKey || hide ? step.pieces.flatMap((p) => ((step.hideKey !== hideKey && p.kind === 'secret') || (hide && p.id !== spot?.id && p.kind === 'text' && findSecrets(p.text).length) ? toPieces(toBlocks(textOf([p]), { hide: hidden })) : [p])) : step.pieces;
+    quiet.current = true; glide(); setTitle(step.title); setPieces(next); setSel(null); setLinking(false); setSlash(null); touch(); setSay(by < 0 ? 'Undone' : 'Done again');
+    if (!spot) { titleRef.current?.focus({ preventScroll: true }); return true; }
+    const kept = typingAt(), p = next.find((x) => x.id === spot.id); if (!p) { setEdit(null); return true; }
+    want.current = { id: p.id, at: spot.at === null ? (kept && kept.piece === p.id && kept.row === (spot.row ?? null) ? [kept.from, kept.to] : 'end') : spot.row !== undefined ? [spot.at, spot.at] : spot.at, row: spot.row };
+    setEdit(p.kind === 'text' ? p.id : null);
+    return true;
+  };
+  React.useEffect(() => {
+    // Not in a field that keeps its own words (a link's address, a colour being typed, Details), nor under a dialog.
+    const ours = () => {
+      const el = document.activeElement as HTMLElement | null, field = !!el && /^(INPUT|TEXTAREA)$/.test(el.tagName);
+      if (document.querySelector('[role=dialog][aria-modal=true],[role=alertdialog],[data-slot=dialog-content]')) return false;
+      return !field || (!!root.current?.contains(el) && (el!.tagName === 'TEXTAREA' || ('first' in el!.dataset && !(el!.matches('[aria-label="Add a colour"]') && (el as HTMLInputElement).value))));
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase(); if (!(e.ctrlKey || e.metaKey) || e.altKey || (k !== 'z' && k !== 'y') || (k === 'y' && e.shiftKey) || !ours()) return;
+      const field = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
+      if (travel(k === 'y' || e.shiftKey ? 1 : -1) || field) { e.preventDefault(); e.stopPropagation(); }
+    };
+    // The same from the menu over a text box.
+    const onMenu = (e: InputEvent) => { if (!/^history(Un|Re)do$/.test(e.inputType) || !ours()) return; e.preventDefault(); travel(e.inputType === 'historyRedo' ? 1 : -1); };
+    document.addEventListener('keydown', onKey, true); document.addEventListener('beforeinput', onMenu, true);
+    return () => { document.removeEventListener('keydown', onKey, true); document.removeEventListener('beforeinput', onMenu, true); };
+  });
 
   // ---------- moving the caret ----------
   const root = React.useRef<HTMLDivElement>(null);
@@ -210,14 +284,14 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
   const removePiece = (id: number) => {
     const i = at(id), b = pieces[i], rest = pieces.filter((p) => p.id !== id), next = rest.length ? rest : [make('text')], to = next[Math.min(i, next.length - 1)];
     setEdit(null); glide(); if (next.length > 1) want.current = { id: to.id, at: 'start', grip: true }; else caretNew(to);
-    change(next); if (full(b)) undoable(`${NAME[b.kind]} deleted`, (ps) => [...ps.slice(0, i), b, ...ps.slice(i)]);
+    change(next); if (full(b)) undoable(`${NAME[b.kind]} deleted`, (ps) => (ps.some((q) => q.id === b.id) ? ps : [...ps.slice(0, i), b, ...ps.slice(i)]));
   };
   const removeRow = (p: Piece, r: number) => {
     if (p.items.length === 1) { removePiece(p.id); return; }
     const n = p.items.findIndex((x) => x.id === r), x = p.items[n], items = p.items.filter((y) => y.id !== r);
     glide(); want.current = { id: p.id, at: 'start', grip: true, row: items[Math.min(n, items.length - 1)].id };
     put(p.id, { items });
-    undoable('Item deleted', (ps) => (ps.some((q) => q.id === p.id) ? ps.map((q) => (q.id === p.id ? { ...q, items: sink([...q.items.slice(0, n), x, ...q.items.slice(n)]) } : q)) : [...ps, { ...p, items: [x] }]));
+    undoable('Item deleted', (ps) => (ps.some((q) => q.id === p.id) ? ps.map((q) => (q.id === p.id && !q.items.some((y) => y.id === x.id) ? { ...q, items: sink([...q.items.slice(0, n), x, ...q.items.slice(n)]) } : q)) : [...ps, { ...p, items: [x] }]));
   };
 
   // ---------- adding pieces ----------
@@ -281,11 +355,14 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
 
   // ---------- dressing words, and turning lines into something else ----------
   const rawOf = (s: Picked) => { const p = pieces.find((x) => x.id === s.piece); return (s.row === null ? p?.text : p?.items.find((x) => x.id === s.row)?.t) || ''; };
+  /** What is dressed: the letters that are selected, or all of their words (Settings, Notes). */
+  const spanOf = (s: Picked): [number, number] => (prefs.exact ? [s.from, s.to] : wholeWords(rawOf(s), s.from, s.to));
+  const isOn = (s: Picked, k: Dress, tint?: string) => (k === 'link' ? !!linkAt(rawOf(s), s.from, s.to) : isMarked(rawOf(s), ...spanOf(s), k, tint));
   const keepPicked = (s: Picked) => { want.current = { id: s.piece, at: [s.from, s.to], row: s.row ?? undefined }; if (s.row === null) setEdit(s.piece); setSel(s); };
   /** `url`: a link's address, or a highlight's colour. */
   const dress = (kind: Dress, url?: string, s = sel) => {
     if (!s) return;
-    const next = toggleMark(rawOf(s), s.from, s.to, kind, url);
+    const next = toggleMark(rawOf(s), ...spanOf(s), kind, url);
     change((ps) => ps.map((p) => (p.id !== s.piece ? p : s.row === null ? { ...p, text: next } : { ...p, items: p.items.map((x) => (x.id === s.row ? { ...x, t: next } : x)) })));
     keepPicked(s);
   };
@@ -446,7 +523,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
 
             <Reorder.Group as='div' axis='y' values={pieces.map((p) => p.id)} onReorder={(ids: number[]) => change(ids.map((id) => pieces.find((p) => p.id === id)!))} className='flex flex-col gap-3.5'>
               {pieces.map((p) => (
-                <PieceBox key={p.id} p={p} multi={multi} gliding={gliding} lit={menuOpen && menu?.piece === p.id && menu.row === null} onDragging={setGliding}
+                <PieceBox key={p.id} p={p} multi={multi} gliding={gliding} lit={menuOpen && menu?.piece === p.id && menu.row === null} onDragging={dragging}
                   onMenu={(e) => openMenu(e, p.id, null)} onMove={(d) => movePiece(p.id, d)}>
                   {p.kind === 'text' ? (
                     <TextPiece p={p} typing={edit === p.id || !p.text.trim()} hint={blank ? 'Write or paste anything, or press / to add a picture, a list and more' : edit === p.id || !multi ? 'Write, or press / to add a picture, a list and more' : ''}
@@ -454,7 +531,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
                       onEdit={(pos) => caret(p.id, pos)} onFocus={() => setEdit(p.id)}
                       onBlur={() => {
                         setEdit((x) => (x === p.id ? null : x)); setSlash(null);
-                        if (hide && findSecrets(p.text).length) setPieces((ps) => ps.flatMap((x) => (x.id === p.id ? toPieces(toBlocks(x.text, { hide: hidden })) : [x])));
+                        if (hide && findSecrets(p.text).length) { quiet.current = true; setPieces((ps) => ps.flatMap((x) => (x.id === p.id ? toPieces(toBlocks(x.text, { hide: hidden })) : [x]))); }
                       }}
                       onText={(t) => put(p.id, { text: t })} onInsert={(a, k, z) => insert(p, a, k, z)} onPicture={(pos) => choose({ piece: p.id, at: pos })} onLift={(e) => lift(e, p)}
                       onUp={() => near(p.id, -1)} onDown={pieces[at(p.id) + 1] ? () => near(p.id, 1) : undefined}
@@ -465,7 +542,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
                         return false;
                       }} />
                   ) : isRows(p.kind) ? (
-                    <ListPiece p={p} stay={stay} hideDone={prefs.done === 'hide'} onKind={(kind, items) => put(p.id, { kind, items })} gliding={gliding} menuRow={menuOpen && menu?.piece === p.id ? menu.row : null} onDragging={setGliding}
+                    <ListPiece p={p} stay={stay} hideDone={prefs.done === 'hide'} onKind={(kind, items) => put(p.id, { kind, items })} gliding={gliding} menuRow={menuOpen && menu?.piece === p.id ? menu.row : null} onDragging={dragging}
                       onItems={(items) => put(p.id, { items })} onTick={(id) => tick(p, id)} onMenu={(e, id) => openMenu(e, p.id, id)} onMove={(id, d, keep) => moveRow(p, id, d, keep)}
                       onLift={(e) => lift(e, p)} onUp={() => near(p.id, -1)} onDown={() => near(p.id, 1)} onAt={(n) => { want.current = { id: p.id, at: n }; poke(); }}
                       onOut={() => {
@@ -541,8 +618,8 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
               </div>
             </div>
             {sel && !slash && !linking && prefs.bar && prefs.style === 'dial' && <Dial at={sel} words={bare(rawOf(sel)).slice(sel.from, sel.to)} shape={pieces.find((x) => x.id === sel.piece)?.kind || 'text'} size={pieces.find((x) => x.id === sel.piece)?.size}
-              isOn={(k, tint) => (k === 'link' ? !!linkAt(rawOf(sel), sel.from, sel.to) : isMarked(rawOf(sel), sel.from, sel.to, k, tint))} onDress={(k, tint) => dress(k, tint)} onShape={(k, size) => shape(k, sel, size, true)} onLink={() => setLinking(true)} />}
-            {sel && !slash && ((prefs.bar && prefs.style === 'bar' && prefs.off.length < prefs.tools.length) || linking) && <FormatBar at={sel} isOn={(k) => (k === 'link' ? !!linkAt(rawOf(sel), sel.from, sel.to) : isMarked(rawOf(sel), sel.from, sel.to, k))} shape={pieces.find((x) => x.id === sel.piece)?.kind || 'text'} url={linkAt(rawOf(sel), sel.from, sel.to)}
+              isOn={(k, tint) => isOn(sel, k, tint)} onDress={(k, tint) => dress(k, tint)} onShape={(k, size) => shape(k, sel, size, true)} onLink={() => setLinking(true)} />}
+            {sel && !slash && ((prefs.bar && prefs.style === 'bar' && prefs.off.length < prefs.tools.length) || linking) && <FormatBar at={sel} isOn={(k) => isOn(sel, k)} shape={pieces.find((x) => x.id === sel.piece)?.kind || 'text'} url={linkAt(rawOf(sel), sel.from, sel.to)}
               linking={linking} onDress={(k) => dress(k)} onShape={(k) => shape(k)} onLinking={(on) => { setLinking(on); if (!on) keepPicked(sel); }} onLink={(url) => dress('link', url || undefined)} />}
             {it && asking && <div className='absolute left-[var(--pd-in)] z-[8] max-w-[calc(100%-var(--pd-in)-8px)]' style={{ top: askAt + 8 }} ref={seen} onPointerDown={(e) => e.stopPropagation()}><div className={`${ASK_FRAME} max-w-full`}><MaskAsk it={it} ask={asking} plain live onGone={() => { wasAsked(it); setAsking(null); }} /></div></div>}
             {drop && <LandingLine y={drop.y} />}

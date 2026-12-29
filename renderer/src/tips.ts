@@ -54,8 +54,8 @@ function fillList(node: HTMLDivElement, list: [string, string][]) {
   node.className = node.className.replace('items-center gap-2', 'flex-col gap-1.5');
   for (const [name, art] of list) {
     const row = document.createElement('span'), dot = document.createElement('span'), l = document.createElement('span');
-    row.className = 'flex min-w-0 items-center gap-2'; dot.className = 'size-2.5 flex-none rounded-full'; dot.style.background = art;
-    l.className = 'min-w-0 [overflow-wrap:anywhere]'; l.textContent = name; row.append(dot, l); node.appendChild(row);
+    row.className = 'flex min-w-0 items-center gap-2'; dot.className = 'size-2.5 flex-none rounded-full'; dot.style.background = art || 'transparent';
+    l.className = `min-w-0 [overflow-wrap:anywhere] ${art ? '' : 'text-muted-foreground'}`; l.textContent = name; row.append(dot, l); node.appendChild(row);
   }
 }
 const LIST = 'list:';

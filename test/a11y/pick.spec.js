@@ -1,7 +1,7 @@
 // Labels and collections picked with a real mouse, everywhere they can be picked, and written to the library.
 const { test, expect } = require('@playwright/test');
 const { launch } = require('../visual/app');
-const { strip, sidebar, settingsPage } = require('../visual/states');
+const { strip, sidebar, settingsPage, showSide } = require('../visual/states');
 
 test.describe('pick', () => {
   let c, g, id;
@@ -19,6 +19,7 @@ test.describe('pick', () => {
   test('in Details: a name, its box, a folder’s arrow and a new one', async () => {
     await strip(g, 'Gallery'); await sidebar(g, /^Screenshots/); id = await g.locator('main article [data-save]').first().getAttribute('data-save');
     await g.locator(`main [data-save="${id}"]`).click(); await wait(800);
+    const side = g.getByRole('button', { name: /^(Expand|Collapse) details$/ }); if (await side.getAttribute('aria-expanded') !== 'true') { await side.click(); await wait(800); } // folded at first in a small window
     for (const [kind, key] of [['label', 't'], ['collection', 'c']]) {
       const open = () => press(g.getByRole('button', { name: new RegExp(`^Add ${kind}`) }).last());
       await open(); let [r, name] = await row(); await press(r);
@@ -31,7 +32,7 @@ test.describe('pick', () => {
     }
     await press(g.getByRole('button', { name: /^Add collection/ }).last()); const n = await menu().locator('[role=option]').count(), was = await has();
     await press(menu().locator('[data-unfold]').first()); expect(await menu().locator('[role=option]').count()).not.toBe(n); expect(await has()).toEqual(was); // only opens it
-    await g.keyboard.press('Escape'); await wait(); await g.keyboard.press('Escape'); await wait(800);
+    for (let n = 0; n < 4 && !(await g.locator(`main [data-save="${id}"]`).isVisible()); n++) { await g.keyboard.press('Escape'); await wait(800); } // the menu, Details when they lie over the page, the save
   });
 
   test('on a card and in its right-click menu', async () => {
@@ -53,7 +54,7 @@ test.describe('pick', () => {
   });
 
   test('a label in the sidebar and on a collection', async () => {
-    const all = await g.locator('main [data-save]').count(); const tag = g.locator('.pd-side-list').getByRole('button', { name: /^fresh label/ }); await tag.scrollIntoViewIfNeeded(); await press(tag); await wait(500);
+    const all = await g.locator('main [data-save]').count(); await showSide(g); const tag = g.locator('.pd-side-list').getByRole('button', { name: /^fresh label/ }); await tag.scrollIntoViewIfNeeded(); await press(tag); await wait(500);
     expect(await g.locator('main [data-save]').count()).toBe(1); expect(all).toBeGreaterThan(1);
     await strip(g, 'Collections'); await press(g.getByRole('button', { name: /^New collection/ }).first()); await g.keyboard.type('Picked by hand');
     const hint = g.getByRole('group', { name: 'Labels you already use' }).getByRole('button').first(), said = await hint.innerText(); await press(hint); await press(g.getByRole('button', { name: 'Create', exact: true })); await wait(700);

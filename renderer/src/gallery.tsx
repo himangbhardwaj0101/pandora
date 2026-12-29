@@ -14,7 +14,7 @@ import {
 } from './icons';
 import { helperIs, helperNow, pageOf, useHelper } from './helper';
 import { actionOf, hits, said, tip, useKeys } from './keymap';
-import { api, applyLibraryUpdate, canHold, chainOf, COLOR_SWATCHES, errText, fileExt, homeOf, infoOf, insideOf, isIn, labelOf, pathOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type ShelfOwn, type Duplicate, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
+import { api, applyLibraryUpdate, canHold, chainOf, collDot, COLOR_SWATCHES, errText, fileExt, homeOf, infoOf, insideOf, isIn, labelOf, pathOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type ShelfOwn, type Duplicate, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
 import { Face } from './ShelfClip';
@@ -41,6 +41,7 @@ import { ShortcutsSheet } from './shortcuts';
 import { applyMode, isLight } from './theme';
 import { Badges, CustomizeSidebar, Tally, useSidePrefs, type SideItem } from './CustomizeSidebar';
 import { CollectionPicker, CollDot, CollFace, CollName, collTip, CollTile } from './CollectionPicker';
+import { tipList } from './PickMenu';
 import { CollectionCover, CollectionsPage, examplesIn, CollectionTools, SubCollections, useCollections } from './Collections';
 import { MaskAskByCard } from './MaskAsk';
 import { askAbout, shown, type Part } from './secrets';
@@ -867,7 +868,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
             return (
               <div key={name} className={`pd-crow group/row relative flex-none ${gap ? 'mt-3' : ''}`} onContextMenu={(e) => { if (name === UNSORTED) return; e.preventDefault(); setRowMenu({ name, x: e.clientX, y: e.clientY, open: true }); }}>
               <button
-                type='button' title={pathOf(name)} aria-current={on ? 'page' : undefined}
+                type='button' {...(kids && shut ? { ...tipList(insideOf(name), collDot, labelOf, 8), 'data-tip-side': 'right' } : { title: pathOf(name) })} aria-current={on ? 'page' : undefined}
                 onClick={() => { setF(box ? { ...NO_FILTERS, coll: name } : { ...f, note: null, coll: f.coll === name ? null : name }); setView('gallery'); side.narrow && side.setOpen(false); }}
                 onDragOver={(e) => { if (!dragId && !e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('text/uri-list')) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; if (dropTarget !== name) setDropTarget(name); }}
                 onDragLeave={() => { if (dropTarget === name) setDropTarget(null); }}
@@ -953,10 +954,10 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       <SideEdge side={side} />
 
       {/* ---------------- main ---------------- */}
-      <div ref={panelRef} className='relative my-2 mr-2 min-w-0 flex-1' style={{ marginLeft: side.left - STRIP_W }}>
+      <div ref={panelRef} data-side='panel' className='relative my-2 mr-2 min-w-0 flex-1' style={{ marginLeft: side.left - STRIP_W }}>
       {/* The panel is drawn in two parts, so its left edge can slide while its corners stay round. */}
-      <div aria-hidden style={{ left: side.width }} className='pd-plate absolute inset-y-0 right-0 rounded-r-[20px] !border-l-0' />
-      <div aria-hidden data-fold='edge' style={{ width: side.width * 2 }} className='pd-plate absolute inset-y-0 left-0 rounded-l-[20px] !border-r-0' />
+      <div aria-hidden data-side='plate' style={{ left: side.width }} className='pd-plate absolute inset-y-0 right-0 rounded-r-[20px] !border-l-0' />
+      <div aria-hidden data-fold='edge' data-side='lip' style={{ width: side.width * 2 }} className='pd-plate absolute inset-y-0 left-0 rounded-l-[20px] !border-r-0' />
       {/* An open save or note covers the list; the list stays as it was underneath, so going back lands in the same place. */}
       {/* Under a save, a note or Settings the page waits, skipped by the browser: not seen, not reachable, and ready as it was.
           Not `inert` or `visibility`: both are passed down, so every element in every card was worked out again, twice per save opened. */}
@@ -1533,6 +1534,8 @@ function Masonry<T extends Item>({ items, render, lead, cols: n, left, openLeft 
     ro.observe(el); read(el.clientWidth);
     return () => ro.disconnect();
   }, []);
+  // The sidebar's edge was let go: it moved the panel before this heard of it.
+  React.useLayoutEffect(() => { if (ref.current) setRight(Math.floor(parseFloat(getComputedStyle(ref.current).width) || ref.current.clientWidth) + left); }, [left]);
   const shownIds = React.useRef<Set<string>>(new Set()); // what was on screen before this change
   React.useEffect(() => { shownIds.current = new Set(items.map((i) => i.id)); }, [items]);
   const gap = GRID_GAP;
