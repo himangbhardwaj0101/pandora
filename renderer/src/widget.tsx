@@ -1,6 +1,7 @@
 import './theme';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
+import { installGlide } from './glide';
 import {
   AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, CopyIcon, FolderIcon,
   ImageIcon, LinkIcon, NoteIcon, RetryIcon, SnipIcon, UploadIcon, DropIcon, GridIcon, PaletteIcon, PinTopIcon, HideIcon, MinimizeIcon, QuitIcon, PadlockIcon, UndoIcon, DeleteIcon, ResetPositionIcon,
@@ -1004,4 +1005,5 @@ function Row({ name, on, hint, onPick, round = 'rounded-xl' }: { name: string; o
 }
 
 warmUp();
+installGlide();
 createRoot(document.getElementById('root')!).render(<Widget />);

@@ -8,6 +8,7 @@ import { Setup, type SetupBackend, type Step } from './setup';
 import './styles.css';
 import './autotitle';
 import { installTips } from './tips';
+import { installGlide } from './glide';
 
 const q = new URLSearchParams(location.search);
 const found = q.get('step') === 'found' || q.has('found');
@@ -30,6 +31,7 @@ const pretend: SetupBackend = {
 };
 
 installTips();
+installGlide();
 createRoot(document.getElementById('root')!).render(
   <div className='h-screen bg-background'>
     <Setup backend={pretend} onDone={() => {}} preview={{

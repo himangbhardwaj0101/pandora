@@ -16,7 +16,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { api, errText, labelOf, sourceOf, takeLibrary, type Clip, type Item, type Library, type Pending } from './api';
 import { CollectionPicker } from './CollectionPicker';
-import { glide } from './glide';
+import { glide, installGlide } from './glide';
 import { collCount, memberOf, searchable } from './pieces';
 import { copyText as noteOut } from './notes';
 import { Mark } from './Mark';
@@ -814,4 +814,5 @@ function Spot({ slot, ...p }: { slot: React.ReactNode } | ({ slot?: undefined } 
 }
 
 installTips('[data-tip-list]'); // only the lists of names: its other tips are the browser's own
+installGlide();
 createRoot(document.getElementById('root')!).render(<Shelf />);

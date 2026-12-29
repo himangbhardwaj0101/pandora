@@ -67,7 +67,7 @@ export function TemplatesDialog({ open, onOpen, names, added, onAdd, container }
             <DialogTitle className='text-xl font-semibold'>Start from a template</DialogTitle>
             <DialogDescription>Each one becomes a project with its own collections. You choose which ones to keep.</DialogDescription>
           </DialogHeader>
-          <div className='pd-thin grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3 overflow-y-auto px-6 pb-6 pt-1'>
+          <div className='pd-thin grid auto-rows-max min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3 overflow-y-auto px-6 pb-6 pt-1'>
             {TEMPLATES.map((t) => <TemplateCard key={t.id} t={t} added={added.includes(t.id)} onPick={onOpen} />)}
           </div>
         </> : at && <Customise key={at.id} t={at} names={names} onBack={() => onOpen('all')} onClose={() => onOpen(null)} onAdd={onAdd} />}

@@ -1,4 +1,5 @@
 import { installTips } from './tips';
+import { installGlide } from './glide';
 import { announce } from './announce';
 import { useGridKeys } from './gridNav';
 useGridKeys();
@@ -2084,4 +2085,5 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
 
 warmUp();
 installTips();
+installGlide();
 createRoot(document.getElementById('root')!).render(<MotionConfig reducedMotion='user'><Gallery /></MotionConfig>);

@@ -307,7 +307,7 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
                 <input type='file' accept='image/*' aria-label='Upload a cover' className='sr-only' onChange={(e) => { takeFile(e.target.files?.[0]); e.target.value = ''; }} />
               </label>
             ) : (
-              <div role='radiogroup' aria-labelledby='c-cover' className={`pd-thin -m-1 grid ${from === 'k' ? 'max-h-[160px]' : ''} grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-2 overflow-y-auto p-1`}>
+              <div role='radiogroup' aria-labelledby='c-cover' className={`pd-thin -m-1 grid auto-rows-max ${from === 'k' ? 'max-h-[160px]' : ''} grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-2 overflow-y-auto p-1`}>
                 {from === 'b' ? COVERS.map(([t, s], i) => <Choice key={t} id={`b${i + 1}`} title={t}><Pic src={s} /></Choice>)
                   : picks.map((i) => <Choice key={i.id} id={`k${i.id}`} title={shown(i, i.title) || 'Screenshot'}><Pic src={thumbSrc(i)!} /></Choice>)}
                 {from === 'k' && picks.length === 0 ? <span className='col-span-full py-10 text-center text-sm text-muted-foreground'>No pictures to pick from yet</span>
