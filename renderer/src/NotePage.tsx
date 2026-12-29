@@ -1,6 +1,6 @@
 // A note, open as a page: a big title, then its pieces. Text, lists, code,
 // colours, subheadings, pictures, a link and hidden words sit in one note and can
-// be mixed; "/", the buttons at the bottom, "[] ", "- ", "1. ", "> ", "## " and ``` add one, and a
+// be mixed; "/", the buttons at the bottom, "[] ", "- ", "1. ", "> ", "## " (or "# " and "### " for a large and a small one) and ``` add one, and a
 // picture can be pasted or dropped anywhere. Selected words get a bar to dress them with. It saves as you write.
 //
 // The note itself stays plain text (lib/notes.js turns it into pieces and
@@ -34,7 +34,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 type Row = { id: number; t: string; done: boolean };
-type Piece = { id: number; kind: BlockKind; text: string; lang: string; items: Row[]; cols: string[]; lines: string[]; file: string; alt: string; w: number; h: number };
+type Piece = { id: number; kind: BlockKind; text: string; lang: string; items: Row[]; cols: string[]; lines: string[]; size?: 'large' | 'small'; file: string; alt: string; w: number; h: number };
 let seq = 1;
 const make = (kind: BlockKind, o: Partial<Piece> = {}): Piece => ({ id: seq++, kind, text: '', lang: '', items: isRows(kind) && !o.items ? [row()] : [], cols: [], lines: [], file: '', alt: '', w: 0, h: 0, ...o });
 function row(t = '', done = false): Row { return { id: seq++, t, done }; }
@@ -281,6 +281,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
   // ---------- dressing words, and turning lines into something else ----------
   const rawOf = (s: Picked) => { const p = pieces.find((x) => x.id === s.piece); return (s.row === null ? p?.text : p?.items.find((x) => x.id === s.row)?.t) || ''; };
   const keepPicked = (s: Picked) => { want.current = { id: s.piece, at: [s.from, s.to], row: s.row ?? undefined }; if (s.row === null) setEdit(s.piece); setSel(s); };
+  /** `url`: a link's address, or a highlight's colour. */
   const dress = (kind: Dress, url?: string, s = sel) => {
     if (!s) return;
     const next = toggleMark(rawOf(s), s.from, s.to, kind, url);
@@ -288,11 +289,12 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
     keepPicked(s);
   };
   /** The lines the selection touches become this kind of piece. What already is one goes back to plain text. */
-  const shape = (kind: Shape, s = sel) => {
+  const shape = (kind: Shape, s = sel, size?: Piece['size'], stay = false) => {
     const p = s && pieces.find((x) => x.id === s.piece); if (!s || !p) return;
-    const as = (lines: string[], to: BlockKind): Piece[] => (to === 'head' ? lines.filter((t) => t.trim()).map((t) => make('head', { text: t.trim() }))
+    if (kind === 'head' && p.kind === 'head' && stay && p.size !== size) { const n = { ...p, id: seq++, size }; swap(p.id, [n]); keepPicked({ ...s, piece: n.id }); return; } // only another size
+    const as = (lines: string[], to: BlockKind): Piece[] => (to === 'head' ? lines.filter((t) => t.trim()).map((t) => make('head', { size, text: t.trim() }))
       : isRows(to) ? [make(to, { items: lines.filter((t) => t.trim()).map((t) => row(t.trim())) })] : [make(to, { text: (to === 'code' ? lines.map(bare) : lines).join('\n') })]);
-    let next: Piece[], done: Piece[];
+    let next: Piece[], done: Piece[], first = 0; // first: where the lines that change start in the words
     if (isRows(p.kind)) {
       const all = p.items.map((x) => x.t), n = p.items.findIndex((x) => x.id === s.row);
       if (p.kind === kind || isRows(kind)) next = done = as(all, p.kind === kind ? 'text' : kind);
@@ -301,10 +303,17 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
       const words = bare(p.text), a = words.lastIndexOf('\n', s.from - 1) + 1, end = words.indexOf('\n', Math.max(s.from, s.to - 1)), z = end < 0 ? words.length : end;
       const part = (t: string) => (t.trim() ? [{ ...p, id: seq++, text: t.replace(/^\n+|\s+$/g, '') }] : []), lines: string[] = [];
       for (let x = a, l = words.slice(a, z).split('\n'), k = 0; k < l.length; x += l[k].length + 1, k++) lines.push(cut(p.text, x, x + l[k].length));
-      done = as(lines, p.kind === kind ? 'text' : kind); next = [...part(cut(p.text, 0, a)), ...done, ...part(cut(p.text, z))];
+      first = a; done = as(lines, p.kind === kind ? 'text' : kind); next = [...part(cut(p.text, 0, a)), ...done, ...part(cut(p.text, z))];
     }
     if (!done.length) return;
-    swap(p.id, next); setEdit(null); caretNew(done[done.length - 1], 'end');
+    swap(p.id, next); setEdit(null);
+    // For the dial the same words stay selected, when that is one place in the new piece.
+    const d = done[0], many = isRows(p.kind), r = !isRows(d.kind) ? null : many ? d.items[p.items.filter((x) => x.t.trim()).findIndex((x) => x.id === s.row)] : d.items.length === 1 ? d.items[0] : undefined;
+    const line = bare(many ? p.items.find((x) => x.id === s.row)!.t : p.text).slice(first), lead = d.kind === 'head' || r ? line.length - line.trimStart().length : 0;
+    const before = many && d.kind === 'text' ? p.items.slice(0, p.items.findIndex((x) => x.id === s.row)).reduce((n, x) => n + bare(x.t).length + 1, 0) : 0;
+    const from = Math.max(0, before + s.from - first - lead), to = from + s.to - s.from, room = r ? bare(r.t).length : r === null ? bare(d.text).length : -1;
+    if (stay && done.length === 1 && d.kind !== 'code' && to <= room) keepPicked({ ...s, piece: d.id, row: r ? r.id : null, from, to });
+    else caretNew(done[done.length - 1], 'end');
   };
   /** Where someone is typing, for the keys that need no selection. */
   const typingAt = (): Picked | null => {
@@ -352,6 +361,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
       full(p) ? [CopyIcon, 'Copy', '', () => (p.kind === 'image' ? copyPic(p.file) : copy(p.kind === 'code' ? p.text : plainWords(blockText(asBlock(p), true)), `${NAME[p.kind]} copied`))] : false,
       full(p) ? [DuplicateIcon, 'Duplicate', '', () => { const x = make(p.kind, { ...p, id: undefined, items: p.items.map((y) => row(y.t, y.done)) } as Partial<Piece>); x.id = seq++; glide(); swap(p.id, [p, x]); holdGrip(x.id); }] : false,
       p.kind === 'text' && lines.length === 1 ? [HeadIcon, 'Turn into a subheading', '', turn(make('head', { text: lines[0].trim() }))] : false,
+      ...(p.kind === 'head' && full(p) ? ([['large', 'Make it large'], [undefined, 'Make it medium'], ['small', 'Make it small']] as const).map(([size, name]): false | [React.ElementType, string, string, () => void] => (p.size !== size && [HeadIcon, name, '', turn(make('head', { text: p.text, size }))])) : []),
       ...([['list', SelectIcon, 'Turn into a list to tick'], ['dots', DotsIcon, 'Turn into bullets'], ['nums', NumsIcon, 'Turn into numbers']] as const).map(([k, I, name]) => (p.kind !== k && (p.kind === 'text' ? lines.length : isRows(p.kind) && full(p)) ? [I, name, '', turn(make(k, { items: p.kind === 'text' ? lines.map((l) => row(l.trim())) : p.items.map((y) => row(y.t)) }))] : false)),
       p.kind === 'text' && lines.length ? [QuoteIcon, 'Turn into a quote', '', turn(make('quote', { text: p.text }))] : false,
       p.kind === 'text' && lines.length ? [CodeIcon, 'Turn into code', '', turn(make('code', { text: bare(p.text) }))] : false,
@@ -465,7 +475,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
                       }}
                       onEmpty={() => { const t = make('text'); swap(p.id, [t]); caretNew(t); }} />
                   ) : p.kind === 'head' ? (
-                    <div><MarkedBox raw={p.text} aria-label='Subheading' placeholder='Subheading' data-first className={`font-heading font-bold tracking-tight ${small ? 'text-[17px] leading-6' : 'pd-n-head'}`}
+                    <div><MarkedBox raw={p.text} aria-label='Subheading' placeholder='Subheading' data-first className={`font-heading font-bold tracking-tight ${small ? (p.size === 'large' ? 'text-[20px] leading-7' : p.size === 'small' ? 'text-[15px] leading-6' : 'text-[17px] leading-6') : 'pd-n-head'}`} data-size={p.size}
                       onRaw={(raw) => put(p.id, { text: raw.replace(/\n/g, ' ') })}
                       onKeyDown={(e) => {
                         if (lift(e, p)) return;
@@ -670,7 +680,8 @@ function TextPiece({ p, typing, hint, slash, setSlash, onEdit, onFocus, onBlur, 
         onRaw={(raw, t, pos) => {
           const pre = t.slice(0, pos), line = pre.slice(pre.lastIndexOf('\n') + 1), head = cut(raw, 0, pre.length - line.length), rest = () => cut(raw, pos);
           if (/^(- )?\[ ?\] $/.test(line)) { onInsert(head, [make('list')], rest()); return; }
-          if (line === '## ') { const nl = t.indexOf('\n', pos); onInsert(head, [make('head', { text: cut(raw, pos, nl < 0 ? undefined : nl).trim() })], nl < 0 ? '' : cut(raw, nl + 1)); return; }
+          const sized = ({ '# ': 'large', '## ': undefined, '### ': 'small' } as const);
+          if (line in sized && t.length > words.length) { const nl = t.indexOf('\n', pos); onInsert(head, [make('head', { size: sized[line as '# '], text: cut(raw, pos, nl < 0 ? undefined : nl).trim() })], nl < 0 ? '' : cut(raw, nl + 1)); return; }
           const rows = ({ '- ': 'dots', '* ': 'dots', '• ': 'dots', '1. ': 'nums', '1) ': 'nums', '> ': 'quote' } as Record<string, 'dots' | 'nums' | 'quote'>)[line];
           if (rows && t.length > words.length) {
             const nl = t.indexOf('\n', pos), said = cut(raw, pos, nl < 0 ? undefined : nl).trim();

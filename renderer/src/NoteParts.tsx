@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { api } from './api';
 import { AddIcon, BoldIcon, CodeBlockIcon, CodeIcon, DeleteIcon, DotsIcon, ExternalIcon, HeadIcon, HighlightIcon, ImageIcon, ItalicIcon, LinkIcon, NumsIcon, PadlockIcon, QuoteIcon, StrikeIcon, UnderlineIcon, UnlinkIcon } from './icons';
-import { bare, layers, linkAt, linkOf, retype, toBare, toggleMark, type BlockKind, type Mark } from './notes';
+import { bare, layers, linkAt, linkOf, retype, TINTS, toBare, toggleMark, type BlockKind, type Mark, type Tint } from './notes';
 import { shownTools, useNotePrefs, type ToolId } from './noteprefs';
 import { lettersOf, onFonts, placeBold } from './realBold';
 import { Button } from '@/components/ui/button';
@@ -27,7 +27,7 @@ export function Dressed({ raw, live = false, leaf = (t) => t }: { raw: string; l
     const words = (z: number) => { if (z > at) out.push(<React.Fragment key={at}>{leaf(text.slice(at, z), at, bare, bold)}</React.Fragment>); };
     for (let k = 0; k < own.length;) {
       const [a, b, kind, url] = own[k]; let j = k + 1; while (j < own.length && own[j][0] < b) j++;
-      words(a); out.push(<Dress key={`${a}${kind}`} kind={kind} url={live ? url : undefined}>{draw(a, b, own.slice(k + 1, j), bare || kind === 'code' || kind === 'link', bold || kind === 'b')}</Dress>);
+      words(a); out.push(<Dress key={`${a}${kind}`} kind={kind} url={live || kind === 'mark' ? url : undefined}>{draw(a, b, own.slice(k + 1, j), bare || kind === 'code' || kind === 'link', bold || kind === 'b')}</Dress>);
       at = b; k = j;
     }
     words(to); return out;
@@ -35,7 +35,7 @@ export function Dressed({ raw, live = false, leaf = (t) => t }: { raw: string; l
   return <>{draw(0, text.length, marks, false, false)}</>;
 }
 function Dress({ kind, url, children }: { kind: Mark[2]; url?: string; children: React.ReactNode }) {
-  if (kind === 'mark') return <mark className='pd-mark'>{children}</mark>;
+  if (kind === 'mark') return <mark className='pd-mark' style={url ? { '--pd-mark': TINTS[url as Tint] } as React.CSSProperties : undefined}>{children}</mark>;
   if (kind === 'b') return <b className='pd-b'>{children}</b>;
   if (kind === 'i') return <em>{children}</em>;
   if (kind === 'u') return <u>{children}</u>;

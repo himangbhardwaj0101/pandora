@@ -10,7 +10,7 @@ export type ListItem = { t: string; done: boolean };
 export type Block =
   | { kind: 'text'; text: string } | { kind: 'link'; text: string } | { kind: 'code'; text: string; lang: string }
   | { kind: 'list'; items: ListItem[] } | { kind: 'dots'; items: ListItem[] } | { kind: 'nums'; items: ListItem[] } | { kind: 'quote'; text: string } | { kind: 'colour'; cols: string[] } | { kind: 'secret'; lines: string[] }
-  | { kind: 'head'; text: string } | { kind: 'image'; file: string; alt: string; w: number; h: number };
+  | { kind: 'head'; text: string; /** none: medium */ size?: 'large' | 'small' } | { kind: 'image'; file: string; alt: string; w: number; h: number };
 export type BlockKind = Block['kind'];
 export type NoteHas = 'plain' | 'list' | 'code' | 'colour' | 'link' | 'image' | 'masked';
 export type NoteSum = { label: NoteHas | 'mixed'; has: NoteHas[]; done: number; items: number };
@@ -31,7 +31,10 @@ export const isRows = (kind: string): kind is 'list' | 'dots' | 'nums' => N.isRo
 // Text, items, quotes and subheadings carry their dressing (bold, a highlight, a link…) as signs. `bare` is what a person
 // reads; positions are in those words.
 export type Dress = 'mark' | 'b' | 'i' | 'u' | 's' | 'code' | 'link';
-export type Mark = [start: number, end: number, kind: Dress, url?: string];
+export type Mark = [start: number, end: number, kind: Dress, /** a link's address, or a highlight's own colour */ url?: string];
+export type Tint = 'yellow' | 'orange' | 'pink' | 'green' | 'blue';
+/** The colours a highlight can have, apart from the one in Settings, Notes. */
+export const TINTS: Record<Tint, string> = { yellow: '#FACC15', orange: '#FB923C', pink: '#F472B6', green: '#4ADE80', blue: '#38BDF8' };
 /** The words and their marks, for drawing: no two marks cross. */
 export const layers: (raw: string) => { text: string; marks: Mark[] } = M.layers;
 export const toBare: (raw: string, at: number) => number = M.toBare;
@@ -39,7 +42,7 @@ export const bare: (raw: string) => string = M.bare;
 export const cut: (raw: string, from: number, to?: number) => string = M.cut;
 export const retype: (raw: string, next: string) => string = M.retype;
 export const toggleMark: (raw: string, from: number, to: number, kind?: Dress, url?: string) => string = M.toggle;
-export const isMarked: (raw: string, from: number, to: number, kind?: Dress) => boolean = M.isOn;
+export const isMarked: (raw: string, from: number, to: number, kind?: Dress, tint?: string) => boolean = M.isOn;
 export const linkAt: (raw: string, from: number, to?: number) => string | null = M.linkAt;
 /** A note as words only: no signs, no picture lines. */
 export const plainWords: (text: string) => string = N.plainWords;

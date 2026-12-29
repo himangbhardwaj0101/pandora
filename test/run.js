@@ -797,6 +797,24 @@ function mockFetch(routes) {
     for (const w of ['2**3 and 4**5', '**kwargs and **args', 'it`s', 'https://a.com/**x**', '__init__', '~~', 'a <b> c']) assert.strictEqual(M.bare(w), w);
     assert.strictEqual(require('../lib/sensitive').findSecrets('[here](https://a.dev/?token=abcdef1234567890)').length, 1, 'behind a link too');
   });
+  await t('notes: a highlight keeps its own colour, a subheading its size, and older notes are not touched by either', () => {
+    const M = require('../lib/marks'), N = require('../lib/notes'), words = 'lead with the picture today', at = [0, 21];
+    const pink = M.toggle(words, ...at, 'mark', 'pink'); assert.strictEqual(pink, '==lead with the picture=={pink} today'); assert.strictEqual(M.bare(pink), words); assert.strictEqual(M.plain(pink), words);
+    assert.ok(M.isOn(pink, ...at)); assert.ok(M.isOn(pink, ...at, 'mark', 'pink')); assert.ok(!M.isOn(pink, ...at, 'mark', 'blue')); assert.ok(!M.isOn(pink, ...at, 'mark', ''));
+    assert.strictEqual(M.toggle(pink, 5, 9, 'mark', 'blue'), '==lead=={pink} ==with=={blue} ==the picture=={pink} today', 'another colour takes its place');
+    assert.strictEqual(M.toggle(pink, ...at, 'mark', ''), '==lead with the picture== today'); assert.strictEqual(M.toggle(pink, ...at, 'mark', 'pink'), words); assert.strictEqual(M.toggle(pink, ...at), words, 'the bar takes off any colour');
+    assert.strictEqual(M.cut(pink, 5, 9), '==with=={pink}'); assert.strictEqual(M.retype(pink, 'lead with a picture today'), '==lead with a picture=={pink} today'); assert.strictEqual(M.toggle(words, ...at, 'mark', 'red'), '==lead with the picture== today');
+    let seed = 11; const any = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; }, text = 'ab (c) d-e, f=g {pink} j snake a**b [x](https://a.dev) ok', bare = M.bare(text);
+    for (let k = 0; k < 3000; k++) { let raw = text; for (let n = 0; n < 5; n++) { const a = any(bare.length), kind = ['mark', 'mark', 'b', 'i', 'code'][any(5)]; raw = M.toggle(raw, a, a + 1 + any(20), kind, kind === 'mark' ? ['', 'pink', 'blue', undefined][any(4)] : undefined); } assert.strictEqual(M.bare(raw), bare, raw); }
+    const s = '## Big {large}\n\n## As before\n\n## Little {small}\n\n==a=={green}', b = N.toBlocks(s);
+    assert.deepStrictEqual(b.slice(0, 3), [{ kind: 'head', text: 'Big', size: 'large' }, { kind: 'head', text: 'As before' }, { kind: 'head', text: 'Little', size: 'small' }]);
+    assert.strictEqual(N.toText(b), s); assert.strictEqual(N.copyText(s), 'Big\n\nAs before\n\nLittle\n\na'); assert.strictEqual(N.noteTitle(s), 'Big');
+    const own = N.toText([{ kind: 'head', text: 'Sizes {large}' }]); assert.deepStrictEqual(N.toBlocks(own), [{ kind: 'head', text: 'Sizes {large}' }], 'words that look like a size stay words');
+    assert.deepStrictEqual(N.toBlocks('one ==two=={pink}\n==three=={blue}').map((x) => x.kind), ['text'], 'braces at the end of a line are not code');
+    // the new signs are never read into what was written without them
+    for (const w of ['# one', '### three', '{pink} x', 'a == b=={pink}', '## {large}', 'x {large}']) assert.strictEqual(N.toText(N.toBlocks(w)), w);
+    assert.deepStrictEqual(N.toBlocks('# one\n### three').map((x) => x.kind), ['text']);
+  });
   await t('notes: bullets, numbers and quotes come back as written; dashes still make a list to tick', () => {
     const N = require('../lib/notes'), s = 'Buy\n\n• a **b**\n• c\n\n1. x\n2. y\n\n> q\n>\n> r', b = N.toBlocks(s);
     assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'dots', 'nums', 'quote']); assert.strictEqual(N.toText(b), s); assert.deepStrictEqual(N.kindsOf(b), { label: 'plain', has: ['plain'], done: 0, items: 0 });

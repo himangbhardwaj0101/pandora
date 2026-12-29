@@ -57,7 +57,7 @@ const Cover = ({ it, badge }: { it: Item; badge?: React.ReactNode }) => (
 
 function Words({ b, alone, veiled }: { b: Block; alone: boolean; veiled: boolean }) {
   if (b.kind === 'image') return <NotePicture pic={b} small veiled={veiled} className={`w-full flex-none rounded-[10px] ${alone ? 'h-full' : 'h-[72px]'}`} />;
-  if (b.kind === 'head') return <b className='line-clamp-2 flex-none font-heading text-[15px] font-semibold leading-5 [overflow-wrap:anywhere]'><Marked text={b.text} /></b>;
+  if (b.kind === 'head') return <b className={`line-clamp-2 flex-none font-heading font-semibold leading-5 [overflow-wrap:anywhere] ${b.size === 'large' ? 'text-[17px]' : b.size === 'small' ? 'text-[13px]' : 'text-[15px]'}`}><Marked text={b.text} /></b>;
   if (b.kind === 'list') return <span className='flex flex-col gap-2'>{b.items.slice(0, alone ? 4 : 2).map((i, n) => <span key={n} className='flex min-w-0 items-center gap-2.5'><TickBox on={i.done} className='size-4!' /><span className={`truncate ${i.done ? 'text-muted-foreground line-through' : ''}`}><Marked text={i.t} /></span></span>)}</span>;
   if (b.kind === 'dots' || b.kind === 'nums') return <Points b={b} max={alone ? 5 : 2} clip className='gap-1.5' />;
   if (b.kind === 'quote') return <span className={`pd-quote whitespace-pre-line [overflow-wrap:anywhere] ${alone ? 'line-clamp-6 text-[16px] font-medium leading-[22px]' : 'line-clamp-3'}`}><Marked text={b.text} /></span>;

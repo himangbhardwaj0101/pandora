@@ -584,12 +584,14 @@ a.pd-link-word:hover { text-decoration-color: currentColor; }
 .pd-note textarea[data-marked]::selection { color: transparent; background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
 [data-mode='light'] .pd-note textarea[data-marked]::selection { background: color-mix(in oklch, var(--heat-1) 30%, transparent); }
 /* the words of a note, as Settings, Notes has them. Upright letters only on purpose: a serif's own slanted ones are of another width, so they are slanted here */
-.pd-note { --n-size: 16px; --n-line: 27px; --n-row: 24px; --n-head: 22px; }
-[data-note-size='s'] .pd-note { --n-size: 14px; --n-line: 23px; --n-row: 22px; --n-head: 19px; }
-[data-note-size='l'] .pd-note { --n-size: 19px; --n-line: 32px; --n-row: 30px; --n-head: 26px; }
+.pd-note { --n-size: 16px; --n-line: 27px; --n-row: 24px; --n-head: 22px; --n-head-l: 27px; --n-head-s: 18px; }
+[data-note-size='s'] .pd-note { --n-size: 14px; --n-line: 23px; --n-row: 22px; --n-head: 19px; --n-head-l: 23px; --n-head-s: 16px; }
+[data-note-size='l'] .pd-note { --n-size: 19px; --n-line: 32px; --n-row: 30px; --n-head: 26px; --n-head-l: 32px; --n-head-s: 22px; }
 .pd-n-text { font-size: var(--n-size); line-height: var(--n-line); }
 .pd-n-row { font-size: var(--n-size); line-height: var(--n-row); }
 .pd-n-head { font-size: var(--n-head); line-height: 1.36; }
+.pd-n-head[data-size='large'], [data-size='large'] .pd-n-head { font-size: var(--n-head-l); }
+.pd-n-head[data-size='small'], [data-size='small'] .pd-n-head { font-size: var(--n-head-s); }
 [data-note-font='serif'] .pd-note :is(.pd-n-text, .pd-n-row) { font-family: 'Source Serif 4 Variable', Georgia, serif; }
 [data-note-font='mono'] .pd-note :is(.pd-n-text, .pd-n-row) { font-family: var(--font-mono, ui-monospace, monospace); letter-spacing: -.01em; }
 /* one step between the pieces of a note, a wider one before a subheading and a narrower one after it: it belongs to what follows */

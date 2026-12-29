@@ -83,7 +83,7 @@ function layout(it: Item, w: number): { title: string; faces: Face[]; rest: numb
   const faces: Face[] = [], shownOnes = firstPieces(full, 3), rest = full.length - shownOnes.length;
   for (const b of shownOnes) {
     let lines = 0, bh = 0, more = 0;
-    if (b.kind === 'head') { lines = Math.min(2, wrapped(bare(b.text), per * 0.92)); bh = lines * LINE; }
+    if (b.kind === 'head') { lines = Math.min(2, wrapped(bare(b.text), per * (b.size === 'large' ? 0.8 : 0.92))); bh = lines * LINE; }
     else if (b.kind === 'image') bh = Math.round(b.w && b.h ? Math.max(64, Math.min(mixed ? 132 : 300, ((w - 32) * b.h) / b.w)) : 120);
     else if (b.kind === 'text') { const n = wrapped(bare(b.text), per); lines = Math.min(n, mixed ? 3 : 9); more = n - lines; bh = lines * LINE; }
     else if (b.kind === 'quote') { const n = wrapped(bare(b.text), per - 2); lines = Math.min(n, mixed ? 3 : 9); more = n - lines; bh = lines * LINE; }
@@ -137,7 +137,7 @@ export function NoteFace({ it, width, live = false, className = '' }: { it: Item
       {title && <span className='mt-2 line-clamp-2 flex-none font-heading font-semibold [overflow-wrap:anywhere]'>{title}</span>}
       <div className='mt-2.5 flex min-h-0 flex-col gap-3'>
         {faces.map(({ b, lines, h, more }, k) => (
-          b.kind === 'head' ? <b key={k} className='-mb-1 line-clamp-2 flex-none font-heading font-semibold [overflow-wrap:anywhere]'><Marked text={b.text} /></b>
+          b.kind === 'head' ? <b key={k} className={`-mb-1 line-clamp-2 flex-none font-heading font-semibold [overflow-wrap:anywhere] ${b.size === 'large' ? 'text-[16px] leading-5' : b.size === 'small' ? 'text-[13px] leading-5' : ''}`}><Marked text={b.text} /></b>
           : b.kind === 'image' ? <span key={k} className='block flex-none' style={{ height: h }}><NotePicture pic={b} small veiled={it.masked} className='size-full rounded-xl' /></span>
           : b.kind === 'text' ? <p key={k} className={`m-0 flex-none overflow-hidden whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere] ${more ? '[mask-image:linear-gradient(to_bottom,black_55%,transparent)]' : ''}`} style={{ maxHeight: h }}><Words text={b.text} /></p>
           : b.kind === 'quote' ? <p key={k} className={`pd-quote m-0 flex-none overflow-hidden whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere] ${more ? '[mask-image:linear-gradient(to_bottom,black_55%,transparent)]' : ''}`} style={{ maxHeight: h }}><Words text={b.text} /></p>
