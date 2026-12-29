@@ -9,7 +9,22 @@ import { pageOf, useHelper } from './helper';
 import { isLite, applyMode, useMode } from './theme';
 
 export const STRIP_W = 60;
+/** The sidebar beside it: how wide it starts, and how narrow it can be made with every word of Pandora's own still whole. */
 export const SIDE_W = 240;
+const SIDE_LEAST = 208, SIDE_MOST = 400, WIDTH_KEY = 'pd-sidebar-width';
+/** The page keeps the larger part of a small window. In a narrow one the sidebar lies over the page. */
+const mostOf = (narrow: boolean) => Math.min(SIDE_MOST, narrow ? innerWidth - STRIP_W - 80 : Math.floor((innerWidth - STRIP_W - 28) / 3));
+const fitSide = (w: number, narrow: boolean) => Math.round(Math.max(SIDE_LEAST, Math.min(w, Math.max(SIDE_LEAST, mostOf(narrow)))));
+/** The narrowest it can be right now: no name in it is cut that fits at the usual width. Asked once, when someone takes hold of the edge. */
+function leastNow() {
+  const nav = document.getElementById('pd-sidebar'); if (!nav) return SIDE_LEAST;
+  const was = nav.style.width, cut = (el: HTMLElement) => el.scrollWidth - el.clientWidth; nav.style.width = `${SIDE_W}px`;
+  const whole = [...nav.querySelectorAll<HTMLElement>('.truncate')].filter((el) => el.offsetParent && cut(el) <= 0);
+  nav.style.width = `${SIDE_LEAST}px`;
+  const over = Math.max(0, ...whole.map(cut));
+  nav.style.width = was;
+  return Math.min(SIDE_W, SIDE_LEAST + over);
+}
 const NARROW = '(max-width: 899px)';
 const KEY = 'pd-sidebar';
 
@@ -17,37 +32,90 @@ const KEY = 'pd-sidebar';
 // cards wider: nothing changes column, and nothing trades places.
 export const GRID_GAP = 16;
 const MAX_COLS = 7;
-function countCols(narrow: boolean) {
+function countCols(narrow: boolean, side: number) {
   const page = innerWidth - STRIP_W - 8 - 24 - 24; // the panel's right margin, the page's padding, its scrollbar
   const fit = (w: number, least: number) => Math.max(1, Math.min(MAX_COLS, Math.floor((w + GRID_GAP) / (least + GRID_GAP))));
-  return narrow ? fit(page, 220) : fit(page - SIDE_W, 200);
+  return narrow ? fit(page, 220) : fit(page - side, 200);
 }
 
 // Whether the sidebar is open. A wide window remembers the choice; a narrow one
 // starts closed each time and opens the sidebar over the page.
-export function useSidebar(panel: React.RefObject<HTMLElement | null>) {
+// Settings always opens with it, folded before or not; folding it there lasts for that visit (Himang, 2026-12-29:
+// "when going into settings, the sidebar should be open always, even it was collapsed earlier").
+export function useSidebar(panel: React.RefObject<HTMLElement | null>, inSettings: boolean) {
   const [narrow, setNarrow] = React.useState(() => matchMedia(NARROW).matches);
   const [wide, setWide] = React.useState(() => { try { return localStorage.getItem(KEY) !== 'closed'; } catch { return true; } });
-  const [drawer, setDrawer] = React.useState(false);
-  const [cols, setCols] = React.useState(() => countCols(matchMedia(NARROW).matches));
+  const [drawer, setDrawer] = React.useState(false), [visit, setVisit] = React.useState(true);
+  React.useEffect(() => { if (!inSettings) setVisit(true); }, [inSettings]);
+  const [want, setWant] = React.useState(() => { try { return Number(localStorage.getItem(WIDTH_KEY)) || SIDE_W; } catch { return SIDE_W; } });
+  const [, sized] = React.useReducer((n: number) => n + 1, 0);
+  const width = fitSide(want, narrow), cols = countCols(narrow, width);
   React.useEffect(() => {
     const m = matchMedia(NARROW);
     const on = () => { setNarrow(m.matches); setDrawer(false); };
-    const size = () => setCols(countCols(m.matches));
     m.addEventListener('change', on);
-    window.addEventListener('resize', size);
-    return () => { m.removeEventListener('change', on); window.removeEventListener('resize', size); };
+    window.addEventListener('resize', sized);
+    return () => { m.removeEventListener('change', on); window.removeEventListener('resize', sized); };
   }, []);
-  const open = narrow ? drawer : wide;
-  const left = STRIP_W + (open && !narrow ? SIDE_W : 0);
-  const before = useFold(panel, left);
-  const setOpen = (v: boolean) => {
+  const beside = inSettings ? visit : wide, open = narrow ? drawer : beside;
+  const left = STRIP_W + (open && !narrow ? width : 0);
+  const before = useFold(panel, left, width);
+  /** `gallery`: said in Settings, but meant for the page behind it */
+  const setOpen = (v: boolean, gallery = false) => {
     if (narrow) { setDrawer(v); return; }
-    if (v !== wide) before();
+    if (v !== beside) before();
+    if (inSettings && !gallery) { setVisit(v); return; }
     setWide(v);
     try { localStorage.setItem(KEY, v ? 'open' : 'closed'); } catch { /* ignore */ }
   };
-  return { open, setOpen, narrow, left, cols };
+  /** `keep` once the hand lets go: it is that wide next time too. */
+  const setWidth = (w: number, keep = true) => { setWant(w); if (keep) try { localStorage.setItem(WIDTH_KEY, String(Math.round(w))); } catch { /* ignore */ } };
+  return { open, setOpen, narrow, left, cols, width, setWidth };
+}
+
+// The sidebar's edge (Himang, 2026-12-29: "give user the ability to shift the size of the sidebar themselves, but have a
+// minimum point where not text breaks, if the user pushes beyond that, collapse the bar"). Pointing at it lights a line.
+// Dragging makes the sidebar wider or narrower; pushed well past the narrowest it folds, like its button does, and comes
+// back as wide as it was. Folded, the same edge pulls it out again. With the keyboard: arrows, Home, End, and Enter folds.
+const PUSH = 48;
+export function SideEdge({ side }: { side: ReturnType<typeof useSidebar> }) {
+  const now = React.useRef(side); now.current = side;
+  const [held, setHeld] = React.useState(false), end = React.useRef<(() => void) | null>(null);
+  React.useEffect(() => () => end.current?.(), []);
+  const { open, narrow, width } = side;
+  if (narrow && !open) return null;
+  const press = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
+    const el = e.currentTarget, from = e.clientX, was = now.current.width, start = now.current.open ? was : 0, least = leastNow();
+    let raf = 0, x = from, moved = false, last = was;
+    const draw = () => {
+      raf = 0; const s = now.current, w = start + x - from;
+      if (w < least - PUSH) { if (s.open) { s.setOpen(false); if (s.narrow) end.current?.(); } return; }
+      if (!s.open) { s.setOpen(true); last = was; return; }
+      last = Math.max(least, fitSide(w, s.narrow)); if (last !== s.width) s.setWidth(last, false);
+    };
+    const move = (ev: PointerEvent) => { x = ev.clientX; if (!moved && Math.abs(x - from) < 3) return; moved = true; if (!raf) raf = requestAnimationFrame(draw); };
+    const stop = () => {
+      el.removeEventListener('pointermove', move); el.removeEventListener('lostpointercapture', stop); end.current = null;
+      if (raf) { cancelAnimationFrame(raf); draw(); }
+      setHeld(false); if (moved) now.current.setWidth(now.current.open ? last : was);
+    };
+    el.addEventListener('pointermove', move); el.addEventListener('lostpointercapture', stop); end.current = stop; setHeld(true);
+  };
+  const key = (e: React.KeyboardEvent) => {
+    const s = now.current, step = e.shiftKey ? 48 : 16, least = s.open ? leastNow() : 0;
+    if (e.key === 'Enter' || e.key === ' ') s.setOpen(!s.open);
+    else if (e.key === 'ArrowRight') { if (s.open) s.setWidth(fitSide(s.width + step, s.narrow)); else s.setOpen(true); }
+    else if (e.key === 'ArrowLeft') { if (!s.open) return; if (s.width <= least) s.setOpen(false); else s.setWidth(Math.max(least, s.width - step)); }
+    else if (e.key === 'Home' && s.open) s.setWidth(least);
+    else if (e.key === 'End' && s.open) s.setWidth(fitSide(SIDE_MOST, s.narrow));
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  };
+  return <div role='separator' aria-orientation='vertical' aria-label='Sidebar width' aria-controls='pd-sidebar' aria-valuemin={0} aria-valuemax={fitSide(SIDE_MOST, narrow)} aria-valuenow={open ? width : 0} aria-valuetext={open ? `${width} pixels` : 'Folded'}
+    tabIndex={0} title={open ? 'Drag to change the width' : 'Drag to show the sidebar'} data-tip-side='right' data-held={held || undefined} onPointerDown={press} onKeyDown={key} onDoubleClick={() => { if (open) side.setWidth(SIDE_W); }}
+    className='pd-side-edge no-drag' style={{ left: STRIP_W + (open ? width : 0) }} />;
 }
 
 // Folding. The page is laid out once, at its new size, and every marked piece then travels from
@@ -60,12 +128,12 @@ export function useSidebar(panel: React.RefObject<HTMLElement | null>) {
 //   data-fold='wide'  a layer as wide as the page, whose left edge slides
 // Pressing again halfway starts from where things are at that moment.
 const FOLD: KeyframeAnimationOptions = { duration: 340, easing: 'cubic-bezier(.32, .72, 0, 1)' };
-function useFold(panel: React.RefObject<HTMLElement | null>, left: number) {
+function useFold(panel: React.RefObject<HTMLElement | null>, left: number, width: number) {
   const from = React.useRef<Map<HTMLElement, DOMRect> | null>(null);
   const running = React.useRef<Animation[]>([]);
   const pieces = () => [...document.querySelectorAll<HTMLElement>('[data-fold]')]; // messages and the selection bar float outside the panel
   const bleed = (on: boolean) => panel.current?.querySelectorAll<HTMLElement>('.pd-page, .pd-page > header, .pd-page > main, .pd-page-body')
-    .forEach((n) => { if (on) n.style.setProperty('--pd-bleed', `${SIDE_W}px`); else n.style.removeProperty('--pd-bleed'); });
+    .forEach((n) => { if (on) n.style.setProperty('--pd-bleed', `${width}px`); else n.style.removeProperty('--pd-bleed'); });
 
   React.useLayoutEffect(() => {
     const was = from.current; from.current = null;

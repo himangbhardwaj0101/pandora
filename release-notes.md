@@ -2,7 +2,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 
 ## New
 - **A new Gallery.** Your saves come first: bigger pictures, calmer cards, and a sidebar that folds down to its icons.
-- **The Shelf.** A drawer at the top of your screen that keeps your latest copies close. Pull it down from anywhere on its tab, drop things on it, or drag them out into any app. Every kind of clip has a look of its own. Search it, or narrow it down to your pins, one type, one app or one collection, each with its count. Open Pandora has its own button on it. Point at a clip’s buttons and each opens to say its name, then says what it did. It can also pick a colour from anywhere on screen, grab the words out of a picture, and collect several copies into one card, saved only when you say so. Right-click a clip for the same menu as in the Gallery.
+- **The Shelf.** A drawer at the top of your screen that keeps your latest copies close. Pull it down from anywhere on its tab, drop things on it, or drag them out into any app. Every kind of clip has a look of its own. Click one to see all of it, and copy it with its Copy button or Ctrl and its number. Search it, or narrow it down to your pins, one type, one app or one collection, each with its count. Open Pandora has its own button on it. Point at a clip’s buttons and each opens to say its name, then says what it did. It can also pick a colour from anywhere on screen and keep it, grab the words out of a picture, and collect several copies into one card, saved only when you say so. Right-click a clip for the same menu as in the Gallery.
 - **See what you just saved.** A small preview appears under “Saved to Shelf” and leaves with it. Click it, or pull the bar down, to open your Shelf. Private things stay hidden.
 - **Say something about it.** Add a comment right there, under what you just saved. It stays while you type, and the comment is on that save in Pandora too.
 - **It stays out of your way.** The Shelf comes out when you point at it, pull it, drag something to it or press Ctrl Alt Down, and never on its own.
@@ -16,7 +16,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **Light mode**, in all four themes. Pull the cord in Settings, Theme, or let Pandora match Windows.
 - **The taskbar follows your theme.** Pick a theme, and Pandora's icon on the taskbar changes with it.
 - **Collections** have their own page, and you can make a new one wherever you pick one. The menu stays where it opened while you tick, so you can file a save under several in one go.
-- **Labels.** Add them in a save’s Details, to several saves at once, or while you save with Bubble. Tick a few in one go, or type a new one and it’s made on the spot. Your labels wait in the sidebar: press one to see everything that has it. Search and filters know them too.
+- **Labels.** Add them in a save’s Details, to several saves at once, or while you save with Bubble. Tick a few in one go, or type a new one and it’s made on the spot. Point at a save’s labels or collections to see all of them at once. Your labels wait in the sidebar: press one to see everything that has it. Search and filters know them too.
 - **An open save, tidied up.** What you can do with it sits in one bar under the picture, and each button says its name when you point at it. In Details, the text found in a picture stays folded until you want it.
 - **Settings** is a full page now, sorted by what you came to change.
 - **Pin** the saves that matter right from their card, and they stay at the top.
@@ -24,11 +24,12 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **A tray for what you select.** Select clips on the Shelf and they gather in a tray under it, and stay there while you search. Copy them, share them as one zip, a folder or only their links, keep them as one card, or delete them, with Undo. Private ones are never shared.
 - **Kept together, everywhere.** Clips you keep as one card on the Shelf are one card on the Shelf page in Pandora too, also after they left the Shelf. Click it to see what is in it.
 - **Open Pandora and small tips on the Shelf's bar.** The button is there as soon as the bar comes down, and the line beside it tells you one thing the Shelf can do, with your own keys.
-- **Private things, masked the moment you save them.** Passwords, one-time codes, API keys, cards, bank and ID numbers and more turn into dots at once, and a small popover asks if you’d like to keep it that way. For a phone number, an address, a date of birth or a UPI ID it asks first. If there are several, decide for each one. Your PC does all of the checking, and nothing is sent anywhere.
+- **Private things, masked the moment you save them.** Passwords, one-time codes, API keys, cards, bank and ID numbers and more turn into dots at once, and a small popover asks if you’d like to keep it that way. For a phone number, an address, a date of birth or a UPI ID it asks first. If there are several, decide for each one. It checks your comments too, and knows a wallet’s recovery phrase when it sees one. Your PC does all of the checking, and nothing is sent anywhere.
 - **Masked notes stay masked.** A note you mask yourself is hidden whole when Pandora can't tell which part is private.
 - **Several at once.** Select a few saves or clips and copy them together. Pictures, videos and sounds paste as files, words as text. Copy several files in Explorer, and one press saves them all.
 
 ## Better
+- **A sidebar as wide as you like.** Drag its edge. Push it all the way in and it folds, then comes back as wide as you left it.
 - **Search and filters** sit side by side: app, collection, colour, light or dark. Point at an icon in the search and its name appears.
 - **Private things stay private** on the Shelf too: passwords and keys show as dots until you ask. It now also spots a password kept under an email address, with nothing beside it to say what it is. Ask to see one, and the dots turn into its letters.
 - **Your library is safer.** If its file is ever damaged, Pandora puts it aside, opens the last good copy and tells you.

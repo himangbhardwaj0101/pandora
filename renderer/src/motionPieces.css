@@ -124,7 +124,7 @@
 .pd-acts .pd-pinner[aria-pressed='true'] { color: var(--said); }
 /* The bar under an open save. */
 .pd-save-bar.pd-acts { --act: 36px; --say: 7px; gap: 3px; padding: 5px; border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); background: var(--card); box-shadow: 0 8px 24px -12px rgb(0 0 0 / .45); }
-.pd-save-bar .pd-act[aria-pressed='true'] { color: var(--said); }
+.pd-save-bar .pd-act:is([aria-pressed='true'], [aria-expanded='true']) { color: var(--said); }
 .pd-act:focus-visible, .pd-act-more:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
 .pd-act-more { width: 24px; color: var(--muted-foreground); }
 .pd-act-more:is(:hover, [aria-expanded='true']) { color: var(--foreground); }

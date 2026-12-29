@@ -14,6 +14,7 @@ import { Act, NamePill } from './NamePill';
 import { slide } from './motion';
 import { MaskVeil, Thumb, type Toast } from './pieces';
 import { askReveal } from './screens';
+import { ASK_FRAME, MaskAsk, useCommentAsk } from './MaskAsk';
 import { shown } from './secrets';
 import { Crumbs } from './shell';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,7 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
   const [seen, setSeen] = React.useState<string | null>(null);
   const reveal = seen === it.id, masked = !!it.masked && !reveal;
   const show = () => (reveal ? setSeen(null) : askReveal(() => setSeen(it.id)));
+  const [asking, askedIt] = useCommentAsk(it);
   const cm = useComments(it, { can: !!it.image && !it.video && !masked, reveal, showToast });
   const step = (d: number) => { if (pos) onStep(d); };
   const link = it.url || '';
@@ -110,7 +112,7 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
               <Act icon={<CopyIcon />} word='Copy' done={did === 'copy' ? 'Copied' : ''} aria-label={`Copy ${what}`} title={tip(`Copy ${what}`, 'copy')} onClick={() => { onCopy(); setDid('copy'); }} />
               {(it.image || it.media) && <Act icon={<DownloadIcon />} word='Download' done={did === 'down' ? 'Saved' : ''} aria-label='Download' title='Download' onClick={async () => { if (await api.downloadItem(it.id)) { setDid('down'); showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); } }} />}
               <Act icon={<DeleteIcon />} word='Delete' aria-label='Delete save' title={tip('Move to Trash', 'remove')} onClick={onDelete} />
-              <Act icon={<DetailsIcon />} word='Details' aria-pressed={details.open} aria-label='Details' title={details.open ? 'Hide details' : 'Show details'} onClick={() => details.setOpen(!details.open)} />
+              <Act icon={<DetailsIcon />} word={details.open ? 'Collapse details' : 'Expand details'} aria-expanded={details.open} aria-label={details.open ? 'Collapse details' : 'Expand details'} title={details.open ? 'Collapse details' : 'Expand details'} onClick={() => details.setOpen(!details.open)} />
             </NamePill>
             <div className='flex items-center justify-end'>
               {link && <Button variant='secondary' size='lg' aria-label='Open in browser' title={shown(it, link, reveal)} onClick={() => api.openExternal(link)} className='@max-[720px]:size-9 @max-[720px]:p-0'><span className='@max-[720px]:hidden'>Open in browser</span><ExternalIcon data-icon='inline-end' /></Button>}
@@ -118,7 +120,8 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
           </div>
           </div>
         </div>
-        {details.narrow && details.open && <button type='button' aria-label='Hide details' onClick={() => details.setOpen(false)} className='pd-fade-in absolute inset-0 z-[5] cursor-default bg-black/45' />}
+        {asking && <div className='absolute right-4 bottom-4 z-[7] max-w-[calc(100%-32px)]'><div className={`${ASK_FRAME} max-w-full`}><MaskAsk key={asking[0].id} it={it} ask={asking} onGone={askedIt} /></div></div>}
+        {details.narrow && details.open && <button type='button' aria-label='Collapse the details' onClick={() => details.setOpen(false)} className='pd-fade-in absolute inset-0 z-[5] cursor-default bg-black/45' />}
         {details.open && <ItemAside key={it.id} it={it} lib={lib} all={all} narrow={details.narrow} reveal={reveal} onReveal={show} pickRef={pick} comments={cm} showToast={showToast} onOpen={onOpen} />}
       </div>
     </>

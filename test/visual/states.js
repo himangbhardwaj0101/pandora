@@ -38,8 +38,9 @@ const article = (p, title) => p.locator('article').filter({ has: card(p, title) 
 const rightClick = async (p, title) => { await bring(p, title); await article(p, title).click({ button: 'right', position: { x: 40, y: 20 } }); await settle(p); };
 // Clicked from inside: under a real mouse a card shows its own buttons, which would be in the way.
 const openSave = async (p, title, { ctrl = false } = {}) => { await bring(p, title); await card(p, title).evaluate((e, ctrlKey) => e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey })), ctrl); await settle(p, 1200); };
+const DETAILS = /^(Expand|Collapse) details$/;
 // In a narrow window a save opens without its Details.
-const withDetails = async (p, title) => { await openSave(p, title); const b = btn(p, 'Details', true); if (await b.getAttribute('aria-pressed') !== 'true') { await b.click(); await settle(p); } };
+const withDetails = async (p, title) => { await openSave(p, title); const b = btn(p, DETAILS); if (await b.getAttribute('aria-expanded') !== 'true') { await b.click(); await settle(p); } };
 const openSections = (p) => p.evaluate(() => document.querySelectorAll('nav[aria-label="Library"] button[aria-expanded="false"]').forEach((b) => b.click()));
 // In a narrow window the sidebar starts closed, over the page.
 const showSide = async (p) => { const b = p.getByRole('button', { name: 'Show sidebar', exact: true }); if (await b.count()) { await b.click(); await settle(p, 600); } };
@@ -98,6 +99,7 @@ const GALLERY = [
   { name: 'details-note-code', sizes: 'half', go: (p) => openSave(p, 'Debounce') },
   { name: 'details-note-mixed', sizes: 'all', go: (p) => openSave(p, 'Landing page plan') },
   { name: 'note-new', sizes: 'all', go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 900); } },
+  { name: 'note-bold', sizes: 'half', go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 700); await p.keyboard.insertText('**Launch week**: the page goes up on **Thursday**, the note to testers on Friday.\n\n**Nobody gets a build before the backup has run**, and ==every **price** is checked twice==.'); await settle(p, 700); } },
   { name: 'note-slash', sizes: 'all', go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 700); await p.keyboard.type('/'); await settle(p, 500); } },
   { name: 'notes-lists', sizes: 'half', go: async (p) => { await strip(p, 'Notes'); await sidebar(p, /^Lists/); } },
   { name: 'notes-filters', sizes: 'half', go: async (p) => { await strip(p, 'Notes'); await clickBtn(p, 'Filters', true); } },
@@ -120,7 +122,10 @@ const GALLERY = [
   // comments on a part of a picture
   { name: 'comment-open', sizes: 'all', go: async (p) => { await openSave(p, 'Fintech dashboard — dark mode'); await p.getByRole('button', { name: /^Comment 1:/ }).first().click(); await settle(p); } },
   { name: 'comment-new', sizes: 'half', go: async (p) => { await openSave(p, 'Fintech dashboard — dark mode'); await clickBtn(p, 'Comment on a part', true); const b = await p.locator('main img, .pd-page-body img').first().boundingBox(); await p.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.5); await p.mouse.down(); await p.mouse.move(b.x + b.width * 0.8, b.y + b.height * 0.8, { steps: 6 }); await p.mouse.up(); await settle(p); } },
-  { name: 'details-panel', sizes: 'half', go: async (p) => { await openSave(p, 'Fintech dashboard — dark mode'); await btn(p, 'Details', true).click(); await settle(p); } },
+  { name: 'details-panel', sizes: 'half', go: async (p) => { await openSave(p, 'Fintech dashboard — dark mode'); await btn(p, DETAILS).click(); await settle(p); } },
+  { name: 'details-names', sizes: 'half', go: async (p) => { await withDetails(p, 'Saved everywhere'); await settle(p, 900); const b = await p.locator('aside [data-tip-list]').last().boundingBox(); await p.mouse.move(b.x + 40, b.y - 30); await p.mouse.move(b.x + 40, b.y + 14); await settle(p); } },
+  { name: 'comment-private', sizes: 'half', dirty: true, go: async (p) => { await withDetails(p, 'Pricing table snippet'); await p.locator('#note-input').fill('password: Sunrise@4821'); await p.keyboard.press('Enter'); await settle(p, 900); } },
+  { name: 'sidebar-least', sizes: 'half', dirty: true, go: async (p) => { const e = p.getByRole('separator', { name: 'Sidebar width' }); if (!(await e.count()) || await e.getAttribute('aria-valuenow') === '0') await showSide(p); await openSections(p); await e.focus(); await p.keyboard.press('Home'); await settle(p, 700); } },
   { name: 'note-dialog', sizes: 'all', dirty: true, go: async (p) => { await p.mouse.click(5, 300); await p.keyboard.press('n'); await settle(p, 700); await p.keyboard.type('Client portal\nlogin: studio@acme.test\npassword: Orchard-77-blue'); await settle(p, 900); } },
   // the sidebar: closed, open over a narrow window, and the window that arranges it
   { name: 'sidebar-closed', sizes: 'half', go: async (p) => { await showSide(p); await clickBtn(p, 'Hide sidebar', true); } },
@@ -313,6 +318,7 @@ const SHELF = [
   { name: 'shelf-collect', dirty: true, go: async (w, c) => { await shelfOpen(w, c); await shelfMore(w, 'Collect several copies'); await shelfIs(w, 'collect'); await settle(w, 800); } },
   { name: 'shelf-collect-three', dirty: true, go: async (w, c) => { await shelfOpen(w, c); await shelfMore(w, 'Collect several copies'); await shelfIs(w, 'collect'); for (const t of ['First thing', '#7735FF', 'wifi password: lantern-2026']) { await copyText(c, t); await settle(w, 1500); } } },
   { name: 'shelf-open', go: (w, c) => shelfOpen(w, c) },
+  { name: 'shelf-colour', dirty: true, go: async (w, c) => { await shelfOpen(w, c); await c.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('mneme:pick'); ipcMain.handle('mneme:pick', () => '#7735ff'); }); await shelfMore(w, 'Pick a colour'); await shelfIs(w, 'saved'); await settle(w, 900); } },
   { name: 'shelf-open-dull', go: (w, c) => shelfOpen(w, c, false) },
   { name: 'shelf-open-end', go: async (w, c) => { await shelfOpen(w, c); await w.locator('.pd-shelf-row').last().evaluate((e) => { e.scrollLeft = e.scrollWidth; }); await settle(w); } },
   { name: 'shelf-card-hover', go: async (w, c) => { await shelfOpen(w, c); await w.locator('[data-clip]').nth(1).hover(); await settle(w); } },

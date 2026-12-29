@@ -6,7 +6,7 @@ import { Eye } from './Reveal';
 import { ArrowUpIcon, CheckIcon, ChevronDownIcon, CopyIcon, EditIcon, LinkIcon, MoreIcon, PadlockIcon } from './icons';
 import { tip } from './keymap';
 import { CommentList, useComments, type Comments } from './Comments';
-import { CollectionPicker, CollPill } from './CollectionPicker';
+import { CollectionPicker, CollPill, CollPlus } from './CollectionPicker';
 import { Orb, Shimmer } from './kit';
 import { clock, formatOf, sizeText } from './media';
 import { copyText, isLight, Thumb, TypePill, type Toast } from './pieces';
@@ -212,11 +212,12 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
 
           <div className='flex flex-col gap-2'>
             <span className='text-xs text-muted-foreground'>Collections</span>
-            <div ref={chipsRef} className='flex'>
+            <div ref={chipsRef} className='flex items-center gap-1.5'>
               <CollectionPicker open={pop} onOpenChange={setPop} applied={it.collections} collections={lib.collections}
                 count={(c) => all.filter((v) => v.collections.includes(c)).length}
                 onToggle={(c, on) => api.setInCollection(it.id, c, on)} onCreate={createAndAdd}
-                trigger={<CollPill names={it.collections} title={tip(it.collections.length > 1 ? it.collections.join(', ') : it.collections.length ? 'Change collections' : 'Add to a collection', 'collections')} />} />
+                trigger={<CollPill names={it.collections} />} />
+              <CollPlus names={it.collections} open={pop} onOpenChange={setPop} />
             </div>
           </div>
 

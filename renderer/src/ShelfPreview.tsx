@@ -8,9 +8,10 @@ import { PinButton } from './PinButton';
 import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, EditIcon, ExternalIcon, PadlockIcon, ShowIcon, StackIcon, TakeOffIcon } from './icons';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { CollDot, CollectionPicker, CollFace } from './CollectionPicker';
+import { CollDot, CollectionPicker, CollFace, collTip } from './CollectionPicker';
 import type { Toast } from './pieces';
 import { SourceMark } from './SourceMark';
+import { ASK_FRAME, MaskAsk, useCommentAsk } from './MaskAsk';
 import { SoundWide, VideoPlayer } from './MediaPieces';
 import { Marked, Painted, SecretRow, Points, TickBox, Words } from './NoteCard';
 import { NotePicture } from './NoteParts';
@@ -49,6 +50,7 @@ export function ShelfPreview(p: Props) {
   const [ask, setAsk] = React.useState<null | (() => void)>(null);
   const [ci, setCi] = React.useState(0), [menu, setMenu] = React.useState(''), [hint, setHint] = React.useState<Toast | null>(null);
   const now = React.useRef(p); now.current = p;
+  const [asking, askedIt] = useCommentAsk(p.note ? null : it);
   const veiled = !!it?.masked && !seen;
   const cols = it && k === 'colour' && !p.note ? coloursIn(it) : [], pic = (!!it?.image || !!it?.media) && !p.note;
   const H = Math.min(previewHeight(card, p.note), innerHeight - top - GAP - 56), tall = React.useRef(H); tall.current = H;
@@ -132,7 +134,7 @@ export function ShelfPreview(p: Props) {
           <span className='flex min-w-0 flex-1 items-center gap-2'>{k && card && <><KindIcon className='size-4 flex-none text-[var(--kind)]' /><b className='flex-none font-semibold'>{k === 'text' ? 'Note' : KIND_LABEL[k]}</b><span className='truncate text-[13px] tabular-nums text-muted-foreground'>{k === 'sound' && !veiled ? '' : detailOf(card)}</span></>}</span>
           {it && <CollectionPicker bare open={menu === 'coll'} onOpenChange={setM('coll')} align='end' applied={it.collections.filter((c) => c !== UNSORTED)} collections={p.lib.collections} count={p.count}
             onToggle={(c, on) => { void api.setInCollection(it.id, c, on); }} onCreate={async (name) => { await api.setInCollection(it.id, await api.addCollection(name, true), true); }}
-            trigger={<Button variant='ghost' className={`${pill} max-w-44`} title='Which collection it is in'><CollFace names={it.collections} none={<><CollDot name={UNSORTED} /><span className='truncate'>{UNSORTED}</span></>} /><ChevronDownIcon data-icon='inline-end' /></Button>} />}
+            trigger={<Button variant='ghost' className={`${pill} max-w-52`} {...(own === UNSORTED ? { title: 'Add collection' } : collTip(it.collections))}><CollFace names={it.collections} none={<><CollDot name={UNSORTED} /><span className='truncate'>{UNSORTED}</span></>} /><ChevronDownIcon data-icon='inline-end' /></Button>} />}
           {card && <NamePill label='What to do with it'>
             {it?.kind === 'note' && <Act icon={<EditIcon />} word='Edit' aria-label='Edit' title='Change what it says' onClick={() => p.onEdit(true)} />}
             <PinButton words star on={p.fav} label='Pin it' offLabel='Unpin it' title={p.fav ? 'Unpin' : 'Pin it: it stays for good'} onChange={p.onStar} />
@@ -177,6 +179,7 @@ export function ShelfPreview(p: Props) {
         </>}
       </div>
 
+      {asking && it && <div className='absolute bottom-3 right-3 z-[9]'><div className={ASK_FRAME}><MaskAsk key={asking[0].id} it={it} ask={asking} onGone={askedIt} /></div></div>}
       {(pic || cols.length > 0) && it && <div ref={hero} data-to={JSON.stringify(to)} className={`absolute overflow-hidden ${k === 'sound' && !veiled ? '' : 'bg-card'} ${cols.length ? 'flex' : ''}`}>
         {it.media && !veiled && !card?.set ? (open ? it.media === 'video' ? <VideoPlayer key={it.id} it={it} small /> : <SoundWide key={it.id} it={it} reveal={seen} /> : <Face card={card!} />)
           : pic ? <><Pic it={it} full reveal={seen} />{veiled && <span className='absolute inset-0 flex items-center justify-center'><span className='flex h-8 items-center gap-1.5 rounded-full bg-black/80 pl-3 pr-4 font-medium text-white'><PadlockIcon className='size-3.5' />Masked</span></span>}</>

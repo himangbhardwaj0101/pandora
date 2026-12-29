@@ -7,7 +7,7 @@ import { Eye, RevealText } from './Reveal';
 import * as React from 'react';
 import { api, type Item } from './api';
 import { CheckIcon, CodeIcon, ExternalIcon, ImageIcon, LinkIcon, NoteIcon, PadlockIcon, PaletteIcon, SelectIcon } from './icons';
-import { Dressed, NotePicture } from './NoteParts';
+import { Dressed, letters, NotePicture } from './NoteParts';
 import { inOrder, notePrefs, useNotePrefs } from './noteprefs';
 import { PinMark } from './pins';
 import { bare, bitsOf, blockText, cssOf, firstPieces, hideOf, inkOn, isAutoTitle, isFull, isRows, KIND_NAME, langOf, linkOf, noteOf, paint, parseColour, plainWords, secretRows, toText, type Block, type NoteHas, type NoteSum } from './notes';
@@ -18,7 +18,7 @@ export const KIND_ICON: Record<NoteSum['label'], React.ElementType> = { plain: N
 
 /** Words as they are dressed, and colour codes and links as chips. Links open only where `live`. */
 export function Words({ text, live = false }: { text: string; live?: boolean }) {
-  return <Dressed raw={text} live={live} leaf={(t, from, bare) => (bare ? <span data-o={live ? from : undefined}>{t}</span> : <Bits text={t} from={from} live={live} />)} />;
+  return <Dressed raw={text} live={live} leaf={(t, from, bare, bold) => (bare ? <span data-o={live ? from : undefined}>{live && bold ? letters(t) : t}</span> : <Bits text={t} from={from} live={live} bold={bold} />)} />;
 }
 /** The same words without the chips, for small places. */
 export const Marked = ({ text }: { text: string }) => <Dressed raw={text} />;
@@ -28,14 +28,14 @@ export function Points({ b, max, clip = false, className = '' }: { b: Block; max
   return <span className={`flex flex-col ${className}`}>{b.items.slice(0, max).map((i, n) => <span key={n} className='flex min-w-0 gap-2'><span aria-hidden className='min-w-3 flex-none text-right tabular-nums text-muted-foreground'>{b.kind === 'dots' ? '•' : `${n + 1}.`}</span><span className={`min-w-0 ${clip ? 'truncate' : '[overflow-wrap:anywhere]'}`}><Marked text={i.t} /></span></span>)}</span>;
 }
 // data-o: where each bit starts in the words, data-n: how long a chip really is. The note page finds selected words by them.
-function Bits({ text, from, live }: { text: string; from: number; live: boolean }) {
+function Bits({ text, from, live, bold }: { text: string; from: number; live: boolean; bold: boolean }) {
   let at = from;
   return <>{bitsOf(text).map((b, k) => { const o = at; at += b.t.length; const pos = live ? { 'data-o': o, ...(b.hex || b.url ? { 'data-n': b.t.length } : {}) } : {}; return b.hex
     ? <span key={k} {...pos} className='pd-bit'><i style={{ background: cssOf(b.hex) }} />{b.t}</span>
     : b.url ? (live
       ? <a key={k} {...pos} href={b.url} title={b.url} onClick={(e) => { e.preventDefault(); e.stopPropagation(); api.openExternal(b.url!); }} className='pd-bit pd-bit-link'><LinkIcon className='size-3' /><span className='truncate'>{b.t.replace(/^https?:\/\/(www\.)?/, '')}</span></a>
       : <span key={k} className='pd-bit pd-bit-link'><LinkIcon className='size-3' /><span className='truncate'>{b.t.replace(/^https?:\/\/(www\.)?/, '')}</span></span>)
-    : live ? <span key={k} {...pos}>{b.t}</span> : <React.Fragment key={k}>{b.t}</React.Fragment>; })}</>;
+    : live ? <span key={k} {...pos}>{bold ? letters(b.t) : b.t}</span> : <React.Fragment key={k}>{b.t}</React.Fragment>; })}</>;
 }
 
 export function Painted({ text, lang }: { text: string; lang?: string }) {

@@ -5,25 +5,34 @@ import { api } from './api';
 import { AddIcon, BoldIcon, CodeBlockIcon, CodeIcon, DeleteIcon, DotsIcon, ExternalIcon, HeadIcon, HighlightIcon, ImageIcon, ItalicIcon, LinkIcon, NumsIcon, PadlockIcon, QuoteIcon, StrikeIcon, UnderlineIcon, UnlinkIcon } from './icons';
 import { bare, layers, linkAt, linkOf, retype, toBare, toggleMark, type BlockKind, type Mark } from './notes';
 import { shownTools, useNotePrefs, type ToolId } from './noteprefs';
+import { lettersOf, onFonts, placeBold } from './realBold';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
 // ---------- dressed words ----------
-type Leaf = (text: string, from: number, bare: boolean) => React.ReactNode;
+type Leaf = (text: string, from: number, bare: boolean, bold: boolean) => React.ReactNode;
+/** Bold words cut into letters, for `useBold` to place. */
+export const letters = (t: string) => lettersOf(t).map((x, k) => (x.one ? <span key={k} data-l>{x.t}</span> : <span key={k} className='pd-b-thick'>{x.t}</span>));
+/** Keeps the bold letters under `ref` where the plain ones stand (realBold.ts). `text`: what is drawn there. */
+export function useBold(ref: React.RefObject<HTMLElement | null>, text: string) {
+  const { size, font } = useNotePrefs();
+  React.useLayoutEffect(() => { placeBold(ref.current); }, [text, size, font]);
+  React.useEffect(() => { const f = () => placeBold(ref.current), stop = onFonts(f); window.addEventListener('resize', f); return () => { stop(); window.removeEventListener('resize', f); }; }, []);
+}
 /** Words in bold, highlighted, linked and so on. `leaf` draws the words themselves (`bare`: they stand in code or a link). Links open only where `live`. */
 export function Dressed({ raw, live = false, leaf = (t) => t }: { raw: string; live?: boolean; leaf?: Leaf }) {
   const { text, marks } = layers(raw);
-  const draw = (from: number, to: number, own: Mark[], bare: boolean): React.ReactNode => {
+  const draw = (from: number, to: number, own: Mark[], bare: boolean, bold: boolean): React.ReactNode => {
     const out: React.ReactNode[] = []; let at = from;
-    const words = (z: number) => { if (z > at) out.push(<React.Fragment key={at}>{leaf(text.slice(at, z), at, bare)}</React.Fragment>); };
+    const words = (z: number) => { if (z > at) out.push(<React.Fragment key={at}>{leaf(text.slice(at, z), at, bare, bold)}</React.Fragment>); };
     for (let k = 0; k < own.length;) {
       const [a, b, kind, url] = own[k]; let j = k + 1; while (j < own.length && own[j][0] < b) j++;
-      words(a); out.push(<Dress key={`${a}${kind}`} kind={kind} url={live ? url : undefined}>{draw(a, b, own.slice(k + 1, j), bare || kind === 'code' || kind === 'link')}</Dress>);
+      words(a); out.push(<Dress key={`${a}${kind}`} kind={kind} url={live ? url : undefined}>{draw(a, b, own.slice(k + 1, j), bare || kind === 'code' || kind === 'link', bold || kind === 'b')}</Dress>);
       at = b; k = j;
     }
     words(to); return out;
   };
-  return <>{draw(0, text.length, marks, false)}</>;
+  return <>{draw(0, text.length, marks, false, false)}</>;
 }
 function Dress({ kind, url, children }: { kind: Mark[2]; url?: string; children: React.ReactNode }) {
   if (kind === 'mark') return <mark className='pd-mark'>{children}</mark>;
@@ -40,14 +49,15 @@ type Box = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'on
   /** the text with its signs; the box itself only ever holds the words */
   raw: string; onRaw: (raw: string, words: string, pos: number) => void; wrap?: string;
 };
-/** The words are drawn, dressed, over a see-through text box of exactly the same shape (`wrap` never has padding: the drawing would miss it). So nothing here may make a letter wider: bold is drawn thicker in place. */
+/** The words are drawn, dressed, over a see-through text box of exactly the same shape (`wrap` never has padding: the drawing would miss it). So nothing here may move a letter: bold ones are placed one by one (realBold.ts). */
 export function MarkedBox({ raw, onRaw, className = '', wrap = '', onPaste, onClick, ...rest }: Box) {
   const text = bare(raw), { spell } = useNotePrefs();
-  const ref = React.useRef<HTMLTextAreaElement>(null), at = React.useRef<number | null>(null);
+  const ref = React.useRef<HTMLTextAreaElement>(null), at = React.useRef<number | null>(null), drawn = React.useRef<HTMLSpanElement>(null);
+  useBold(drawn, raw);
   React.useLayoutEffect(() => { if (at.current !== null) { ref.current?.setSelectionRange(at.current, at.current); at.current = null; } });
   return (
     <span className={`relative block min-w-0 ${wrap}`}>
-      <span aria-hidden data-words className={`pd-under ${className}`}><Dressed raw={raw} />{'\n'}</span>
+      <span ref={drawn} aria-hidden data-words className={`pd-under ${className}`}><Dressed raw={raw} leaf={(t, _from, _bare, bold) => (bold ? letters(t) : t)} />{'\n'}</span>
       <textarea ref={ref} data-marked rows={1} spellCheck={spell} value={text} className={`relative ${className}`} {...rest}
         onClick={(e) => { const url = (e.ctrlKey || e.metaKey) && linkAt(raw, e.currentTarget.selectionStart); if (url) api.openExternal(url); onClick?.(e); }}
         onPaste={(e) => {
@@ -72,7 +82,8 @@ export function wordAt(box: Element, node: Node, offset: number, end = false): n
   const el = (node.nodeType === 3 ? node.parentElement : (node as Element))?.closest<HTMLElement>('[data-o]');
   if (!el || !box.contains(el)) return end ? total : 0;
   const o = Number(el.dataset.o);
-  return el.dataset.n ? o + (end ? Number(el.dataset.n) : 0) : o + (node.nodeType === 3 ? offset : offset ? el.textContent!.length : 0);
+  if (node.nodeType === 3 && !el.dataset.n) { const r = document.createRange(); r.setStart(el, 0); r.setEnd(node, offset); return o + r.toString().length; } // bold words are many letters
+  return el.dataset.n ? o + (end ? Number(el.dataset.n) : 0) : o + (offset ? el.textContent!.length : 0);
 }
 
 // ---------- the bar over selected words ----------

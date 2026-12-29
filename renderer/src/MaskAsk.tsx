@@ -7,7 +7,7 @@ import { api, type Item } from './api';
 import { announce } from './announce';
 import { CheckIcon, PadlockIcon } from './icons';
 import { Eye } from './Reveal';
-import { dots, KINDS, partsOf, quietNow, setQuiet, wasAsked, type Part } from './secrets';
+import { askAbout, dots, KINDS, partsOf, quietNow, setQuiet, wasAsked, type Part } from './secrets';
 import { Button } from '@/components/ui/button';
 
 const PAD = 14, HEAD = 40, GAP = 12, LINE = 36, MOST = 4;
@@ -83,6 +83,18 @@ export function MaskAsk({ it: given, ask: first, plain = false, live = false, ms
 
 /** The popover's frame where it floats over the page: the gallery and a note. */
 export const ASK_FRAME = 'pd-pop-in w-[min(344px,calc(100vw-24px))] rounded-3xl border border-foreground/10 bg-popover text-popover-foreground shadow-lg ring-1 ring-black/50';
+
+/** A comment is written on a save that is open: what is private in it, to ask about right there. */
+export function useCommentAsk(it: Item | null): [Part[] | null, () => void] {
+  const [ask, setAsk] = React.useState<Part[] | null>(null), was = React.useRef({ id: '', said: '' });
+  React.useEffect(() => {
+    const said = it ? it.comments.map((c) => c.text).join('\n') : '';
+    if (!it || was.current.id !== it.id) { was.current = { id: it?.id || '', said }; setAsk(null); if (it) wasAsked(it); return; }
+    if (was.current.said === said) return;
+    was.current.said = said; const news = askAbout(it); if (news.length) setAsk(news);
+  }, [it]);
+  return [ask, React.useCallback(() => setAsk(null), [])];
+}
 
 /** Beside the new card in the gallery, top to top, and it follows the card. With the card out of view it waits in the corner. */
 export function MaskAskByCard({ it, ask, onGone }: { it: Item; ask: Part[]; onGone: () => void }) {

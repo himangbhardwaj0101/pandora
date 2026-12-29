@@ -7,6 +7,7 @@
 // At rest the window is only as big as the bar and nothing runs.
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
+import { installTips } from './tips';
 import { AddIcon, AlertIcon, CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DropIcon, DuplicateIcon, GrabTextIcon, GlobeIcon, GridIcon, ImageIcon, LinkIcon, MoreIcon, NewNoteIcon, PadlockIcon, PaletteIcon, PipetteIcon, SearchIcon, SelectIcon, SettingsIcon, StackIcon, StarIcon, TextInIcon, UploadIcon, VideoIcon } from './icons';
 import { hits, said as sayKeys, useKeys } from './keymap';
 import { Button } from '@/components/ui/button';
@@ -41,7 +42,7 @@ export const KEPT: Record<number, string> = { 0: 'forever', 24: '24 hours', 168:
 const AGAIN: 'red' | 'theme' = 'red';
 
 type Mode = 'bar' | 'tab' | 'collect';
-type News = { n: number; kind: 'saving' | 'saved' | 'dupe' | 'fail' | 'none'; title: string; sub?: string; ids?: string[]; hit?: string; retry?: () => void; /** just put in Trash: Undo brings it back */ back?: string[]; /** just cleared: Undo puts them back */ uncleared?: boolean };
+type News = { n: number; /** a colour just picked: shown instead of the tick */ colour?: string; kind: 'saving' | 'saved' | 'dupe' | 'fail' | 'none'; title: string; sub?: string; ids?: string[]; hit?: string; retry?: () => void; /** just put in Trash: Undo brings it back */ back?: string[]; /** just cleared: Undo puts them back */ uncleared?: boolean };
 /** Something in the tray, drawn like the clip it will be. */
 const notYet = (p: Pending) => ({ id: p.token, kind: p.kind, title: p.title || '', text: p.text, url: p.url, site: p.site, media: p.media, length: p.length, wave: p.wave, image: null, collections: [], createdAt: new Date().toISOString(), masked: p.sensitive?.length ? true : undefined } as unknown as Item);
 /** The round buttons at the front: everything, newest first, or one kind. */
@@ -51,7 +52,7 @@ const TYPES: Type[] = [['Text', TextInIcon, ['Text']], ['Links', LinkIcon, ['Lin
 type State = Mode | News['kind'] | 'open';
 const SIZE: Record<State, Size> = {
   bar: [148, 4, 4], tab: [349, 60, 26], saving: [300, 60, 26], saved: [333, 60, 26], dupe: [372, 60, 26], fail: [404, 60, 26], none: [349, 60, 26],
-  collect: [333, 116, 28], open: [1000, 366, 32],
+  collect: [333, 146, 28], open: [1000, 366, 32],
 };
 // On a short screen (a laptop at 150%) the open Shelf sits closer together, so a clip's preview still fits under it.
 const snug = () => screen.availHeight < 760;
@@ -113,7 +114,7 @@ function Shelf() {
   const [view, setView] = React.useState('all'); // all, fav, or a collection's name with # in front
   const [kinds, setKinds] = React.useState<string[]>([]); // of a type, or from an app
   const [picks, setPicks] = React.useState<string[]>([]);
-  const [choosing, setChoosing] = React.useState(false); // "Select" is on: a click picks a clip instead of copying it
+  const [choosing, setChoosing] = React.useState(false); // "Select" is on: a click picks a clip instead of opening it
   const [gone, setGone] = React.useState<{ ids: string[]; picks: string[] } | null>(null); // just put in Trash from the tray
   const [trayNote, setTrayNote] = React.useState(''), noteTimer = React.useRef(0); // what Share just did
   const [hit, setHit] = React.useState('');
@@ -443,14 +444,18 @@ function Shelf() {
     away.current = true; shut();
     try {
       const hex = await api.mneme.pick();
-      if (hex) { await api.mneme.copy(hex); setMode('tab'); reveal(); tuck(6000); }
+      if (hex) { // copied, kept like any other save, and said (Himang, 2026-12-29: "there is no confirmation in the shelf")
+        await api.mneme.copy(hex); setMode('tab'); reveal();
+        const r = await put(await api.pasteText(hex));
+        tell({ kind: 'saved', title: hex.toUpperCase(), sub: r.had === 'shelf' ? 'Copied, already on Shelf' : 'Copied, saved to Shelf', colour: hex, ids: r.had ? undefined : [r.id] }, 6000);
+      }
     } catch (e) { tell({ kind: 'fail', title: 'Couldn’t read the screen', sub: errText(e), retry: () => { setNews(null); void colour(); } }); } finally { away.current = false; }
   };
   const grab = async () => {
     away.current = true; shut();
     try {
       const t = await api.mneme.grab();
-      if (t) { await api.mneme.copy(t); setMode('tab'); reveal(); tuck(6000); } else if (t === '') tell({ kind: 'none', title: 'No words there', sub: 'Try a little more around them' }, 2600);
+      if (t) { await api.mneme.copy(t); setMode('tab'); reveal(); tell({ kind: 'none', title: 'Text copied', sub: keys.save ? `${keys.save} keeps it too` : 'Paste it anywhere' }, 3600); } else if (t === '') tell({ kind: 'none', title: 'No words there', sub: 'Try a little more around them' }, 2600);
     } catch (e) { tell({ kind: 'fail', title: 'Couldn’t read the screen', sub: errText(e), retry: () => { setNews(null); void grab(); } }); } finally { away.current = false; }
   };
   const lookAt = (id: string | null) => {
@@ -625,8 +630,8 @@ function Shelf() {
   // What the small bar can tell, with the person's own keys. Only what is true: each of these is something the Shelf does.
   const tips = [
     keys.save && `${keys.save} saves what you copied`, 'Drag something here to save it', kmap.copyShortcut && `${sayKeys(kmap.copyShortcut)} saves what you selected`,
-    'Ctrl click clips to pick several', keys.open && `${keys.open} opens the Shelf`, 'Click a clip to copy it', 'Ctrl C copies all you picked',
-    'Pin a clip and it stays for good', 'The eye on a clip previews it', 'Drag a clip into any app',
+    'Ctrl click clips to pick several', keys.open && `${keys.open} opens the Shelf`, 'Click a clip to see all of it', 'Ctrl C copies all you picked',
+    'Pin a clip and it stays for good', 'Ctrl 1 copies the first clip', 'Drag a clip into any app',
   ].filter((t): t is string => !!t);
 
   // ---- what each state shows
@@ -638,13 +643,13 @@ function Shelf() {
       <span data-src='' className='pointer-events-none flex size-9 flex-none items-center justify-center'><Mark size={26} heat={heat} /></span>
       {hot ? <><Say b='Drop it here' sub='It goes on your Shelf' /><DropIcon className='pointer-events-none size-[18px] text-muted-foreground' /></>
         : <><span className='pointer-events-none grid min-w-0 flex-1 text-left'><b className='truncate text-sm font-semibold leading-5'>Pandora</b><Tips list={tips} /></span>
-          <Button variant='ghost' className={`${x} pd-tab-open relative h-9 flex-none`} title='Open everything you saved' onClick={() => { api.openGallery(); tuck(300); }}>Open Pandora</Button></>}
+          <Button variant='ghost' size='sm' className={`${x} pd-tab-open relative flex-none`} title='Open everything you saved' onClick={() => { api.openGallery(); tuck(300); }}>Open Pandora</Button></>}
     </div>);
   else if (state === 'saving') node = <div className={ROW}><Sign icon={UploadIcon} on={false} /><Say b={news!.title} /></div>;
   else if (state === 'none') node = <div className={ROW}><Sign icon={CopyIcon} on={false} /><Say b={news!.title} sub={news!.sub} /></div>;
   else if (state === 'saved' || state === 'dupe' || state === 'fail') node = (
     <div className={ROW}>
-      <Sign icon={state === 'saved' ? CheckIcon : state === 'dupe' ? DuplicateIcon : AlertIcon} /><Say b={news!.title} sub={news!.sub} />
+      {news!.colour ? <span data-src='' data-kyma-still='' aria-hidden className='size-9 flex-none rounded-full ring-1 ring-inset ring-foreground/15' style={{ background: news!.colour }} /> : <Sign icon={state === 'saved' ? CheckIcon : state === 'dupe' ? DuplicateIcon : AlertIcon} />}<Say b={news!.title} sub={news!.sub} />
       {state === 'saved' && news!.ids && <Button variant='ghost' className={x} onClick={undo}>Undo</Button>}
       {state === 'dupe' && <Button variant='ghost' className={x} onClick={() => openShelf(news!.hit)}>View it</Button>}
       {state === 'fail' && <span className='flex gap-1.5'><Button className='rounded-full' onClick={news!.retry}>Try again</Button><Button variant='ghost' size='icon' className={x} aria-label='Close' onClick={dismiss}><CloseIcon /></Button></span>}
@@ -652,10 +657,12 @@ function Shelf() {
   else if (state === 'collect') node = (
     <div className='flex size-full flex-col gap-2.5 px-3.5 pb-3.5 pt-3'>
       <div className='flex h-8 flex-none items-center gap-1.5'>
-        <b className='flex-1 truncate text-sm font-semibold'>{tray.length ? `${tray.length} ${tray.length === 1 ? 'item' : 'items'}` : 'Copy things one by one'}</b>
+        <b className='flex-1 truncate text-sm font-semibold tabular-nums'>{tray.length ? `${tray.length} in this group` : 'New group'}</b>
         <Button variant='ghost' size='icon' className={x} aria-label='Cancel, and save nothing' title='Cancel. Nothing here is saved (Esc)' onClick={() => stopCollect(false)}><CloseIcon /></Button>
         <Button className='rounded-full' disabled={!tray.length} title={tray.length > 1 ? 'Save them as one card' : 'Save it to your Shelf'} onClick={() => stopCollect(true)}>{tray.length > 1 ? `Save ${tray.length}` : 'Save'}</Button>
       </div>
+      {/* Himang, 2026-12-29: it says how, for as long as it collects */}
+      <span className='flex h-5 flex-none items-center gap-1.5 text-[13px] text-muted-foreground'><Kbd>Ctrl C</Kbd><span className='truncate'>or copy anything to add it to this group</span></span>
       <div className='flex h-[46px] justify-start overflow-hidden'>{(tray.length > 4 ? tray.slice(-4) : tray).map((p) => <span key={p.token} data-kyma-still='' className='pd-shelf-bit relative'>{p.preview && !p.sensitive?.length ? <img src={p.preview} alt='' draggable={false} className='absolute inset-0 size-full object-cover' /> : <Face card={single(notYet(p))} small />}</span>)}</div>
     </div>);
   else if (state === 'open') node = openView();
@@ -806,4 +813,5 @@ function Spot({ slot, ...p }: { slot: React.ReactNode } | ({ slot?: undefined } 
   return slot ? <div data-kyma-still='' className='pd-clip'>{slot}</div> : ClipCard(p as React.ComponentProps<typeof ClipCard>);
 }
 
+installTips('[data-tip-list]'); // only the lists of names: its other tips are the browser's own
 createRoot(document.getElementById('root')!).render(<Shelf />);

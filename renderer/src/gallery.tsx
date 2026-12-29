@@ -1,4 +1,4 @@
-import './tips';
+import { installTips } from './tips';
 import { announce } from './announce';
 import { useGridKeys } from './gridNav';
 useGridKeys();
@@ -17,7 +17,7 @@ import { api, applyLibraryUpdate, collArt, COLOR_SWATCHES, errText, fileExt, inf
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
 import { Face } from './ShelfClip';
-import { Crumbs, GRID_GAP, SIDE_W, STRIP_W, Strip, useSidebar, type Place as PageName } from './shell';
+import { Crumbs, GRID_GAP, SideEdge, STRIP_W, Strip, useSidebar, type Place as PageName } from './shell';
 import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { MetalButton } from './components/metal-button';
@@ -39,7 +39,7 @@ import { SettingsSide, SETTINGS_PAGES, type SettingsPage, type Spot } from './se
 import { ShortcutsSheet } from './shortcuts';
 import { applyMode, isLight } from './theme';
 import { Badges, CustomizeSidebar, Tally, useSidePrefs, type SideItem } from './CustomizeSidebar';
-import { CollectionPicker, CollDot, CollFace, CollTile } from './CollectionPicker';
+import { CollectionPicker, CollDot, CollFace, collTip, CollTile } from './CollectionPicker';
 import { CollectionCover, CollectionsPage, CollectionTools, SubCollections, useCollections } from './Collections';
 import { MaskAskByCard } from './MaskAsk';
 import { askAbout, shown, type Part } from './secrets';
@@ -134,7 +134,8 @@ function Gallery() {
   const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
   const [collFind, setCollFind] = React.useState<string | null>(null); // the sidebar's own "Filter collections" field, once opened
   const panelRef = React.useRef<HTMLDivElement>(null);
-  const side = useSidebar(panelRef);
+  const [settingsAt, setSettingsAt] = React.useState<SettingsPage | null>(null); // the Settings page, when it's open
+  const side = useSidebar(panelRef, !!settingsAt);
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [hidden, setHidden] = React.useState<string[]>([]); // deleted, waiting out the undo window
   const [saving, setSaving] = React.useState(0);
@@ -164,7 +165,6 @@ function Gallery() {
   const [update, setUpdate] = React.useState<UpdateState | null>(null);
   const [updateLater, setUpdateLater] = React.useState(''); // "available 1.4.0" / "ready 1.4.0" once Later is pressed
   const [spot, setSpot] = React.useState<Spot | null>(null);
-  const [settingsAt, setSettingsAt] = React.useState<SettingsPage | null>(null); // the Settings page, when it's open
   const showSettings = (p?: SettingsPage) => { setOpenId(null); setNoteNew(false); setSearchOpen(false); setSpot(null); setSettingsAt(p || 'widget'); if (!p && side.narrow) side.setOpen(true); /* the categories are in there */ };
   const [offline, setOffline] = React.useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [missing, setMissing] = React.useState<string | null>(null);
@@ -793,7 +793,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       <Strip onHome={goHome} place={page} sideOpen={side.open} onSearch={() => setSearchOpen(true)} onCustomize={() => setCustomOpen(true)} onSettings={() => (settingsAt ? setSettingsAt(null) : showSettings())} onSide={() => side.setOpen(!side.open)} onGo={goPage} />
 
       {/* ---------------- sidebar ---------------- */}
-      <nav id='pd-sidebar' aria-label={settingsAt ? 'Settings' : 'Library'} inert={!side.open} style={{ left: STRIP_W, width: SIDE_W }}
+      <nav id='pd-sidebar' aria-label={settingsAt ? 'Settings' : 'Library'} inert={!side.open} style={{ left: STRIP_W, width: side.width }}
         className={`absolute inset-y-0 flex flex-col bg-sidebar text-sidebar-foreground transition-[opacity,translate,visibility] duration-[340ms] [transition-timing-function:var(--pd-fold)] ${side.narrow ? 'z-[9] border-r border-sidebar-border shadow-2xl' : ''} ${side.open ? '' : side.narrow ? 'invisible -translate-x-full' : 'invisible -translate-x-6 opacity-0'}`}>
         {settingsAt ? <SettingsSide page={settingsAt} onBack={() => setSettingsAt(null)} onPage={(p, at) => { setSpot(at || null); setSettingsAt(p); if (side.narrow) side.setOpen(false); }} /> : <>
         <div className='drag flex h-16 flex-none items-center px-5 pt-2 font-heading text-[15px] font-semibold tracking-tight'>Pandora</div>
@@ -918,11 +918,13 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
       </nav>
       {side.narrow && <button type='button' aria-label='Close the sidebar' inert={!side.open} onClick={() => side.setOpen(false)} className={`absolute inset-y-0 right-0 z-[8] cursor-default bg-black/45 transition-opacity duration-[340ms] [transition-timing-function:var(--pd-fold)] ${side.open ? '' : 'pointer-events-none opacity-0'}`} style={{ left: STRIP_W }} />}
 
+      <SideEdge side={side} />
+
       {/* ---------------- main ---------------- */}
       <div ref={panelRef} className='relative my-2 mr-2 min-w-0 flex-1' style={{ marginLeft: side.left - STRIP_W }}>
       {/* The panel is drawn in two parts, so its left edge can slide while its corners stay round. */}
-      <div aria-hidden className='pd-plate absolute inset-y-0 left-60 right-0 rounded-r-[20px] !border-l-0' />
-      <div aria-hidden data-fold='edge' className='pd-plate absolute inset-y-0 left-0 w-[480px] rounded-l-[20px] !border-r-0' />
+      <div aria-hidden style={{ left: side.width }} className='pd-plate absolute inset-y-0 right-0 rounded-r-[20px] !border-l-0' />
+      <div aria-hidden data-fold='edge' style={{ width: side.width * 2 }} className='pd-plate absolute inset-y-0 left-0 rounded-l-[20px] !border-r-0' />
       {/* An open save or note covers the list; the list stays as it was underneath, so going back lands in the same place. */}
       {/* Under a save, a note or Settings the page waits, skipped by the browser: not seen, not reachable, and ready as it was.
           Not `inert` or `visibility`: both are passed down, so every element in every card was worked out again, twice per save opened. */}
@@ -1026,7 +1028,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
             {inColl && <SubCollections name={inColl} lib={lib} all={all} colls={colls} onOpen={openColl} />}
 
             {(visible.length > 0 || saving > 0 || (onNotes && !chips.length && !inTag)) && (
-              <Masonry cols={side.cols} left={side.left}
+              <Masonry cols={side.cols} left={side.left} openLeft={side.narrow ? 0 : STRIP_W + side.width}
                 lead={[...(onNotes && !chips.length && !inTag ? [{ h: 150, node: (
                   <button key='new' type='button' data-grid-cell onClick={() => setNoteNew(true)} className='flex size-full flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-foreground/20 text-sm outline-none transition-colors hover:border-foreground/35 hover:bg-foreground/[.04] focus-visible:ring-3 focus-visible:ring-ring/50'>
                     <span className='mb-1.5 flex size-10 items-center justify-center rounded-full bg-foreground/10'><AddIcon className='size-4' /></span>
@@ -1095,7 +1097,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
           <header className='drag flex h-14 flex-none items-center gap-3 pr-[136px]'>
             <Crumbs icon={<SettingsIcon />} page='Settings' onPage={() => { setSpot(null); setSettingsAt('widget'); }} here={SETTINGS_PAGES.find((p) => p.id === settingsAt)!.name} />
           </header>
-          <SettingsView page={settingsAt} spot={spot} onPage={(p) => { setSpot(null); setSettingsAt(p); }} showToast={showToast} onTour={() => { setSettingsAt(null); setView('gallery'); side.setOpen(true); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setKeyInfo(st); }} />
+          <SettingsView page={settingsAt} spot={spot} onPage={(p) => { setSpot(null); setSettingsAt(p); }} showToast={showToast} onTour={() => { setSettingsAt(null); setView('gallery'); side.setOpen(true, true); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setKeyInfo(st); }} />
         </div>
       ) : paged && (
         <div key={openItem?.id && openItem.kind === 'note' ? openItem.id : noteNew ? 'new' : 'save'} className='pd-page pd-section-in absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
@@ -1325,7 +1327,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
         <CollectionPicker open={menu} onOpenChange={setMenu} applied={it.collections} collections={collections}
           count={on.count} onToggle={onToggleColl}
           onCreate={async (name) => { const n = await api.addCollection(name, true); onToggleColl(n, true); }}
-          trigger={<Button variant='ghost' title='Change collections' className={`pointer-events-auto min-w-0 max-w-[60%] justify-start gap-1.5 ${chip}`}>
+          trigger={<Button variant='ghost' {...(it.collections.some((c) => c !== UNSORTED) ? collTip(it.collections, true) : { title: 'Add collection' })} className={`pointer-events-auto min-w-0 max-w-[60%] justify-start gap-1.5 ${chip}`}>
             <CollFace short names={it.collections} none={<span className='truncate'>{UNSORTED}</span>} />
             <ChevronDownIcon className='size-3.5 flex-none opacity-70' />
           </Button>} />
@@ -1465,7 +1467,7 @@ function Place({ still, ...rest }: { still: boolean } & React.ComponentProps<typ
   return <motion.div {...rest} className={`pd-place ${stay ? 'pd-still' : ''}`} />;
 }
 
-function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items: T[]; render: (it: T, index: number, width: number) => React.ReactNode; lead?: { node: React.ReactNode; h: number }[]; cols: number; left: number }) {
+function Masonry<T extends Item>({ items, render, lead, cols: n, left, openLeft }: { items: T[]; render: (it: T, index: number, width: number) => React.ReactNode; lead?: { node: React.ReactNode; h: number }[]; cols: number; left: number; /** where it would start with the sidebar open */ openLeft: number }) {
   // Columns are equal and fixed: their width comes from the container, never
   // from what is inside them. Every card gets an exact height from its saved
   // size (cardHeight), so the columns balance exactly, nothing waits for an
@@ -1488,7 +1490,7 @@ function Masonry<T extends Item>({ items, render, lead, cols: n, left }: { items
   const colAt = (from: number) => ((right ? right - from : 1100) - gap * (n - 1)) / n;
   const colW = colAt(left);
   // Which column a card goes in is worked out for the open sidebar, so folding never deals the cards again.
-  const dealW = colAt(Math.max(left, innerWidth >= 900 ? STRIP_W + SIDE_W : 0));
+  const dealW = colAt(Math.max(left, openLeft));
   // Where everything goes: for every column, its cards in order with their top and height.
   const leadH = (lead || []).map((l) => l.h).join();
   const deal = React.useMemo(() => {
@@ -2031,4 +2033,5 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
 }
 
 warmUp();
+installTips();
 createRoot(document.getElementById('root')!).render(<MotionConfig reducedMotion='user'><Gallery /></MotionConfig>);

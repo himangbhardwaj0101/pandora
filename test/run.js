@@ -454,6 +454,22 @@ function mockFetch(routes) {
     ]) assert.deepStrictEqual(S.sureIn(ok), [], ok);
   });
 
+  await t('sensitive text: a recovery phrase nobody labelled checks itself; other lists of words are left alone', () => {
+    const S = require('../lib/sensitive'); // these two are the public examples of the standard, no one's wallet
+    const a = 'legal winner thank year wave sausage worth useful legal winner thank yellow', b = 'void come effort suffer camp survey warrior heavy shoot primary clutch crush open amazing screen patrol group space point ten exist slush involve unfold', list = a.split(' ');
+    for (const text of [a, b, `my wallet ${a} keep safe`, list.map((w, i) => `${i + 1}. ${w}`).join('\n'), list.join('\n'), a.toUpperCase()]) { assert.deepStrictEqual(S.sureIn(text), ['seed'], text); assert.ok(!/winner|effort/i.test(S.maskText(text)), text); }
+    for (const ok of [a.replace('yellow', 'zebra'), a.replace('yellow', 'zone'), list.slice(0, 11).join(' '), 'nature ocean animal school garden summer music video camera photo travel design', list.join(', ')]) assert.deepStrictEqual(S.sureIn(ok), [], ok);
+  });
+
+  await t('something private in a comment masks the save, and Leave visible is respected', () => {
+    const lib = new Library(fs.mkdtempSync(path.join(os.tmpdir(), 'pd-say-'))), pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')), note = lib.addItem({ kind: 'note', title: 'Trip', text: 'Trip to Goa' });
+    lib.addComment(pic.id, 'lovely spacing'); assert.strictEqual(pic.masked, undefined);
+    lib.addComment(pic.id, 'password: Sunrise@4821'); assert.strictEqual(pic.masked, true); assert.deepStrictEqual(pic.sensitive, ['password']);
+    lib.updateItem(pic.id, { masked: false }); lib.addComment(pic.id, 'and it is blue'); assert.strictEqual(pic.masked, false);
+    lib.addComment(note.id, 'nice'); assert.strictEqual(note.masked, undefined);
+    lib.updateComment(note.id, note.comments[0].at, { text: 'pin: 4821' }); assert.strictEqual(note.masked, true);
+  });
+
   await t('sensitive text: an old save recognised only now is hidden, and one kept visible stays visible', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-late-')), lib = new Library(dir), text = 'ana@example.com\nSunrise@4821';
     const pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')); pic.text = ''; lib.setMeta(pic.id, { text });

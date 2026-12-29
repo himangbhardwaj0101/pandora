@@ -190,6 +190,21 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await click(await place(shelf.locator('.pd-pull'))); await until('the open Shelf', async () => (await state()) === 'open', 2000); await wait(500);
     await click([320, 500]); await until('closing', async () => (await state()) !== 'open', 2000);
   });
+  await t('bold words in a note stand exactly on the plain ones under them, in every font and size', async () => {
+    const g = app.windows().find((x) => /gallery\.html/.test(x.url())); await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => /gallery\.html/.test(x.webContents.getURL())); w.show(); w.focus(); });
+    await g.keyboard.press('Escape'); await g.locator('button[aria-label="Notes"]').first().click(); await g.getByRole('button', { name: /New note/ }).first().click(); await g.locator('.pd-under').first().waitFor({ state: 'attached' }); await wait(600);
+    await g.keyboard.insertText('**Ship it before Friday**, then **AV Tokyo WAVE office 1,234.50** and plain words. **Someone always makes a whole paragraph bold, and it has to break its lines in the very same places as the letters under it, every single time.** The **end**');
+    for (const font of ['sans', 'serif', 'mono']) for (const size of ['s', 'm', 'l']) {
+      await g.evaluate((x) => window.pandora.setSetting('notes', x), { font, size }); await wait(400);
+      const r = await g.evaluate(() => {
+        const under = document.querySelector('.pd-under'), plain = document.createElement('span'); plain.className = under.className; plain.textContent = under.textContent; under.parentElement.append(plain);
+        const spots = (root) => { const out = [], walk = document.createTreeWalker(root, 4), range = document.createRange(); for (let n = walk.nextNode(); n; n = walk.nextNode()) for (let k = 0; k < n.length; k++) { range.setStart(n, k); range.setEnd(n, k + 1); const b = [...range.getClientRects()].pop(); if (/\S/.test(n.data[k])) out.push([b.left, b.top]); } return out; };
+        const a = spots(under), b = spots(plain); plain.remove();
+        return { letters: a.length, bold: under.querySelectorAll('[data-l]').length, off: Math.max(...a.map((x, k) => Math.abs(x[0] - b[k][0]))), line: Math.max(...a.map((x, k) => Math.abs(x[1] - b[k][1]))) };
+      });
+      console.log('     ', font, size, JSON.stringify(r)); assert.ok(r.bold > 150, 'nothing is bold'); assert.ok(r.off < 1 && r.line < 6, `${font} ${size}: the letters are off by ${r.off} and ${r.line}`);
+    }
+  });
   await t('the colour picker: the Shelf folds, a click takes the colour, the Shelf comes back with it', async () => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /gallery\.html/.test(w.webContents.getURL())).forEach((w) => w.close())); await wait(600);
     await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000); await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
@@ -197,7 +212,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     const seen = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /grab/.test(w.webContents.getURL()) && w.isVisible()).length);
     await until('the picker', async () => (await seen()) === 1); await wait(400); await click([180, 590]); // the purple patch
     await until('the picker to go', async () => (await seen()) === 0); await wait(700);
-    assert.strictEqual(await clip(), '#800080'); assert.strictEqual(await state(), 'tab');
+    assert.strictEqual(await clip(), '#800080'); assert.strictEqual(await state(), 'saved'); await shelf.getByText('#800080', { exact: true }).first().waitFor({ timeout: 2000 }); assert.strictEqual(saves()[0].text, '#800080', 'it was not kept');
   });
   await t('nothing stays in front of the Shelf', async () => {
     await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000);

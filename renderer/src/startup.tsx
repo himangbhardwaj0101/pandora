@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { Setup, type SetupBackend, type Step } from './setup';
 import './styles.css';
 import './autotitle';
-import './tips';
+import { installTips } from './tips';
 
 const q = new URLSearchParams(location.search);
 const found = q.get('step') === 'found' || q.has('found');
@@ -28,6 +28,7 @@ const pretend: SetupBackend = {
   win: () => {},
 };
 
+installTips();
 createRoot(document.getElementById('root')!).render(
   <div className='h-screen bg-background'>
     <Setup backend={pretend} onDone={() => {}} preview={{

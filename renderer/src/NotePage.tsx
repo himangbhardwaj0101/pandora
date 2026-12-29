@@ -19,7 +19,7 @@ import { PinButton } from './PinButton';
 import { pinSaves } from './pins';
 import { ItemAside, type PickNow, setMasked, useDetails } from './ItemAside';
 import { Painted, SecretRow, TickBox, Words } from './NoteCard';
-import { copyPicture, FormatBar, isPicture, keepPicture, landing, LandingLine, MarkedBox, pickedIn, PicturePiece, wordAt, type Picked, type Shape } from './NoteParts';
+import { copyPicture, FormatBar, isPicture, keepPicture, landing, LandingLine, MarkedBox, pickedIn, PicturePiece, useBold, wordAt, type Picked, type Shape } from './NoteParts';
 import { inOrder as sink, useNotePrefs } from './noteprefs';
 import {
   bare, blockText, colourRows, copyText, cut, isMarked, isRows, linkAt, plainWords, retype, toggleMark, cssOf, inkOn, hideOf, isAutoTitle, isFull, kindsOf, langOf, LANGS, lineColours, linkOf, noteTitle, parseColour, secretRows, toBlocks, toText,
@@ -419,7 +419,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
           <Button variant='ghost' size='icon-lg' className={`rounded-full ${hide ? 'text-highlight' : ''}`} aria-pressed={hide} aria-label={hide ? 'Stop masking' : 'Mask this note'} title={hide ? 'Stop masking' : 'Mask this note (hides what looks private)'} onClick={() => maskIt(!hide)}>{hide ? <PadlockIcon /> : <HideIcon />}</Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' disabled={!pieces.some(full)} aria-label='Copy text' title='Copy text' onClick={() => { const f = pieces.filter(full), text = f.length === 1 && f[0].kind === 'code' ? f[0].text : copyText(textOf(pieces)); if (text) copy(text, 'Text copied'); else copyPic(f[0].file); }}><CopyIcon /></Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' disabled={!it} aria-label='Delete note' title='Move to Trash' onClick={() => { if (it) { rec.current.dirty = false; window.clearTimeout(rec.current.timer); rec.current.made = false; onDelete(it); } }}><DeleteIcon /></Button>
-          <Button variant='ghost' size='icon-lg' className={`rounded-full ${details.open ? 'bg-foreground/10' : ''}`} aria-pressed={details.open} aria-label='Details' title={details.open ? 'Hide details' : 'Show details'} onClick={() => details.setOpen(!details.open)}><DetailsIcon /></Button>
+          <Button variant='ghost' size='icon-lg' className={`rounded-full ${details.open ? 'bg-foreground/10' : ''}`} aria-expanded={details.open} aria-label={details.open ? 'Collapse details' : 'Expand details'} title={details.open ? 'Collapse details' : 'Expand details'} onClick={() => details.setOpen(!details.open)}><DetailsIcon /></Button>
         </div>
       </header>}
       <div ref={details.ref} className='pd-page-body relative flex min-h-0 flex-1'>
@@ -537,7 +537,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
             <span className='sr-only' role='status'>{reading ? 'Adding the picture' : say}</span>
           </div>
         </div>
-        {!small && details.narrow && details.open && <button type='button' aria-label='Hide details' onClick={() => details.setOpen(false)} className='pd-fade-in absolute inset-0 z-[5] cursor-default bg-black/45' />}
+        {!small && details.narrow && details.open && <button type='button' aria-label='Collapse the details' onClick={() => details.setOpen(false)} className='pd-fade-in absolute inset-0 z-[5] cursor-default bg-black/45' />}
         {!small && details.open && (it
           ? <ItemAside key={it.id} it={it} lib={lib} all={all} narrow={details.narrow} words={words} contains={contains} pickRef={pick} showToast={showToast} />
           : (
@@ -636,7 +636,8 @@ function TextPiece({ p, typing, hint, slash, setSlash, onEdit, onFocus, onBlur, 
   /** choose a picture for this place in the words */ onPicture: (pos: number) => void;
   onLift: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean; onUp: () => void; onDown?: () => void; onJoin: () => boolean;
 }) {
-  const words = bare(p.text);
+  const words = bare(p.text), read = React.useRef<HTMLDivElement>(null);
+  useBold(read, typing ? '' : p.text);
   const adds = slash ? ADDS.filter((a) => found(a, slash.word)) : [];
   const pick = (kind: BlockKind) => {
     if (!slash) return;
@@ -646,7 +647,7 @@ function TextPiece({ p, typing, hint, slash, setSlash, onEdit, onFocus, onBlur, 
   const type = 'pd-n-text';
   if (!typing) return (
     <>
-      <div role='group' tabIndex={0} data-read={words.length} aria-label='Text. Press Enter to edit' className={`${type} cursor-text whitespace-pre-wrap rounded-md outline-none [overflow-wrap:anywhere] focus-visible:ring-3 focus-visible:ring-ring/50`}
+      <div ref={read} role='group' tabIndex={0} data-read={words.length} aria-label='Text. Press Enter to edit' className={`${type} cursor-text whitespace-pre-wrap rounded-md outline-none [overflow-wrap:anywhere] focus-visible:ring-3 focus-visible:ring-ring/50`}
         onClick={(e) => {
           if (window.getSelection()?.toString()) return; // selecting words to copy, not placing the caret
           const r = document.caretRangeFromPoint(e.clientX, e.clientY);

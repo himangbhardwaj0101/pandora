@@ -1,6 +1,7 @@
 // The menu for putting things on a save: collections and tags use the same one, so both behave alike.
 // It works the way Linear's labels do (Himang, 2026-12-25, "do it how linear does it"):
-//   · one pill opens it, and says the one name or how many, so it hardly changes width;
+//   · one pill opens it, and says the names that fit and how many more ("Serif, Dark +1"). Pointing at it lists all of
+//     them at once, and with a name in it a plus stands beside it (Himang, 2026-12-29);
 //   · while it is open nothing moves: not the menu, not its search box, not a row. What is ticked goes to the top the
 //     next time it opens;
 //   · pressing a name (or Enter) picks it and shuts the menu; the box in front of it (or Ctrl Enter) ticks it and stays;
@@ -14,29 +15,49 @@ import { Kbd } from '@/components/ui/kbd';
 
 /** What they are called: "collection" and "collections", and what the box asks for when there are none yet. */
 export type PickWords = { one: string; many: string; add?: string };
+/** Everything a pill stands for, for the tooltip that shows without waiting (tips.ts). */
+export const tipList = (names: string[], art: Art) => (names.length ? { 'data-tip-list': JSON.stringify(names.map((n) => [n, art(n)])) } : {});
+const FITS = 22; // two names of this many letters together still fit in Details
+export const pillWords = (names: string[]) => { const two = names.length > 1 && names[0].length + names[1].length <= FITS, more = names.length - (two ? 2 : 1); return { said: two ? `${names[0]}, ${names[1]}` : names[0], more: more > 0 ? `+${more}` : '' }; };
 type Art = (name: string) => string;
 type Box = { x: number; y: number; width: number; height: number };
+
+/** What the pill says first, the way it stands there, then all of the names. */
+export const pickLabel = (names: string[], words: PickWords, short = false) => {
+  if (!names.length) return undefined;
+  const { said, more } = pillWords(names), all = names.join(', ');
+  return `${short && names.length > 1 ? `${names.length} ${words.many}: ${all}` : more ? `${said} ${more}. ${all}` : all}. Change ${words.many}`;
+};
 
 const Dot = ({ name, art, className = '' }: { name: string; art: Art; className?: string }) =>
   <span aria-hidden className={`size-2.5 flex-none rounded-full ${className}`} style={{ background: art(name) }} />;
 
-/** What the pill says: nothing yet, the one name, or how many, with their colours overlapping. */
+/** What the pill says: nothing yet, or the names that fit and how many more, with their colours overlapping. */
 export function PickFace({ names, words, art, none, short = false }: { names: string[]; words: PickWords; art: Art; none: React.ReactNode; /** only the number, where there is little room */ short?: boolean }) {
   if (!names.length) return <>{none}</>;
+  const { said, more } = pillWords(names);
   return <>
     <span aria-hidden className='flex flex-none'>{names.slice(0, 3).map((c, n) => <Dot key={c} name={c} art={art} className={n ? '-ml-1' : ''} />)}</span>
-    <span className='min-w-0 truncate tabular-nums'>{names.length === 1 ? names[0] : short ? names.length : `${names.length} ${words.many}`}</span>
+    <span className='min-w-0 truncate tabular-nums'>{short && names.length > 1 ? names.length : said}</span>
+    {!short && more && <span className='flex-none tabular-nums text-muted-foreground'>{more}</span>}
   </>;
 }
 
 /** The pill itself, for Details. Everything else on it (title, onClick) goes to the button. */
-export function PickPill({ names, words, art, none, className = '', ...props }: { names: string[]; words: PickWords; art: Art; none: string } & React.ComponentProps<typeof Button>) {
+export function PickPill({ names, words, art, none, className = '', title, ...props }: { names: string[]; words: PickWords; art: Art; none: string } & React.ComponentProps<typeof Button>) {
   return (
-    <Button variant='secondary' aria-label={names.length ? `${names.length > 1 ? `${names.length} ${words.many}: ` : ''}${names.join(', ')}. Change ${words.many}` : undefined} {...props}
-      className={`h-8 min-w-0 max-w-full gap-2 rounded-full pl-3.5 pr-4 font-normal ${className}`}>
+    <Button variant='secondary' aria-label={pickLabel(names, words)} {...tipList(names, art)} title={names.length ? undefined : title} {...props}
+      className={`h-8 min-w-0 ${names.length ? 'max-w-[calc(100%-38px)]' : 'max-w-full'} gap-2 rounded-full pl-3.5 pr-4 font-normal ${className}`}>
       <PickFace names={names} words={words} art={art} none={<><AddIcon data-icon='inline-start' className='text-muted-foreground' />{none}</>} />
     </Button>
   );
+}
+
+/** Beside a pill that has names in it: the same menu, for one more. */
+export function PickPlus({ words, open, onOpenChange, title }: { words: PickWords; open: boolean; onOpenChange: (v: boolean) => void; title?: string }) {
+  const was = React.useRef(false); // pressing outside an open menu shuts it first: then this press must not open it again
+  return <Button variant='secondary' size='icon' className='size-8 flex-none rounded-full text-muted-foreground hover:text-foreground' aria-label={`Add ${words.one}`} title={title || `Add ${words.one}`} aria-haspopup='dialog' aria-expanded={open}
+    onPointerDown={() => { was.current = open; }} onClick={(e) => { onOpenChange(e.detail ? !was.current : !open); }}><AddIcon /></Button>;
 }
 
 const Row = React.memo(function Row({ id, k, name, state, hot, art, sub, tally, make, onHot, onPick }: {
