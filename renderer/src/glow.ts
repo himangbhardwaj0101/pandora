@@ -79,6 +79,9 @@ export class Glow {
     under.replaceChildren(this.shade, this.spill); over.replaceChildren(this.use, ...this.adds);
   }
 
+  /** The shape has another size now: the same lights, moved and stretched to it. */
+  fit() { this.layers.forEach((l) => this.place(l)); }
+
   /** Another colour: its lights fade in over the old ones. */
   dye(tone: Tone) {
     const id = `${tone}/${document.documentElement.dataset.theme}/${document.documentElement.dataset.mode || ''}`;

@@ -852,9 +852,9 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
   await t('notes: highlights follow the words while you type', () => {
     const M = require('../lib/marks');
     const s = M.toggle('one two three', 4, 7); assert.strictEqual(s, 'one ==two== three'); assert.strictEqual(M.toggle(s, 4, 7), 'one two three');
-    assert.strictEqual(M.toggle('one two three', 5, 10), 'one ==two three==', 'whole words'); assert.strictEqual(M.toggle('a\n\nb c', 0, 6), '==a==\n\n==b c==', 'line by line');
+    assert.strictEqual(M.toggle('one two three', 5, 10), 'one t==wo th==\u2060ree'.replace('t==wo', 't\u2060==wo'), 'exactly the letters'); assert.strictEqual(M.toggle('a\n\nb c', 0, 6), '==a==\n\n==b c==', 'line by line');
     assert.strictEqual(M.toggle('one ==two three==', 8, 13), 'one ==two== three'); assert.ok(M.isOn('one ==two three==', 4, 7)); assert.ok(!M.isOn(s, 0, 7));
-    assert.strictEqual(M.toggle('f(x) y', 1, 4), '==f(x)== y');
+    assert.strictEqual(M.toggle('f(x) y', 1, 4), 'f\u2060==(x)== y');
     assert.strictEqual(M.retype(s, 'one two! three'), 'one ==two==! three'); assert.strictEqual(M.retype(s, 'one tWwo three'), 'one ==tWwo== three');
     assert.strictEqual(M.retype(s, 'zero one two three'), 'zero one ==two== three'); assert.strictEqual(M.retype(s, 'one  three'), 'one  three'); assert.strictEqual(M.retype(s, ''), '');
     assert.strictEqual(M.cut(s, 0, 5) + '|' + M.cut(s, 5), 'one ==t==|==wo== three');
@@ -871,6 +871,17 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
     const s = M.toggle('one two three four', 4, 13, 'b'); assert.strictEqual(M.toggle(s, 8, 18), 'one **two** ==**three** four==');
     assert.strictEqual(M.retype('one ==two== x', 'one two x **y**'), 'one ==two== x **y**', 'signs typed out'); assert.strictEqual(M.linkAt('see [docs](https://a.dev)', 5), 'https://a.dev');
     assert.strictEqual(N.copyText('see [the docs](https://a.dev/x), **now**'), 'see the docs (https://a.dev/x), now');
+    { // part of a word: written, read back, taken off, and never seen
+      const w = 'almost all the main features, (x)y', at = w.indexOf('features'), S = '\u2060';
+      for (const [k, a, z] of [['mark', '==', '=='], ['b', '**', '**'], ['s', '~~', '~~'], ['code', '`', '`']]) {
+        const on = M.toggle(w, 0, at + 6, k); assert.strictEqual(on, `${a}almost all the main featur${z}${S}es, (x)y`); assert.strictEqual(M.bare(on), w); assert.strictEqual(M.plain(on), w); assert.strictEqual(M.toggle(on, 0, at + 6, k), w);
+        const mid = M.toggle(w, at + 1, at + 4, k); assert.strictEqual(mid, `almost all the main f${S}${a}eat${z}${S}ures, (x)y`); assert.deepStrictEqual(M.read(mid).marks, [[at + 1, at + 4, k]]); assert.ok(!M.isOn(mid, at, at + 4, k));
+        if (k !== 'code') assert.deepStrictEqual(M.read(M.toggle(on, at + 2, at + 6, k)).marks, [[0, at + 2, k]], 'taken off part of a word');
+      }
+      assert.strictEqual(M.toggle('two', 1, 2, 'i'), 't<i>w</i>o'); assert.deepStrictEqual(M.read(M.toggle(M.toggle('three', 0, 2, 'mark', 'pink'), 2, 5, 'mark', 'blue')).marks, [[0, 2, 'mark', 'pink'], [2, 5, 'mark', 'blue']]);
+      assert.strictEqual(M.retype('one ==two==', 'one twos'), 'one ==twos==', 'a dressed word written on'); assert.deepStrictEqual(M.read(M.retype(M.toggle('features', 0, 3), 'feaXtures')).marks, [[0, 3, 'mark']]); assert.strictEqual(M.bare(`a${S}b`), `a${S}b`);
+      assert.deepStrictEqual([M.words('one two three', 5, 10), M.words('one two', 3, 5), M.words('a  b', 1, 3)], [[4, 13], [4, 7], [1, 3]], 'whole words, for who picks that');
+    }
     for (const w of ['2**3 and 4**5', '**kwargs and **args', 'it`s', 'https://a.com/**x**', '__init__', '~~', 'a <b> c']) assert.strictEqual(M.bare(w), w);
     assert.strictEqual(require('../lib/sensitive').findSecrets('[here](https://a.dev/?token=abcdef1234567890)').length, 1, 'behind a link too');
   });

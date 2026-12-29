@@ -29,7 +29,9 @@ export function AddCard({ into, busy, news, onClose, onPaste, onLink }: Props) {
     // Another theme or mode: the same light in its colours.
     const mo = new MutationObserver(() => glow.current!.redye(() => (it.current?.dataset.tone === 'red' ? 'red' : 'theme')));
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode'] });
-    return () => mo.disconnect();
+    // The sidebar can be made wider: the light goes along, or its right end stays standing in the middle.
+    const ro = new ResizeObserver(() => glow.current!.fit()); ro.observe(it.current!);
+    return () => { mo.disconnect(); ro.disconnect(); };
   }, []);
   React.useLayoutEffect(() => {
     const g = glow.current!;

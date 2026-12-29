@@ -1,4 +1,4 @@
-// Settings, Notes: how a note looks and how it feels to write. A small note at the top wears every choice at once.
+// Settings, Notes: how a note looks and how it feels to write. A small note under Dial or Bar wears every choice at once.
 import { os } from './os';
 import * as React from 'react';
 import { Reorder } from 'motion/react';
@@ -24,8 +24,16 @@ const LIST = [{ t: 'Pick a cover', done: false }, { t: 'Record the sidebar', don
 function Pick<K extends 'size' | 'font' | 'done' | 'style'>({ name, k, of }: { name: string; k: K; of: [NotePrefs[K], string][] }) {
   const p = useNotePrefs();
   return (
-    <ToggleGroup aria-label={name} value={[p[k]]} onValueChange={(v: string[]) => { if (v[0]) setNotePrefs({ [k]: v[0] } as Partial<NotePrefs>); }} spacing={0} pill='rounded-full bg-background shadow-sm' className='flex-none rounded-full bg-muted p-1'>
+    <ToggleGroup aria-label={name} value={[p[k]]} onValueChange={(v: string[]) => { if (v[0]) setNotePrefs({ [k]: v[0], ...(k === 'style' ? { bar: true } : {}) } as Partial<NotePrefs>); }} spacing={0} pill='rounded-full bg-background shadow-sm' className='flex-none rounded-full bg-muted p-1'>
       {of.map(([v, label]) => <ToggleGroupItem key={v} value={v} size='sm' className='rounded-full! px-3.5 aria-pressed:bg-transparent'>{label}</ToggleGroupItem>)}
+    </ToggleGroup>
+  );
+}
+function Exact() {
+  const p = useNotePrefs();
+  return (
+    <ToggleGroup aria-label='With part of a word selected' value={[p.exact ? 'exact' : 'whole']} onValueChange={(v: string[]) => { if (v[0]) setNotePrefs({ exact: v[0] === 'exact' }); }} spacing={0} pill='rounded-full bg-background shadow-sm' className='flex-none rounded-full bg-muted p-1'>
+      {[['whole', 'Whole words'], ['exact', 'Exact letters']].map(([v, label]) => <ToggleGroupItem key={v} value={v} size='sm' className='rounded-full! px-3.5 aria-pressed:bg-transparent'>{label}</ToggleGroupItem>)}
     </ToggleGroup>
   );
 }
@@ -97,18 +105,19 @@ export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNo
   const dial = p.bar && p.style === 'dial', ids = shownTools(p), same = !p.off.length && p.tools.join() === TOOL_IDS.join();
   const items = <span className='flex flex-col'>{list.map((i) => <span key={i.t} className='pd-n-row flex items-center gap-3 py-[3px]'><TickBox on={i.done} /><span className={i.done ? 'text-muted-foreground line-through' : ''}><Marked text={i.t} /></span></span>)}</span>;
   return <>
-    <div aria-label='How a note looks' role='group' className='pd-note flex min-h-[248px] flex-col justify-center gap-2.5 rounded-2xl border border-foreground/10 bg-card p-4'>
-      {dial ? <DialPreview>{items}</DialPreview> : <><span className='pd-n-head font-heading font-bold tracking-tight'>Launch post</span><span className='pd-n-text flex flex-col gap-1.5'>
-        {p.bar && ids.length > 0 && <BarPreview ids={ids} />}
-        <span><Marked text='Keep it ==short and warm==, and ' /><span className={p.bar && ids.length ? 'pd-words-held' : ''}><Marked text='**lead with the picture**' /></span>.</span>
-      </span>
-      {items}</>}
-    </div>
     {group(<>
+      {row('Style', p.style === 'dial' ? 'A small pill by the words opens into a ring with everything in it. Try it right here.' : 'A bar with the buttons you choose. Drag them right here to change their order.', <Pick name='Style' k='style' of={[['dial', 'Dial'], ['bar', 'Bar']]} />)}
+      <div aria-label='How a note looks' role='group' className='pd-note flex min-h-[248px] flex-col justify-center gap-2.5 p-4'>
+        {dial ? <DialPreview>{items}</DialPreview> : <><span className='pd-n-head font-heading font-bold tracking-tight'>Launch post</span><span className='pd-n-text flex flex-col gap-1.5'>
+          {p.bar && ids.length > 0 && <BarPreview ids={ids} />}
+          <span><Marked text='Keep it ==short and warm==, and ' /><span className={p.bar && ids.length ? 'pd-words-held' : ''}><Marked text='**lead with the picture**' /></span>.</span>
+        </span>
+        {items}</>}
+      </div>
       {row('Show it for selected words', os('Off: the shortcuts, like Ctrl B, still work.'), <Switch id='st-bar' checked={p.bar} onCheckedChange={(bar) => setNotePrefs({ bar })} />, 'st-bar')}
-      {p.bar && row('Style', dial ? 'A small pill by the words opens into a ring with everything in it. Try it in the preview above.' : 'A bar with the buttons you choose, or a round dial with everything in it.', <Pick name='Style' k='style' of={[['dial', 'Dial'], ['bar', 'Bar']]} />)}
+      {row('With part of a word selected', 'Format the whole word, or only the letters you selected.', <Exact />)}
       {p.bar && !dial && <div className='flex flex-col pb-4'>
-        {row('Buttons in the bar', ids.length ? 'Press one to add it or take it out. Drag them in the preview above to change the order.' : 'With no buttons, the bar stays hidden. Press one to add it.',
+        {row('Buttons in the bar', ids.length ? 'Press one to add it or take it out. Drag them in the preview to change the order.' : 'With no buttons, the bar stays hidden. Press one to add it.',
           <Button variant='secondary' className='flex-none rounded-full' disabled={same} onClick={() => { setNotePrefs({ tools: TOOL_IDS, off: [] }); announce('The bar is as it was at the start'); }}>Reset</Button>)}
         <div role='group' aria-label='Buttons in the bar' className='grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-2 px-4'>
           {TOOL_IDS.map((id) => { const { name, Icon } = TOOLS[id], on = !p.off.includes(id); return (

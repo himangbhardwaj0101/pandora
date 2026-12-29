@@ -42,6 +42,8 @@ export const bare: (raw: string) => string = M.bare;
 export const cut: (raw: string, from: number, to?: number) => string = M.cut;
 export const retype: (raw: string, next: string) => string = M.retype;
 export const toggleMark: (raw: string, from: number, to: number, kind?: Dress, url?: string) => string = M.toggle;
+/** A part, made as long as the words it touches. */
+export const wholeWords: (raw: string, from: number, to: number) => [number, number] = M.words;
 export const isMarked: (raw: string, from: number, to: number, kind?: Dress, tint?: string) => boolean = M.isOn;
 export const linkAt: (raw: string, from: number, to?: number) => string | null = M.linkAt;
 /** A note as words only: no signs, no picture lines. */

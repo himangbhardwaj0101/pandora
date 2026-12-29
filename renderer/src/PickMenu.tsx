@@ -6,8 +6,8 @@
 //     next time it opens;
 //   · pressing a name (or Enter) picks it and shuts the menu; the box in front of it (or Ctrl Enter) ticks it and stays;
 //   · a name that isn't there yet can be made on the spot;
-//   · the ones used most come next, then the others, and pointing at one says at once how many saves have it and what it
-//     sits in, on a card beside the list (Himang, 2026-12-29).
+//   · the ones used most come next, then the others, and pointing at one shows at once what is inside it, how many saves
+//     have it and what it sits in, on a card beside the list (Himang, 2026-12-29). The card never only repeats the name.
 // Collections: CollectionPicker.tsx. Tags bring their own names, colours and rules for what may be typed.
 import * as React from 'react';
 import { AddIcon, CheckIcon, ChevronDownIcon, FolderIcon, StackIcon } from './icons';
@@ -19,7 +19,12 @@ import { Kbd } from '@/components/ui/kbd';
 /** What they are called: "collection" and "collections", for everything the menu says. */
 export type PickWords = { one: string; many: string };
 /** Everything a pill stands for, for the tooltip that shows without waiting (tips.ts). */
-export const tipList = (names: string[], art: Art, say: Say = same) => (names.length ? { 'data-tip-list': JSON.stringify(names.map((n) => [say(n), art(n)])) } : {});
+export const tipList = (names: string[], art: Art, say: Say = same, most = Infinity) => {
+  const [shown, more] = fits(names, most);
+  return names.length ? { 'data-tip-list': JSON.stringify([...shown.map((n) => [say(n), art(n)]), ...(more ? [[`${more} more`, '']] : [])]) } : {};
+};
+/** The ones there is room for, and how many that leaves. "1 more" takes the place of a name, so it is never said for one. */
+const fits = (names: string[], most: number): [string[], number] => (names.length <= most ? [names, 0] : [names.slice(0, most - 1), names.length - most + 1]);
 type Say = (name: string) => string;
 const same: Say = (name) => name;
 /** Names that sit inside each other: what is in one, which stand on their own, and which of those are projects. */
@@ -88,7 +93,7 @@ const Row = React.memo(function Row({ id, k, name, label, before, deep = 0, open
           </span>
         </span>
         <Dot name={name} art={art} />
-        <span className='flex min-w-0 flex-1'>{before && <span className='min-w-0 flex-[0_1_auto] truncate whitespace-pre text-muted-foreground'>{before}</span>}{before && <span className='flex-none whitespace-pre text-muted-foreground'> - </span>}<span className={before ? 'max-w-[75%] flex-none truncate' : 'min-w-0 truncate'}>{label}{sub && <span className='text-muted-foreground'> in {sub}</span>}</span></span>
+        <span className='flex min-w-0 flex-1'>{before && <span className='min-w-0 flex-[0_1_auto] truncate whitespace-pre text-muted-foreground'>{before}</span>}{before && <span className='flex-none whitespace-pre text-muted-foreground'> - </span>}<span data-name='' className={before ? 'max-w-[75%] flex-none truncate' : 'min-w-0 truncate'}>{label}{sub && <span className='text-muted-foreground'> in {sub}</span>}</span></span>
         {said && <span className='sr-only'>, {said}</span>}
         {open !== undefined && <span aria-hidden data-unfold='' className='-my-1 -mr-2 flex h-8 w-8 flex-none items-center justify-center text-muted-foreground hover:text-foreground'><ChevronDownIcon className={`size-3.5 transition-transform duration-200 ${open ? '' : '-rotate-90'}`} /></span>}
       </>}
@@ -134,7 +139,7 @@ export function PickMenu({ open, onOpenChange, trigger, spot, words, art, say = 
   const [active, setActive] = React.useState(0);
   const [opened, setOpened] = React.useState<string[]>(lastOpened); // the ones whose insides show, the last one opened at the end; the next menu starts with them
   const openIt = React.useCallback((name: string) => setOpened((o) => (lastOpened = o.includes(name) ? o.filter((x) => x !== name) : [...o, name])), []);
-  const [card, setCard] = React.useState<{ top: number; left: boolean; wide: number } | null>(null), [roomy, setRoomy] = React.useState(true); // is there room for that card
+  const [card, setCard] = React.useState<{ top: number; left: boolean; wide: number; /** its name, when the row cuts it off */ named: boolean; /** how many of its insides fit */ most: number } | null>(null), [roomy, setRoomy] = React.useState(true); // is there room for that card
   const listRef = React.useRef<HTMLDivElement>(null);
   const popRef = React.useRef<HTMLDivElement>(null);
   const id = React.useId();
@@ -224,7 +229,11 @@ export function PickMenu({ open, onOpenChange, trigger, spot, words, art, say = 
     // beside the list, on the side with room; in a window as narrow as Bubble there is none, and the row says it instead
     const right = window.innerWidth - pr.right - 16, before = pr.left - 16, left = right < 240 && before > right, wide = Math.min(240, Math.max(right, before));
     setRoomy(wide >= 150);
-    setCard(wide < 150 || at >= rows.length ? null : { top: Math.min(Math.max(0, er.top - pr.top - 4), window.innerHeight - pr.top - 92), left, wide });
+    if (wide < 150 || at >= rows.length) { setCard(null); return; }
+    const cut = el.querySelector('[data-name]'), named = !!cut && cut.scrollWidth > cut.clientWidth + 1;
+    const kids = tree?.inside(rows[at]).length || 0, most = Math.max(2, Math.min(8, Math.floor((window.innerHeight - 160) / 28)));
+    const tall = 72 + (named ? 62 : 0) + (kids ? Math.min(kids, most) * 28 + 13 : 0); // the most it can be
+    setCard({ top: Math.max(8 - pr.top, Math.min(Math.max(0, er.top - pr.top - 4), window.innerHeight - pr.top - tall - 8)), left, wide, named, most });
   }, [open, at, total, needle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -240,7 +249,8 @@ export function PickMenu({ open, onOpenChange, trigger, spot, words, art, say = 
   };
 
   const row = (name: string, k: number, deep = 0, open?: boolean) => <Row key={`${k < top.length + often.length ? '^' : ''}${name}`} id={id} k={k} name={name} label={say(name)} before={needle && tree ? within(name) : undefined} deep={deep} open={open} onOpen={openIt} state={on.has(name) ? 'on' : some.has(name) ? 'mixed' : 'off'} hot={k === at} art={art} sub={roomy || (needle && tree) || deep ? '' : within(name)} said={[roomy && !(needle && tree) && within(name) && `in ${within(name)}`, savesOf(count(name)), open !== undefined && `${tree!.inside(name).length} inside, ${open ? 'shown' : 'hidden, right arrow to show'}`].filter(Boolean).join(', ')} onHot={setActive} onPick={onPick} />;
-  const hovered = open ? rows[at] : undefined, where = hovered && (within(hovered) || (tree?.project(hovered) ? `Project, ${tree.inside(hovered).length} inside` : ''));
+  const hovered = open ? rows[at] : undefined, where = hovered && (within(hovered) || (tree?.project(hovered) ? 'Project' : ''));
+  const kids = (hovered && tree?.inside(hovered)) || [], [shown, more] = fits(kids, card?.most ?? 8), rule = <div className='-mx-3 my-2.5 h-px bg-divider' />;
   const line = <div role='presentation' className='-mx-1 my-1 h-px flex-none bg-divider' />, title = (t: string) => <div className='px-2.5 pb-1 pt-1.5 text-xs text-muted-foreground'>{t}</div>;
 
   return (
@@ -272,9 +282,12 @@ export function PickMenu({ open, onOpenChange, trigger, spot, words, art, say = 
           {total === 0 && <div className='px-2.5 py-2 text-sm text-muted-foreground'>No {words.many} yet. Type a name to make one.</div>}
         </div>
         {hovered && card && (
-          <div aria-hidden className={`pointer-events-none absolute rounded-2xl border border-foreground/10 bg-popover p-3 text-sm shadow-lg ring-1 ring-black/50 ${card.left ? 'right-[calc(100%+8px)]' : 'left-[calc(100%+8px)]'}`} style={{ top: card.top, width: card.wide }}>
-            <div className='flex min-w-0 items-center gap-2.5'><Dot name={hovered} art={art} /><span className='line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere]'>{say(hovered)}</span></div>
-            <div className='-mx-3 my-2.5 h-px bg-divider' />
+          <div aria-hidden className={`pointer-events-none absolute rounded-2xl border border-foreground/10 bg-popover p-3 text-sm shadow-lg ring-1 ring-black/50 ${card.left ? 'right-[calc(100%+8px)]' : 'left-[calc(100%+8px)]'}`} style={{ top: card.top, maxWidth: card.wide, width: kids.length || card.named ? card.wide : 'max-content' }}>
+            {card.named && <><div className='flex min-w-0 items-center gap-2.5'><Dot name={hovered} art={art} /><span className='line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere]'>{say(hovered)}</span></div>{rule}</>}
+            {kids.length > 0 && <><div className='flex flex-col gap-2'>
+              {shown.map((c) => <div key={c} className='flex min-w-0 items-center gap-2.5'><Dot name={c} art={art} /><span className='min-w-0 truncate'>{say(c)}</span></div>)}
+              {more > 0 && <div className='pl-5 text-muted-foreground'>{more} more</div>}
+            </div>{rule}</>}
             <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5 text-muted-foreground'>
               <span className='flex flex-none items-center gap-2'><StackIcon className='size-4 flex-none' />{savesOf(count(hovered))}</span>
               {where && <span className='flex min-w-0 items-center gap-2'><FolderIcon className='size-4 flex-none' /><span className='truncate'>{where}</span></span>}

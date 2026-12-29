@@ -138,10 +138,17 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
     const id = saves().find((s) => s.kind === 'image').id, now = () => saves().find((s) => s.id === id), menu = g.locator('[role=listbox][aria-multiselectable]');
     await g.evaluate(async () => { await window.pandora.addCollection('Picked on a Mac', true); }); await wait(800);
     await click(await inG(g.locator(`main [data-save="${id}"]`))); await wait(1200);
+    const more = g.getByRole('button', { name: 'Expand details' }); if (await more.count()) { await click(await inG(more.first())); await wait(900); } // GitHub's Apple chips have a small screen
     await click(await inG(g.getByRole('button', { name: /^Add label/ }).last())); await menu.waitFor({ timeout: 4000 }); await g.keyboard.type('by hand'); await wait(500); await click(await inG(menu.getByText(/^Create new/).last())); await until('the label', () => (now().tags || []).includes('by hand')); await wait(600);
     if (await menu.count()) { await tap([], K.ESC); await wait(500); }
     await click(await inG(g.getByRole('button', { name: /^Add collection/ }).last())); await menu.waitFor({ timeout: 4000 }); await wait(500); picture('12b-picking'); await click(await inG(menu.locator('[role=option]').filter({ hasText: 'Picked on a Mac' }).first())); await until('the collection', () => now().collections.includes('Picked on a Mac')); await wait(600);
     await click(await inG(g.getByRole('navigation', { name: 'You are here' }).getByRole('button').first())); await wait(1200); assert.strictEqual(await g.getByRole('button', { name: /^Add (label|collection)/ }).count(), 0, 'the save is still open');
+  });
+  await t('⌘Z takes back and ⇧⌘Z does again in a note', async () => {
+    await g.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: 'Notes', exact: true }).click({ timeout: 4000 }); await wait(900); await g.getByRole('button', { name: /New note/ }).first().click({ timeout: 4000 }); await wait(900);
+    const has = () => g.evaluate(() => [...document.querySelectorAll('textarea')].some((x) => /undo me/.test(x.value))); await g.keyboard.type('undo me'); await until('the words', has); await wait(900);
+    await tap(['cmd'], 6); await until('taken back', async () => !(await has()), 3000); await tap(['cmd', 'shift'], 6); await until('back again', has, 3000); await wait(600);
+    await g.getByRole('navigation', { name: 'You are here' }).getByRole('button').first().click(); await wait(900); await g.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: 'Gallery', exact: true }).click(); await wait(900);
   });
   await t('⌘V in the Gallery saves, ⌘, opens Settings, ⌘F searches or the page has its keys', async () => {
     const n = saves().length; await clip('Pasted into the Gallery'); await tap(['cmd'], K.V); await until('the save', () => saves().length === n + 1); await wait(800); await tap(['cmd'], 43); await until('Settings', () => g.evaluate(() => /Quick save/.test(document.body.innerText))); await wait(900); picture('13-settings');
@@ -181,7 +188,7 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
   await t('the very first opening shows the setup', async () => {
     const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-first-')); fs.mkdirSync(path.join(fresh, 'userData')); fs.mkdirSync(path.join(fresh, 'Documents'));
     const b = await electron.launch({ ...(APP ? { executablePath: path.join(APP, 'Contents/MacOS/Pandora'), args: [] } : { args: [REPO], cwd: REPO }), env: { ...process.env, PANDORA_TEST_HOME: fresh } });
-    try { const p = await until('the setup', () => b.windows().find((w) => w.url().includes('/gallery.html')), 20000); await wait(6000); picture('23-first-setup'); const says = await p.evaluate(() => document.body.innerText); assert.ok(says.length > 40, `it is empty: ${says}`); assert.ok(!/Ctrl|\bWindows\b|\bPC\b/.test(says)); }
+    try { const p = await until('the setup', () => b.windows().find((w) => w.url().includes('/gallery.html')), 20000); const from = Date.now(); await until('Welcome', () => p.evaluate(() => /Welcome to Pandora/.test(document.body.innerText)), 30000).catch((e) => { picture('23-first-setup'); throw e; }); const took = Date.now() - from; await wait(2500); picture('23-first-setup'); const says = await p.evaluate(() => document.body.innerText); assert.ok(says.length > 40, `it is empty: ${says}`); assert.ok(!/Ctrl|\bWindows\b|\bPC\b/.test(says)); return `Welcome after ${took} ms`; }
     finally { await b.evaluate(({ app }) => app.exit(0)).catch(() => {}); }
   });
   fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 1));

@@ -71,7 +71,7 @@ jobs:
           PANDORA_TEST_HOME=/tmp/ocr-home PANDORA_OCR_SELFTEST=/tmp/pricing.png /Applications/Pandora.app/Contents/MacOS/Pandora & p=$!; for i in $(seq 60); do [ -f /tmp/pricing.png.txt ] && break; sleep 1; done; cat /tmp/pricing.png.txt; ! grep -q '^ERR' /tmp/pricing.png.txt; kill $p 2>/dev/null || true
       - run: npx electron test/clipboard.js
       - name: Labels and collections picked with the mouse, everywhere they can be
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.chip == 'Intel' }} # its screen is wide enough for the Details beside a save
         timeout-minutes: 6
         run: npm run build:ui && npx playwright test -c test/a11y pick --trace off
       - name: Among other Mac apps, with real keys and a real mouse
