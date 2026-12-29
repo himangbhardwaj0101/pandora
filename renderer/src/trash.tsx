@@ -176,7 +176,7 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
           const inner = (<>
             <div ref={iconRef}><HeatEmpty size={64} /></div>
             <div className='font-heading text-lg font-semibold'>Nothing waiting in Trash</div>
-            <p className='m-0 text-sm leading-5 text-muted-foreground'>Like hope in the jar, deleted saves wait here {days} days.</p>
+            <p className='m-0 text-sm -mt-1.5 leading-5 text-muted-foreground'>Like hope in the jar, deleted saves wait here {days} days.</p>
             <KeyBand unit={8} className='mt-1 max-w-[160px] text-foreground/15' />
           </>);
           const rowCls = 'flex w-full flex-1 flex-col items-center justify-center gap-3 py-24 text-center';

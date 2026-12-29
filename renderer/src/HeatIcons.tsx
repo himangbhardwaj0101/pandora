@@ -63,3 +63,34 @@ export function HeatEmpty({ size = 48 }: { size?: number }) {
     <path pathLength={26} className='pd-draw' style={{ animationDelay: '280ms' }} d='M4 10.5l2.5-4.5 8 3.5L12 14.5zM20 10.5l-2.5-4.5-3 3.5' stroke={s} strokeWidth='1.6' strokeLinejoin='round' />
   </>}</Heat>;
 }
+
+// Nothing matches: a row of saves with a gap where the one looked for would stand, and the glass held over it.
+export function NoMatch({ width = 176 }: { width?: number }) {
+  const id = useId(), heat = `url(#${id})`;
+  return (
+    <svg width={width} height={width * 0.625} viewBox='0 0 176 110' fill='none' aria-hidden className='text-foreground'>
+      <defs>
+        <linearGradient id={id} x1='58' y1='14' x2='130' y2='104' gradientUnits='userSpaceOnUse'><stop style={{ stopColor: 'var(--heat-1)' }} /><stop offset='.6' style={{ stopColor: 'var(--heat-2)' }} /><stop offset='1' style={{ stopColor: 'var(--heat-3)' }} /></linearGradient>
+        <radialGradient id={`${id}g`} cx='0' cy='0' r='1' gradientUnits='userSpaceOnUse' gradientTransform='matrix(70 0 0 17 88 92)'><stop stopOpacity='.4' style={{ stopColor: 'var(--heat-2)' }} /><stop offset='1' stopOpacity='0' style={{ stopColor: 'var(--heat-2)' }} /></radialGradient>
+      </defs>
+      <ellipse cx='88' cy='92' rx='70' ry='17' fill={`url(#${id}g)`} />
+      <g stroke='currentColor' strokeOpacity='.16' strokeWidth='1.5' strokeLinecap='round'>
+        <g transform='rotate(-9 36 60)'>
+          <rect x='10' y='28' width='50' height='62' rx='11' className='fill-card' />
+          <rect x='16' y='34' width='38' height='30' rx='7' fill='currentColor' fillOpacity='.09' stroke='none' /><circle cx='26' cy='43' r='3.5' fill='currentColor' fillOpacity='.2' stroke='none' /><path d='M18 62l11-10 7 6 6-5 10 9' strokeLinejoin='round' />
+          <path d='M18 73h24M18 81h14' strokeWidth='3' />
+        </g>
+        <g transform='rotate(9 140 60)'>
+          <rect x='116' y='28' width='50' height='62' rx='11' className='fill-card' />
+          <path d='M125 41h20M125 50h32M125 59h28M125 68h32M125 77h16' strokeWidth='3' />
+        </g>
+      </g>
+      <rect x='61' y='14' width='54' height='68' rx='13' className='fill-background' stroke={heat} strokeWidth='2' strokeLinecap='round' strokeDasharray='5 6' />
+      <g className='pd-rise' style={{ animationDelay: '120ms' }}>
+        <circle cx='99' cy='66' r='18' className='fill-popover' stroke={heat} strokeWidth='4' />
+        <path d='M112.5 79.5L124 91' stroke={heat} strokeWidth='7' strokeLinecap='round' />
+        <path d='M88 65a11.5 11.5 0 0 1 8-10' stroke='currentColor' strokeOpacity='.35' strokeWidth='2.5' strokeLinecap='round' />
+      </g>
+    </svg>
+  );
+}

@@ -38,6 +38,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuCheckboxItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { spring, soft, quick, base, menu, SUBMENU_GRACE } from './motion';
+import { CollFlyouts, CollSubs } from './CollMenus';
 import { Roll } from './tag';
 import { Reel, LearnChevron } from './kit';
 
@@ -482,27 +483,9 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
   const [back] = React.useState(() => document.activeElement as HTMLElement | null); // where focus was when it opened
   const [sub, setSub] = React.useState(false);
   const [pos, setPos] = React.useState({ left: x, top: y, origin: '0% 0%' });
-  // The collections submenu opens on whichever side has room, and never runs
-  // past the bottom of the window (it scrolls when the list is long).
   const subRef = React.useRef<HTMLDivElement>(null);
   const grace = React.useRef(0);
   React.useEffect(() => () => window.clearTimeout(grace.current), []);
-  const [subFit, setSubFit] = React.useState<{ left: boolean; shift: number; dx: number; max: number }>({ left: false, shift: 0, dx: 0, max: 9999 });
-  React.useLayoutEffect(() => {
-    if (!sub) return;
-    const fit = () => {
-      const el = subRef.current; const host = el?.parentElement?.getBoundingClientRect(); if (!el || !host) return;
-      const W = document.documentElement.clientWidth, H = window.innerHeight, w = el.offsetWidth;
-      const left = host.right + 6 + w > W - 8 && host.left - 6 - w >= 8 ? true : host.right + 6 + w > W - 8 ? host.left > W - host.right : false;
-      const max = H - 16; const h = Math.min(el.scrollHeight + 2, max); // + its border
-      const shift = Math.min(0, H - 8 - (host.top - 5 + h));
-      // no room on either side (a very narrow window): slide it in over the menu
-      const dx = left ? Math.max(0, 8 - (host.left - 6 - w)) : Math.min(0, W - 8 - (host.right + 6 + w));
-      setSubFit((o) => (o.left === left && o.shift === shift && o.dx === dx && o.max === max ? o : { left, shift, dx, max }));
-    };
-    fit(); const raf = requestAnimationFrame(fit);
-    return () => cancelAnimationFrame(raf);
-  }, [sub]);
   React.useLayoutEffect(() => {
     // offsetWidth/Height: the size without the opening scale animation
     const el = ref.current; if (!el) return; const r = { width: el.offsetWidth, height: el.offsetHeight };
@@ -526,7 +509,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); onClose(); return; }
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
       e.preventDefault();
-      const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"],[role="menuitemcheckbox"]') || [])];
+      const here = document.activeElement?.closest('[role="menu"]') || ref.current, items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"],[role="menuitemcheckbox"]') || [])].filter((x) => x.closest('[role="menu"]') === here);
       const k = items.indexOf(document.activeElement as HTMLElement);
       const to = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (k + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
       items[to]?.focus();
@@ -548,27 +531,12 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       {shelf && <button type='button' role='menuitem' className={item} onClick={act(shelf.pin)}><StarIcon className={`size-4 text-muted-foreground ${shelf.on ? '[&_path]:fill-current' : ''}`} /><span className='flex-1 text-left'>{shelf.on ? 'Unpin from the Shelf' : 'Pin on the Shelf'}</span></button>}
       {shelf?.off && <button type='button' role='menuitem' className={item} onClick={act(shelf.off)}><CloseIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Take off the Shelf</span>{shelf.here && key('shelfOff')}</button>}
       {!shelf && <button type='button' role='menuitem' className={item} onClick={act(onPin)}>{it.pinned ? <UnpinIcon className='size-4 text-muted-foreground' /> : <PinIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{it.pinned ? 'Unpin' : 'Pin to the top'}</span></button>}
-      <div className='relative' onMouseEnter={() => { window.clearTimeout(grace.current); setSub(true); }} onMouseLeave={() => { grace.current = window.setTimeout(() => setSub(false), SUBMENU_GRACE); }}>
+      <div ref={subRef} className='relative' onMouseEnter={() => { window.clearTimeout(grace.current); setSub(true); }} onMouseLeave={() => { grace.current = window.setTimeout(() => setSub(false), SUBMENU_GRACE); }}>
         <button type='button' role='menuitem' aria-haspopup='menu' aria-expanded={sub} className={item} onClick={(e) => { window.clearTimeout(grace.current); setSub(e.detail ? true : !sub); /* the mouse has opened it by pointing at it, so its click mustn't shut it */ }} onKeyDown={(e) => { if (e.key === 'ArrowRight') { setSub(true); window.setTimeout(() => (ref.current?.querySelector('[role="menuitemcheckbox"]') as HTMLElement | null)?.focus(), 0); } }}>
           <FolderIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Move to</span><ChevronRightIcon className='size-4 text-muted-foreground' />
         </button>
-        <AnimatePresence>
-          {sub && (
-            <motion.div ref={subRef} role='menu' aria-label='Collections' variants={menu} initial='initial' animate='animate' exit='exit'
-              style={{ transformOrigin: subFit.left ? '100% 0%' : '0% 0%', marginTop: subFit.shift, marginLeft: subFit.left ? undefined : subFit.dx, marginRight: subFit.left ? -subFit.dx : undefined, maxHeight: subFit.max }}
-              className={`pd-thin absolute top-[-5px] flex w-52 flex-col overflow-y-auto [&>*]:flex-none rounded-2xl bg-popover p-1 shadow-xl border ring-1 ring-black/50 border-foreground/10  ${subFit.left ? 'right-[calc(100%+6px)]' : 'left-[calc(100%+6px)]'}`}
-              onKeyDown={(e) => { if (e.key === 'ArrowLeft') { setSub(false); (ref.current?.querySelector('[aria-haspopup]') as HTMLElement | null)?.focus(); } }}>
-              {collections.map((c) => {
-                const on = its.every((i) => i.collections.includes(c));
-                return (
-                  <button key={c} type='button' role='menuitemcheckbox' aria-checked={on} title={pathOf(c)} className={item} style={{ paddingLeft: 10 + depthOf(c) * 14 }} onClick={() => onToggleColl(c, !on)}>
-                    <CollTile name={c} /><span className='min-w-0 flex-1 truncate text-left'>{labelOf(c)}</span>{on && <CheckIcon className='size-4 flex-none' />}
-                  </button>
-                );
-              })}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {sub && <CollFlyouts host={subRef} names={collections} art={(c) => <CollTile name={c} />} on={(c) => its.every((i) => i.collections.includes(c))} onToggle={onToggleColl}
+          onOut={() => { setSub(false); subRef.current?.querySelector<HTMLElement>('[aria-haspopup]')?.focus(); }} />}
       </div>
       {onTags && <button type='button' role='menuitem' className={item} onClick={act(onTags)}><TagIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Labels…</span></button>}
       {!set && (it.image || it.media) && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
@@ -599,11 +567,7 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
         <DropdownMenuContent align='center' side='top' className='w-52'>
           <DropdownMenuGroup>
             <DropdownMenuLabel>Add {count} to</DropdownMenuLabel>
-            {[...collections, UNSORTED].map((c) => (
-              <DropdownMenuCheckboxItem key={c} checked={false} title={pathOf(c)} style={{ paddingLeft: 10 + depthOf(c) * 14 }} onCheckedChange={() => onMove(c)}>
-                <CollTile name={c} /><span className='truncate'>{labelOf(c)}</span>
-              </DropdownMenuCheckboxItem>
-            ))}
+            <CollSubs names={[...collections.filter((c) => !depthOf(c)), UNSORTED]} art={(c) => <CollTile name={c} />} onPick={onMove} />
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

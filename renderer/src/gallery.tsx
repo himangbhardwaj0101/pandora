@@ -20,7 +20,7 @@ import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
 import { Face } from './ShelfClip';
 import { Crumbs, GRID_GAP, SideEdge, STRIP_W, Strip, useSidebar, type Place as PageName } from './shell';
-import { HeatTick, HeatCross, HeatSpinner, HeatEmpty, HeatDownload } from './HeatIcons';
+import { HeatTick, HeatCross, HeatSpinner, NoMatch, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
 import { MetalButton } from './components/metal-button';
 import {
@@ -28,7 +28,7 @@ import {
 } from './screens';
 import { DropSave, tagOf, type DropRun } from './DropSave';
 import { collCount, memberOf, searchable, textIn, Thumb, type Toast } from './pieces';
-import { NoteFace, noteHeight, noteWords, KIND_ICON } from './NoteCard';
+import { NoteFace, noteHeight, taller, noteWords, KIND_ICON } from './NoteCard';
 import { noteOf } from './notes';
 import { NotePage } from './NotePage';
 import { PinButton } from './PinButton';
@@ -1115,7 +1115,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
             {noMatch && (
               <Empty data-fold='mid' className='pd-rise border border-border py-20'>
                 <EmptyHeader>
-                  <EmptyMedia><HeatEmpty size={56} /></EmptyMedia>
+                  <EmptyMedia><NoMatch /></EmptyMedia>
                   <EmptyTitle>Nothing matches these filters</EmptyTitle>
                   <EmptyDescription>Try removing one of them, or clear everything to see all {all.length} saves.</EmptyDescription>
                 </EmptyHeader>
@@ -1586,12 +1586,20 @@ function Masonry<T extends Item>({ items, render, lead, cols: n, left, openLeft 
   // What's above the cards can change too, so every other render measures. New cards from scrolling move nothing.
   React.useLayoutEffect(() => { if (drawn.current !== band) drawn.current = band; else measure.current(); });
 
+  // A card that shows a hidden line in full pushes the ones under it down for as long as it does.
+  const [, grown] = React.useReducer((v: number) => v + 1, 0);
+  React.useEffect(() => {
+    let t = 0; const f = () => { if (ref.current) ref.current.dataset.grow = ''; window.clearTimeout(t); t = window.setTimeout(() => { if (ref.current) delete ref.current.dataset.grow; }, 260); grown(); };
+    taller.tell.add(f); return () => { taller.tell.delete(f); window.clearTimeout(t); };
+  }, []);
+  const real = !taller.by.size ? deal : deal.map(({ full, tops }) => { let more = 0; const next = tops.map((t) => { const px = (t.k >= 0 && taller.by.get(items[t.k].id)) || 0, at = { ...t, top: t.top + more, h: t.h + px }; more += px; return at; }); return { full: full + more, tops: next }; });
+
   const draw = (k: number, h: number, top: number) => {
     if (k < 0) { const l = lead![lead!.length + k]; return <div key={`lead${lead!.length + k}`} data-fold='card' className='absolute inset-x-0' style={{ top, height: h }}>{l.node}</div>; }
     const it = items[k];
     return <Place key={it.id} data-fold='card' style={{ top, height: h }} still={shownIds.current.has(it.id) || top > innerHeight /* below the screen: nobody sees it arrive */} variants={cardOut(it.id)} animate='here' exit='gone'>{render(it, k, Math.round(colW))}</Place>;
   };
-  const cols = deal.map(({ full, tops }) => {
+  const cols = real.map(({ full, tops }) => {
     const near = whole ? tops : tops.filter((t) => t.top < band[1] && t.top + t.h > band[0]);
     return { full, nodes: near.map((t) => draw(t.k, t.h, t.top)) };
   });
@@ -1756,11 +1764,11 @@ function SearchOverlay({ lib, all, initial, browse, leaving, onClose, onApply, o
                 <section className='pt-1.5'>
                   {head(hits.length ? `${hits.length} ${notes ? (hits.length === 1 ? 'note' : 'notes') : hits.length === 1 ? 'save' : 'saves'}` : notes ? 'No notes match' : 'No saves match', hits.length > 6 ? <Button variant='link' size='xs' className='text-highlight' onClick={go}>Show all in {notes ? 'Notes' : 'gallery'}</Button> : undefined)}
                   {hits.length === 0 ? (
-                    <div className='pd-rise flex flex-col items-center gap-3 py-10 text-center'>
-                      <HeatEmpty size={52} />
-                      <div className='font-heading text-base font-semibold'>Nothing for “{q.trim()}” yet</div>
-                      <p className='m-0 max-w-[380px] text-sm leading-5 text-muted-foreground'>Pandora looked in titles, notes, labels, the text inside your screenshots, collections and sites.{type !== 'all' ? ' You are only searching ' + (type === 'images' ? 'screenshots' : type === 'videos' ? 'videos' : type === 'sounds' ? 'sounds' : type === 'notes' ? 'notes' : 'links') + '.' : ''}</p>
-                      <div className='flex flex-wrap justify-center gap-2'>
+                    <div className='pd-rise flex flex-col items-center py-10 text-center'>
+                      <NoMatch width={144} />
+                      <div className='mt-4 font-heading text-base font-semibold'>Nothing for “{q.trim()}” yet</div>
+                      <p className='m-0 mt-1.5 max-w-[380px] text-sm leading-5 text-muted-foreground'>Pandora looked in titles, notes, labels, the text inside your screenshots, collections and sites.{type !== 'all' ? ' You are only searching ' + (type === 'images' ? 'screenshots' : type === 'videos' ? 'videos' : type === 'sounds' ? 'sounds' : type === 'notes' ? 'notes' : 'links') + '.' : ''}</p>
+                      <div className='mt-6 flex flex-wrap justify-center gap-2'>
                         {type !== 'all' && <Button variant='secondary' className={chip} onClick={() => setType('all')}>Search everything</Button>}
                         {q.trim().includes(' ') && <Button variant='secondary' className={chip} onClick={() => setQ(q.trim().split(/\s+/)[0])}>Try “{q.trim().split(/\s+/)[0]}”</Button>}
                         <Button variant='ghost' className={chip} onClick={() => setQ('')}>Clear search</Button>

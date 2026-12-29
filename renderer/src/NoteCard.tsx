@@ -42,19 +42,30 @@ export function Painted({ text, lang }: { text: string; lang?: string }) {
   return <>{paint(text, langOf(text, lang)).map((x, k) => (x.c ? <span key={k} className={x.c}>{x.t}</span> : x.t))}</>;
 }
 
-/** A hidden line: what it is, dots, Show for 30 seconds, Copy. */
-export function SecretRow({ label, value, small = false, ask = true, onAsked }: { label: string; value: string; small?: boolean; ask?: boolean; onAsked?: () => void }) {
+// Cards in the Gallery have a worked-out height. One that shows something hidden in full is this much taller meanwhile.
+export const taller = { by: new Map<string, number>(), tell: new Set<() => void>(), set(id: string, px: number) { if ((this.by.get(id) || 0) === px) return; if (px) this.by.set(id, px); else this.by.delete(id); this.tell.forEach((f) => f()); } };
+
+/** A hidden line: what it is, dots, Show for 30 seconds, Copy. onTall: how much more room the whole value takes. */
+export function SecretRow({ label, value, small = false, ask = true, onAsked, onTall }: { label: string; value: string; small?: boolean; ask?: boolean; onAsked?: () => void; onTall?: (px: number) => void }) {
+  const row = React.useRef<HTMLSpanElement>(null), said = React.useRef<HTMLSpanElement>(null), tell = React.useRef(onTall); tell.current = onTall;
+  const [long, setLong] = React.useState(false); // too long to stand beside its buttons: they go under it
   const [on, setOn] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   React.useEffect(() => { if (!on) return; const t = window.setTimeout(() => setOn(false), 30000); return () => window.clearTimeout(t); }, [on]);
   React.useEffect(() => { if (!copied) return; const t = window.setTimeout(() => setCopied(false), 1400); return () => window.clearTimeout(t); }, [copied]);
+  React.useLayoutEffect(() => {
+    const el = row.current; if (!on || !el || !tell.current) return;
+    const ro = new ResizeObserver(() => tell.current?.(Math.max(0, el.offsetHeight - 32))); ro.observe(el); tell.current(Math.max(0, el.offsetHeight - 32));
+    return () => { ro.disconnect(); tell.current?.(0); };
+  }, [on, long]);
+  const show = () => { setLong(small && !!said.current && value.length * 7.9 > said.current.clientWidth); setOn(true); };
   const btn = `flex-none rounded-full px-2.5 font-medium text-muted-foreground outline-none transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 ${small ? 'h-6 text-xs' : 'h-7 text-[13px]'}`;
-  const flip = () => { if (on) setOn(false); else if (ask) askReveal(() => { onAsked?.(); setOn(true); }); else setOn(true); };
+  const flip = () => { if (on) setOn(false); else if (ask) askReveal(() => { onAsked?.(); show(); }); else show(); };
   return (
     <span className='flex min-w-0 flex-col gap-1.5'>
       <span className='truncate text-xs text-muted-foreground first-letter:uppercase'>{label}</span>
-      <span className={`flex min-w-0 items-center gap-0.5 rounded-[18px] border border-foreground/10 bg-background ${small ? 'min-h-8 pl-3 pr-1' : 'min-h-10 pl-4 pr-1.5'}`}>
-        <span className={`min-w-0 flex-1 font-mono text-[13px] ${on ? (small ? 'truncate' : 'whitespace-pre-wrap py-2 [overflow-wrap:anywhere]') : 'overflow-hidden whitespace-nowrap tracking-[.2em]'}`}><RevealText value={value} on={on} /></span>
+      <span ref={row} className={`flex min-w-0 items-center gap-0.5 ${on && long ? 'flex-wrap justify-end pb-1' : ''} rounded-[18px] border border-foreground/10 bg-background ${small ? 'min-h-8 pl-3 pr-1' : 'min-h-10 pl-4 pr-1.5'}`}>
+        <span ref={said} className={`min-w-0 font-mono text-[13px] ${on && long ? 'basis-full pr-2 pt-1.5' : 'flex-1'} ${on ? `whitespace-pre-wrap [overflow-wrap:anywhere] ${small ? '' : 'py-2'}` : 'overflow-hidden whitespace-nowrap tracking-[.2em]'}`}><RevealText value={value} on={on} /></span>
         <button type='button' className={`${btn} px-2`} aria-label={`${on ? 'Hide' : 'Show'} ${label}`} title={on ? 'Hide' : 'Show for 30 seconds'} onClick={flip}><Eye open={on} /></button>
         <button type='button' className={btn} aria-label={`Copy ${label}`} onClick={() => { navigator.clipboard.writeText(value).catch(() => {}); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
       </span>
@@ -124,7 +135,7 @@ export function ColourCode({ c, v }: { c: string; v: Rgba }) {
 export function NoteFace({ it, width, live = false, className = '' }: { it: Item; width?: number; live?: boolean; className?: string }) {
   useNotePrefs();
   const { blocks, sum } = noteOf(it);
-  const { title, faces, rest } = layout(it, width || 260);
+  const { title, faces, rest } = layout(it, width || 260), tall = React.useRef(new Map<number, number>());
   const Icon = KIND_ICON[sum.label];
   const tick = (b: Block, n: number) => {
     if (b.kind !== 'list') return;
@@ -188,7 +199,7 @@ export function NoteFace({ it, width, live = false, className = '' }: { it: Item
           ) : (
             <span key={k} className='flex flex-none flex-col gap-2.5'>
               {b.lines.flatMap((l) => secretRows(l, hideOf(it))).slice(0, lines).map((r, n) => (live
-                ? <span key={n} className='pointer-events-auto relative z-[2]' onClick={(e) => e.stopPropagation()}><SecretRow {...r} small /></span>
+                ? <span key={n} className='pointer-events-auto relative z-[2]' onClick={(e) => e.stopPropagation()}><SecretRow {...r} small onTall={(px) => { tall.current.set(n, px); taller.set(it.id, [...tall.current.values()].reduce((a, b) => a + b, 0)); }} /></span>
                 : <span key={n} className='flex flex-col gap-1.5'><span className='truncate text-xs text-muted-foreground first-letter:uppercase'>{r.label}</span><span className='flex h-8 items-center rounded-full border border-foreground/10 bg-background px-3 font-mono text-[13px] tracking-[.2em]'>••••••••</span></span>))}
             </span>
           )))}
