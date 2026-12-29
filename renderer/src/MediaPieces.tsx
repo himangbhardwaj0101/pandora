@@ -2,8 +2,8 @@
 import * as React from 'react';
 import type { Item } from './api';
 import { api, videoSrc, imgSrc } from './api';
-import { DownloadIcon, ExpandIcon, MuteIcon, PadlockIcon, PauseIcon, PlayIcon, SoundIcon, VideoIcon, VolumeIcon } from './icons';
-import { claim, RATES, setRate, useRate, clock, formatOf, openOutside, seekSound, sizeText, toggleSound, useSound } from './media';
+import { CloseIcon, DownloadIcon, ExpandIcon, MuteIcon, PadlockIcon, PauseIcon, PlayIcon, SoundIcon, VideoIcon, VolumeIcon } from './icons';
+import { flipFilm, isOn, leaveFilm, muteFilm, muteSound, RATES, seekFilm, showFilm, useFilm, setRate, useRate, clock, formatOf, openOutside, seekSound, sizeText, toggleSound, useSound } from './media';
 import { shown } from './secrets';
 import { Button } from '@/components/ui/button';
 
@@ -94,6 +94,7 @@ export function SoundPlayer({ it, small = false, reveal = false }: { it: Item; s
       <div className='flex items-center gap-4'>
         <PlayButton it={it} big={!small} className={small ? 'size-10' : 'size-14'} />
         <span className='text-sm tabular-nums'>{clock(s.at)}<span className='text-muted-foreground'> of {clock(length)}</span></span>
+        <Button variant='ghost' size='icon' className='flex-none rounded-full text-muted-foreground' aria-label={s.mute ? 'Sound on' : 'Sound off'} title={s.mute ? 'Sound on' : 'Sound off'} onClick={muteSound}>{s.mute ? <MuteIcon /> : <VolumeIcon />}</Button>
         <span className='ml-auto truncate text-sm text-muted-foreground'>{[formatOf(it), sizeText(it.bytes)].filter(Boolean).join(' · ')}</span>
       </div>
     </div>
@@ -112,34 +113,62 @@ function Cant({ it, what, onBad }: { it: Item; what?: string; onBad: (t: string)
 }
 
 /** A video with its own controls. It starts when asked, and stops whatever else was playing. */
-export function VideoPlayer({ it, start = false, small = false }: { it: Item; start?: boolean; small?: boolean }) {
-  const v = React.useRef<HTMLVideoElement>(null), box = React.useRef<HTMLDivElement>(null);
-  const [s, set] = React.useReducer((a: { on: boolean; at: number; length: number; mute: boolean; bad: boolean }, b: Partial<{ on: boolean; at: number; length: number; mute: boolean; bad: boolean }>) => ({ ...a, ...b }), { on: false, at: 0, length: it.length || 0, mute: false, bad: !!it.cant });
+type FilmProps = { it: Item; start?: boolean; small?: boolean; /** it may play on in the small player after this one goes */ keep?: boolean };
+export const VideoPlayer = (p: FilmProps) => <Film key={p.it.id} {...p} />;
+function Film({ it, start = false, small = false, keep = false }: FilmProps) {
+  const host = React.useRef<HTMLDivElement>(null), box = React.useRef<HTMLDivElement>(null), s = useFilm(it.id), length = s.length || it.length || 0;
   const [idle, setIdle] = React.useState(false), [bad, setBad] = React.useState(''), t = React.useRef(0);
-  const flip = () => { const el = v.current!; if (el.paused) el.play().catch(() => {}); else el.pause(); };
-  const go = (p: number) => { const el = v.current!; if (s.length) { el.currentTime = p * s.length; set({ at: el.currentTime }); } };
   const full = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void box.current!.requestFullscreen().catch(() => {}); };
   const stir = () => { setIdle(false); window.clearTimeout(t.current); t.current = window.setTimeout(() => setIdle(true), 2200); };
-  React.useEffect(() => { const el = v.current; if (start && el) el.play().catch(() => {}); return () => { window.clearTimeout(t.current); if (el) { el.pause(); el.removeAttribute('src'); el.load(); } }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  if (s.bad) return <Cant it={it} what={bad || undefined} onBad={setBad} />;
+  const may = React.useRef(keep); may.current = keep;
+  React.useLayoutEffect(() => { const h = host.current; if (!h) return; showFilm(it, h, start); return () => { window.clearTimeout(t.current); leaveFilm(it.id, h, may.current && isOn()); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { if (s.on) stir(); }, [s.on]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (it.cant || s.bad) return <Cant it={it} what={bad || undefined} onBad={setBad} />;
   const bar = 'text-white hover:bg-white/15 hover:text-white';
-  const len = () => { const d = v.current!.duration; return isFinite(d) ? d : it.length || 0; };
   return (
     <div ref={box} data-video='' onPointerMove={stir} onPointerLeave={() => setIdle(true)} className={`group/video relative size-full overflow-hidden bg-black text-white ${s.on && idle ? 'cursor-none' : ''}`}>
-      <video ref={v} src={videoSrc(it)!} poster={imgSrc(it) || undefined} preload='metadata' playsInline onClick={flip} onDoubleClick={full}
-        onPlay={(e) => { claim(e.currentTarget); set({ on: true }); stir(); }} onPause={() => set({ on: false })} onEnded={() => set({ on: false })} onTimeUpdate={(e) => set({ at: e.currentTarget.currentTime })} onDurationChange={() => set({ length: len() })}
-        onVolumeChange={(e) => set({ mute: e.currentTarget.muted })} onError={() => set({ bad: true })} className='size-full object-contain' />
+      <div ref={host} className='size-full' onClick={flipFilm} onDoubleClick={full} />
       {!s.on && s.at === 0 && <span aria-hidden className='pointer-events-none absolute left-1/2 top-1/2 flex size-16 -translate-1/2 items-center justify-center rounded-full bg-black/70'><PlayIcon className='ml-1 size-7' /></span>}
       <div className={`absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-linear-to-t from-black/80 to-transparent transition-opacity duration-200 focus-within:opacity-100 ${small ? 'px-2 pb-2 pt-8' : 'px-3 pb-3 pt-12'} ${s.on && idle ? 'opacity-0' : ''}`}>
-        <Button variant='ghost' size='icon' className={`${bar} flex-none rounded-full`} aria-label={s.on ? 'Pause' : 'Play'} title={s.on ? 'Pause' : 'Play'} onClick={flip}>{s.on ? <PauseIcon /> : <PlayIcon />}</Button>
-        <span className='flex-none text-xs tabular-nums'>{clock(s.at)} / {clock(s.length)}</span>
-        <div {...slider(s.at, s.length)} {...drag(go)} onKeyDown={jumps(s.at, s.length, go)} className='mx-2 flex h-6 min-w-8 flex-1 cursor-pointer touch-none items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-white/60'>
-          <span className='relative h-1.5 w-full rounded-full bg-white/30'><span className='absolute inset-y-0 left-0 min-w-1.5 rounded-full bg-white' style={{ width: `${s.length ? Math.min(100, s.at / s.length * 100) : 0}%` }} /></span>
+        <Button variant='ghost' size='icon' className={`${bar} flex-none rounded-full`} aria-label={s.on ? 'Pause' : 'Play'} title={s.on ? 'Pause' : 'Play'} onClick={flipFilm}>{s.on ? <PauseIcon /> : <PlayIcon />}</Button>
+        <span className='flex-none text-xs tabular-nums'>{clock(s.at)} / {clock(length)}</span>
+        <div {...slider(s.at, length)} {...drag(seekFilm)} onKeyDown={jumps(s.at, length, seekFilm)} className='mx-2 flex h-6 min-w-8 flex-1 cursor-pointer touch-none items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-white/60'>
+          <span className='relative h-1.5 w-full rounded-full bg-white/30'><span className='absolute inset-y-0 left-0 min-w-1.5 rounded-full bg-white' style={{ width: `${length ? Math.min(100, s.at / length * 100) : 0}%` }} /></span>
         </div>
-        <Button variant='ghost' size='icon' className={`${bar} flex-none rounded-full`} aria-label={s.mute ? 'Sound on' : 'Sound off'} title={s.mute ? 'Sound on' : 'Sound off'} onClick={() => { v.current!.muted = !v.current!.muted; }}>{s.mute ? <MuteIcon /> : <VolumeIcon />}</Button>
+        <Button variant='ghost' size='icon' className={`${bar} flex-none rounded-full`} aria-label={s.mute ? 'Sound on' : 'Sound off'} title={s.mute ? 'Sound on' : 'Sound off'} onClick={muteFilm}>{s.mute ? <MuteIcon /> : <VolumeIcon />}</Button>
         {!small && <Button variant='ghost' size='icon' className={`${bar} flex-none rounded-full`} aria-label='Full screen' title='Full screen' onClick={full}><ExpandIcon /></Button>}
       </div>
     </div>
+  );
+}
+
+
+/** What goes on playing after you leave its save: a small player in the corner. Pressing it opens the save where it is now. */
+export function MiniPlayer({ it, onOpen, onClose }: { it: Item; onOpen: () => void; onClose: () => void }) {
+  const video = it.media === 'video', sound = useSound(it.id), film = useFilm(it.id), s = video ? film : sound, length = s.length || it.length || 0, part = length ? s.at / length : 0;
+  const host = React.useRef<HTMLDivElement>(null), go = (p: number) => (video ? seekFilm(p) : seekSound(it, p)), hidden = !!it.masked;
+  const name = hidden ? `Masked ${it.media}` : nameFor(it), bars = React.useMemo(() => (hidden ? FLAT.slice(0, 40) : shapeOf(it, 40)), [it, hidden]);
+  React.useLayoutEffect(() => { const h = host.current; if (!h) return; showFilm(it, h, false); return () => leaveFilm(it.id, h, true); }, [it.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const small = 'size-8 flex-none rounded-full text-white/75 hover:bg-white/12 hover:text-white';
+  return (
+    <section aria-label='Playing now' className='pd-mini pd-fade-in' data-video={video || undefined}>
+      {video && <button type='button' tabIndex={-1} aria-label={`Open ${name}`} onClick={onOpen} className='pd-mini-film'>
+        <div ref={host} className={hidden ? 'invisible size-full' : 'size-full'} />{hidden && <span className='absolute inset-0 flex items-center justify-center text-white/60'><PadlockIcon className='size-5' /></span>}
+      </button>}
+      <div className='flex items-center gap-1 pb-1 pl-4 pr-2 pt-2'>
+        <button type='button' onClick={onOpen} title='Open it' className='flex h-8 min-w-0 flex-1 items-center rounded-full text-left text-[13px] font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-white/50'><span className='truncate'>{name}</span></button>
+        <Button variant='ghost' size='icon' className={small} aria-label={s.mute ? 'Sound on' : 'Sound off'} title={s.mute ? 'Sound on' : 'Sound off'} onClick={video ? muteFilm : muteSound}>{s.mute ? <MuteIcon /> : <VolumeIcon />}</Button>
+        <Button variant='ghost' size='icon' className={small} aria-label='Stop and close' title='Stop and close' onClick={onClose}><CloseIcon /></Button>
+      </div>
+      <div className='pd-pilled'>
+        <button type='button' aria-label={`${s.on ? 'Pause' : 'Play'} ${name}`} title={s.on ? 'Pause' : 'Play'} onClick={() => (video ? flipFilm() : toggleSound(it))} className='pd-pilled-go'>{s.on ? <PauseIcon className='size-4' /> : <PlayIcon className='ml-0.5 size-4' />}</button>
+        <span {...slider(s.at, length)} {...drag(go)} onKeyDown={jumps(s.at, length, go)} className='pd-pilled-wave'>
+          {video ? <span className='relative h-1.5 w-full rounded-full bg-white/25'><span className='absolute inset-y-0 left-0 min-w-1.5 rounded-full bg-[var(--one)]' style={{ width: `${Math.min(100, part * 100)}%` }} /></span>
+            : bars.map((v, k) => <i key={k} data-lit={part > 0 && (k + 0.5) / bars.length <= part ? '' : undefined} style={{ height: `calc(2px + ${Math.round(v * 100)}% - ${(v * 2).toFixed(2)}px)` }} />)}
+        </span>
+        <span className='pd-pilled-time'>{clock(s.at)}<span className='text-white/50'> / {clock(length)}</span></span>
+      </div>
+    </section>
   );
 }
 

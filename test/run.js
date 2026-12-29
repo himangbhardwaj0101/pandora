@@ -96,6 +96,83 @@ function mockFetch(routes) {
     assert.deepStrictEqual(new Library(d).snapshot().info, {});
     assert.ok(fs.existsSync(path.join(d, 'images', 'collections.json.damaged')));
   });
+  await t('projects: three levels, the same name in different places, and Undo', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-'));
+    const lib = new Library(d);
+    const { name, made } = lib.addProject({ name: 'UI/UX Design', project: 'ui-ux', color: '#9a86c9', inside: [{ name: 'Components', color: '#7fa892', inside: ['Buttons', 'Menus'] }, { name: 'Typography', inside: ['Buttons'] }] });
+    assert.strictEqual(name, 'UI/UX Design'); assert.strictEqual(made.length, 6);
+    let s = new Library(d).snapshot();
+    assert.strictEqual(s.collections[0], 'UI/UX Design', 'projects come first');
+    assert.strictEqual(new Set(s.collections.map((c) => c.toLowerCase())).size, s.collections.length, 'every key is its own');
+    assert.strictEqual(s.info['Typography (UI/UX Design)'].name, 'Typography');
+    assert.deepStrictEqual(s.info['Buttons (Typography)'], { parent: 'Typography (UI/UX Design)', name: 'Buttons' });
+    assert.throws(() => lib.addProject({ name: 'ui/ux design', inside: [] }));
+    assert.throws(() => lib.setCollectionInfo('UI', { parent: 'Buttons' }), 'no fourth level');
+    assert.throws(() => lib.setCollectionInfo(name, { parent: 'UI' }));
+    assert.throws(() => lib.setCollectionInfo('Typography', { parent: name }), 'one of that name is there');
+    // a new one goes where it was asked for, and an old name is found only in its own place
+    assert.strictEqual(lib.addCollection('Buttons', { parent: 'Components' }), 'Buttons');
+    assert.strictEqual(lib.addCollection('Menus'), 'Menus 2');
+    assert.strictEqual(lib.labelOf('Menus 2'), 'Menus');
+    // a loose one with sub-collections can move into a project, and back
+    lib.addCollection('Pricing', { parent: 'UI' });
+    lib.setCollectionInfo('UI', { parent: name });
+    assert.strictEqual(lib.snapshot().info.Pricing.parent, 'UI');
+    lib.setCollectionInfo('UI', { parent: null });
+    assert.throws(() => lib.setCollectionInfo('UI', { parent: 'Branding' }));
+    // names: the key follows, what is inside follows the key
+    assert.strictEqual(lib.renameCollection('Components', 'Branding'), 'Branding (UI/UX Design)');
+    assert.strictEqual(lib.snapshot().info.Buttons.parent, 'Branding (UI/UX Design)');
+    assert.throws(() => lib.renameCollection('Typography (UI/UX Design)', 'Branding'));
+    assert.strictEqual(lib.renameCollection('Branding (UI/UX Design)', 'Components'), 'Components');
+    // deleted with everything in it, the saves stay, and Undo puts all of it back
+    const it = lib.addItem({ kind: 'note', title: 'a', text: 'x', collections: ['Buttons (Typography)', 'UI'] }), only = lib.addItem({ kind: 'note', title: 'b', text: 'y', collections: ['Buttons'] });
+    const had = lib.snapshot(), { moved, undo } = lib.deleteTree(name);
+    assert.strictEqual(moved, 1); assert.deepStrictEqual(lib._find(it.id).collections, ['UI']); assert.deepStrictEqual(lib._find(only.id).collections, []);
+    assert.ok(!new Library(d).snapshot().collections.includes('Buttons'));
+    lib.restoreTree(JSON.parse(JSON.stringify(undo)));
+    s = new Library(d).snapshot();
+    assert.deepStrictEqual(s.collections, had.collections); assert.deepStrictEqual(s.info, had.info);
+    assert.deepStrictEqual([...s.items.find((i) => i.id === it.id).collections].sort(), ['Buttons (Typography)', 'UI']);
+    // one collection taken out of a project leaves what was inside it in the project
+    lib.deleteCollection('Components');
+    assert.strictEqual(lib.snapshot().info.Menus.parent, name);
+    // a loop in the file is not followed
+    lib.info.UI = { parent: 'Branding' }; lib.info.Branding = { parent: 'UI' };
+    assert.ok(lib.snapshot().collections.includes('UI') && lib.snapshot().collections.includes('Branding'));
+    assert.strictEqual(lib.suggest('A tidy menus page'), 'Menus');
+  });
+  await t('projects: in the first setup the five starting collections make way, but never one that was used', () => {
+  const spec = (name) => ({ name, project: 'coding', fresh: true, inside: [{ name: 'UI', inside: ['Forms'] }] });
+  let lib = new Library(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-')));
+  lib.addProject(spec('Coding')); lib.addProject(spec('More'));
+  assert.deepStrictEqual(lib.data.collections.filter((c) => !lib._up(c)), ['Coding', 'More']);
+  assert.strictEqual(lib.labelOf(lib._kidsOf('More')[0]), 'UI');
+  lib = new Library(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-'))); lib.addCollection('Mine'); lib.addProject(spec('Coding'));
+  assert.ok(lib.data.collections.includes('Branding') && lib.data.collections.includes('Mine'));
+  lib = new Library(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-'))); lib.addItem({ kind: 'note', text: 'hello', title: 'hello', collections: [] }); lib.addProject(spec('Coding'));
+  assert.ok(lib.data.collections.includes('Branding'));
+});
+
+await t('projects: an older library opens untouched, and 1.3.0 reads one with projects', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-old-')); fs.mkdirSync(path.join(d, 'images'));
+    const old = JSON.stringify({ version: 2, collections: ['UI', 'Motion', 'Pricing'], widgetHidden: ['Motion'], items: [{ id: 'a', kind: 'note', title: 't', text: 'x', collections: ['Pricing'], comments: [], createdAt: '2026-01-01T00:00:00.000Z' }], lastCollection: 'UI' });
+    const info = JSON.stringify({ version: 1, info: { Pricing: { parent: 'UI', color: '#9a86c9' } } });
+    fs.writeFileSync(path.join(d, 'pandora.json'), old); fs.writeFileSync(path.join(d, 'images', 'collections.json'), info);
+    const lib = new Library(d), s = lib.snapshot();
+    assert.deepStrictEqual(s.collections, ['UI', 'Pricing', 'Motion']); assert.deepStrictEqual(s.info, { Pricing: { parent: 'UI', color: '#9a86c9' } });
+    assert.strictEqual(fs.readFileSync(path.join(d, 'pandora.json'), 'utf8'), old); assert.strictEqual(fs.readFileSync(path.join(d, 'images', 'collections.json'), 'utf8'), info);
+    lib.addProject({ name: 'Work', project: 'ui-ux', inside: [{ name: 'UI', inside: ['Pricing'] }] });
+    lib.setInCollection('a', 'Pricing (UI)', true);
+    // the 1.3.0 release's own library, as it was published
+    const Old = require('./fixtures/1.3.0/library').Library, then = new Old(d);
+    assert.deepStrictEqual(then.data.collections, ['UI', 'Motion', 'Pricing', 'Work', 'UI (Work)', 'Pricing (UI)']);
+    then.renameCollection('Motion', 'Moving'); then.addItem({ kind: 'note', title: 'new', text: 'z', collections: ['UI (Work)'] });
+    const back = new Library(d).snapshot();
+    assert.strictEqual(back.info['Pricing (UI)'].parent, 'UI (Work)'); assert.strictEqual(back.info['UI (Work)'].name, 'UI');
+    assert.deepStrictEqual(back.items.find((i) => i.id === 'a').collections, ['Pricing', 'Pricing (UI)']);
+    assert.ok(back.collections.includes('Moving'));
+  });
   await t('pins stay with saves and collections; pinned collections come first', () => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-pin-'));
     const lib = new Library(d);
@@ -397,10 +474,47 @@ function mockFetch(routes) {
     assert.deepStrictEqual(S.kindsIn('wifi password: hunter22'), ['password']);
     assert.deepStrictEqual(S.kindsIn('card 4242 4242 4242 4242'), ['card']);
     assert.deepStrictEqual(S.kindsIn('sk-proj-abcDEF1234567890abcdefXYZ', 'AKIAIOSFODNN7EXAMPLE', 'ghp_0123456789abcdefghijABCDEFGHIJ0123'), ['key']);
-    for (const ok of ['Forgot password? Reset it', 'order 1234 5678 9012 3456', 'pin.it/abc123', 'password is required', 'Phone +44 7700 900123']) assert.deepStrictEqual(S.kindsIn(ok), [], ok);
+    for (const ok of ['Forgot password? Reset it', 'order 1234 5678 9012 3456', 'pin.it/abc123', 'password is required', 'Phone +44 7700 900123']) assert.deepStrictEqual(S.sureIn(ok), [], ok);
     assert.strictEqual(S.maskText('wifi password: hunter22'), 'wifi password: ••••••••');
     assert.ok(S.maskText('my card 4242424242424242').endsWith('4242') && !S.maskText('my card 4242424242424242').includes('42424242'));
     assert.strictEqual(S.describe(['password', 'card']), 'a password and a card number');
+  });
+
+  await t('sensitive text: every kind on the list is found, and what only looks like one is not', () => {
+    const S = require('../lib/sensitive'); // all of these are made up
+    for (const [text, kind] of [
+      ['Wi-Fi: Studio 5G / lantern2026', 'password'], ['WIFI:T:WPA;S:Studio;P:lantern2026;;', 'password'], ['DB_PASSWORD=marble-door-9', 'password'], ['postgres://app:marble9door@db.example:5432/app', 'password'],
+      ['PIN: 4821', 'pin'], ['OTP 482913', 'otp'], ['482913 is your Acme verification code', 'otp'], ['Backup codes:\n4f9a-81bc\n77de-02fa', 'backup'], ['First pet: Biscuit', 'answer'],
+      ['STRIPE_HOOK_SECRET=whsec_1234567890abcdef', 'key'], ['-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----', 'private'], ['https://hooks.slack.com/services/T000/B000/0000', 'hook'], ['https://example.com/login?token=abc123def456ghi', 'hook'],
+      ['Licence key: AB12C-34DEF-56GH7', 'licence'], ['Seed phrase: apple river stone cloud paper light green table chair mouse house wind', 'seed'],
+      ['4242 4242 4242 4242', 'card'], ['CVV 123', 'cvv'], ['GB82 WEST 1234 5698 7654 32', 'bank'], ['Account no: 123456789012', 'bank'],
+      ['Aadhaar: 2345 6789 0124', 'aadhaar'], ['ABCPE1234F', 'pan'], ['078-05-1120', 'ssn'], ['Passport no. K1234567', 'passport'], ['Driving licence: KA01 20110012345', 'driving'],
+      ['+91 98765 43210', 'phone'], ['ana.k@okaxis', 'upi'], ['DOB: 12/05/1990', 'dob'], ['Flat 12, Rose Court, Pune 411001', 'address'], ['Flat 12\nRose Court\nPune 411001', 'address'],
+    ]) { assert.deepStrictEqual(S.kindsIn(text), [kind], text); assert.deepStrictEqual(S.sureIn(text), ['phone', 'upi', 'dob', 'address'].includes(kind) ? [] : [kind], text); assert.ok(S.maskText(text).includes('••••••••'), text); }
+    for (const ok of ['1000 2000 3000 4000', 'Sizes 1200 1600 1920 2400', 'Tracking 919876543210', 'Meeting 12-12-2026 at 10:30, room 4', 'Pin 2024 posters to the wall', 'API_KEY=process.env.API_KEY', 'password: string', 'border radius 12 16 20 24 28 32', 'ana@example.com', 'ABCDE1234F']) assert.deepStrictEqual(S.kindsIn(ok), [], ok);
+    assert.strictEqual(S.maskText('password: abc12'), S.maskText('password: abc12def34ghi56')); // the dots never give the length away
+  });
+
+  await t('masking: sure things are hidden at once, a phone number waits to be asked about, and each piece keeps its own choice', () => {
+    const S = require('../lib/sensitive'), N = require('../lib/notes'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-bare-')), lib = new Library(dir);
+    const id = S.idOf('+91 98765 43210'), again = (i) => new Library(dir).data.items.find((x) => x.id === i.id);
+    const phone = lib.addItem({ kind: 'note', title: 'p', text: 'Ana +91 98765 43210' }), both = lib.addItem({ kind: 'note', title: 'b', text: 'PIN: 4821\nAna +91 98765 43210\nhello' });
+    assert.strictEqual(phone.masked, undefined); assert.deepStrictEqual(phone.sensitive, ['phone']);
+    assert.strictEqual(both.masked, true); assert.deepStrictEqual(both.bare, [id]); assert.deepStrictEqual(S.partsOf(both).map((p) => p.kind), ['pin', 'phone']);
+    assert.deepStrictEqual(N.toBlocks(both.text, { hide: { bare: both.bare } }).map((b) => b.kind), ['secret', 'text']);
+    lib.updateItem(both.id, { bare: [] }); assert.strictEqual(again(both).bare, undefined); // and it stays hidden after a restart
+    lib.updateItem(both.id, { bare: [S.idOf('4821')] }); assert.deepStrictEqual(again(both).bare, [S.idOf('4821')]);
+    lib.updateItem(both.id, { masked: false }); assert.strictEqual(both.bare, undefined); lib.updateItem(both.id, { text: `${both.text}\nCVV 123` }); assert.strictEqual(again(both).masked, true); assert.deepStrictEqual(again(both).bare, [S.idOf('4821'), id]); // kept visible stays visible, what is new is masked
+    lib.updateItem(both.id, { text: both.text.replace('4821', '4822') }); assert.deepStrictEqual(both.bare, [S.idOf('4822'), id]); // a corrected PIN is as readable as it was
+    lib.updateItem(phone.id, { text: 'Ana +91 98765 43210\npassword: hunter22' }); assert.strictEqual(phone.masked, true); assert.deepStrictEqual(phone.bare, [id]);
+    lib.updateItem(phone.id, { text: 'nothing left' }); assert.strictEqual(phone.masked, undefined);
+    const own = lib.addItem({ kind: 'note', title: 'o', text: 'marble' }); lib.updateItem(own.id, { masked: true }); lib.updateItem(own.id, { text: 'marble\nAna +91 98765 43210' });
+    assert.strictEqual(again(own).whole, true); assert.ok(S.isWhole(own));
+    const pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')); lib.setMeta(pic.id, { text: 'Ana +91 98765 43210' }); assert.strictEqual(pic.masked, undefined); assert.strictEqual(pic.sensitive, undefined);
+    // a library from before the list grew: a note hidden whole stays whole, a phone number in a masked note stays readable
+    const file = path.join(dir, 'pandora.json'), d = JSON.parse(fs.readFileSync(file, 'utf8'));
+    d.items = [{ id: 'w', kind: 'note', title: 'w', text: 'Ana +91 98765 43210', masked: true }, { id: 'k', kind: 'note', title: 'k', text: 'password: hunter22\nAna +91 98765 43210', masked: true, sensitive: ['password'] }]; fs.writeFileSync(file, JSON.stringify(d));
+    const [w, k] = new Library(dir).data.items; assert.strictEqual(w.whole, true); assert.strictEqual(k.whole, undefined); assert.deepStrictEqual(k.bare, [id]);
   });
 
   await t('sensitive text: a password nobody labelled, beside an address or alone, and what only looks like one', () => {
@@ -414,23 +528,39 @@ function mockFetch(routes) {
       'ana@example.com', 'ana@example.com\nben@example.com', 'ana@example.com\n+44 7700 900123', 'ana@example.com\nwww.example.com', 'ana@example.com\nexample.com/ana2026', 'ana@example.com\n@ana_2026', 'ana@example.com\nDesigner', 'ana@example.com\n12 High Street',
       'ana@example.com\nINV-20418', 'ana@example.com\nreport2026.pdf', 'ana@example.com\n#FF7A00', 'Mail ana@example.com before 10:30am', 'Mail ana@example.com today', 'git@github.com:ana/box2026.git', 'ana@example.com:8080',
       'React@18.2.0', 'Icon@2x', 'Order#120456', 'Starting@499', 'Invoice\nINV-20418', 'https://example.com/Path@2026', 'Notes_2026.md', 'Q4-2026', '#ShotOniPhone15', 'Meet @Ana2026 at 5', 'const Total2026 = a * b', 'oklch(0.7 0.1 200)', 'iPhone15Pro', 'pw is short for password',
-    ]) assert.deepStrictEqual(S.kindsIn(ok), [], ok);
+    ]) assert.deepStrictEqual(S.sureIn(ok), [], ok);
+  });
+
+  await t('sensitive text: a recovery phrase nobody labelled checks itself; other lists of words are left alone', () => {
+    const S = require('../lib/sensitive'); // these two are the public examples of the standard, no one's wallet
+    const a = 'legal winner thank year wave sausage worth useful legal winner thank yellow', b = 'void come effort suffer camp survey warrior heavy shoot primary clutch crush open amazing screen patrol group space point ten exist slush involve unfold', list = a.split(' ');
+    for (const text of [a, b, `my wallet ${a} keep safe`, list.map((w, i) => `${i + 1}. ${w}`).join('\n'), list.join('\n'), a.toUpperCase()]) { assert.deepStrictEqual(S.sureIn(text), ['seed'], text); assert.ok(!/winner|effort/i.test(S.maskText(text)), text); }
+    for (const ok of [a.replace('yellow', 'zebra'), a.replace('yellow', 'zone'), list.slice(0, 11).join(' '), 'nature ocean animal school garden summer music video camera photo travel design', list.join(', ')]) assert.deepStrictEqual(S.sureIn(ok), [], ok);
+  });
+
+  await t('something private in a comment masks the save, and Leave visible is respected', () => {
+    const lib = new Library(fs.mkdtempSync(path.join(os.tmpdir(), 'pd-say-'))), pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')), note = lib.addItem({ kind: 'note', title: 'Trip', text: 'Trip to Goa' });
+    lib.addComment(pic.id, 'lovely spacing'); assert.strictEqual(pic.masked, undefined);
+    lib.addComment(pic.id, 'password: Sunrise@4821'); assert.strictEqual(pic.masked, true); assert.deepStrictEqual(pic.sensitive, ['password']);
+    lib.updateItem(pic.id, { masked: false }); lib.addComment(pic.id, 'and it is blue'); assert.strictEqual(pic.masked, false);
+    lib.addComment(note.id, 'nice'); assert.strictEqual(note.masked, undefined);
+    lib.updateComment(note.id, note.comments[0].at, { text: 'pin: 4821' }); assert.strictEqual(note.masked, true);
   });
 
   await t('sensitive text: an old save recognised only now is hidden, and one kept visible stays visible', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-late-')), lib = new Library(dir), text = 'ana@example.com\nSunrise@4821';
-    const pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')); lib.setMeta(pic.id, { text });
+    const pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')); pic.text = ''; lib.setMeta(pic.id, { text });
     const a = lib.addItem({ kind: 'note', title: 'a', text }), b = lib.addItem({ kind: 'note', title: 'b', text }), c = lib.addItem({ kind: 'note', title: 'c', text }); lib.updateItem(b.id, { masked: false });
     const file = path.join(dir, 'pandora.json'), d = JSON.parse(fs.readFileSync(file, 'utf8')); for (const i of d.items) if (i.id !== c.id) delete i.sensitive; fs.writeFileSync(file, JSON.stringify(d));
     const now = Object.fromEntries(new Library(dir).data.items.map((i) => [i.id, i]));
-    assert.strictEqual(now[a.id].masked, true); assert.strictEqual(now[b.id].masked, false); assert.strictEqual(now[c.id].masked, undefined); assert.strictEqual(now[a.id].text, text); assert.strictEqual(now[pic.id].masked, undefined); assert.deepStrictEqual(now[pic.id].sensitive, ['password']);
+    assert.strictEqual(now[a.id].masked, true); assert.strictEqual(now[b.id].masked, false); assert.strictEqual(now[c.id].masked, true); assert.strictEqual(now[a.id].text, text); assert.strictEqual(now[pic.id].masked, undefined); assert.deepStrictEqual(now[pic.id].sensitive, ['password']); // an older picture is asked about, not hidden
   });
 
   await t('notes: text saves, flagged when they look private, masked by choice, kept across restarts', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-note-'));
     const lib = new Library(dir);
     const n = lib.addItem({ kind: 'note', title: 'Wifi', text: 'Studio wifi\nwifi password: hunter22' });
-    assert.strictEqual(n.kind, 'note'); assert.deepStrictEqual(n.sensitive, ['password']); assert.strictEqual(n.masked, undefined);
+    assert.strictEqual(n.kind, 'note'); assert.deepStrictEqual(n.sensitive, ['password']); assert.strictEqual(n.masked, true);
     lib.updateItem(n.id, { masked: true, text: 'Studio wifi\nno secrets now' });
     const img = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x'));
     lib.setMeta(img.id, { text: 'api_key: sk-live-4f9a8b7c6d5e4f3a2b1c0d9e8f7a' });
@@ -694,10 +824,105 @@ function mockFetch(routes) {
     const s = 'Staging login\n\npassword: hunter2024\ntoken = abcdef1234567890\n\nAsk Anya for access';
     const b = N.toBlocks(s, { hide: true });
     assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'secret', 'text']);
+    const own = 'ana.r@studio.example\nmarble\n\n- door 12', o = N.toBlocks(own, { hide: true }); // masked by hand, nothing in it looks private
+    assert.ok(o.every((x) => x.kind === 'secret')); assert.strictEqual(N.toText(o), own);
     assert.deepStrictEqual(b[1].lines.map((l) => N.secretRows(l)[0].label), ['password', 'token']);
     assert.strictEqual(N.toText(b), s);
     const code = '```js\nconst password = "hunter2024";\n```\n\nok';
     assert.deepStrictEqual(N.toBlocks(code, { hide: true }).map((x) => x.kind), ['secret', 'text']); assert.strictEqual(N.toText(N.toBlocks(code, { hide: true })), code);
+  });
+
+  await t('notes: subheadings, pictures and highlights come back as written, and read as plain words', () => {
+    const N = require('../lib/notes'), M = require('../lib/marks');
+    const pic = '![Hero shot|1200x800](images/notes/0a1b2c3d.png)';
+    const s = `Try ==two weights== here.\n\n## Type ==scale==\n\n${pic}\n\n- [ ] Ask ==Anya==\n- [x] Done\n\n\`\`\`js\nif (a ==b== c) x();\n## not a heading\n\`\`\``;
+    const b = N.toBlocks(s);
+    assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'head', 'image', 'list', 'code']);
+    assert.deepStrictEqual(b[2], { kind: 'image', file: '0a1b2c3d.png', alt: 'Hero shot', w: 1200, h: 800 });
+    assert.strictEqual(N.toText(b), s);
+    assert.deepStrictEqual(N.kindsOf(b).has, ['plain', 'image', 'list', 'code']);
+    assert.strictEqual(N.copyText(s), 'Try two weights here.\n\nType scale\n\n- [ ] Ask Anya\n- [x] Done\n\n```js\nif (a ==b== c) x();\n## not a heading\n```');
+    assert.deepStrictEqual(N.picturesIn(s), ['0a1b2c3d.png']);
+    assert.strictEqual(N.noteTitle(`${pic}\n\n## Moodboard`), 'Moodboard'); assert.strictEqual(N.noteTitle(pic), 'Picture'); assert.strictEqual(N.copyText(pic), '');
+    assert.deepStrictEqual(N.toBlocks('![x](https://a.com/b.png)').map((x) => x.kind), ['text'], 'only Pandora’s own pictures'); assert.deepStrictEqual(N.toBlocks('![x](images/notes/../../a.png)').map((x) => x.kind), ['text']);
+    // words that only look like it stay as they are
+    for (const w of ['if a == b and c == d', 'a==b and c==d', '====', 'x ==\n== y', '##hash', '#### four']) { assert.strictEqual(M.bare(w), w); assert.strictEqual(N.copyText(w), w); assert.deepStrictEqual(N.toBlocks(w), [{ kind: 'text', text: w }]); }
+    assert.ok(N.isAutoTitle('## Type', '## Type\n\nx'), 'a title an older version made');
+  });
+  await t('notes: highlights follow the words while you type', () => {
+    const M = require('../lib/marks');
+    const s = M.toggle('one two three', 4, 7); assert.strictEqual(s, 'one ==two== three'); assert.strictEqual(M.toggle(s, 4, 7), 'one two three');
+    assert.strictEqual(M.toggle('one two three', 5, 10), 'one ==two three==', 'whole words'); assert.strictEqual(M.toggle('a\n\nb c', 0, 6), '==a==\n\n==b c==', 'line by line');
+    assert.strictEqual(M.toggle('one ==two three==', 8, 13), 'one ==two== three'); assert.ok(M.isOn('one ==two three==', 4, 7)); assert.ok(!M.isOn(s, 0, 7));
+    assert.strictEqual(M.toggle('f(x) y', 1, 4), '==f(x)== y');
+    assert.strictEqual(M.retype(s, 'one two! three'), 'one ==two==! three'); assert.strictEqual(M.retype(s, 'one tWwo three'), 'one ==tWwo== three');
+    assert.strictEqual(M.retype(s, 'zero one two three'), 'zero one ==two== three'); assert.strictEqual(M.retype(s, 'one  three'), 'one  three'); assert.strictEqual(M.retype(s, ''), '');
+    assert.strictEqual(M.cut(s, 0, 5) + '|' + M.cut(s, 5), 'one ==t==|==wo== three');
+    // whatever is highlighted and typed, the signs are never left showing
+    const words = 'ab (c) d-e, f=g ==h i\nj'; for (let a = 0; a < words.length; a++) for (let z = a + 1; z <= words.length; z++) assert.strictEqual(M.bare(M.toggle(words, a, z)), words, `${a}-${z}`);
+  });
+  await t('notes: bold, links and the rest share words, and are never left as signs', () => {
+    const M = require('../lib/marks'), N = require('../lib/notes'), words = 'ab (c) d-e, f=g ==h i\nj snake_case a**b `x https://a.com/b, naïve हिन्दी ok', kinds = ['mark', 'b', 'i', 'u', 's', 'code', 'link'];
+    let seed = 7; const any = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+    for (let k = 0; k < 3000; k++) {
+      let raw = words; for (let n = 0; n <= any(5); n++) { const a = any(words.length), kind = kinds[any(7)]; raw = M.toggle(raw, a, a + 1 + any(20), kind, kind === 'link' ? 'https://x.dev/a(b)' : undefined); }
+      assert.strictEqual(M.bare(raw), words, raw); assert.deepStrictEqual(M.read(M.cut(raw, 0)), M.read(raw), raw);
+    }
+    const s = M.toggle('one two three four', 4, 13, 'b'); assert.strictEqual(M.toggle(s, 8, 18), 'one **two** ==**three** four==');
+    assert.strictEqual(M.retype('one ==two== x', 'one two x **y**'), 'one ==two== x **y**', 'signs typed out'); assert.strictEqual(M.linkAt('see [docs](https://a.dev)', 5), 'https://a.dev');
+    assert.strictEqual(N.copyText('see [the docs](https://a.dev/x), **now**'), 'see the docs (https://a.dev/x), now');
+    for (const w of ['2**3 and 4**5', '**kwargs and **args', 'it`s', 'https://a.com/**x**', '__init__', '~~', 'a <b> c']) assert.strictEqual(M.bare(w), w);
+    assert.strictEqual(require('../lib/sensitive').findSecrets('[here](https://a.dev/?token=abcdef1234567890)').length, 1, 'behind a link too');
+  });
+  await t('notes: a highlight keeps its own colour, a subheading its size, and older notes are not touched by either', () => {
+    const M = require('../lib/marks'), N = require('../lib/notes'), words = 'lead with the picture today', at = [0, 21];
+    const pink = M.toggle(words, ...at, 'mark', 'pink'); assert.strictEqual(pink, '==lead with the picture=={pink} today'); assert.strictEqual(M.bare(pink), words); assert.strictEqual(M.plain(pink), words);
+    assert.ok(M.isOn(pink, ...at)); assert.ok(M.isOn(pink, ...at, 'mark', 'pink')); assert.ok(!M.isOn(pink, ...at, 'mark', 'blue')); assert.ok(!M.isOn(pink, ...at, 'mark', ''));
+    assert.strictEqual(M.toggle(pink, 5, 9, 'mark', 'blue'), '==lead=={pink} ==with=={blue} ==the picture=={pink} today', 'another colour takes its place');
+    assert.strictEqual(M.toggle(pink, ...at, 'mark', ''), '==lead with the picture== today'); assert.strictEqual(M.toggle(pink, ...at, 'mark', 'pink'), words); assert.strictEqual(M.toggle(pink, ...at), words, 'the bar takes off any colour');
+    assert.strictEqual(M.cut(pink, 5, 9), '==with=={pink}'); assert.strictEqual(M.retype(pink, 'lead with a picture today'), '==lead with a picture=={pink} today'); assert.strictEqual(M.toggle(words, ...at, 'mark', 'red'), '==lead with the picture== today');
+    let seed = 11; const any = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; }, text = 'ab (c) d-e, f=g {pink} j snake a**b [x](https://a.dev) ok', bare = M.bare(text);
+    for (let k = 0; k < 3000; k++) { let raw = text; for (let n = 0; n < 5; n++) { const a = any(bare.length), kind = ['mark', 'mark', 'b', 'i', 'code'][any(5)]; raw = M.toggle(raw, a, a + 1 + any(20), kind, kind === 'mark' ? ['', 'pink', 'blue', undefined][any(4)] : undefined); } assert.strictEqual(M.bare(raw), bare, raw); }
+    const s = '## Big {large}\n\n## As before\n\n## Little {small}\n\n==a=={green}', b = N.toBlocks(s);
+    assert.deepStrictEqual(b.slice(0, 3), [{ kind: 'head', text: 'Big', size: 'large' }, { kind: 'head', text: 'As before' }, { kind: 'head', text: 'Little', size: 'small' }]);
+    assert.strictEqual(N.toText(b), s); assert.strictEqual(N.copyText(s), 'Big\n\nAs before\n\nLittle\n\na'); assert.strictEqual(N.noteTitle(s), 'Big');
+    const own = N.toText([{ kind: 'head', text: 'Sizes {large}' }]); assert.deepStrictEqual(N.toBlocks(own), [{ kind: 'head', text: 'Sizes {large}' }], 'words that look like a size stay words');
+    assert.deepStrictEqual(N.toBlocks('one ==two=={pink}\n==three=={blue}').map((x) => x.kind), ['text'], 'braces at the end of a line are not code');
+    // the new signs are never read into what was written without them
+    for (const w of ['# one', '### three', '{pink} x', 'a == b=={pink}', '## {large}', 'x {large}']) assert.strictEqual(N.toText(N.toBlocks(w)), w);
+    assert.deepStrictEqual(N.toBlocks('# one\n### three').map((x) => x.kind), ['text']);
+  });
+  await t('notes: bullets, numbers and quotes come back as written; dashes still make a list to tick', () => {
+    const N = require('../lib/notes'), s = 'Buy\n\n• a **b**\n• c\n\n1. x\n2. y\n\n> q\n>\n> r', b = N.toBlocks(s);
+    assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'dots', 'nums', 'quote']); assert.strictEqual(N.toText(b), s); assert.deepStrictEqual(N.kindsOf(b), { label: 'plain', has: ['plain'], done: 0, items: 0 });
+    assert.deepStrictEqual(N.toBlocks('- a\n- b').map((x) => x.kind), ['list']); assert.deepStrictEqual(N.toBlocks('5. a').map((x) => x.kind), ['text']); assert.deepStrictEqual(N.toBlocks(s, { kind: 'plain' }).map((x) => x.kind), ['text']);
+    { const Q = require('../lib/noteprefs'); assert.strictEqual(Q.tidyPrefs({ mark: '#FACC15', bar: true, tools: ['link'], off: ['i'] }).style, 'dial'); assert.strictEqual(Q.tidyPrefs({ style: 'bar' }).style, 'bar'); } // settings from before there was a dial get it, whoever picks the bar keeps it
+    { const F = require('../lib/noteprefs').tidyPrefs; assert.deepStrictEqual(F({}).first, { under: 'u', list: 'dots', head: 'medium', block: 'quote' }); assert.deepStrictEqual(F({ first: { list: 'nums', head: 'huge', x: 1 } }).first, { under: 'u', list: 'nums', head: 'medium', block: 'quote' }); } // what a click in the dial does
+    const P = require('../lib/noteprefs'); assert.deepStrictEqual(P.tidyPrefs({ mark: 'red', size: 'xl', bar: 0 }), P.tidyPrefs()); assert.strictEqual(P.tidyPrefs({ mark: '#facc15' }).mark, '#FACC15');
+  });
+  await t('notes: the bar keeps every button once, in the chosen order, with the hidden ones in their places', () => {
+    const P = require('../lib/noteprefs'), p = P.tidyPrefs({ tools: ['link', 'b', 'nope', 'b', 7], off: ['i', 'zz', 'i'] });
+    assert.deepStrictEqual(P.tidyPrefs().tools, P.TOOLS); assert.deepStrictEqual(P.tidyPrefs({ tools: 'b', off: {} }), P.tidyPrefs());
+    assert.deepStrictEqual(p.tools.slice(0, 4), ['link', 'b', 'i', 'u']); assert.strictEqual(new Set(p.tools).size, P.TOOLS.length); assert.deepStrictEqual(p.off, ['i']);
+    const shown = P.shownTools(p); assert(!shown.includes('i')); assert.deepStrictEqual(P.movedTools(p, [shown[1], shown[0], ...shown.slice(2)]).slice(0, 4), ['b', 'link', 'i', 'u']);
+  });
+  await t('notes: a highlight never hides a password from the check', () => {
+    const N = require('../lib/notes'), S = require('../lib/sensitive');
+    assert.deepStrictEqual(S.kindsIn('Wifi\n==Sunrise@4821=='), ['password']); assert.strictEqual(S.maskText('password: ==hunter22=='), 'password: ==••••••••==');
+    const s = 'Login\n\npassword: ==hunter2024==', b = N.toBlocks(s, { hide: true }); assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'secret']);
+    assert.deepStrictEqual(N.secretRows(b[1].lines[0]), [{ label: 'password', value: 'hunter2024' }]); assert.strictEqual(N.toText(b), s);
+  });
+  await t('notes: a picture’s file stays as long as a note or Trash has it, then goes', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-np-')), lib = new Library(dir), line = (f) => `![|2x2](images/notes/${f})`, day = 86400e3;
+    const a = lib.addNotePicture(Buffer.from('one'), 'png', Buffer.from('s')), b = lib.addNotePicture(Buffer.from('two'), 'jpg'); assert.strictEqual(lib.addNotePicture(Buffer.from('one'), 'png'), a);
+    const has = (f) => fs.existsSync(lib.notePath(f)); assert.throws(() => lib.addNotePicture(Buffer.from('x'), 'exe'));
+    const n = lib.addItem({ kind: 'note', title: 'n', text: `${line(a)}\n\n${line(b)}` }), m = lib.addItem({ kind: 'note', title: 'm', text: line(a) });
+    assert.strictEqual(lib.sweepNotePictures(Date.now() + 99 * day), 0);
+    const old = new Date(Date.now() - 90 * day); fs.utimesSync(lib.notePath(b), old, old);
+    lib.updateItem(n.id, { text: line(a) }); assert.strictEqual(lib.sweepNotePictures(), 0, 'counted from when it was taken out'); assert.ok(has(b));
+    assert.strictEqual(lib.sweepNotePictures(Date.now() + 31 * day), 1); assert.ok(!has(b));
+    lib.deleteItem(n.id); assert.ok(has(a)); lib.purgeItems([n.id]); assert.ok(has(a), 'the other note still has it');
+    lib.deleteItem(m.id); assert.strictEqual(lib.sweepNotePictures(Date.now() + 99 * day), 0); lib.purgeItems([m.id]); assert.ok(!has(a) && !fs.existsSync(lib.notePath(a, true)));
   });
 
   await t('Mneme: newest on top, a repeat comes back up, and clips leave after their time', () => {
@@ -743,6 +968,8 @@ function mockFetch(routes) {
     assert.deepStrictEqual(m.list(0).map((c) => c.id), [set, 'c'], 'its parts leave the list by themselves');
     assert.deepStrictEqual(new Mneme(f).list(0)[0].parts, ['a', 'b']);
     assert.strictEqual(m.join(['c'], 3 * h), 'c', 'one alone is not a set');
+    const old = new Mneme(f); assert.deepStrictEqual(old.list(24, 99 * h), []); assert.deepStrictEqual(new Mneme(f).sets, [{ id: set, parts: ['a', 'b'] }], 'the card leaves after its time, what belongs together is still known');
+    old.drop('a'); assert.deepStrictEqual(new Mneme(f).sets, [], 'one alone is no longer a set'); m.write();
     m.star(set, true); m.star('c', true); m.star('c', false);
     assert.deepStrictEqual(m.list(24, 99 * h).map((c) => c.id), [set], 'a star outlasts the 24 hours');
     m.setCats(['Icons', 'Icons', 'Dark UI', 7]); m.renamed('Icons', 'Signs'); m.renamed('Dark UI', null);
@@ -766,6 +993,21 @@ function mockFetch(routes) {
     lib.deleteItem(it.id); assert.ok(fs.existsSync(path.join(lib.imgDir, it.video)), 'still there in Trash'); lib.purgeItems([it.id]); assert.ok(!fs.existsSync(path.join(lib.imgDir, it.video)));
     assert.deepStrictEqual(media.rangeOf('bytes=0-', 10), [0, 9]); assert.deepStrictEqual(media.rangeOf('bytes=4-99', 10), [4, 9]); assert.deepStrictEqual(media.rangeOf('bytes=-3', 10), [7, 9]); assert.strictEqual(media.rangeOf('bytes=10-', 10), false); assert.strictEqual(media.rangeOf(null, 10), null);
     const r = media.serve(from, 'bytes=5-9'); assert.deepStrictEqual([r.status, r.headers.get('content-range'), await r.text()], [206, 'bytes 5-9/500', 'sound']);
+  });
+  await t('tags: cleaned, on several at once, taken back, and an older library opens untouched', () => {
+    const T = require('../lib/tags');
+    assert.deepStrictEqual(T.cleanTags([' #Poster ', 'poster', 'Two   Words', 'a,b', '', null, 7, {}]), ['poster', 'two words', 'a b', '7']);
+    assert.strictEqual([...T.cleanTag('😀'.repeat(40))].length, T.TAG_LEN); assert.strictEqual(T.cleanTags([...Array(50).keys()].map(String)).length, T.SAVE_TAGS);
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-tg-')), file = path.join(d, 'pandora.json'), item = (id, more) => ({ id, kind: 'note', url: null, site: null, title: id, text: id, comments: [], collections: [], image: null, thumb: null, width: null, height: null, palette: [], tone: null, color: null, createdAt: '2026-12-01T00:00:00.000Z', ...more });
+    const old = JSON.stringify({ version: 1, collections: ['Refs'], widgetHidden: [], lastCollection: '', items: [item('a'), item('b', { collections: ['Refs'] }), item('c')], trash: [] }); fs.writeFileSync(file, old);
+    const lib = new Library(d), of = (l, id) => l.data.items.find((i) => i.id === id).tags;
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), old, 'opening writes nothing'); assert.ok(!lib.data.items.some((i) => 'tags' in i));
+    lib.tagItems(['a'], { add: ['One'] }); const was = lib.tagItems(['a', 'b', 'gone'], { add: ['#Two'], remove: ['one'] });
+    assert.deepStrictEqual(was, { a: ['one'], b: [] }); assert.deepStrictEqual([of(lib, 'a'), of(lib, 'b'), of(lib, 'c')], [['two'], ['two'], undefined]);
+    assert.deepStrictEqual(lib.tagItems(['a'], { add: ['two'] }), {}, 'nothing to change, nothing written');
+    lib.setCollectionInfo('Refs', { tags: ['Three'] }); assert.deepStrictEqual(lib.allTags(), ['two', 'three']);
+    assert.deepStrictEqual(of(new Library(d), 'a'), ['two'], 'still there after a restart');
+    lib.tagItems(['a', 'b'], { set: was }); assert.deepStrictEqual([of(lib, 'a'), 'tags' in lib.data.items.find((i) => i.id === 'b')], [['one'], false]);
   });
   await t('zip: a long video goes in and comes out in pieces', async () => {
     const { writeZipAsync, listZip, verifyZip, readZip } = require('../lib/zip'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-bz-')), big = path.join(d, 'v.mp4'), z = path.join(d, 'z.zip');
@@ -801,6 +1043,14 @@ function mockFetch(routes) {
     assert.deepStrictEqual(k.ask(map, 'shelfPin', 'Ctrl+K', 'mneme'), {}); // the Shelf and Pandora's own window never listen at once
     const next = k.check(map, { note: 'Ctrl+K', search: 'N' }, 'mneme'); assert.deepStrictEqual([next.note, next.search], ['Ctrl+K', 'N']);
     assert.throws(() => k.check(map, { note: 'Ctrl+K' }, 'mneme'), /Already used for “Search”/); assert.throws(() => k.check(map, { nope: 'K' }, 'mneme'), /Unknown/);
+  });
+
+  await t('trash: a renamed or deleted collection does not come back with something in Trash', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-trash-')), lib = new Library(root);
+    const a = lib.addItem({ kind: 'note', title: 'a', text: 'a', collections: ['Artwork', 'UI'] }); lib.deleteItem(a.id);
+    lib.renameCollection('Artwork', 'Art'); lib.deleteCollection('UI'); lib.flush();
+    const then = new Library(root); assert.deepStrictEqual(then.data.collections, ['Branding', 'Typography', 'Illustration', 'Art']);
+    then.restoreItems([a.id]); assert.deepStrictEqual(then.data.items[0].collections, ['Art']);
   });
 
   await t('main.js parses (a broken main process means Pandora never starts)', () => {

@@ -1,10 +1,12 @@
 // Small pieces the gallery, the page a save opens on, and the note page share.
 import * as React from 'react';
-import { collectionsRev, imgSrc, infoOf, thumbSrc, UNSORTED, type Item } from './api';
+import { chainOf, collectionsRev, imgSrc, isIn, labelOf, thumbSrc, UNSORTED, type Item } from './api';
 import { ImageIcon, LinkIcon, PadlockIcon, ShowIcon } from './icons';
 import { BareVideo, SoundFace } from './MediaPieces';
 import { NoteFace } from './NoteCard';
+import { plainWords } from './notes';
 import { shown } from './secrets';
+import { tagsOf } from './tags';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -18,20 +20,22 @@ export function isLight(hex: string) {
   const n = parseInt(hex.slice(1), 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 150;
 }
-export function memberOf(i: Item, coll: string) { return coll === UNSORTED ? i.collections.length === 0 : i.collections.includes(coll); }
+/** In it, or in something inside it. */
+export function memberOf(i: Item, coll: string) { return coll === UNSORTED ? i.collections.length === 0 : i.collections.some((c) => isIn(c, coll)); }
 
 // How many saves are in each collection, counted once per list of saves (the sidebar, search and
 // the collections page all ask, on every render).
-const countCache = new WeakMap<Item[], Map<string, number>>();
+const countCache = new WeakMap<Item[], { rev: number; m: Map<string, number> }>();
 export function collCount(all: Item[], coll: string) {
-  let m = countCache.get(all);
+  const had = countCache.get(all), rev = collectionsRev();
+  let m = had?.rev === rev ? had.m : undefined;
   if (!m) {
     m = new Map();
     for (const i of all) {
       if (!i.collections.length) m.set(UNSORTED, (m.get(UNSORTED) || 0) + 1);
-      for (const c of i.collections) m.set(c, (m.get(c) || 0) + 1);
+      for (const c of new Set(i.collections.flatMap(chainOf))) m.set(c, (m.get(c) || 0) + 1);
     }
-    countCache.set(all, m);
+    countCache.set(all, { rev, m });
   }
   return m.get(coll) || 0;
 }
@@ -86,11 +90,13 @@ export function Thumb({ it, className = '', full = false, fit = 'cover', reveal 
 // Built once per save (a changed save arrives as a new object), and again when a collection changes (its tags
 // are searched too), so typing doesn't put 10,000 texts together for every letter.
 const searchCache = new WeakMap<Item, { rev: number; text: string }>();
+/** The words of a save: what was read in a picture, or a note without its signs and picture lines. */
+export const textIn = (i: Item) => (i.kind === 'note' && i.text ? plainWords(i.text) : i.text);
 export function searchable(i: Item) {
   const rev = collectionsRev(), had = searchCache.get(i);
   if (had && had.rev === rev) return had.text;
   // Notes, note text and words read from pictures are all searchable; while a save is masked, its secrets aren't.
-  const text = [shown(i, i.title), i.site, shown(i, i.url), shown(i, i.text), ...i.collections, ...i.collections.flatMap((c) => infoOf(c).tags || []), ...i.comments.map((c) => shown(i, c.text))].join('\n').toLowerCase();
+  const text = [shown(i, i.title), i.site, shown(i, i.url), shown(i, textIn(i)), ...i.collections.flatMap(chainOf).map(labelOf), ...tagsOf(i).map((t) => `#${t}`), ...i.comments.map((c) => shown(i, c.text))].join('\n').toLowerCase();
   searchCache.set(i, { rev, text });
   return text;
 }

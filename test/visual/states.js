@@ -38,13 +38,17 @@ const article = (p, title) => p.locator('article').filter({ has: card(p, title) 
 const rightClick = async (p, title) => { await bring(p, title); await article(p, title).click({ button: 'right', position: { x: 40, y: 20 } }); await settle(p); };
 // Clicked from inside: under a real mouse a card shows its own buttons, which would be in the way.
 const openSave = async (p, title, { ctrl = false } = {}) => { await bring(p, title); await card(p, title).evaluate((e, ctrlKey) => e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey })), ctrl); await settle(p, 1200); };
+const DETAILS = /^(Expand|Collapse) details$/;
+// In a narrow window a save opens without its Details.
+const withDetails = async (p, title) => { await openSave(p, title); const b = btn(p, DETAILS); if (await b.getAttribute('aria-expanded') !== 'true') { await b.click(); await settle(p); } };
 const openSections = (p) => p.evaluate(() => document.querySelectorAll('nav[aria-label="Library"] button[aria-expanded="false"]').forEach((b) => b.click()));
 // In a narrow window the sidebar starts closed, over the page.
+const barOn = async (p) => { await p.evaluate(() => window.pandora.setSetting('notes', { style: 'bar' })); await settle(p, 300); };
 const showSide = async (p) => { const b = p.getByRole('button', { name: 'Show sidebar', exact: true }); if (await b.count()) { await b.click(); await settle(p, 600); } };
 const sidebar = async (p, label) => { await showSide(p); await openSections(p); await settle(p, 500); await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: label }).first().click(); await settle(p, 900); };
 // a page on the icon strip: Gallery, Notes, Collections
 const strip = async (p, label) => { await p.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: label, exact: true }).click(); await settle(p, 900); };
-const PAGES = { library: 'Folder', backup: 'Backup', trash: 'Trash', widget: 'Quick save', shortcuts: 'Shortcuts', look: 'Theme', effects: 'Contrast & effects', windows: 'Start-up', updates: 'Updates', tour: 'Tour & setup', about: 'About' };
+const PAGES = { notes: 'Notes', library: 'Folder', backup: 'Backup', trash: 'Trash', widget: 'Quick save', shortcuts: 'Shortcuts', look: 'Theme', effects: 'Contrast & effects', windows: 'Start-up', updates: 'Updates', tour: 'Tour & setup', about: 'About' };
 const settingsPage = async (p, page) => { await btn(p, 'Settings', true).click(); await settle(p, 900); if (page) { await showSide(p); await p.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: PAGES[page], exact: true }).click(); await settle(p, 700); } };
 const still = (p) => p.evaluate(async () => { for (const v of document.querySelectorAll('video')) { v.pause(); if (v.readyState) { v.currentTime = 0; await new Promise((r) => { v.onseeked = r; setTimeout(r, 800); }); } } });
 const T0 = '2026-12-01T10:00:00.000Z';
@@ -75,10 +79,18 @@ const GALLERY = [
   { name: 'details-unbroken-title', sizes: 'half', go: (p) => openSave(p, 'Supercalifragilisticexpialidocious-design-system-tokens-v2-final-FINAL-reallyfinal.png') },
   { name: 'details-many-collections', sizes: 'half', go: (p) => openSave(p, 'Saved everywhere') },
   { name: 'details-analysing', sizes: 'half', go: (p) => openSave(p, 'Analysing a fresh grab') },
-  // the collection picker (Linear-style labels): L in the details panel, typing a new name, and the chip on a card
-  { name: 'details-collections', sizes: 'all', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('l'); await settle(p, 900); } },
-  { name: 'details-collections-new', sizes: 'half', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('l'); await settle(p, 600); await p.keyboard.type('Moodboard for spring'); await settle(p, 700); } },
+  // the collection picker (Linear-style labels): M in the details panel, typing a new name, and the chip on a card
+  { name: 'details-collections', sizes: 'all', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('m'); await settle(p, 900); } },
+  { name: 'details-collections-new', sizes: 'half', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('m'); await settle(p, 600); await p.keyboard.type('Moodboard for spring'); await settle(p, 700); } },
   { name: 'card-collections', sizes: 'half', go: async (p) => { await bring(p, 'Saved everywhere'); const a = article(p, 'Saved everywhere'); await a.hover(); await settle(p, 400); await a.locator('[data-slot=popover-trigger]').first().click(); await settle(p, 900); } },
+  // tags: the list in Details, a new name, several saves at once, from a card's menu, and the page a tag opens
+  { name: 'details-tags', sizes: 'all', go: async (p) => { await openSave(p, 'Saved everywhere'); await p.keyboard.press('l'); await settle(p, 900); } },
+  { name: 'details-tags-new', sizes: 'half', go: async (p) => { await withDetails(p, 'Pricing table snippet'); await clickBtn(p, /Change labels$/); await p.keyboard.type('Moodboard'); await settle(p); } },
+  { name: 'save-bar-copy', sizes: 'half', keepMouse: true, go: async (p) => { await openSave(p, 'Saved everywhere'); await p.locator('.pd-save-bar').getByRole('button', { name: /^Copy/ }).hover(); await settle(p); } },
+  { name: 'save-text', sizes: 'half', go: async (p) => { await withDetails(p, 'Pricing table snippet'); await clickBtn(p, /^Text in image/); } },
+  { name: 'tags-several', sizes: 'half', go: async (p) => { for (const t of ['Fintech dashboard — dark mode', 'Pricing table snippet']) { await bring(p, t); await card(p, t).evaluate((e) => e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }))); } await settle(p); await clickBtn(p, 'Label', true); } },
+  { name: 'card-tags', sizes: 'half', go: async (p) => { await rightClick(p, 'Fintech dashboard — dark mode'); await p.getByRole('menuitem', { name: /labels/i }).first().click(); await settle(p); } },
+  { name: 'tag-page', sizes: 'half', go: async (p) => { await sidebar(p, /^to try/); } },
   // notes and masking: the Notes view, a note open, a masked note (hidden, then shown), a picture whose text holds a key, writing a note
   { name: 'notes', sizes: 'all', go: (p) => strip(p, 'Notes') },
   { name: 'details-note', sizes: 'all', go: (p) => openSave(p, 'Prompt for hero illustrations') },
@@ -88,17 +100,24 @@ const GALLERY = [
   { name: 'details-note-code', sizes: 'half', go: (p) => openSave(p, 'Debounce') },
   { name: 'details-note-mixed', sizes: 'all', go: (p) => openSave(p, 'Landing page plan') },
   { name: 'note-new', sizes: 'all', go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 900); } },
+  { name: 'note-bold', sizes: 'half', go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 700); await p.keyboard.insertText('**Launch week**\n\nThe page goes up on **Thursday**, the note to testers on Friday.\n\n**Nobody gets a build before the backup has run**, and ==every **price** is checked twice==.'); await settle(p, 700); } },
+  { name: 'note-dial', sizes: 'half', dirty: true, keepMouse: true, go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 700); await p.keyboard.insertText('The page is up on ==Thursday=={pink}'); await p.keyboard.press('Home'); await p.keyboard.press('Control+Shift+ArrowRight'); await p.keyboard.press('Control+Shift+ArrowRight'); await settle(p, 500); await p.keyboard.press('Tab'); for (let k = 0; k < 3; k++) await p.keyboard.press('ArrowRight'); await settle(p, 900); } },
   { name: 'note-slash', sizes: 'all', go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 700); await p.keyboard.type('/'); await settle(p, 500); } },
   { name: 'notes-lists', sizes: 'half', go: async (p) => { await strip(p, 'Notes'); await sidebar(p, /^Lists/); } },
   { name: 'notes-filters', sizes: 'half', go: async (p) => { await strip(p, 'Notes'); await clickBtn(p, 'Filters', true); } },
   { name: 'details-note-masked', sizes: 'all', go: (p) => openSave(p, 'Studio wifi') },
   { name: 'details-note-shown', sizes: 'half', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: /^Show (?!sidebar)/ }).first().click(); await settle(p, 600); await p.getByRole('dialog', { name: /Show this save/ }).getByRole('button', { name: 'Show', exact: true }).click(); await settle(p); } },
+  // what looks private when it's saved: beside its card, and under the words in a note
+  { name: 'mask-ask', sizes: 'half', dirty: true, go: async (p) => { await p.evaluate((t) => { const d = new DataTransfer(); d.setData('text/plain', t); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true })); }, 'Clinic login\npassword: lantern-2026\nPIN: 4821\nCall Ana +91 98765 43210'); await p.getByRole('group', { name: '3 private things in this' }).waitFor(); await settle(p, 900); } },
+  { name: 'mask-ask-note', sizes: 'half', dirty: true, go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 700); await p.keyboard.type('Call Ana +91 98765 43210'); await p.getByRole('group', { name: 'Looks like a phone number' }).waitFor(); await settle(p, 500); } },
   { name: 'reveal-ask', sizes: 'all', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: /^Show (?!sidebar)/ }).first().click(); await settle(p, 800); } },
   { name: 'unmask-ask', sizes: 'all', go: async (p) => { await openSave(p, 'Studio wifi'); await p.getByRole('button', { name: 'Stop masking', exact: true }).first().click(); await settle(p, 800); } },
   { name: 'selection-masked', sizes: 'half', go: (p) => openSave(p, 'Studio wifi', { ctrl: true }) },
   { name: 'details-sensitive', sizes: 'all', go: (p) => openSave(p, 'Dashboard with an API key showing') },
   // videos and sounds, and one Pandora keeps but can't play. The video starts by itself, so it is held on its first picture.
   { name: 'details-video', sizes: 'all', go: async (p) => { await openSave(p, 'Checkout flow, screen recording'); await still(p); } },
+  { name: 'card-colour', sizes: 'half', dirty: true, go: async (p) => { for (const t of ['#F4F4F5', '#E5484D', 'rgb(119 119 119)', '#FFE27A', '#7735FF']) await p.evaluate((x) => window.pandora.quickSaveText(x, null, x === '#E5484D' ? 'Error red' : ''), t); await settle(p, 1500); } },
+  { name: 'mini-video', sizes: 'half', go: async (p) => { await openSave(p, 'Checkout flow, screen recording'); await settle(p, 500); await p.evaluate(() => { document.querySelector('video').loop = true; return document.querySelector('video').play(); }); await p.keyboard.press('Escape'); await settle(p, 700); await p.evaluate(() => { const v = document.querySelector('video'); v.pause(); v.currentTime = 1; }); await settle(p, 600); } },
   { name: 'details-sound', sizes: 'all', go: (p) => openSave(p, 'Voice memo about the empty states') },
   { name: 'details-cant-play', sizes: 'half', go: async (p) => { await openSave(p, 'Clip from an old camera'); await still(p); } },
   { name: 'videos', sizes: 'half', go: (p) => sidebar(p, /^Videos/) },
@@ -107,9 +126,13 @@ const GALLERY = [
   // comments on a part of a picture
   { name: 'comment-open', sizes: 'all', go: async (p) => { await openSave(p, 'Fintech dashboard — dark mode'); await p.getByRole('button', { name: /^Comment 1:/ }).first().click(); await settle(p); } },
   { name: 'comment-new', sizes: 'half', go: async (p) => { await openSave(p, 'Fintech dashboard — dark mode'); await clickBtn(p, 'Comment on a part', true); const b = await p.locator('main img, .pd-page-body img').first().boundingBox(); await p.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.5); await p.mouse.down(); await p.mouse.move(b.x + b.width * 0.8, b.y + b.height * 0.8, { steps: 6 }); await p.mouse.up(); await settle(p); } },
-  { name: 'details-panel', sizes: 'half', go: async (p) => { await openSave(p, 'Fintech dashboard — dark mode'); await btn(p, 'Details', true).click(); await settle(p); } },
+  { name: 'details-panel', sizes: 'half', go: async (p) => { await openSave(p, 'Fintech dashboard — dark mode'); await btn(p, DETAILS).click(); await settle(p); } },
+  { name: 'details-names', sizes: 'half', go: async (p) => { await withDetails(p, 'Saved everywhere'); await settle(p, 900); const b = await p.locator('aside [data-tip-list]').last().boundingBox(); await p.mouse.move(b.x + 40, b.y - 30); await p.mouse.move(b.x + 40, b.y + 14); await settle(p); } },
+  { name: 'comment-private', sizes: 'half', dirty: true, go: async (p) => { await withDetails(p, 'Pricing table snippet'); await p.locator('#note-input').fill('password: Sunrise@4821'); await p.keyboard.press('Enter'); await settle(p, 900); } },
+  { name: 'sidebar-least', sizes: 'half', dirty: true, go: async (p) => { const e = p.getByRole('separator', { name: 'Sidebar width' }); if (!(await e.count()) || await e.getAttribute('aria-valuenow') === '0') await showSide(p); await openSections(p); await e.focus(); await p.keyboard.press('Home'); await settle(p, 700); } },
   { name: 'note-dialog', sizes: 'all', dirty: true, go: async (p) => { await p.mouse.click(5, 300); await p.keyboard.press('n'); await settle(p, 700); await p.keyboard.type('Client portal\nlogin: studio@acme.test\npassword: Orchard-77-blue'); await settle(p, 900); } },
   // the sidebar: closed, open over a narrow window, and the window that arranges it
+  { name: 'sidebar-find', sizes: 'half', go: async (p) => { await showSide(p); await clickBtn(p, 'Filter labels', true); await p.getByRole('textbox', { name: 'Filter labels' }).fill('wo'); await clickBtn(p, 'Filter collections', true); await p.getByRole('textbox', { name: 'Filter collections' }).fill('zzz'); await settle(p, 400); } },
   { name: 'sidebar-closed', sizes: 'half', go: async (p) => { await showSide(p); await clickBtn(p, 'Hide sidebar', true); } },
   { name: 'sidebar-over', sizes: 'min', go: showSide },
   { name: 'customize-sidebar', sizes: 'all', go: async (p) => { await clickBtn(p, 'Customize sidebar', true); } },
@@ -123,6 +146,7 @@ const GALLERY = [
   { name: 'tooltip', sizes: 'half', keepMouse: true, go: async (p) => { await btn(p, 'Settings', true).hover(); await settle(p, 1700); } },
   { name: 'tooltip-truncated', sizes: 'half', keepMouse: true, go: async (p) => { await showSide(p); await openSections(p); await settle(p, 700); await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: /^Interfaces I want to steal/ }).first().hover(); await settle(p, 1700); } },
   { name: 'selection', sizes: 'all', go: async (p) => { await openSave(p, 'Navbar snip', { ctrl: true }); await openSave(p, 'Pricing table snippet', { ctrl: true }); } },
+  { name: 'collection-deep', sizes: 'all', dirty: true, go: async (p) => { await p.evaluate(() => window.pandora.addProject({ name: 'Websites and applications', project: 'own', inside: [{ name: 'Landing pages for clients', inside: ['Pricing tables with three plans'] }] })); await settle(p, 500); await showSide(p); const s = p.locator('nav[aria-label="Library"]').getByRole('button'); await s.filter({ hasText: 'Websites' }).first().click(); await settle(p, 500); await clickBtn(p, /Landing pages for clients/); await settle(p, 500); await clickBtn(p, /Pricing tables with/); await settle(p, 700); } },
   { name: 'collection-long-name', sizes: 'all', go: (p) => sidebar(p, 'Interfaces I want to steal for the redes') },
   { name: 'collection-empty', sizes: 'all', go: (p) => sidebar(p, 'Empty states') },
   { name: 'collection-with-subs', sizes: 'all', go: (p) => sidebar(p, /^Landing pages/) },
@@ -141,6 +165,8 @@ const GALLERY = [
   { name: 'settings-widget', sizes: 'all', go: (p) => settingsPage(p, 'widget') },
   { name: 'settings-shortcuts', sizes: 'all', go: (p) => settingsPage(p, 'shortcuts') },
   { name: 'settings-shortcuts-recording', sizes: 'half', go: async (p) => { await settingsPage(p, 'shortcuts'); await p.getByRole('button', { name: /Change$/ }).first().click(); await settle(p, 500); } },
+  { name: 'settings-notes', sizes: 'all', go: (p) => settingsPage(p, 'notes') },
+  { name: 'settings-notes-bar', sizes: 'all', dirty: true, go: async (p) => { await barOn(p); await settingsPage(p, 'notes'); } },
   { name: 'settings-look', sizes: 'all', go: (p) => settingsPage(p, 'look') },
   { name: 'settings-windows', sizes: 'all', go: (p) => settingsPage(p, 'windows') },
   { name: 'settings-about', sizes: 'all', go: (p) => settingsPage(p, 'about') },
@@ -162,7 +188,7 @@ const GALLERY = [
 ];
 
 // Separate app starts: a brand-new install (setup), an empty box, a library that went missing.
-// The five steps, by how many times Continue is pressed. `pick` chooses Shelf or None on the way, which changes the later steps.
+// The six steps, by how many times Continue is pressed. `pick` chooses Shelf or None on the way, which changes the later steps.
 const step = (n, pick) => async (p) => {
   await p.getByText('Welcome to Pandora').waitFor({ timeout: 15000 }); await settle(p, 900);
   await p.getByRole('dialog', { name: 'Set up Pandora' }).getByRole('button', { name: 'Get started' }).click(); await settle(p, 1000);
@@ -178,6 +204,7 @@ const SETUP = [
   { name: 'setup-shortcut-shelf', sizes: 'half', dirty: true, go: step(3, 'A drawer at the top') },
   { name: 'setup-shortcut-none', sizes: 'half', dirty: true, go: step(3, 'Nothing on your screen') },
   { name: 'setup-paste', sizes: 'all', go: step(4) },
+  { name: 'setup-templates', sizes: 'all', go: step(5) },
   { name: 'setup-ready', sizes: 'all', dirty: true, go: async (p) => { await p.getByText('Welcome to Pandora').waitFor({ timeout: 15000 }); await settle(p, 800); await clickBtn(p, 'Skip, use the defaults'); await settle(p, 1500); } },
 ];
 const EMPTY = [
@@ -208,6 +235,7 @@ const WIDGET = [
   { name: 'widget-open', go: widgetOpen },
   { name: 'widget-preview', go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c); } },
   { name: 'widget-picker', go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c); await w.locator('button[aria-haspopup=listbox]').click(); await settle(w, 800); } },
+  { name: 'widget-mask', dirty: true, go: async (w, c) => { await c.app.evaluate(({ clipboard }) => clipboard.writeText('Studio wifi\nwifi password: lantern-2026')); await c.send('widget', 'widget:quick'); await w.getByRole('group', { name: 'Looks like a password' }).waitFor(); await settle(w, 900); } },
   { name: 'widget-duplicate', go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c, true); } },
   { name: 'widget-saved', dirty: true, go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c); await w.getByRole('button', { name: /^Save/ }).first().click(); await settle(w, 1200); } },
   { name: 'widget-move', dirty: true, go: async (w, c) => { await widgetOpen(w); await pasteImage(w, c); await w.getByRole('button', { name: /^Save/ }).first().click(); await settle(w, 1000); await w.getByRole('button', { name: /^Change/ }).first().click(); await settle(w, 900); } },
@@ -242,7 +270,7 @@ const DROP = [
   { name: 'drop-saving', sizes: 'all', dirty: true, go: async (p) => { await dropOn(p, dropPics(6, 10 + 0, [LONG_NAME]), { hold: true, extra: [{ name: 'notes.txt', type: 'text/plain', text: 'hi' }] }); await settle(p, 1800); } },
   { name: 'drop-saved', sizes: 'all', dirty: true, go: async (p) => { await dropOn(p, dropPics(1, 30 + 3)); await settle(p, 2200); } },
   { name: 'drop-saved-many', sizes: 'half', dirty: true, go: async (p) => { await dropOn(p, dropPics(4, 50 + 6)); await settle(p, 3000); } },
-  { name: 'drop-into-collection', sizes: 'half', dirty: true, go: async (p) => { await dropOn(p, dropPics(1, 70 + 7), { sel: 'nav[aria-label="Library"] button[title^="Interfaces I want to steal"]' }); await settle(p, 2200); } },
+  { name: 'drop-into-collection', sizes: 'half', dirty: true, go: async (p) => { await dropOn(p, dropPics(1, 70 + 7), { sel: 'nav[aria-label="Library"] button[title*="Interfaces I want to steal"]' }); await settle(p, 2200); } },
 ];
 const DROP_WIDGET = [
   { name: 'widget-dropping', dirty: true, go: async (w) => { await dropOn(w, dropPics(3, 90 + 8), { sel: 'button[aria-label="Paste into Pandora"]', hold: true }); await settle(w, 1800); } },
@@ -254,7 +282,7 @@ const GALLERY_SHELF = [
   { name: 'shelf-page', sizes: 'all', go: (p) => strip(p, 'Shelf') },
   { name: 'shelf-page-pinned', sizes: 'half', go: async (p) => { await strip(p, 'Shelf'); await clickBtn(p, /^Pinned/); } },
   { name: 'shelf-page-tag', sizes: 'half', go: async (p) => { await strip(p, 'Shelf'); await p.getByRole('group', { name: 'On your Shelf' }).getByRole('button', { name: /^Colour/ }).click(); await settle(p, 900); } },
-  { name: 'shelf-page-tags-picker', sizes: 'half', go: async (p) => { await strip(p, 'Shelf'); await p.getByRole('group', { name: 'On your Shelf' }).getByRole('button', { name: 'Tag', exact: true }).click(); await settle(p, 900); } },
+  { name: 'shelf-page-tags-picker', sizes: 'half', go: async (p) => { await strip(p, 'Shelf'); await p.getByRole('group', { name: 'On your Shelf' }).getByRole('button', { name: 'Collection', exact: true }).click(); await settle(p, 900); } },
   { name: 'shelf-page-menu', sizes: 'half', go: async (p) => { await strip(p, 'Shelf'); await rightClick(p, 'Fintech dashboard — dark mode'); } },
   { name: 'settings-widget-shelf', sizes: 'all', go: async (p) => { await settingsPage(p, 'widget'); await still(p); } },
   { name: 'settings-widget-shelf-keep', sizes: 'half', go: async (p) => { await settingsPage(p, 'widget'); await still(p); await p.getByRole('button', { name: /^Keep clips for/ }).click(); await settle(p); } },
@@ -282,7 +310,6 @@ const shelfMore = async (w, name) => { await w.getByRole('button', { name: 'More
 const SHELF = [
   { name: 'shelf-rest', go: async () => {} },
   { name: 'shelf-tab', go: async (w, c) => { await w.evaluate(() => document.querySelector('section[aria-label=Shelf]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, buttons: 1 }))); await w.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup'))); await shelfIs(w, 'tab'); await lit(w, c); } },
-  ...['words', 'box', 'flame', 'off'].map((k) => ({ name: `shelf-tab-${k}`, sizes: 'half', dirty: true, go: async (w, c) => { await w.evaluate((v) => { Math.random = () => 0; return window.pandora.setSetting('mnemePal', v); }, k); await settle(w, 300); await w.evaluate(() => document.querySelector('section[aria-label=Shelf]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, buttons: 1 }))); await w.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup'))); await shelfIs(w, 'tab'); await lit(w, c); } })),
   { name: 'shelf-tab-drop', go: async (w, c) => { await w.evaluate(() => document.querySelector('section[aria-label=Shelf]').dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }))); await shelfIs(w, 'tab'); await lit(w, c); } },
   { name: 'shelf-saving', dirty: true, go: async (w, c) => { await c.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('save'); ipcMain.handle('save', () => new Promise(() => {})); }); await copyText(c, 'Something slow'); await quick(w, c, 'saving'); } },
   { name: 'shelf-fail', dirty: true, go: async (w, c) => { await c.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('save'); ipcMain.handle('save', () => { throw new Error('The disk is full'); }); }); await copyText(c, 'Something that fails'); await quick(w, c, 'fail'); } },
@@ -299,6 +326,7 @@ const SHELF = [
   { name: 'shelf-collect', dirty: true, go: async (w, c) => { await shelfOpen(w, c); await shelfMore(w, 'Collect several copies'); await shelfIs(w, 'collect'); await settle(w, 800); } },
   { name: 'shelf-collect-three', dirty: true, go: async (w, c) => { await shelfOpen(w, c); await shelfMore(w, 'Collect several copies'); await shelfIs(w, 'collect'); for (const t of ['First thing', '#7735FF', 'wifi password: lantern-2026']) { await copyText(c, t); await settle(w, 1500); } } },
   { name: 'shelf-open', go: (w, c) => shelfOpen(w, c) },
+  { name: 'shelf-colour', dirty: true, go: async (w, c) => { await shelfOpen(w, c); await c.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('mneme:pick'); ipcMain.handle('mneme:pick', () => '#7735ff'); }); await shelfMore(w, 'Pick a colour'); await shelfIs(w, 'saved'); await settle(w, 900); } },
   { name: 'shelf-open-dull', go: (w, c) => shelfOpen(w, c, false) },
   { name: 'shelf-open-end', go: async (w, c) => { await shelfOpen(w, c); await w.locator('.pd-shelf-row').last().evaluate((e) => { e.scrollLeft = e.scrollWidth; }); await settle(w); } },
   { name: 'shelf-card-hover', go: async (w, c) => { await shelfOpen(w, c); await w.locator('[data-clip]').nth(1).hover(); await settle(w); } },
@@ -312,8 +340,11 @@ const SHELF = [
   { name: 'shelf-more', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'More', exact: true }).click(); await settle(w); } },
   { name: 'shelf-pinned', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Pinned', exact: true }).click(); await settle(w); } },
   { name: 'shelf-tag', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: /^Dashboards I love/ }).click(); await settle(w); } },
-  { name: 'shelf-tags-picker', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Add or change tags' }).click(); await settle(w, 900); } },
+  { name: 'shelf-tags-picker', go: async (w, c) => { await shelfOpen(w, c); await w.getByRole('button', { name: 'Choose which collections show here' }).click(); await settle(w, 900); } },
   { name: 'shelf-selecting', go: async (w, c) => { await shelfOpen(w, c); for (const t of ['Fintech dashboard — dark mode', 'Before 1.4']) await w.locator(`[data-clip="${idOf(t)}"] [data-go]`).click({ modifiers: ['ControlOrMeta'] }); await settle(w); } },
+  { name: 'shelf-tray-share', go: async (w, c) => { await shelfOpen(w, c); for (const t of ['Fintech dashboard — dark mode', 'Before 1.4']) await w.locator(`[data-clip="${idOf(t)}"] [data-go]`).click({ modifiers: ['ControlOrMeta'] }); await w.getByRole('button', { name: 'Share all' }).click(); await settle(w, 900); } },
+  { name: 'shelf-tray-all', go: async (w, c) => { await shelfOpen(w, c); await w.locator('[data-clip] [data-go]').first().click({ modifiers: ['ControlOrMeta'] }); await w.getByRole('button', { name: 'Select all' }).click(); await settle(w, 900); } },
+  { name: 'shelf-tray-deleted', dirty: true, go: async (w, c) => { await shelfOpen(w, c); for (const t of ['Fintech dashboard — dark mode', 'Before 1.4']) await w.locator(`[data-clip="${idOf(t)}"] [data-go]`).click({ modifiers: ['ControlOrMeta'] }); await w.getByRole('button', { name: 'Delete all' }).click(); await w.locator('.pd-tray').hover(); await settle(w, 900); } },
   { name: 'shelf-menu', go: async (w, c) => { await shelfOpen(w, c); await w.locator('[data-clip]').first().click({ button: 'right' }); await settle(w); } },
   ...[['picture', 'Fintech dashboard — dark mode'], ['video', 'Checkout flow, screen recording'], ['sound', 'Voice memo about the empty states'], ['colours', 'Warm evening palette'], ['list', 'Before 1.4'], ['text', 'Prompt for hero illustrations'], ['code', 'Debounce']]
     .map(([k, t]) => ({ name: `shelf-look-${k}`, go: async (w, c) => { await shelfOpen(w, c); await look(w, t); await still(w); } })),
@@ -333,4 +364,4 @@ const THEMED = ['gallery', 'details', 'details-note-mixed', 'details-video', 'de
   'shelf-rest', 'shelf-tab', 'shelf-saved-picture', 'shelf-saved-private', 'shelf-dupe', 'shelf-fail', 'shelf-collect-three', 'shelf-open', 'shelf-look-picture', 'shelf-look-list', 'shelf-menu',
   'widget-idle', 'widget-menu', 'widget-open', 'widget-preview', 'widget-saved', 'widget-duplicate', 'drop-saved'];
 
-module.exports = { GALLERY, GALLERY_SHELF, GALLERY_NONE, SETUP, EMPTY, MISSING, WIDGET, SHELF, SHELF_EMPTY, DROP, DROP_WIDGET, THEMES, LOOKS, THEMED, btn, card, article, sidebar, upd, RELEASES, wbtn, bring, openSave, strip, settingsPage, showSide, shelfOpen, shelfIs, lit, quick, copyText, copyFiles, newPic, dropOn, dropPics, widgetOpen, pasteImage, idOf, settle };
+module.exports = { withDetails, GALLERY, GALLERY_SHELF, GALLERY_NONE, SETUP, EMPTY, MISSING, WIDGET, SHELF, SHELF_EMPTY, DROP, DROP_WIDGET, THEMES, LOOKS, THEMED, btn, card, article, sidebar, upd, RELEASES, wbtn, bring, openSave, strip, settingsPage, showSide, shelfOpen, shelfIs, lit, quick, copyText, copyFiles, newPic, dropOn, dropPics, widgetOpen, pasteImage, idOf, settle };

@@ -119,7 +119,7 @@ function pandoraDetectLayout(opts) {
           } else if (!fades(s) && !(s.webkitLineClamp && s.webkitLineClamp !== 'none')) add('clipped', a, t.n.nodeValue, { by: Math.round(Math.max(R - cr, cl - L)) });
           boxDone = true;
         }
-        if (s.overflowY !== 'visible' && !scrolls({ overflowX: s.overflowY }) && !fades(s) && !thumb(el) && (B > r.bottom + LEAD) && !(s.webkitLineClamp && s.webkitLineClamp !== 'none')) { add('clipped', a, t.n.nodeValue, { by: Math.round(B - r.bottom), axis: 'y' }); boxDone = true; }
+        if (s.overflowY !== 'visible' && !scrolls({ overflowX: s.overflowY }) && !fades(s) && !thumb(el) && (B > r.bottom + LEAD + (s.overflowY === 'clip' ? parseFloat(s.overflowClipMargin) || 0 : 0)) && !(s.webkitLineClamp && s.webkitLineClamp !== 'none')) { add('clipped', a, t.n.nodeValue, { by: Math.round(B - r.bottom), axis: 'y' }); boxDone = true; }
         break;
       }
       if (!boxDone && a !== el && isBox(a, s) && a !== document.body) {
@@ -139,6 +139,7 @@ function pandoraDetectLayout(opts) {
   const hit = (a, b) => { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left); const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return w > 2 && h > 3; };
   for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
     const A = texts[i], Bt = texts[j];
+    if (A.el.closest('.pd-fold-paper') && A.el.closest('.pd-fold-paper') === Bt.el.closest('.pd-fold-paper')) continue; // one tilted paper: its upright boxes always cross
     if (A.layer !== Bt.layer || A.el === Bt.el || A.el.contains(Bt.el) || Bt.el.contains(A.el)) continue;
     if (A.vis.some((ra) => Bt.vis.some((rb) => hit(ra, rb)))) {
       // make sure both are actually painted there (not covered by a card above)

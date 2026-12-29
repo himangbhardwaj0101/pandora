@@ -2,25 +2,50 @@
 // what only the screens need (colour formats, code colours, a small cache).
 // @ts-expect-error plain CommonJS file, bundled by Vite (see commonjsOptions in vite.config.mts)
 import N from '../../lib/notes.js';
+// @ts-expect-error the same, for bold, highlights and links
+import M from '../../lib/marks.js';
 import type { Item } from './api';
 
 export type ListItem = { t: string; done: boolean };
 export type Block =
   | { kind: 'text'; text: string } | { kind: 'link'; text: string } | { kind: 'code'; text: string; lang: string }
-  | { kind: 'list'; items: ListItem[] } | { kind: 'colour'; cols: string[] } | { kind: 'secret'; lines: string[] };
+  | { kind: 'list'; items: ListItem[] } | { kind: 'dots'; items: ListItem[] } | { kind: 'nums'; items: ListItem[] } | { kind: 'quote'; text: string } | { kind: 'colour'; cols: string[] } | { kind: 'secret'; lines: string[] }
+  | { kind: 'head'; text: string; /** none: medium */ size?: 'large' | 'small' } | { kind: 'image'; file: string; alt: string; w: number; h: number };
 export type BlockKind = Block['kind'];
-export type NoteHas = 'plain' | 'list' | 'code' | 'colour' | 'link' | 'masked';
+export type NoteHas = 'plain' | 'list' | 'code' | 'colour' | 'link' | 'image' | 'masked';
 export type NoteSum = { label: NoteHas | 'mixed'; has: NoteHas[]; done: number; items: number };
 export type Rgba = [number, number, number, number];
 
-export const toBlocks: (text: string, o?: { kind?: string | null; hide?: boolean }) => Block[] = N.toBlocks;
+/** What a masked note hides: true = what looks private, `bare` = except these, `whole` = all of it. */
+export type Hide = { bare?: string[]; whole?: boolean };
+export const hideOf = (it: Pick<Item, 'masked' | 'bare' | 'whole'> | null | undefined): false | Hide => !!it?.masked && { bare: it.bare, whole: it.whole };
+export const toBlocks: (text: string, o?: { kind?: string | null; hide?: boolean | Hide }) => Block[] = N.toBlocks;
 export const toText: (blocks: Block[]) => string = N.toText;
 export const blockText: (b: Block, alone?: boolean) => string = N.blockText;
 export const isFull: (b: Block) => boolean = N.isFull;
 export const kindsOf: (blocks: Block[]) => NoteSum = N.kindsOf;
-export const secretRows: (line: string) => { label: string; value: string }[] = N.secretRows;
+export const secretRows: (line: string, hide?: boolean | Hide) => { label: string; value: string }[] = N.secretRows;
 export const parseColour: (s: string) => Rgba | null = N.parseColour;
 export const lineColours: (s: string) => string[] | null = N.lineColours;
+export const isRows = (kind: string): kind is 'list' | 'dots' | 'nums' => N.isRows(kind);
+// Text, items, quotes and subheadings carry their dressing (bold, a highlight, a link…) as signs. `bare` is what a person
+// reads; positions are in those words.
+export type Dress = 'mark' | 'b' | 'i' | 'u' | 's' | 'code' | 'link';
+export type Mark = [start: number, end: number, kind: Dress, /** a link's address, or a highlight's own colour */ url?: string];
+export type Tint = 'yellow' | 'orange' | 'pink' | 'green' | 'blue';
+/** The colours a highlight can have, apart from the one in Settings, Notes. */
+export const TINTS: Record<Tint, string> = { yellow: '#FACC15', orange: '#FB923C', pink: '#F472B6', green: '#4ADE80', blue: '#38BDF8' };
+/** The words and their marks, for drawing: no two marks cross. */
+export const layers: (raw: string) => { text: string; marks: Mark[] } = M.layers;
+export const toBare: (raw: string, at: number) => number = M.toBare;
+export const bare: (raw: string) => string = M.bare;
+export const cut: (raw: string, from: number, to?: number) => string = M.cut;
+export const retype: (raw: string, next: string) => string = M.retype;
+export const toggleMark: (raw: string, from: number, to: number, kind?: Dress, url?: string) => string = M.toggle;
+export const isMarked: (raw: string, from: number, to: number, kind?: Dress, tint?: string) => boolean = M.isOn;
+export const linkAt: (raw: string, from: number, to?: number) => string | null = M.linkAt;
+/** A note as words only: no signs, no picture lines. */
+export const plainWords: (text: string) => string = N.plainWords;
 export const linkOf: (s: string) => string | null = N.linkOf;
 export const noteTitle: (body: string) => string = N.noteTitle;
 export const isAutoTitle: (title: string, body: string) => boolean = N.isAutoTitle;
@@ -31,17 +56,31 @@ export const LANGS: [string, string][] = N.LANGS;
 const cache = new WeakMap<Item, { blocks: Block[]; sum: NoteSum }>();
 export function noteOf(it: Item) {
   let n = cache.get(it);
-  if (!n) { const blocks = toBlocks(it.text || '', { kind: it.noteKind, hide: !!it.masked }); n = { blocks, sum: kindsOf(blocks) }; cache.set(it, n); }
+  if (!n) { const blocks = toBlocks(it.text || '', { kind: it.noteKind, hide: hideOf(it) }); n = { blocks, sum: kindsOf(blocks) }; cache.set(it, n); }
   return n;
 }
 
-export const KIND_NAME: Record<NoteSum['label'], string> = { plain: 'Note', list: 'List', code: 'Code', colour: 'Colour', link: 'Link', masked: 'Masked', mixed: 'Note' };
+/** The pieces a small card has room for: the first few, with a picture among them when the note has one further down. */
+export function firstPieces(full: Block[], n: number): Block[] {
+  const first = full.slice(0, n), pic = full.slice(n).find((b) => b.kind === 'image');
+  return pic && n > 1 && !first.some((b) => b.kind === 'image') ? [...first.slice(0, n - 1), pic] : first;
+}
+
+export const KIND_NAME: Record<NoteSum['label'], string> = { plain: 'Note', list: 'List', code: 'Code', colour: 'Colour', link: 'Link', image: 'Picture', masked: 'Masked', mixed: 'Note' };
+
+/** How long ago, on a card. */
+export function ago(at: number) {
+  const m = (Date.now() - at) / 60000;
+  return m < 1.5 ? 'Just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} ${m < 2160 ? 'day' : 'days'} ago`;
+}
 
 const hex2 = (n: number) => Math.round(n).toString(16).padStart(2, '0').toUpperCase();
 export const cssOf = ([r, g, b, a]: Rgba) => `rgb(${r} ${g} ${b} / ${a})`;
 const light = ([r, g, b]: Rgba) => { const c = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b); };
 /** Black or white, whichever reads better on this colour. */
 export const inkOn = (c: Rgba) => ((light(c) + 0.05) ** 2 > 1.05 * (0.0048 + 0.05) ? '#0F0F0F' : '#FFFFFF');
+/** How see-through small words may be on it: a middling colour has no contrast to spare. */
+export const softOn = (c: Rgba) => { const l = light(c) + 0.05, k = inkOn(c) === '#FFFFFF' ? 1.05 / l : l / (0.0048 + 0.05); return k > 7 ? 0.8 : k > 5.6 ? 0.9 : 1; };
 /** One colour written four ways, to copy. */
 export function colourRows([r, g, b, a]: Rgba): [string, string][] {
   const alpha = a < 1 ? ` / ${+a.toFixed(2)}` : '';

@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/manrope";
+@import "@fontsource-variable/source-serif-4";
+@import "./motionPieces.css";
 
 /* shadcn preset b6AoSo9Tta (base-rhea · mist · hugeicons · Geist + Manrope) */
 @custom-variant dark (&:is(.dark *));
@@ -519,6 +521,13 @@ html[data-idle] *, html[data-idle] *::before, html[data-idle] *::after { animati
 .pd-page { --pd-page: oklch(calc(var(--pd-l-bg) + .02) calc(var(--pd-base-c) * .7) var(--pd-base-h)); left: calc(var(--pd-bleed) * -1); }
 .pd-page > header, .pd-page > main { padding-left: calc(24px + var(--pd-bleed)); }
 .pd-page-body { padding-left: var(--pd-bleed); }
+/* The sidebar's edge, to drag (SideEdge in shell.tsx): a line that lights up under the pointer. */
+.pd-side-edge { position: absolute; z-index: 10; top: 0; bottom: 0; width: 11px; margin-left: -5px; cursor: col-resize; touch-action: none; outline: none; transition: left 340ms var(--pd-fold); }
+.pd-side-edge[data-held] { transition: none; }
+.pd-side-edge::after { content: ''; position: absolute; inset: 28px 4.5px; border-radius: 99px; background: var(--highlight); opacity: 0; transition: opacity 140ms; }
+.pd-side-edge:is(:hover, [data-held], :focus-visible)::after { opacity: 1; }
+.pd-side-edge:is([data-held], :focus-visible)::after { inset-inline: 4px; }
+.pd-side-edge:focus-visible::after { outline: 2px solid color-mix(in oklch, var(--ring) 50%, transparent); }
 /* The sidebar's list fades out at its end instead of being cut. */
 @keyframes pd-spot { 0%, 60% { background-color: color-mix(in oklab, var(--primary) 16%, transparent); } }
 .pd-spot { animation: pd-spot 1.8s ease-out; border-radius: 16px; }
@@ -551,7 +560,74 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-code pre { color: color-mix(in oklch, var(--foreground) 80%, transparent); pointer-events: none; }
 .pd-note .pd-code textarea { min-width: 240px; color: transparent; }
 .pd-code textarea::selection { background: color-mix(in oklch, var(--heat-1) 40%, transparent); }
-/* the six dots: there when you point at a piece, or tab to them */
+/* dressed words. On the note page they are drawn over a see-through text box, which has to wrap exactly the same: nothing there may change how wide a letter is */
+.pd-mark { --m: color-mix(in oklch, var(--pd-mark, var(--heat-2)) 36%, transparent); color: inherit; background: var(--m); border-radius: 4px; box-shadow: 0 0 0 1.5px var(--m); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+[data-mode='light'] .pd-mark { --m: color-mix(in oklch, var(--pd-mark, var(--heat-2)) 34%, transparent); }
+.pd-b { font-weight: 650; }
+.pd-b [data-l] { font-kerning: none; font-variant-ligatures: none; }
+:is(.pd-under, [data-read]) .pd-b { font-weight: inherit; }
+:is(.pd-under, [data-read]) .pd-b [data-l] { font-weight: 620; }
+:is(.pd-under, [data-read]).font-bold .pd-b [data-l] { font-weight: 800; }
+:is(.pd-under, [data-read]) .pd-b .pd-b-thick { -webkit-text-stroke: .03em currentColor; }
+.pd-code-word { padding: 0; border-radius: 4px; background: color-mix(in oklch, var(--foreground) 11%, transparent); box-shadow: 0 0 0 2px color-mix(in oklch, var(--foreground) 11%, transparent); font-family: var(--font-mono, ui-monospace, monospace); font-size: .92em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.pd-link-word { color: var(--highlight); text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--highlight) 45%, transparent); text-underline-offset: 3px; }
+a.pd-link-word:hover { text-decoration-color: currentColor; }
+:is(u, s) > .pd-link-word, .pd-link-word :is(u, s) { text-decoration-color: currentColor; }
+.pd-quote { border-left: 2px solid color-mix(in oklch, var(--heat-2) 65%, transparent); padding-left: 12px; }
+/* words that are selected: while a note is read */
+.pd-note [data-read] ::selection { background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
+[data-mode='light'] .pd-note [data-read] ::selection { background: color-mix(in oklch, var(--heat-1) 30%, transparent); }
+/* the words held in Settings, Notes (not .pd-picked: that is a selected save, and its outline ran round the whole page) */
+.pd-words-held { background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
+[data-mode='light'] .pd-words-held { background: color-mix(in oklch, var(--heat-1) 30%, transparent); }
+.pd-under { position: absolute; z-index: 1; inset: 0; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; user-select: none; }
+.pd-under .pd-code-word { font: inherit; }
+.pd-note textarea[data-marked] { text-decoration: none; -webkit-text-fill-color: transparent; }
+.pd-note textarea[data-marked]::placeholder { -webkit-text-fill-color: var(--muted-foreground); }
+.pd-note textarea[data-marked]::selection { color: transparent; background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
+[data-mode='light'] .pd-note textarea[data-marked]::selection { background: color-mix(in oklch, var(--heat-1) 30%, transparent); }
+/* the dial (Dial.tsx): a pill by the words that becomes the middle of a ring */
+.pd-dial { --dial-back: color-mix(in oklch, var(--popover), var(--background) 65%); --dial-rim: color-mix(in oklch, var(--dial-back), var(--foreground) 14%); --dial-seg: color-mix(in oklch, var(--popover), var(--foreground) 8%); user-select: none; }
+.pd-dial-ring { position: absolute; transform: scale(var(--k, 1)); width: 1px; height: 1px; overflow: visible; pointer-events: none; transition: top .36s var(--pd-dial-ease); --pd-dial-ease: cubic-bezier(.22, 1, .36, 1); }
+.pd-dial-ring [data-plate] > * { fill: var(--dial-back); stroke: var(--dial-back); stroke-linejoin: round; }
+.pd-dial-ring [data-plate] > [data-rim] { fill: var(--dial-rim); stroke: var(--dial-rim); }
+.pd-dial-ring [data-plate] > circle[data-rim], .pd-dial-ring [data-plate] > circle { stroke: none; }
+.pd-dial-ring [data-p='body'] { fill: color-mix(in oklab, var(--background) var(--h, 0%), var(--dial-seg)); stroke: color-mix(in oklab, var(--background) var(--h, 0%), var(--dial-seg)); }
+.pd-dial-ring [data-part] { color: color-mix(in oklab, var(--foreground) var(--h, 0%), color-mix(in oklab, var(--foreground) 80%, var(--background))); }
+.pd-dial-ring [data-lit='true'] { color: var(--highlight); }
+.pd-dial-ring text { font-size: 12px; font-weight: 500; fill: currentColor; }
+.pd-dial-ring [data-p='dot'] { fill: var(--heat-2); }
+.pd-dial-hit { position: absolute; width: 308px; height: 308px; border-radius: 50%; transform: translate(-50%, -50%) scale(var(--k, 1)); cursor: pointer; touch-action: none; transition: top .36s cubic-bezier(.22, 1, .36, 1); }
+.pd-dial-hub { position: absolute; display: grid; place-items: center; overflow: hidden; width: 96px; height: 32px; padding: 0; border: 1px solid color-mix(in oklch, var(--foreground) 13%, transparent); border-radius: 44px; outline: 0; color: var(--foreground); background: var(--popover); box-shadow: 0 8px 24px rgb(0 0 0 / .4); cursor: pointer; transform: translate(-50%, -50%); transition: left .36s cubic-bezier(.22, 1, .36, 1), top .36s cubic-bezier(.22, 1, .36, 1), width .36s cubic-bezier(.22, 1, .36, 1), height .36s cubic-bezier(.22, 1, .36, 1); }
+.pd-dial-hub[data-open='true'] { transform: translate(-50%, -50%) scale(var(--k, 1)); width: 98px; height: 98px; background: var(--dial-back); box-shadow: none; cursor: default; }
+.pd-dial-hub:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }
+.pd-dial-hub > * { grid-area: 1 / 1; transition: opacity .16s; }
+.pd-dial-hub[data-open='true'] > [data-pill], .pd-dial-hub:not([data-open='true']) > [data-mid] { opacity: 0; }
+.pd-dial-hub > [data-mid] { position: absolute; left: 50%; top: 50%; width: 98px; height: 98px; margin: -49px; }
+[data-mid] > span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; transform-origin: 50% 190%; }
+[data-mid] b { font-family: var(--font-heading); font-size: 19px; line-height: 25px; font-weight: 600; white-space: nowrap; }
+[data-mid] small { max-width: 76px; font-size: 11px; line-height: 14px; text-align: center; color: var(--muted-foreground); }
+[data-mid] .pd-mark { padding: 0 3px; }
+.pd-dial-in { animation: pd-dial-in var(--pd-med) var(--pd-spring) backwards; }
+@keyframes pd-dial-in { from { opacity: 0; scale: .9; } }
+@media (prefers-reduced-motion: reduce) { .pd-dial-ring, .pd-dial-hit, .pd-dial-hub, .pd-dial-hub > * { transition: none; animation: none; } }
+/* the words of a note, as Settings, Notes has them. Upright letters only on purpose: a serif's own slanted ones are of another width, so they are slanted here */
+.pd-note { --n-size: 16px; --n-line: 27px; --n-row: 24px; --n-head: 22px; --n-head-l: 27px; --n-head-s: 18px; }
+[data-note-size='s'] .pd-note { --n-size: 14px; --n-line: 23px; --n-row: 22px; --n-head: 19px; --n-head-l: 23px; --n-head-s: 16px; }
+[data-note-size='l'] .pd-note { --n-size: 19px; --n-line: 32px; --n-row: 30px; --n-head: 26px; --n-head-l: 32px; --n-head-s: 22px; }
+.pd-n-text { font-size: var(--n-size); line-height: var(--n-line); }
+.pd-n-row { font-size: var(--n-size); line-height: var(--n-row); }
+.pd-n-head { font-size: var(--n-head); line-height: 1.36; }
+.pd-n-head[data-size='large'], [data-size='large'] .pd-n-head { font-size: var(--n-head-l); }
+.pd-n-head[data-size='small'], [data-size='small'] .pd-n-head { font-size: var(--n-head-s); }
+[data-note-font='serif'] .pd-note :is(.pd-n-text, .pd-n-row) { font-family: 'Source Serif 4 Variable', Georgia, serif; }
+[data-note-font='mono'] .pd-note :is(.pd-n-text, .pd-n-row) { font-family: var(--font-mono, ui-monospace, monospace); letter-spacing: -.01em; }
+/* one step between the pieces of a note, a wider one before a subheading and a narrower one after it: it belongs to what follows */
+.pd-piece[data-kind='head']:not(:first-child) { margin-top: 14px; }
+.pd-piece[data-kind='head']:not(:last-child) { margin-bottom: -6px; }
+/* the six dots: there when you point at a piece, or tab to them. Level with its first line, at every text size */
+.pd-grip-text { top: calc((var(--n-line) - 28px) / 2); }
+.pd-grip-row { top: calc((var(--n-row) - 22px) / 2); }
 .pd-grip { opacity: 0; transition: opacity 120ms ease, background-color 120ms ease; }
 .pd-row > .pd-grip { opacity: .45; }
 .pd-piece:is(:hover, :focus-within) > .pd-grip { opacity: .6; }
@@ -601,6 +677,8 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-shelf .pd-lit-face { inset: -60px 0 0; } /* reaches above the screen's edge, where its round corners can't be seen */
 .pd-shelf .pd-lit-over, .pd-shelf-words { position: absolute; inset: 60px 0 0; }
 .pd-shelf button.pd-plain { background: none; }
+.pd-tip { animation: pd-fade-in 420ms ease; }
+.pd-tab-open { height: 30px; padding-inline: 12px; font-size: 13px; }
 .pd-shelf-hair { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 1px var(--shelf-hair, transparent); }
 /* The bar to pull it by, on its bottom edge: short on the small Shelf, longer the further it is out (--out, from
    shelfShape.ts). The button around it is bigger than what is seen, so it's easy to catch. */
@@ -621,7 +699,27 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 .pd-view { position: absolute; bottom: 0; left: calc(50% - var(--wide) / 2); width: var(--wide); height: var(--vh); --wide: clamp(var(--vw) - 36px, 100%, var(--vw) + 36px);
   opacity: 0; visibility: hidden; transition: opacity 130ms ease-out, visibility 0s 130ms; }
 .pd-view[data-on] { opacity: 1; visibility: visible; transition: opacity 220ms ease-out 60ms, visibility 0s; @starting-style { opacity: 0; } }
-.pd-view[data-view=open] { --wide: var(--vw); }
+.pd-view[data-view=open] { --wide: var(--vw); bottom: var(--sink, 0px); }
+/* The tray with what is selected, under the clips (ShelfTray.tsx). */
+.pd-tray { position: absolute; top: calc(100% - 24px); left: 22px; right: 22px; display: flex; height: 56px; align-items: center; gap: 12px; padding: 0 9px 0 18px; border-radius: 999px; background: var(--shelf-ctl); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); opacity: 0; visibility: hidden; transition: opacity 140ms ease-out, visibility 0s 140ms; }
+.pd-tray[data-on] { opacity: 1; visibility: visible; transition: opacity 220ms ease-out 80ms, visibility 0s; }
+.pd-open[data-snug] + .pd-tray { top: calc(100% - 22px); left: 18px; right: 18px; }
+.pd-tray:has(> .pd-sign-off) { padding-left: 10px; }
+.pd-tray .pd-pill, .pd-tray .pd-acts { --shelf-ctl: color-mix(in oklab, var(--foreground) 8%, transparent); }
+.pd-tray .pd-acts { --act: 34px; }
+.pd-tray-say { display: grid; min-width: 104px; max-width: 210px; flex: none; }
+.pd-tray-say > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-tray-say > b { font-size: 14px; font-weight: 600; line-height: 20px; }
+.pd-tray-say > span { color: var(--muted-foreground); font-size: 12px; line-height: 16px; }
+.pd-tray-say.flex-1 { max-width: none; flex: 1; }
+.pd-tray-row { gap: 0; }
+.pd-tray-slot { display: block; flex: none; overflow: hidden; height: 40px; }
+.pd-tray-bit { position: relative; display: block; width: 56px; height: 40px; overflow: hidden; border-radius: 12px; background: var(--shelf-small, var(--background)); outline: none; cursor: pointer; }
+.pd-tray-bit::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 14%, transparent); }
+.pd-tray-bit > i { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: rgb(12 10 16 / .62); color: #fff; opacity: 0; transition: opacity 120ms; }
+.pd-tray-bit > i svg { width: 16px; height: 16px; }
+.pd-tray-bit:is(:hover, :focus-visible) > i { opacity: 1; }
+.pd-tray-bit:focus-visible::after { box-shadow: inset 0 0 0 2px var(--ring); }
 .pd-shelf-ctl { background: var(--shelf-ctl); }
 .pd-on, .pd-on:hover { background: var(--primary) !important; color: var(--primary-foreground) !important; }
 .pd-shelf-ctl:hover, .pd-shelf-ctl[aria-expanded=true] { background: var(--shelf-hover); }
@@ -636,9 +734,11 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 /* A picture or a colour is the whole card. SoftPicture.tsx paints the picture's soft foot, and picks white or dark ink for it. */
 .pd-clip[data-wears='picture'] { background: color-mix(in oklab, var(--tint) var(--wash, 30%), var(--shelf-card, var(--card))); }
 .pd-clip[data-wears='colour'] { background: linear-gradient(170deg, color-mix(in oklab, var(--tint) 90%, white), var(--tint) 45%, color-mix(in oklab, var(--tint) 92%, black)); color: var(--ink); --kind: var(--ink); }
+.pd-colour-face { background: linear-gradient(170deg, color-mix(in oklab, var(--tint) 90%, white), var(--tint) 45%, color-mix(in oklab, var(--tint) 92%, black)); color: var(--ink); }
+[data-star] > * > .pd-colour-face .pd-colour-when { margin-right: 34px; }
 .pd-clip[data-wears='picture'] { --ink: #fff; }
 .pd-clip[data-wears='picture'] .pd-clip-foot { --kind: var(--ink); }
-.pd-clip[data-wears] .pd-clip-foot { --foreground: var(--ink); --muted-foreground: color-mix(in srgb, var(--ink) 86%, transparent); }
+.pd-clip[data-wears] .pd-clip-foot { --foreground: var(--ink); --muted-foreground: color-mix(in srgb, var(--ink) var(--soft, 86%), transparent); }
 .pd-cover { position: absolute; inset: 0; overflow: hidden; }
 .pd-cover-pic { position: absolute; inset: 0; transition: scale 420ms cubic-bezier(.22, 1, .36, 1); }
 .pd-clip:is(:hover, :focus-within) .pd-cover-pic { scale: 1.04; }
@@ -666,6 +766,25 @@ button.pd-pilled-go:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / .5);
 .pd-sound-wide > .pd-pilled { margin-block: clamp(8px, calc((100cqh - 152px) / 2), 14px); }
 @container (max-height: 167px) { .pd-sound-name { display: none; } }
 @container (max-height: 124px) { .pd-sound-more { display: none; } }
+/* The glass marble on the maker's note: the handle over the ball (renderer/src/marble moves it), and a plain ball without a graphics card */
+.pd-marble { position: absolute; left: 0; top: 0; border-radius: 50%; color: var(--foreground); cursor: grab; touch-action: none; outline: none; }
+.pd-marble:focus-visible { box-shadow: 0 0 0 3px var(--ring); }
+[data-dragging], [data-dragging] .pd-marble { cursor: grabbing; user-select: none; }
+[data-fallback] > .pd-marble { background: radial-gradient(circle at 34% 30%, rgb(255 255 255 / .7), rgb(255 255 255 / .08) 22%, rgb(255 255 255 / .02) 60%, rgb(127 127 127 / .3) 100%); }
+/* What plays on after you left it: bottom right, above the list and beside Details, and higher where a bar is in the way */
+.pd-mini { position: absolute; z-index: 35; right: 28px; bottom: 28px; width: 304px; padding-bottom: 10px; overflow: hidden; border-radius: 26px; border: 1px solid rgb(255 255 255 / .12); color: #fff; background: #0e0e10; box-shadow: 0 18px 44px rgb(0 0 0 / .5), 0 0 0 1px rgb(0 0 0 / .5); transition: right 240ms cubic-bezier(.22, 1, .36, 1), bottom 240ms cubic-bezier(.22, 1, .36, 1); }
+.pd-mini-film { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; outline: none; }
+.pd-mini .pd-pilled { width: calc(100% - 20px); height: 52px; margin-inline: 10px; padding: 0 14px 0 6px; }
+.pd-mini .pd-pilled-go { width: 40px; height: 40px; }
+.pd-mini .pd-pilled-wave { cursor: pointer; touch-action: none; border-radius: 10px; outline: none; }
+.pd-mini .pd-pilled-wave:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / .4); }
+.pd-mini .pd-pilled-time { font-size: 12px; white-space: nowrap; }
+.pd-window-in:has(.pd-page-body) .pd-mini { bottom: 88px; }
+.pd-window-in:has(.pd-page-body aside[aria-label='Details']:not(.absolute)) .pd-mini { right: 344px; }
+.pd-window-in:has(.pd-page-body):has(ol[aria-label='Notifications'] > li) .pd-mini { bottom: 162px; }
+@media (max-width: 1180px) { .pd-window-in:is([data-bar], :has(ol[aria-label='Notifications'] > li)):not(:has(.pd-page-body)) .pd-mini { bottom: 96px; } }
+.pd-window-in:has(.pd-mini) main { padding-bottom: 200px; }
+.pd-window-in:has(.pd-mini[data-video]) main { padding-bottom: 350px; }
 /* Several kept together lie fanned out, and open a little under the cursor. */
 .pd-fan { position: relative; width: 92px; height: 100px; }
 .pd-fan > span { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; background: var(--shelf-small, var(--background)); box-shadow: 0 8px 16px -6px rgb(0 0 0 / .5), 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
@@ -679,7 +798,9 @@ button.pd-pilled-go:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / .5);
 .pd-words[data-long] { mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
 .pd-clip-key, .pd-clip-when, .pd-clip-detail { transition: opacity 150ms; }
 .pd-clip-key { opacity: 0; white-space: nowrap; }
-.pd-clip:is(:hover, :focus-within) .pd-clip-key { opacity: 1; }
+.pd-clip:not([data-words]):is(:hover, :focus-within) .pd-clip-key { opacity: 1; } /* on a card of words the buttons are there; Copy's tip has the key */
+.pd-clip[data-words] .pd-clip-foot { transition: opacity 150ms; }
+.pd-clip[data-words]:has(.pd-act:is(:hover, :focus-visible)) .pd-clip-foot { opacity: 0; }
 /* Cards full of words have their buttons at the foot, in place of the time; pictures have them on the picture. Neither hides a word. */
 .pd-clip[data-words]:not([data-picking]):is(:hover, :focus-within) :is(.pd-clip-when, .pd-clip-detail), .pd-clip[data-picking] .pd-clip-when { opacity: 0; }
 .pd-clip-tick { position: absolute; right: calc(var(--in) - 2px); bottom: calc(var(--in) - 4px); z-index: 2; display: flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 999px; pointer-events: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink, var(--foreground)) 60%, transparent); }
@@ -699,6 +820,15 @@ button.pd-pilled-go:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / .5);
   @starting-style { width: 0; margin-right: 0; opacity: 0; scale: .9; } }
 .pd-peek { --kind: color-mix(in oklab, var(--of, var(--foreground)) 82%, var(--foreground)); position: absolute; left: 0; top: 0; overflow: hidden; background: radial-gradient(90% 70% at 50% -10%, color-mix(in oklab, var(--tint, transparent) 20%, transparent), transparent) var(--background); box-shadow: 0 18px 40px -12px rgb(0 0 0 / .67), inset 0 0 0 1px var(--border); }
 .pd-saved-look { position: absolute; left: 50%; border-radius: 26px; background: var(--background); box-shadow: 0 14px 28px -14px rgb(0 0 0 / .6), inset 0 0 0 1px var(--border); outline: none; }
+.pd-saved-look > .pd-quick-comment { margin-top: 8px; }
+.pd-quick-comment { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 36px; padding: 0 4px 0 13px; border-radius: 999px; background: var(--shelf-ctl, var(--secondary)); color: var(--muted-foreground); font-size: 13px; cursor: text; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); transition: box-shadow 150ms; }
+.pd-quick-comment:hover { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 18%, transparent); }
+.pd-quick-comment:focus-within { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 34%, transparent); }
+.pd-quick-comment[data-bad] { box-shadow: inset 0 0 0 1px var(--destructive); }
+.pd-quick-comment input { flex: 1; min-width: 0; background: transparent; color: var(--foreground); outline: none; }
+.pd-quick-comment input::placeholder { color: var(--muted-foreground); opacity: 1; }
+.pd-quick-comment button { display: flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--foreground); color: var(--background); transition: opacity 120ms; }
+.pd-quick-comment button:disabled { opacity: 0; }
 .pd-saved-tile { position: relative; display: block; overflow: hidden; border-radius: 18px; background: var(--shelf-card, var(--card)); }
 .pd-saved-tile.flex { display: flex; }
 @media (prefers-reduced-motion: reduce) { .pd-clip, .pd-shelf-bit, .pd-cover-pic, .pd-fan > span { transition-property: opacity; } .pd-clip[data-new]::before { animation: none; } .pd-slot-up::before { animation: none; } }
@@ -924,3 +1054,8 @@ html[data-mode='light'] { --pd-guide: oklch(0.72 0.03 var(--pd-t-h)); }
 .pd-pill[data-on], .pd-pill[data-on]:hover { background: var(--primary); color: var(--primary-foreground); }
 .pd-pill-n { color: var(--muted-foreground); font-weight: 400; font-variant-numeric: tabular-nums; }
 .pd-pill[data-on] .pd-pill-n { color: inherit; opacity: .62; }
+
+/* Saves kept together, as one card on the Shelf's page: two beside each other, one large and two small, or four. */
+.pd-batch-grid { display: grid; gap: 6px; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
+.pd-batch-grid[data-n='2'] { grid-template-rows: minmax(0, 1fr); }
+.pd-batch-grid[data-n='3'] > :first-child { grid-row: span 2; }

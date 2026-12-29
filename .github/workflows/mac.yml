@@ -70,6 +70,10 @@ jobs:
           cp test/fixture-pricing.png /tmp/pricing.png; mkdir -p /tmp/ocr-home
           PANDORA_TEST_HOME=/tmp/ocr-home PANDORA_OCR_SELFTEST=/tmp/pricing.png /Applications/Pandora.app/Contents/MacOS/Pandora & p=$!; for i in $(seq 60); do [ -f /tmp/pricing.png.txt ] && break; sleep 1; done; cat /tmp/pricing.png.txt; ! grep -q '^ERR' /tmp/pricing.png.txt; kill $p 2>/dev/null || true
       - run: npx electron test/clipboard.js
+      - name: Labels and collections picked with the mouse, everywhere they can be
+        if: ${{ !cancelled() }}
+        timeout-minutes: 6
+        run: npm run build:ui && npx playwright test -c test/a11y pick --trace off
       - name: Among other Mac apps, with real keys and a real mouse
         if: ${{ !cancelled() }}
         timeout-minutes: 11
@@ -105,7 +109,7 @@ jobs:
       - run: npx install-electron --no
       - run: npm run build:ui
       - run: npx playwright test --update-snapshots=all
-        env: { PD_SCALES: '1', PD_PART: '${{ matrix.part }}', PD_ONLY: "${{ contains(github.event.head_commit.message, '[first screens]') && 'setup|empty|missing|search|drop|saved' || '' }}" }
+        env: { PD_SCALES: '1', PD_PART: '${{ matrix.part }}', PD_ONLY: "${{ contains(github.event.head_commit.message, '[first screens]') && 'note|shelf|pick|label|about|mask|dial|template|project|colour|save-page|settings' || '' }}" }
       - run: echo "name=screens-$(echo '${{ matrix.part }}' | tr / -)" >> "$GITHUB_OUTPUT"
         if: always()
         id: n

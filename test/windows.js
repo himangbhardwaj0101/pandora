@@ -89,24 +89,27 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await wait(1500); await clip('Copied by hand'); await tap([VK.LALT], 0x56); await until('the save', () => saves().length === 2);
     await wait(300); assert.ok(!/menu|text:/.test(said()), `the other app noticed: ${said()}`);
   });
+  await t('a comment right after saving: it stays while someone types, and goes on that save', async () => {
+    await wait(1500); const n = saves().length; await clip('Something to talk about'); await tap([VK.LALT], 0x56); await until('the save', () => saves().length === n + 1);
+    await until('saved', async () => (await state()) === 'saved'); await wait(700); await click(await place(shelf.locator('[data-saved-look] input'))); await wait(300);
+    await tap([], 0x48); await tap([], 0x49); await wait(6000);
+    assert.strictEqual(await shelf.locator('[data-saved-look] input').inputValue(), 'hi', 'it went, or the keys went elsewhere');
+    await tap([], 0x0d); await until('the comment', () => saves().some((x) => /Something to talk about/.test(JSON.stringify(x)) && x.comments?.[0]?.text === 'hi'));
+    await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000);
+  });
   await t('a new copy brings nothing out, and the mouse passing by neither', async () => {
     await until('rest', async () => (await state()) === 'bar', 12000); const b = await until('the small window', async () => { const x = await box(); return x.width < 200 && x; }), n = saves().length; await wait(400);
     await clip('Something new'); await wait(1200); assert.strictEqual(await state(), 'bar', 'a copy brought it out');
     setPos(b.x + 80, b.y + 2); nudge(); await wait(200); await move([b.x + 80, b.y + 2], [320, 432], 120); await wait(900); assert.strictEqual(await state(), 'bar', 'passing by brought it out');
     await move([320, 432], [b.x + 80, b.y + 2], 200); await until('the tab', async () => (await state()) === 'tab', 3000); setPos(320, 432); nudge(); assert.strictEqual(saves().length, n);
   });
-  await t('who lives in the corner: awake with the mouse, gone at rest, and changed or off in Settings', async () => {
-    const pal = () => shelf.evaluate(() => document.querySelector('.pd-pal')?.dataset.pal + ' ' + document.querySelector('.pd-pal')?.dataset.mood), moving = () => shelf.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
-    let early = 0, dx = 60; // every other time the mouse comes while the bar is only just folding, and never twice to the same pixel: Chromium tells a page nothing about a move that ends where the last one did
-    const come = async () => { const b = await until('the small window', async () => { const x = await box(); return x.width < 200 && x; }, 12000); await wait(early); early = early ? 0 : 400; dx += 7; await move([320, 432], [b.x + dx, b.y + 2], 200); await until('the tab', async () => (await state()) === 'tab', 3000); await wait(400); };
-    const leave = async () => { setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 12000); await wait(500); };
-    assert.strictEqual((await shelf.evaluate(() => window.pandora.getSettings())).mnemePal, 'eyes');
-    for (const k of ['eyes', 'words', 'box', 'flame', 'time', 'off']) {
-      await shelf.evaluate((v) => window.pandora.setSetting('mnemePal', v), k); await come();
-      assert.strictEqual(await pal(), k === 'off' ? 'undefined undefined' : `${k} here`); await leave();
-      assert.strictEqual(await pal(), 'undefined undefined', `${k} is still there at rest`); assert.strictEqual(await moving(), 0, `${k}: something still moves at rest`);
+  await t('nothing moves on the bar at rest, also when the mouse comes back while it is only just folding', async () => {
+    let dx = 60; // never twice to the same pixel: Chromium tells a page nothing about a move that ends where the last one did
+    for (const early of [0, 400, 0]) {
+      const b = await until('the small window', async () => { const x = await box(); return x.width < 200 && x; }, 12000); await wait(early); dx += 7; await move([320, 432], [b.x + dx, b.y + 2], 200);
+      await until('the tab', async () => (await state()) === 'tab', 3000); await wait(400); setPos(320, 432); nudge(); await until('rest', async () => (await state()) === 'bar', 12000); await wait(500);
+      assert.strictEqual(await shelf.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0, 'something still moves at rest');
     }
-    await shelf.evaluate(() => window.pandora.setSetting('mnemePal', 'eyes'));
   });
   await t('collecting: the cross saves nothing, Save keeps them as one card', async () => {
     const n = saves().length, go = async () => { await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700); await more('Collect several copies'); await until('the tray', async () => (await state()) === 'collect'); await wait(700); await click([320, 432]); };
@@ -187,6 +190,21 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await click(await place(shelf.locator('.pd-pull'))); await until('the open Shelf', async () => (await state()) === 'open', 2000); await wait(500);
     await click([320, 500]); await until('closing', async () => (await state()) !== 'open', 2000);
   });
+  await t('bold words in a note stand exactly on the plain ones under them, in every font and size', async () => {
+    const g = app.windows().find((x) => /gallery\.html/.test(x.url())); await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => /gallery\.html/.test(x.webContents.getURL())); w.show(); w.focus(); });
+    await g.keyboard.press('Escape'); await g.locator('button[aria-label="Notes"]').first().click(); await g.getByRole('button', { name: /New note/ }).first().click(); await g.locator('.pd-under').first().waitFor({ state: 'attached' }); await wait(600);
+    await g.keyboard.insertText('**Ship it before Friday**, then **AV Tokyo WAVE office 1,234.50** and plain words. **Someone always makes a whole paragraph bold, and it has to break its lines in the very same places as the letters under it, every single time.** The **end**');
+    for (const font of ['sans', 'serif', 'mono']) for (const size of ['s', 'm', 'l']) {
+      await g.evaluate((x) => window.pandora.setSetting('notes', x), { font, size }); await wait(400);
+      const r = await g.evaluate(() => {
+        const under = document.querySelector('.pd-under'), plain = document.createElement('span'); plain.className = under.className; plain.textContent = under.textContent; under.parentElement.append(plain);
+        const spots = (root) => { const out = [], walk = document.createTreeWalker(root, 4), range = document.createRange(); for (let n = walk.nextNode(); n; n = walk.nextNode()) for (let k = 0; k < n.length; k++) { range.setStart(n, k); range.setEnd(n, k + 1); const b = [...range.getClientRects()].pop(); if (/\S/.test(n.data[k])) out.push([b.left, b.top]); } return out; };
+        const a = spots(under), b = spots(plain); plain.remove();
+        return { letters: a.length, bold: under.querySelectorAll('[data-l]').length, off: Math.max(...a.map((x, k) => Math.abs(x[0] - b[k][0]))), line: Math.max(...a.map((x, k) => Math.abs(x[1] - b[k][1]))) };
+      });
+      console.log('     ', font, size, JSON.stringify(r)); assert.ok(r.bold > 150, 'nothing is bold'); assert.ok(r.off < 1 && r.line < 6, `${font} ${size}: the letters are off by ${r.off} and ${r.line}`);
+    }
+  });
   await t('the colour picker: the Shelf folds, a click takes the colour, the Shelf comes back with it', async () => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /gallery\.html/.test(w.webContents.getURL())).forEach((w) => w.close())); await wait(600);
     await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000); await tap([VK.LCTRL, VK.LALT], VK.DOWN); await until('the open Shelf', async () => (await state()) === 'open'); await wait(700);
@@ -194,7 +212,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     const seen = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /grab/.test(w.webContents.getURL()) && w.isVisible()).length);
     await until('the picker', async () => (await seen()) === 1); await wait(400); await click([180, 590]); // the purple patch
     await until('the picker to go', async () => (await seen()) === 0); await wait(700);
-    assert.strictEqual(await clip(), '#800080'); assert.strictEqual(await state(), 'tab');
+    assert.strictEqual(await clip(), '#800080'); assert.strictEqual(await state(), 'saved'); await shelf.getByText('#800080', { exact: true }).first().waitFor({ timeout: 2000 }); assert.strictEqual(saves()[0].text, '#800080', 'it was not kept');
   });
   await t('nothing stays in front of the Shelf', async () => {
     await click([320, 432]); await until('rest', async () => (await state()) === 'bar', 12000);
@@ -213,6 +231,10 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     await tap([VK.LCTRL], 0x41); await wait(300); const n = await shelf.locator('[data-clip][data-picked]').count(); console.log('     ', JSON.stringify(await shelf.evaluate(async () => [(await window.pandora.mneme.get()).length, [...document.querySelectorAll('[data-view=open] [data-clip]')].map((c) => c.innerText.slice(0, 30) + (c.dataset.picked ? '*' : ''))]))); await tap([VK.LCTRL], VK.C); await wait(800);
     const f = await winkeys.files(), words = await clip(); console.log('     ', n, f.length, JSON.stringify(words).slice(0, 160));
     assert.ok(n > 2 && f.length >= 1 && f.every((x) => fs.existsSync(x)), 'the pictures are not there as files'); assert.match(words, /Copied by hand/);
+    // Share, from the tray: one zip on the clipboard, with the pictures and one file of words in it
+    await shelf.getByRole('button', { name: 'Share all' }).click(); await shelf.getByRole('menuitem', { name: 'Copy as one zip' }).click(); await wait(1500);
+    const zip = await winkeys.files(), inside = zip[0] ? require('../lib/zip').listZip(zip[0]).map((x) => x.name) : []; console.log('     ', JSON.stringify([zip, inside]));
+    assert.ok(zip.length === 1 && zip[0].endsWith('.zip') && inside.includes('Notes and links.txt') && inside.length > 1, 'Share did not leave a zip on the clipboard');
     await click([320, 432]); await wait(1500);
     const more = [1, 2, 3].map((k) => { const to = path.join(home, `more-${k}.png`); fs.copyFileSync(pics[0], to); fs.appendFileSync(to, String(k)); return to; }), was = saves().length;
     const own = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getNativeWindowHandle().readBigInt64LE().toString());

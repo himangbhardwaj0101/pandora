@@ -1,13 +1,14 @@
 // Design preview of the first-run setup (startup.html), for the design canvas.
 // Same component as the app, with a pretend backend so it runs in a browser.
-// Open with ?step=intro|welcome|library|found|theme|shortcut|paste|ready  (&play=1 autoplays, &tried=1, &hidden=1)
+// Open with ?step=intro|welcome|library|found|theme|shortcut|paste|templates|ready  (&play=1 autoplays, &tried=1, &hidden=1)
 import './theme';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Setup, type SetupBackend, type Step } from './setup';
 import './styles.css';
 import './autotitle';
-import './tips';
+import { installTips } from './tips';
+import { installGlide } from './glide';
 
 const q = new URLSearchParams(location.search);
 const found = q.get('step') === 'found' || q.has('found');
@@ -24,10 +25,13 @@ const pretend: SetupBackend = {
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   },
+  addProject: async () => {}, projects: async () => [],
   finish: async () => {},
   win: () => {},
 };
 
+installTips();
+installGlide();
 createRoot(document.getElementById('root')!).render(
   <div className='h-screen bg-background'>
     <Setup backend={pretend} onDone={() => {}} preview={{

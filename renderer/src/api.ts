@@ -1,3 +1,6 @@
+import type { NotePrefs } from './noteprefs';
+import { glow, stepped } from './tint';
+
 /** box: the part of the picture it is about, as [left, top, width, height] out of 1 */
 export type Comment = { text: string; at: string; box?: [number, number, number, number] };
 export type Item = {
@@ -9,15 +12,18 @@ export type Item = {
   /** the sound's shape, 0 to 99 */ wave?: number[]; /** Pandora can't play it */ cant?: boolean;
   /** what looks private in it (set by main); masked: true = hidden behind dots, false = kept visible, absent = not asked */
   /** when it came in through the Shelf or Bubble, if it did */ via?: { shelf?: number; bubble?: number };
-  sensitive?: SecretKind[]; masked?: boolean; /** when it was pinned to the top of its list */ pinned?: string; noteKind?: 'plain' | 'link' | 'colour' | 'list';
+  /** its own tags; see tags.ts for the ones it gets from its collections */ tags?: string[];
+  sensitive?: SecretKind[]; masked?: boolean; /** ids of the private things left readable in a masked note */ bare?: string[]; /** all of its words are hidden */ whole?: boolean; /** when it was pinned to the top of its list */ pinned?: string; noteKind?: 'plain' | 'link' | 'colour' | 'list';
 };
 /** What's pinned on the Shelf, and the collections it shows as tags. */
-export type ShelfOwn = { fav: string[]; cats: string[] };
-export type SecretKind = 'password' | 'key' | 'card';
+export type ShelfOwn = { fav: string[]; cats: string[]; /** saves kept together, also after the card left the Shelf */ sets: { id: string; parts: string[] }[] };
+export type SecretKind = 'password' | 'pin' | 'otp' | 'backup' | 'answer' | 'key' | 'private' | 'hook' | 'licence' | 'seed' | 'card' | 'cvv' | 'bank' | 'aadhaar' | 'pan' | 'ssn' | 'passport' | 'driving' | 'phone' | 'upi' | 'dob' | 'address';
 export type Trashed = Item & { deletedAt: string };
-export type CollInfo = { parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
+export type CollInfo = { /** what people see, when it isn't the key */ name?: string; /** the template it was made from */ project?: string; parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
+export type ProjectSpec = { name: string; project?: string; color?: string; /** in the first setup: the five Pandora starts with go */ fresh?: boolean; inside: { name: string; color?: string; inside: string[] }[] };
+export type TreeUndo = { order: string[]; info: Record<string, CollInfo>; hidden: string[]; saves: Record<string, string[]> };
 export type CollUndo = { index: number; info: CollInfo; kids: string[] };
-export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string;
+export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[];
   /** only the Shelf's window gets this: its stars, its collection buttons, and how many saves each has */ shelf?: { fav: string[]; cats: string[]; n: Record<string, number> } };
 // What main sends after the first full library: only the saves that changed,
 // plus every id in order (see galleryUpdate in main.js).
@@ -68,7 +74,7 @@ type Api = {
   pasteImage(bytes: Uint8Array, ext: string, name?: string | null): Promise<Pending>;
   pasteClipboard(): Promise<Pending & { needsLink?: string; needsText?: string }>;
   pasteText(text: string): Promise<Pending>;
-  save(token: string, collections: string[], title: string, masked?: boolean): Promise<{ item: Item; total: number }>;
+  save(token: string, collections: string[], title: string, masked?: boolean, tags?: string[]): Promise<{ item: Item; total: number }>;
   discard(token: string): Promise<void>;
   /** Files copied, for example several in Explorer. A picture has its bytes, a video or sound only where it is. */
   clipboardFiles(): Promise<{ name: string; type: string; path?: string; bytes: Uint8Array<ArrayBuffer> | null }[]>;
@@ -86,7 +92,11 @@ type Api = {
   quickSaveImage(bytes: Uint8Array, ext: string, collection: string | null): Promise<Item>;
   quickSaveLink(text: string, collection: string | null): Promise<{ item: Item; warning: string | null }>;
   quickSaveText(text: string, collection: string | null, title?: string, masked?: boolean): Promise<Item>;
-  updateItem(id: string, patch: { title?: string; url?: string; collections?: string[]; text?: string; masked?: boolean; pinned?: boolean | string; noteKind?: 'plain' | 'link' | 'colour' | 'list' | null }): Promise<Item>;
+  /** A picture for inside a note. Gives back its file's name. small: a little one for the cards. */
+  addNotePicture(bytes: Uint8Array, ext: string, small: Uint8Array | null): Promise<string>;
+  updateItem(id: string, patch: { title?: string; url?: string; collections?: string[]; text?: string; masked?: boolean; bare?: string[]; pinned?: boolean | string; noteKind?: 'plain' | 'link' | 'colour' | 'list' | null }): Promise<Item>;
+  /** Tags on one or several saves. Gives back the tags each changed save had; `set` puts those back. */
+  tagItems(ids: string[], change: { add?: string[]; remove?: string[]; set?: Record<string, string[]> }): Promise<Record<string, string[]>>;
   setInCollection(id: string, name: string, on: boolean): Promise<Item>;
   addComment(id: string, text: string, box?: Comment['box'], at?: string): Promise<Item>;
   updateComment(id: string, at: string, patch: { text?: string; box?: Comment['box'] }): Promise<Item | null>;
@@ -96,8 +106,14 @@ type Api = {
   downloadItem(id: string): Promise<boolean>;
   revealItem(id: string): Promise<void>;
   openExternal(url: string): Promise<void>;
-  addCollection(name: string, inWidget?: boolean): Promise<string>;
-  renameCollection(from: string, to: string): Promise<void>;
+  /** Gives back its key. parent: the key of what it goes in. */
+  addCollection(name: string, inWidget?: boolean, parent?: string): Promise<string>;
+  addProject(spec: ProjectSpec): Promise<{ name: string; made: string[] }>;
+  /** It and everything inside it; the saves stay. */
+  deleteTree(name: string): Promise<{ moved: number; undo?: TreeUndo }>;
+  restoreTree(undo: TreeUndo): Promise<void>;
+  /** Gives back its key, which follows the name. */
+  renameCollection(from: string, to: string): Promise<string>;
   deleteCollection(name: string): Promise<{ moved: number; undo?: CollUndo }>;
   setCollectionInfo(name: string, patch: { [K in keyof CollInfo]: CollInfo[K] | null } | { pinned: string | boolean }): Promise<CollInfo | null>;
   addCover(bytes: Uint8Array, ext: string): Promise<string>;
@@ -121,7 +137,7 @@ type Api = {
   askKeys(id: string, acc: string): Promise<{ wrong?: string; warn?: string; clash?: { id: string; name: string; /** the keys it would get in a swap, '' for none */ gets: string } }>;
   setKeys(changes: Record<string, string>): Promise<Settings>; listenKeys(on: boolean): void;
   getGraphics?(): Promise<{ hardware: boolean; webgl: string; compositing: string } | null>;
-  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'saveKeyTold' | 'helper' | 'mnemeKeep' | 'mnemePal' | 'autoBackup' | 'trashDays' | 'theme' | 'mode' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone', value: boolean | string | number): Promise<Settings>;
+  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'saveKeyTold' | 'helper' | 'mnemeKeep' | 'autoBackup' | 'trashDays' | 'theme' | 'mode' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone' | 'notes' | 'maskQuiet', value: boolean | string | number | NotePrefs | SecretKind[]): Promise<Settings>;
   restoreFromTrash(ids: string[]): Promise<number>;
   deleteForever(ids: string[]): Promise<number>;
   win(action: 'min' | 'toggle-max' | 'close'): void;
@@ -134,6 +150,8 @@ type Api = {
   onMode?(fn: (m: string) => void): void;
   onContrast?(fn: (on: boolean) => void): void;
   onLite?(fn: (on: boolean) => void): void;
+  onMaskQuiet?(fn: (l: SecretKind[]) => void): void; /** Bubble's window: words read in a picture it saved */ onMaskFound?(fn: (it: Item) => void): void;
+  onNotes?(fn: (p: NotePrefs) => void): void;
   onCorner(fn: (on: boolean) => void): void;
   resetWidgetPosition(): Promise<void>;
   openLibraryFolder(): Promise<void>;
@@ -153,6 +171,8 @@ type Api = {
   backupLibrary(): Promise<{ path: string; count: number; bytes: number } | null>;
   restoreLibrary(): Promise<{ count: number; keptAt: string | null } | null>;
   downloadItems(ids: string[]): Promise<number>;
+  /** Several for somebody else: one zip on the clipboard, or a new folder. `left`: private ones that stayed out. `shown`: the zip couldn't be copied, so its folder is open. Null: cancelled. */
+  shareItems(ids: string[], as: 'zip' | 'folder'): Promise<{ count: number; left: number; shown?: boolean } | null>;
   exportCollection(name: string, as: 'folder' | 'zip'): Promise<{ count: number; path?: string }>;
   revealPath(p: string): Promise<void>;
   findDuplicateImage(bytes: Uint8Array): Promise<Duplicate | null>;
@@ -170,8 +190,8 @@ export type Clip = { id: string; at: number; /** several saves kept together as 
 export type Peek = { sig: string; kind: 'image' | 'link' | 'text'; text: string; thumb?: string; secret?: boolean; count?: number };
 /** What rests on the screen: Bubble, Shelf, or nothing. */
 export type Helper = 'pyxis' | 'mneme' | 'none';
-export type Settings = { libraryPath: string; shortcut: string; canCopy: boolean; copyShortcut: string; saveShortcut: string; mnemeShortcut: string; /** every action's keys, by its id (keymap.ts) */ keys: Record<string, string>; taken: string[]; saveKeyNew: boolean; helper: Helper; mnemeKeep: number; mnemePal: 'eyes' | 'words' | 'box' | 'flame' | 'time' | 'off'; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
-  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; mode?: 'light' | 'dark' | 'system'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean };
+export type Settings = { libraryPath: string; maskQuiet?: SecretKind[]; shortcut: string; canCopy: boolean; copyShortcut: string; saveShortcut: string; mnemeShortcut: string; /** every action's keys, by its id (keymap.ts) */ keys: Record<string, string>; taken: string[]; saveKeyNew: boolean; helper: Helper; mnemeKeep: number; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
+  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; mode?: 'light' | 'dark' | 'system'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean; /** how someone likes to write (noteprefs.ts) */ notes?: NotePrefs };
 
 declare global { interface Window { pandora: Api } }
 export const api = window.pandora;
@@ -217,22 +237,54 @@ export function shortDate(iso: string) {
 let info: Record<string, CollInfo> = {};
 let infoKey = '{}';
 let infoRev = 0; // goes up when anything about a collection changes, for what is remembered per save
+let inside = new Map<string, string[]>(); // what sits in each, in the order the lists show it
 export function takeLibrary(l: Library) {
   info = l.info || {};
-  const key = JSON.stringify(info);
-  if (key !== infoKey) { infoKey = key; infoRev++; }
+  const key = JSON.stringify(info) + l.collections.join('\n');
+  if (key !== infoKey) {
+    infoKey = key; infoRev++; inside = new Map();
+    for (const c of l.collections) { const up = info[c]?.parent; if (up) inside.set(up, [...(inside.get(up) || []), c]); }
+  }
   return l;
 }
 export const collectionsRev = () => infoRev;
 export const infoOf = (name: string): CollInfo => info[name] || {};
 
+// A collection is known by one key everywhere (item.collections, api calls); what people read is its label. The two differ
+// when the same name is used in two places. Anything on the screen goes through labelOf or pathOf.
+export const labelOf = (name: string) => infoOf(name).name || name;
+export const insideOf = (name: string): string[] => inside.get(name) || [];
+/** From the project down to it. */
+export function chainOf(name: string): string[] { const out = [name]; for (let up = infoOf(name).parent; up && out.length < 4; up = infoOf(up).parent) out.unshift(up); return out; }
+/** "UI/UX Design - Components - Buttons" */
+export const pathOf = (name: string) => chainOf(name).map(labelOf).join(' - ');
+/** The same, without its own name. */
+export const homeOf = (name: string) => chainOf(name).slice(0, -1).map(labelOf).join(' - ');
+export const depthOf = (name: string) => chainOf(name).length - 1;
+/** Itself, or somewhere inside it. */
+export const isIn = (name: string, top: string) => name === top || chainOf(name).includes(top);
+/** Can something be made inside it? */
+export const canHold = (name: string) => { const c = chainOf(name); return c.length === 1 || (c.length === 2 && !!infoOf(c[0]).project); };
+
 export const HUES: [string, string][] = [['Slate', '#8a8fa8'], ['Sand', '#c2a37a'], ['Sage', '#7fa892'], ['Violet', '#9a86c9'], ['Clay', '#b98a8a'], ['Sky', '#7f9fc4'], ['Moss', '#9aa37a'], ['Rose', '#c48aa6']];
-// A collection's colour. Without one picked, its name decides, so it stays the same; a sub-collection wears its parent's.
+// A collection's colour. Without one picked, its name decides, so it stays the same. A sub-collection wears its parent's;
+// in a project each has its own, worked out from the project's.
 export function collArt(name: string): string {
   if (name === UNSORTED) return '#5c6066';
   const { color, parent } = infoOf(name);
-  if (parent) return collArt(parent);
-  if (color) return color;
+  if (!parent) return color || hueOf(labelOf(name));
+  const top = chainOf(name)[0];
+  return !infoOf(top).project ? collArt(parent) : color || stepped(collArt(top), insideOf(parent).indexOf(name));
+}
+/** The dot in front of its name. */
+export function collDot(name: string): string {
+  if (name === UNSORTED) return collArt(name);
+  const top = chainOf(name)[0];
+  return glow(collArt(name), top !== name && infoOf(top).project ? collArt(top) : undefined);
+}
+export const tagDot = (tag: string) => glow(hueOf(tag));
+/** The colour a name gets by itself, always the same one. Tags have no other. */
+export function hueOf(name: string): string {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return HUES[h % HUES.length][1];

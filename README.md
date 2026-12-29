@@ -1,6 +1,6 @@
 # Pandora
 
-A private Pinterest for your desktop. A small glowing P (the Pandora logo) sits in the corner of your screen: click it, paste a Pinterest link, any image link or a screenshot, pick a collection and hit **Save**. Everything you save shows up in a dark masonry gallery, with its colours picked out so you can filter by them.
+A private home for everything that inspires you, on your own computer. A small glowing P (the Pandora logo) sits in the corner of your screen: click it, paste a link, a picture or a screenshot, pick a collection and hit **Save**. Everything you save shows up in a dark masonry gallery, with its colours picked out so you can filter by them.
 
 The look follows the **Align UI** tokens: Inter, #335CFF primary, neutral greys, Remix icons.
 
@@ -9,8 +9,8 @@ The look follows the **Align UI** tokens: Inter, #335CFF primary, neutral greys,
 - **Install:** run `dist\Pandora Setup 1.2.1.exe`. Or skip installing and double-click `dist\Pandora-Portable-1.2.1.exe`. Quit any older Pandora first (tray icon → Quit), or the old one keeps running instead. Pandora lives in the system tray, and the P appears in the bottom-right corner.
   - The app isn't code-signed, so Windows may say "Windows protected your PC". Click **More info → Run anyway**.
 - **Save:** copy a screenshot or link, then click the P: it pastes right away and opens ready to save. If nothing is copied, it says so. You can also press **Ctrl+Shift+P** anywhere and **Ctrl+V**, or drop an image onto it.
-  - Pinterest pins (including `pin.it` short links) download the full-size image. Dribbble, Behance, blogs and direct image links work too.
-  - If a link has no picture (a private pin, say), you can save the link on its own or try again.
+  - Links to a page or a picture download the image at full size, short links included. Portfolios, blogs and direct image links all work.
+  - If a link has no picture (a private page, say), you can save the link on its own or try again.
   - If you've saved that link before, the widget says so and offers **View existing** or **Save again**.
   - Screenshots (Win+Shift+S) are saved as-is. You can add the link they came from.
 - **Collection:** the pill under the preview. Pandora pre-picks a collection when the title matches one (marked with the P); otherwise it shows the last one you used. It lists the collections marked **Show in widget**, plus **Unsorted**. Make a new one with **New collection…**.
@@ -58,7 +58,7 @@ Only releases with `latest.yml` can update in place. Drafts and pre-releases are
 - `lib/updater.js` looks for newer releases (and their notes) on GitHub and installs them with `electron-updater`. `renderer/src/updates.tsx` is the Updates panel, the patch notes and the banner.
 - `main.js` handles the tray, windows, paste and save over IPC, and the `pandora://` image protocol.
 - `lib/library.js` handles storage; `lib/analyze.js` picks out colours and light/dark; `lib/ocr.js` reads text from images with Tesseract (English data ships with the app). All of it runs locally.
-- `lib/fetcher.js` turns links into images, using Open Graph tags and the Pinterest oEmbed fallback.
+- `lib/fetcher.js` turns links into images, using Open Graph tags, with oEmbed as the fallback.
 - `renderer/src/widget.tsx` is the widget and `renderer/src/gallery.tsx` is the gallery (React, Vite, Tailwind).
 - `scripts/after-pack.js` stamps the Pandora icon and version onto `Pandora.exe` in plain JavaScript, so no Wine or rcedit is needed.
 - `test/shoot.js` (dev only) runs the real app against a sample library and saves screenshots: `electron test/shoot.js <outDir>`.

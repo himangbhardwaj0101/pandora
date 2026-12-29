@@ -2,19 +2,20 @@
 // hidden; a narrow window opens it over the page instead of beside it.
 import * as React from 'react';
 import { api, errText, shortDate, sourceOf, type Item, type Library } from './api';
-import { AddIcon, ArrowUpIcon, CheckIcon, CopyIcon, EditIcon, HideIcon, LinkIcon, MoreIcon, PadlockIcon, ShowIcon } from './icons';
+import { Eye } from './Reveal';
+import { ArrowUpIcon, CheckIcon, ChevronDownIcon, CopyIcon, EditIcon, LinkIcon, MoreIcon, PadlockIcon } from './icons';
 import { tip } from './keymap';
 import { CommentList, useComments, type Comments } from './Comments';
-import { CollectionPicker, CollDot } from './CollectionPicker';
+import { CollectionPicker, CollPill, CollPlus } from './CollectionPicker';
 import { Orb, Shimmer } from './kit';
 import { clock, formatOf, sizeText } from './media';
-import { copyText, isLight, Thumb, TypePill, type Toast } from './pieces';
+import { collCount, copyText, isLight, Thumb, TypePill, type Toast } from './pieces';
 import { askUnmask } from './screens';
 import { describe, shown } from './secrets';
+import { TagField } from './TagPieces';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
-import { Skeleton } from '@/components/ui/skeleton';
 
 const KEY = 'pd-details';
 /** Whether Details is showing: remembered beside a wide page, closed at first over a narrow one. */
@@ -40,12 +41,52 @@ export function setMasked(it: Item, v: boolean, showToast: (t: Toast) => void) {
   showToast({ kind: 'ok', icon: 'lock', text: 'Masked', sub: 'It stays hidden until you choose Show', ms: 2400 });
 }
 
+/** The words Pandora read in a picture. Folded away on every save until it's pressed. */
+function TextInside({ it, reveal, masked, showToast }: { it: Item; reveal: boolean; masked: boolean; showToast: (t: Toast) => void }) {
+  const [open, setOpen] = React.useState(false);
+  const [copied, setCopied] = React.useState<number | null>(null);
+  React.useEffect(() => { if (copied === null) return; const t = window.setTimeout(() => setCopied(null), 1400); return () => window.clearTimeout(t); }, [copied]);
+  const id = React.useId(), name = it.media ? 'Text in its picture' : 'Text in image';
+  if (!it.text) return (
+    <div className='flex min-h-6 items-center gap-1.5 text-xs text-muted-foreground'>
+      <span className='flex-1'>{name}</span>{it.text === null ? <><Orb state='searching' size={20} className='-my-1' /><Shimmer>Reading…</Shimmer></> : <span>None found</span>}
+    </div>
+  );
+  return (
+    <div className='flex flex-col'>
+      <div className='flex min-h-6 items-center gap-1.5'>
+        <button type='button' aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
+          className='-mx-2 flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-full px-2 text-left text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>
+          <span className='truncate'>{name}</span><ChevronDownIcon className={`size-3.5 flex-none transition-transform ${open ? '' : '-rotate-90'}`} />
+        </button>
+        {!masked && <Button variant='ghost' size='xs' className='-mr-2 text-highlight' onClick={() => { copyText(it.text || ''); showToast({ kind: 'ok', text: 'Text copied', ms: 2000 }); }}>Copy all</Button>}
+      </div>
+      <div id={id} className={`pd-collapse ${open ? '' : 'pd-closed'}`} inert={!open}>
+        <div className='flex flex-wrap gap-1.5 px-[3px] pb-[3px] pt-2.5'>
+          {shown(it, it.text, reveal).split('\n').slice(0, 14).map((line, k) => (
+            <button key={k} type='button' title={`Copy “${line}”`} aria-label={`Copy ${line}`} onClick={() => { copyText(line); setCopied(k); }}
+              className='group/kw flex h-6 max-w-full items-center gap-1.5 rounded-full bg-secondary px-4 text-xs text-secondary-foreground/85 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>
+              <span className='truncate'>{line}</span>
+              {copied === k
+                ? <CheckIcon className='size-3 flex-none text-success' />
+                : <CopyIcon className='-mr-0.5 size-3 flex-none opacity-0 transition-opacity group-hover/kw:opacity-100 group-focus-visible/kw:opacity-100' />}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Opens the labels or the collections of what is shown, from the keyboard. */
+export type PickNow = (what: 'labels' | 'collections') => void;
+
 export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, words, contains, pickRef, comments, showToast, onOpen }: {
   it: Item; lib: Library; all: Item[]; narrow: boolean; reveal?: boolean; onReveal?: () => void;
   /** a note's text as it is being written, and what it holds in words */
   words?: string; contains?: string;
   /** L opens the collection picker from the page */
-  pickRef?: React.RefObject<(() => void) | null>;
+  pickRef?: React.RefObject<PickNow | null>;
   comments?: Comments;
   showToast: (t: Toast) => void; onOpen?: (id: string) => void;
 }) {
@@ -54,31 +95,36 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
   const plain = useComments(it, { can: false, reveal, showToast }); // a note has no picture to mark
   const [editing, setEditing] = React.useState(false);
   const [titleDraft, setTitleDraft] = React.useState(it.title);
-  const [pop, setPop] = React.useState(false);
+  const [pop, setPop] = React.useState(false), [tagPop, setTagPop] = React.useState(false);
+  const tagsRef = React.useRef<HTMLDivElement>(null);
   const chipsRef = React.useRef<HTMLDivElement>(null);
-  if (pickRef) pickRef.current = () => { chipsRef.current?.scrollIntoView({ block: 'center' }); requestAnimationFrame(() => setPop(true)); };
+  if (pickRef) pickRef.current = (what) => {
+    const tags = what === 'labels', el = (tags ? tagsRef : chipsRef).current, page = el?.closest('.pd-thin');
+    // Only Details scrolls: scrollIntoView would push the whole window up.
+    if (el && page) { const a = page.getBoundingClientRect(), b = el.getBoundingClientRect(); page.scrollTop += (b.top + b.bottom - a.top - a.bottom) / 2; }
+    requestAnimationFrame(() => { setPop(!tags); setTagPop(tags); });
+  };
   const [note, setNote] = React.useState('');
   const [src, setSrc] = React.useState(it.url || '');
   const [copied, setCopied] = React.useState<string | null>(null);
   const copiedTimer = React.useRef<number | undefined>(undefined);
-  const listEnd = React.useRef<HTMLDivElement>(null);
   const flash = (key: string) => { setCopied(key); window.clearTimeout(copiedTimer.current); copiedTimer.current = window.setTimeout(() => setCopied(null), 1400); };
   const saveTitle = async () => { const v = titleDraft.trim(); if (!v) return; await api.updateItem(it.id, { title: v }); setEditing(false); showToast({ kind: 'ok', text: 'Title updated', ms: 2200 }); };
   const link = it.url || '';
   const copyLink = () => { if (!link) return; copyText(link); showToast({ kind: 'ok', text: 'Link copied', ms: 2200 }); };
-  const post = async () => { const t = note.trim(); if (!t) return; await api.addComment(it.id, t); setNote(''); setTimeout(() => listEnd.current?.scrollIntoView({ block: 'nearest' }), 50); };
+  const post = async () => { const t = note.trim(); if (!t) return; await api.addComment(it.id, t); setNote(''); };
 
   // Similar saves compare pictures (colour, collection, tone): notes and links with no picture have nothing to compare, so they are never listed.
   const similar = all.filter((v) => v.id !== it.id && v.kind !== 'note' && !!(v.image || v.thumb)).map((v) => ({
     v, s: (v.color && v.color === it.color ? 3 : 0) + (v.collections.some((c) => it.collections.includes(c)) ? 3 : 0) + (v.tone === it.tone ? 1 : 0) + (sourceOf(v) === sourceOf(it) ? 1 : 0),
   })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 6).map((x) => x.v);
 
-  const createAndAdd = async (name: string) => { try { const n = await api.addCollection(name, true); await api.setInCollection(it.id, n, true); } catch (e) { showToast({ kind: 'bad', text: errText(e) }); } };
+  const createAndAdd = async (name: string, up?: string) => { try { const n = await api.addCollection(name, true, up); await api.setInCollection(it.id, n, true); } catch (e) { showToast({ kind: 'bad', text: errText(e) }); } };
   const shape = !it.width || !it.height ? '—' : Math.abs(it.width / it.height - 1) < 0.08 ? 'Square' : it.width > it.height ? `Landscape · ${it.width} × ${it.height}` : `Portrait · ${it.width} × ${it.height}`;
 
   return (
     <aside aria-label='Details' className={`w-80 max-w-full flex-none border-l border-divider ${narrow ? 'absolute inset-y-0 right-0 z-[6] bg-[var(--pd-page)] shadow-2xl' : 'relative'}`}>
-      <div className='pd-section-in pd-thin absolute inset-0 flex flex-col gap-6 overflow-y-auto px-5 pt-4'>
+      <div className='pd-section-in pd-thin absolute inset-0 flex flex-col gap-6 overflow-y-auto px-5 pb-5 pt-4'>
         <div className='flex min-h-9 flex-none items-center gap-2'>
           <span className='text-sm font-medium text-muted-foreground'>Details</span><span className='flex-1' /><TypePill it={it} />
         </div>
@@ -108,12 +154,12 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
               <span className='flex size-7 flex-none items-center justify-center rounded-full bg-background text-highlight'><PadlockIcon className='size-3.5' /></span>
               <div className='flex min-w-0 flex-col gap-0.5'>
                 <span className='text-sm font-semibold'>{it.masked ? 'Masked' : it.masked === false ? 'Kept visible' : 'This looks private'}</span>
-                <span className='text-xs leading-4 text-muted-foreground'>{it.sensitive?.length ? `Looks like ${describe(it.sensitive)}.` : 'You masked this save.'} {it.masked ? (it.kind === 'note' ? 'Each secret stays hidden until you choose Show.' : reveal ? 'Shown for now; it hides again when you move on.' : 'Hidden until you choose Show.') : it.masked === false ? '' : 'Mask it so it stays hidden until you choose Show?'}</span>
+                <span className='text-xs leading-4 text-muted-foreground'>{it.sensitive?.length ? `Looks like ${describe(it.sensitive)}.` : 'You masked this save.'} {it.masked ? (it.bare?.length ? 'What you left visible can be read, the rest stays hidden until you choose Show.' : it.kind === 'note' ? 'Each secret stays hidden until you choose Show.' : reveal ? 'Shown for now; it hides again when you move on.' : 'Hidden until you choose Show.') : it.masked === false ? '' : 'Mask it so it stays hidden until you choose Show?'}</span>
               </div>
             </div>
             <div className='flex flex-wrap gap-2'>
               {it.masked ? <>
-                {it.kind !== 'note' && <Button variant='secondary' size='sm' className='rounded-full' onClick={onReveal}>{reveal ? <><HideIcon data-icon='inline-start' />Hide</> : <><ShowIcon data-icon='inline-start' />Show</>}</Button>}
+                {it.kind !== 'note' && <Button variant='secondary' size='sm' className='rounded-full' onClick={onReveal}><Eye open={!!reveal} />{reveal ? 'Hide' : 'Show'}</Button>}
                 <Button variant={it.kind === 'note' ? 'secondary' : 'ghost'} size='sm' className='rounded-full' onClick={() => mask(false)}>Stop masking</Button>
               </> : it.masked === false ? (
                 <Button variant='secondary' size='sm' className='rounded-full' onClick={() => mask(true)}><PadlockIcon data-icon='inline-start' />Mask it</Button>
@@ -162,47 +208,35 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
           </div>
         )}
 
-        {it.image && (
-          <div className='flex flex-col gap-2.5'>
-            <div className='flex items-center gap-1.5'>
-              <span className='flex-1 text-xs text-muted-foreground'>{it.media ? 'Text in its picture' : 'Text in image'}</span>
-              {!!it.text && !masked && <Button variant='ghost' size='xs' className='-mr-2 text-highlight' onClick={() => { copyText(it.text || ''); showToast({ kind: 'ok', text: 'Text copied', ms: 2000 }); }}>Copy all</Button>}
-            </div>
-            {it.text === null && !!it.image ? (
-              <div className='flex flex-col gap-1.5'><span className='flex items-center gap-1.5 text-xs text-muted-foreground'><Orb state='searching' size={20} className='-my-1' /><Shimmer>Reading the text…</Shimmer></span><div className='flex gap-1.5'><Skeleton className='h-6 w-20 rounded-full' /><Skeleton className='h-6 w-28 rounded-full' /><Skeleton className='h-6 w-14 rounded-full' /></div></div>
-            ) : it.text ? (
-              <div className='flex flex-wrap gap-1.5'>
-                {shown(it, it.text, reveal).split('\n').slice(0, 14).map((line, k) => (
-                  <button key={k} type='button' title={`Copy “${line}”`} aria-label={`Copy ${line}`} onClick={() => { copyText(line); flash(`t${k}`); }}
-                    className='group/kw flex h-6 max-w-full items-center gap-1.5 rounded-full bg-secondary px-4 text-xs text-secondary-foreground/85 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>
-                    <span className='truncate'>{line}</span>
-                    {copied === `t${k}`
-                      ? <CheckIcon className='size-3 flex-none text-success' />
-                      : <CopyIcon className='-mr-0.5 size-3 flex-none opacity-0 transition-opacity group-hover/kw:opacity-100 group-focus-visible/kw:opacity-100' />}
-                  </button>
-                ))}
-              </div>
-            ) : <span className='text-xs text-muted-foreground'>No text found</span>}
-          </div>
-        )}
+          <TagField key={`tags-${it.id}`} box={tagsRef} open={tagPop} onOpenChange={setTagPop} it={it} lib={lib} all={all} showToast={showToast} />
 
           <div className='flex flex-col gap-2'>
             <span className='text-xs text-muted-foreground'>Collections</span>
-            <div ref={chipsRef} className='flex flex-wrap items-center gap-1.5'>
-              {it.collections.map((name) => (
-                <button key={name} type='button' title={name} onClick={() => setPop(true)}
-                  className='flex h-7 min-w-0 max-w-full items-center gap-2 rounded-full bg-secondary pl-3.5 pr-[18px] text-sm outline-none transition-colors hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] focus-visible:ring-3 focus-visible:ring-ring/50'>
-                  <CollDot name={name} /><span className='min-w-0 truncate'>{name}</span>
-                </button>
-              ))}
+            <div ref={chipsRef} className='flex items-center gap-1.5'>
               <CollectionPicker open={pop} onOpenChange={setPop} applied={it.collections} collections={lib.collections}
-                count={(c) => all.filter((v) => v.collections.includes(c)).length}
+                count={(c) => collCount(all, c)}
                 onToggle={(c, on) => api.setInCollection(it.id, c, on)} onCreate={createAndAdd}
-                trigger={it.collections.length
-                  ? <Button variant='secondary' size='icon-sm' className='size-7 rounded-full text-muted-foreground' aria-label='Change collections' title={tip('Change collections', 'labels')}><MoreIcon /></Button>
-                  : <Button variant='outline' size='sm' className='rounded-full border-dashed text-muted-foreground' title={tip('Add to a collection', 'labels')}><AddIcon data-icon='inline-start' />Add to collection</Button>} />
+                trigger={<CollPill names={it.collections} />} />
+              <CollPlus names={it.collections} open={pop} onOpenChange={setPop} />
             </div>
           </div>
+
+        {(it.kind !== 'note' || it.comments.length > 0) && (
+          <div className='flex flex-col gap-3'>
+            <CommentList cm={comments ?? plain} />
+            {it.kind !== 'note' && <>
+              <label htmlFor='note-input' className='sr-only'>Add a comment</label>
+              <InputGroup className='h-10 rounded-full'>
+                <InputGroupInput id='note-input' value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') post(); }} placeholder='Add a comment…' className='pl-3.5' />
+                <InputGroupAddon align='inline-end'>
+                  <InputGroupButton size='icon-sm' variant={note.trim() ? 'default' : 'ghost'} className='rounded-full' onClick={post} aria-label='Add comment' title='Add comment'><ArrowUpIcon /></InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+            </>}
+          </div>
+        )}
+
+        {it.image && <TextInside key={`text-${it.id}`} it={it} reveal={reveal} masked={masked} showToast={showToast} />}
 
         <div className='flex flex-col gap-4 rounded-2xl bg-muted/50 p-4'>
           <div className='grid grid-cols-2 gap-3'>
@@ -225,20 +259,6 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
               ))}
             </div>
           </div>
-        )}
-
-        {(it.kind !== 'note' || it.comments.length > 0) && <><CommentList cm={comments ?? plain} /><div ref={listEnd} className='-mt-6' /></>}
-
-        {it.kind !== 'note' && (
-        <div className='sticky bottom-0 z-[1] -mx-5 mt-auto border-t border-divider bg-[var(--pd-page)] px-5 py-4'>
-          <label htmlFor='note-input' className='sr-only'>Add a comment</label>
-          <InputGroup className='h-11 rounded-full'>
-            <InputGroupInput id='note-input' value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') post(); }} placeholder='Add a comment…' className='pl-3.5' />
-            <InputGroupAddon align='inline-end'>
-              <InputGroupButton size='icon-sm' variant={note.trim() ? 'default' : 'ghost'} className='rounded-full' onClick={post} aria-label='Add comment' title='Add comment'><ArrowUpIcon /></InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
-        </div>
         )}
       </div>
     </aside>

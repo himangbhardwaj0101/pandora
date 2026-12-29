@@ -9,11 +9,13 @@
 //   'Settings (Ctrl ,)', 'Change collections (L)', 'Go to inbox (G then I)'.
 // - A title that only repeats text you can already read in full shows nothing;
 //   it appears only when that text is cut off with "…".
+// - What an element stands for (data-tip-list: the names behind "Serif +2") shows without any wait, on pointing and on
+//   reaching it with the keyboard (Himang, 2026-12-29: "dont add any delay for the hover interaction").
 //
 // The native title is kept on the element (so screen readers and focus still
 // have it) and only lifted off while the pointer is over it, so Windows' own
-// yellow tooltip never shows as well. Not loaded in the widget: its window is
-// only as big as the P, so a tooltip there would be clipped.
+// yellow tooltip never shows as well. Not in the widget: its window is only as
+// big as the P, so a tooltip there would be clipped. The Shelf has only the lists.
 const FIRST = 1200;
 const WARM = 600;
 const GAP = 8;
@@ -22,6 +24,7 @@ const EDGE = 8;
 let tip: HTMLDivElement | null = null;
 let target: HTMLElement | null = null;
 let text = '';
+let which = '[title], [data-pd-tip], [data-tip-list]';
 let timer = 0;
 let open = false;
 let lastHide = 0;
@@ -46,8 +49,20 @@ function el() {
   return tip;
 }
 
+/** Names with their colours, one under the other. */
+function fillList(node: HTMLDivElement, list: [string, string][]) {
+  node.className = node.className.replace('items-center gap-2', 'flex-col gap-1.5');
+  for (const [name, art] of list) {
+    const row = document.createElement('span'), dot = document.createElement('span'), l = document.createElement('span');
+    row.className = 'flex min-w-0 items-center gap-2'; dot.className = 'size-2.5 flex-none rounded-full'; dot.style.background = art;
+    l.className = 'min-w-0 [overflow-wrap:anywhere]'; l.textContent = name; row.append(dot, l); node.appendChild(row);
+  }
+}
+const LIST = 'list:';
 function fill(node: HTMLDivElement, s: string) {
   node.replaceChildren();
+  if (s.startsWith(LIST)) { fillList(node, JSON.parse(s.slice(LIST.length))); return; }
+  node.className = node.className.replace('flex-col gap-1.5', 'items-center gap-2');
   const { label, keys } = splitShortcut(s);
   const l = document.createElement('span');
   l.className = 'min-w-0 [overflow-wrap:anywhere]';
@@ -82,6 +97,7 @@ function place(node: HTMLDivElement, t: HTMLElement) {
 
 // Text that's fully visible already doesn't need a tooltip repeating it.
 function needed(t: HTMLElement, s: string) {
+  if (s.startsWith(LIST)) return true;
   if (splitShortcut(s).keys) return true;
   const own = (t.innerText || '').replace(/\s+/g, ' ').trim();
   if (!own || own !== s.replace(/\s+/g, ' ').trim()) return true;
@@ -98,7 +114,8 @@ function show() {
   node.hidden = false;
   place(node, target);
   node.classList.remove('pd-tip-in');
-  if (!warm) { void node.offsetWidth; node.classList.add('pd-tip-in'); }
+  const list = text.startsWith(LIST); node.style.animation = list ? 'none' : ''; // there at once, no fade either
+  if (!warm && !list) { void node.offsetWidth; node.classList.add('pd-tip-in'); }
   open = true;
 }
 
@@ -110,6 +127,7 @@ function hide() {
 }
 
 function lift(t: HTMLElement) {
+  if (t.dataset.tipList) return LIST + t.dataset.tipList;
   const s = t.getAttribute('title');
   if (s) { t.dataset.pdTip = s; t.removeAttribute('title'); }
   return t.dataset.pdTip || '';
@@ -133,7 +151,7 @@ function leave() {
 
 function onOver(e: PointerEvent) {
   if (e.pointerType === 'touch') return;
-  const t = (e.target as Element | null)?.closest?.<HTMLElement>('[title], [data-pd-tip]') || null;
+  const t = (e.target as Element | null)?.closest?.<HTMLElement>(which) || null;
   if (t === target) return;
   const wasOpen = open;
   hide();
@@ -143,6 +161,7 @@ function onOver(e: PointerEvent) {
   target = t;
   text = t ? lift(t) : '';
   if (!t || !text) return;
+  if (text.startsWith(LIST)) { show(); return; }
   const warm = wasOpen || performance.now() - lastHide < WARM;
   timer = window.setTimeout(show, warm ? 0 : FIRST);
 }
@@ -160,7 +179,16 @@ function hush() {
   quiet = true;
 }
 
-export function installTips() {
+// The keyboard reaches a list: the same, at once, until it moves on.
+function onFocus(e: FocusEvent) {
+  const t = (e.target as Element | null)?.closest?.<HTMLElement>('[data-tip-list]');
+  if (!t || !t.matches(':focus-visible')) return;
+  leave(); target = t; text = lift(t); show();
+}
+function onBlur() { if (target?.dataset.tipList && !target.matches(':hover')) leave(); }
+
+export function installTips(only?: string) {
+  if (only) which = only;
   if ((window as unknown as { __pdTips?: boolean }).__pdTips) return;
   (window as unknown as { __pdTips?: boolean }).__pdTips = true;
   document.addEventListener('pointerover', onOver, true);
@@ -169,7 +197,7 @@ export function installTips() {
   document.addEventListener('keydown', hush, true);
   document.addEventListener('wheel', hush, { capture: true, passive: true });
   document.addEventListener('scroll', hush, true);
+  document.addEventListener('focusin', onFocus);
+  document.addEventListener('focusout', onBlur);
   window.addEventListener('blur', leave);
 }
-
-installTips();

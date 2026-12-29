@@ -1,68 +1,83 @@
 // A note, open as a page: a big title, then its pieces. Text, lists, code,
-// colours, a link and hidden words sit in one note and can be mixed; "/", the
-// buttons at the bottom, "[] " and ``` add one. It saves as you write.
+// colours, subheadings, pictures, a link and hidden words sit in one note and can
+// be mixed; "/", the buttons at the bottom, "[] ", "- ", "1. ", "> ", "## " (or "# " and "### " for a large and a small one) and ``` add one, and a
+// picture can be pasted or dropped anywhere. Selected words get a bar to dress them with. It saves as you write.
 //
 // The note itself stays plain text (lib/notes.js turns it into pieces and
 // back), and one that is only read is never rewritten.
 import * as React from 'react';
 import { MAC, os } from './os';
 import { Reorder, useDragControls } from 'motion/react';
-import { api, errText, type Item, type Library } from './api';
+import { api, errText, HUES, labelOf, type Item, type Library } from './api';
 import {
   AddIcon, ArrowUpRightIcon, BackIcon, CheckIcon, ChevronDownIcon, CloseIcon, CodeIcon, CopyIcon, DeleteIcon, DetailsIcon, DownIcon, DuplicateIcon,
-  ExternalIcon, GripIcon, HideIcon, LinkIcon, PadlockIcon, PinIcon, PaletteIcon, SelectIcon, TextInIcon, UpIcon,
+  ExternalIcon, DotsIcon, GripIcon, HeadIcon, HideIcon, ImageIcon, LinkIcon, NumsIcon, PadlockIcon, PaletteIcon, QuoteIcon, SelectIcon, TextInIcon, UpIcon,
 } from './icons';
 import { hits } from './keymap';
+import { ColourPick } from './ColourPick';
+import { Dial } from './Dial';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { PinButton } from './PinButton';
 import { pinSaves } from './pins';
-import { ItemAside, setMasked, useDetails } from './ItemAside';
+import { ItemAside, type PickNow, setMasked, useDetails } from './ItemAside';
 import { Painted, SecretRow, TickBox, Words } from './NoteCard';
+import { copyPicture, FormatBar, isPicture, keepPicture, landing, LandingLine, MarkedBox, pickedIn, PicturePiece, useBold, wordAt, type Picked, type Shape } from './NoteParts';
+import { inOrder as sink, useNotePrefs } from './noteprefs';
 import {
-  blockText, colourRows, cssOf, inkOn, isAutoTitle, isFull, kindsOf, langOf, LANGS, lineColours, linkOf, noteTitle, parseColour, secretRows, toBlocks, toText,
-  type Block, type BlockKind, type NoteHas,
+  bare, blockText, colourRows, copyText, cut, isMarked, isRows, linkAt, plainWords, retype, toggleMark, cssOf, inkOn, hideOf, isAutoTitle, isFull, kindsOf, langOf, LANGS, lineColours, linkOf, noteTitle, parseColour, secretRows, toBlocks, toText,
+  type Block, type BlockKind, type Dress, type NoteHas,
 } from './notes';
 import type { Toast } from './pieces';
-import { findSecrets, shown } from './secrets';
+import { ASK_FRAME, MaskAsk } from './MaskAsk';
+import { askAbout, findSecrets, shown, wasAsked, type Part } from './secrets';
+import { askReveal } from './screens';
 import { Crumbs } from './shell';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 type Row = { id: number; t: string; done: boolean };
-type Piece = { id: number; kind: BlockKind; text: string; lang: string; items: Row[]; cols: string[]; lines: string[] };
+type Piece = { id: number; kind: BlockKind; text: string; lang: string; items: Row[]; cols: string[]; lines: string[]; size?: 'large' | 'small'; file: string; alt: string; w: number; h: number };
 let seq = 1;
-const make = (kind: BlockKind, o: Partial<Piece> = {}): Piece => ({ id: seq++, kind, text: '', lang: '', items: kind === 'list' && !o.items ? [row()] : [], cols: [], lines: [], ...o });
+const make = (kind: BlockKind, o: Partial<Piece> = {}): Piece => ({ id: seq++, kind, text: '', lang: '', items: isRows(kind) && !o.items ? [row()] : [], cols: [], lines: [], file: '', alt: '', w: 0, h: 0, ...o });
 function row(t = '', done = false): Row { return { id: seq++, t, done }; }
-const sink = (items: Row[]) => [...items.filter((i) => !i.done), ...items.filter((i) => i.done)]; // ticked items sit below the open ones
-const toPieces = (blocks: Block[]) => blocks.map((b) => make(b.kind, { ...b, ...(b.kind === 'list' ? { items: sink(b.items.map((i) => row(i.t, i.done))) } : {}) } as Partial<Piece>));
+/** Which places in a list an item can move between: ticked ones sit below the open ones, unless they stay where they are. */
+const reach = (items: Row[], x: Row, stay: boolean): [number, number] => { const open = items.filter((y) => !y.done).length; return stay ? [0, items.length] : x.done ? [open, items.length] : [0, open]; };
+const toPieces = (blocks: Block[]) => blocks.map((b) => make(b.kind, { ...b, ...(isRows(b.kind) ? { items: sink((b as Extract<Block, { items: unknown }>).items.map((i) => row(i.t, i.done))) } : {}) } as Partial<Piece>));
 const asBlock = (p: Piece) => p as unknown as Block;
 const full = (p: Piece) => isFull(asBlock(p));
 const textOf = (ps: Piece[]) => toText(ps.map(asBlock));
 
-const NAME: Record<BlockKind, string> = { text: 'Text', list: 'List', code: 'Code', colour: 'Colours', link: 'Link', secret: 'Hidden words' };
-const HAS: Record<NoteHas, string> = { plain: 'Text', list: 'List', code: 'Code', colour: 'Colours', link: 'Link', masked: 'Hidden words' };
-const ADDS: [BlockKind, string, string, React.ElementType][] = [['list', 'List', 'things to tick', SelectIcon], ['colour', 'Colours', 'codes and swatches', PaletteIcon], ['code', 'Code', 'keeps its shape', CodeIcon]];
+const NAME: Record<BlockKind, string> = { text: 'Text', list: 'List', dots: 'Bulleted list', nums: 'Numbered list', quote: 'Quote', code: 'Code', colour: 'Colours', link: 'Link', secret: 'Hidden words', head: 'Subheading', image: 'Picture' };
+const HAS: Record<NoteHas, string> = { plain: 'Text', list: 'List', code: 'Code', colour: 'Colours', link: 'Link', image: 'Pictures', masked: 'Hidden words' };
+// name, what it is for, icon, and other words that find it after "/"
+const ADDS: [BlockKind, string, string, React.ElementType, string?][] = [['head', 'Subheading', 'a smaller title', HeadIcon, 'heading title'], ['image', 'Picture', 'paste, drop or choose', ImageIcon, 'image photo'], ['list', 'List', 'things to tick', SelectIcon, 'todo checklist'], ['dots', 'Bullets', 'a point on each line', DotsIcon, 'bulleted points list'], ['nums', 'Numbers', 'one, two, three', NumsIcon, 'numbered list'], ['quote', 'Quote', 'someone’s words', QuoteIcon], ['colour', 'Colours', 'codes and swatches', PaletteIcon], ['code', 'Code', 'keeps its shape', CodeIcon]];
+const found = (a: typeof ADDS[number], word: string) => [a[1], ...(a[4] || '').split(' ')].some((n) => !!n && n.toLowerCase().startsWith(word));
 const plainEnter = (e: React.KeyboardEvent) => e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.nativeEvent.isComposing;
 
 type Menu = { piece: number; row: number | null; x: number; y: number };
 type Slash = { piece: number; at: number; word: string; n: number; x: number; y: number };
-type Where = 'start' | 'end' | number;
+type Where = 'start' | 'end' | number | [from: number, to: number];
+/** Where a picture goes: after a piece (or at a place in its words), or before one (null = at the end). */
+type Spot = { piece: number; at?: number } | { before: number | null };
 
 export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, onCreated, showToast, small }: {
   /** the note, or null for a new one */
   it: Item | null; from: string; into: string | null; lib: Library; all: Item[];
   onBack: () => void; onDelete: (it: Item) => void; onCreated: (id: string) => void; showToast: (t: Toast) => void;
   /** Inside the Shelf: the same editor with a slim header, no details beside it, and a way to the full page. */
-  small?: { onDone: (id: string | null) => void; onFull: (id: string | null) => void; onMenu: (open: boolean) => void };
+  small?: { onDone: (id: string | null) => void; onFull: (id: string | null) => void; onMenu: (open: boolean) => void; onAway: (on: boolean) => void };
 }) {
+  const prefs = useNotePrefs(), stay = prefs.done === 'stay';
   // ---------- the page as it is being written ----------
   const [newId, setNewId] = React.useState<string | null>(null);
   const it = opened || (newId ? all.find((i) => i.id === newId) || null : null);
   const [maskNew, setMaskNew] = React.useState(false); // a note hidden before it was first saved
-  const hide = it ? !!it.masked : maskNew;
+  const hidden = it ? hideOf(it) : maskNew, hide = !!hidden, hideKey = JSON.stringify(hidden); // `hidden` also says which private things stay readable
   const [title, setTitle] = React.useState(() => (opened && !isAutoTitle(opened.title, opened.text || '') ? opened.title : ''));
-  const [pieces, setPieces] = React.useState<Piece[]>(() => toPieces(toBlocks(opened?.text || '', { kind: opened?.noteKind, hide: !!opened?.masked })));
+  const [pieces, setPieces] = React.useState<Piece[]>(() => toPieces(toBlocks(opened?.text || '', { kind: opened?.noteKind, hide: hideOf(opened) })));
   const [edit, setEdit] = React.useState<number | null>(null); // the text piece being typed in; others show links and colours as chips
   const [state, setState] = React.useState<'' | 'saving' | 'saved' | 'bad'>('');
-  const now = React.useRef({ title, pieces, hide }); now.current = { title, pieces, hide };
+  const now = React.useRef({ title, pieces, hide, hidden, edit }); now.current = { title, pieces, hide, hidden, edit };
 
   // ---------- saving ----------
   const rec = React.useRef({ id: opened?.id || null as string | null, made: false, text: opened?.text || '', title: opened?.title || '', dirty: false, timer: 0, chain: Promise.resolve() });
@@ -72,11 +87,11 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
     if (!r.dirty) return r.chain;
     r.dirty = false;
     const run = async () => {
-      const { title: t, pieces: ps, hide: h } = now.current;
+      const { title: t, pieces: ps, hide: h, hidden: hid } = now.current;
       const text = textOf(ps), name = t.trim() || noteTitle(text);
       if (!text.trim() || (r.id && text === r.text && name === r.title)) { setState(''); return; }
       // Only "keep this as plain text" needs saying: every other kind can be read from the words.
-      const again = toBlocks(text, { hide: h }), plain = ps.filter(full).every((p) => p.kind === 'text' || p.kind === 'secret') && again.some((b) => b.kind !== 'text' && b.kind !== 'secret');
+      const again = toBlocks(text, { hide: hid }), plain = ps.filter(full).every((p) => p.kind === 'text' || p.kind === 'secret') && again.some((b) => b.kind !== 'text' && b.kind !== 'secret');
       try {
         if (r.id) await api.updateItem(r.id, { text, title: name, noteKind: plain ? 'plain' : null });
         else {
@@ -91,7 +106,9 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
     return r.chain;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const touch = () => { const r = rec.current; r.dirty = true; setState('saving'); window.clearTimeout(r.timer); r.timer = window.setTimeout(save, 500); };
-  const change = (next: Piece[] | ((p: Piece[]) => Piece[])) => { setPieces(next); touch(); };
+  const [sel, setSel] = React.useState<Picked | null>(null); // the words that are selected, for the bar
+  const [linking, setLinking] = React.useState(false); // the bar asks for a link's address
+  const change = (next: Piece[] | ((p: Piece[]) => Piece[])) => { setPieces(next); setSel(null); setLinking(false); touch(); };
   React.useEffect(() => {
     const close = () => { save(); };
     window.addEventListener('beforeunload', close); window.addEventListener('blur', close);
@@ -108,12 +125,25 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
     };
   }, [save]);
   // Hiding or showing the note's private lines re-reads it: those lines become (or stop being) hidden pieces.
-  const wasHidden = React.useRef(hide);
+  // The piece that is being typed in is left alone until the caret goes elsewhere.
+  const wasHidden = React.useRef(hideKey);
   React.useEffect(() => {
-    if (wasHidden.current === hide) return;
-    wasHidden.current = hide; setEdit(null);
-    setPieces((ps) => toPieces(toBlocks(textOf(ps), { hide })));
-  }, [hide]);
+    if (wasHidden.current === hideKey) return;
+    wasHidden.current = hideKey;
+    const typing = hide && !it?.whole ? now.current.edit : null, el = document.activeElement;
+    if (typing !== null && el instanceof HTMLTextAreaElement && root.current?.contains(el)) {
+      setPieces((ps) => ps.flatMap((p) => (p.id !== typing && (p.kind === 'secret' || findSecrets(textOf([p])).length) ? toPieces(toBlocks(textOf([p]), { hide: hidden })) : [p]))); return;
+    }
+    setEdit(null); setPieces((ps) => toPieces(toBlocks(textOf(ps), { hide: hidden })));
+  }, [hideKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Something private was written or pasted: once the typing pauses, a popover under it says so.
+  const [asking, setAsking] = React.useState<Part[] | null>(null), [askAt, setAskAt] = React.useState(0);
+  React.useState(() => { if (opened) wasAsked(opened); });
+  React.useEffect(() => {
+    if (!it || asking || state === 'saving') return;
+    const t = window.setTimeout(() => { const l = askAbout(it); if (l.length) setAsking(l); }, 700); return () => window.clearTimeout(t);
+  }, [it, asking, state]);
+  React.useLayoutEffect(() => { if (asking && root.current) setAskAt((y) => underWords(root.current!, pieces, asking) ?? y); }, [asking, pieces, edit]);
   const maskIt = (v: boolean) => { if (it) { save(); setMasked(it, v, showToast); } else { setMaskNew(v); if (v) showToast({ kind: 'ok', icon: 'lock', text: 'Hidden', sub: 'Use Show to see it', ms: 2400 }); } };
 
   // ---------- moving the caret ----------
@@ -121,7 +151,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
   const titleRef = React.useRef<HTMLTextAreaElement>(null);
   const want = React.useRef<{ id: number; at: Where; grip?: boolean; row?: number } | null>(null);
   const [, poke] = React.useReducer((n: number) => n + 1, 0);
-  const caret = (id: number, at: Where = 'end') => { want.current = { id, at }; if (now.current.pieces.find((p) => p.id === id)?.kind !== 'list') setEdit(id); poke(); };
+  const caret = (id: number, at: Where = 'end') => { want.current = { id, at }; if (!isRows(now.current.pieces.find((p) => p.id === id)?.kind || '')) setEdit(id); poke(); };
   const caretNew = (p: Piece, at: Where = 'start') => { want.current = { id: p.id, at }; if (p.kind === 'text') setEdit(p.id); };
   const holdGrip = (id: number, r?: number) => { want.current = { id, at: 'start', grip: true, row: r }; poke(); };
   React.useLayoutEffect(() => {
@@ -129,11 +159,13 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
     const box = root.current?.querySelector<HTMLElement>(`[data-piece="${w.id}"]`); if (!box) return;
     if (w.grip) { want.current = null; box.querySelector<HTMLElement>(w.row !== undefined ? `[data-row="${w.row}"] [data-grip]` : '[data-grip]')?.focus({ preventScroll: true }); return; }
     const rows = [...box.querySelectorAll<HTMLTextAreaElement>('[data-item]')];
-    const f = rows.length ? (typeof w.at === 'number' ? rows[w.at] : w.at === 'start' ? rows[0] : rows[rows.length - 1]) : box.querySelector<HTMLTextAreaElement>('[data-first]');
+    const own = Array.isArray(w.at) && w.row !== undefined ? box.querySelector<HTMLTextAreaElement>(`[data-row="${w.row}"] [data-item]`) : null;
+    const f = own || (rows.length ? (typeof w.at === 'number' ? rows[w.at] : w.at === 'start' ? rows[0] : rows[rows.length - 1]) : box.querySelector<HTMLTextAreaElement>('[data-first]'));
     if (!f) return;
     want.current = null;
     f.focus({ preventScroll: true });
-    if ('setSelectionRange' in f) { const at = rows.length ? (w.at === 'start' ? 0 : f.value.length) : w.at === 'start' ? 0 : w.at === 'end' ? f.value.length : w.at; f.setSelectionRange(at, at); }
+    if (Array.isArray(w.at)) f.setSelectionRange(...w.at);
+    else if ('setSelectionRange' in f) { const at = rows.length ? (w.at === 'start' ? 0 : f.value.length) : w.at === 'start' ? 0 : w.at === 'end' ? f.value.length : w.at; f.setSelectionRange(at, at); }
     f.scrollIntoView({ block: 'nearest' });
   });
   React.useEffect(() => { if (!opened) caret(pieces[0].id); else root.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -161,10 +193,10 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
     if (keep) keep(); else holdGrip(id);
   };
   const moveRow = (p: Piece, r: number, d: number, keep?: () => void) => {
-    const i = p.items.findIndex((x) => x.id === r), open = p.items.filter((x) => !x.done).length, to = i + d;
-    if (to < (p.items[i].done ? open : 0) || to >= (p.items[i].done ? p.items.length : open)) return;
+    const i = p.items.findIndex((x) => x.id === r), [lo, hi] = reach(p.items, p.items[i], stay), to = i + d;
+    if (to < lo || to >= hi) return;
     const n = p.items.slice(), [x] = n.splice(i, 1); n.splice(to, 0, x);
-    glide(); put(p.id, { items: n }); setSay(`${x.t || 'Item'}, now ${to + 1} of ${n.length}`);
+    glide(); put(p.id, { items: n }); setSay(`${bare(x.t) || 'Item'}, now ${to + 1} of ${n.length}`);
     if (keep) keep(); else holdGrip(p.id, r);
   };
   const lift = (e: React.KeyboardEvent<HTMLTextAreaElement>, p: Piece) => {
@@ -194,11 +226,110 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
   const insert = (p: Piece, before: string, adding: Piece[], after: string) => {
     const last = adding[adding.length - 1];
     swap(p.id, [...(before.trim() ? [{ ...p, text: before.replace(/\s+$/, '') }] : []), ...adding, ...(after.trim() ? [make('text', { text: after.replace(/^\s+/, '') })] : [])]);
-    setEdit(null); setSlash(null); caretNew(last, last.kind === 'list' || !full(last) ? 'start' : 'end');
+    setEdit(null); setSlash(null); caretNew(last, isRows(last.kind) || last.kind === 'head' || last.kind === 'quote' || !full(last) ? 'start' : 'end');
   };
-  const addEnd = (kind: BlockKind) => { const x = make(kind); setPieces([...pieces.filter(full).map((p) => (p.kind === 'link' ? { ...p, kind: 'text' as const } : p)), x]); setEdit(null); caretNew(x); };
+  const addEnd = (kind: BlockKind) => { if (kind === 'image') { choose({ before: null }); return; } const x = make(kind); setPieces([...pieces.filter(full).map((p) => (p.kind === 'link' ? { ...p, kind: 'text' as const } : p)), x]); setEdit(null); caretNew(x); };
   const blank = !it && !title.trim() && !pieces.some(full);
-  const start = (kind: BlockKind) => { const x = make(pieces.length === 1 && pieces[0].kind === kind ? 'text' : kind); setPieces([x]); setEdit(null); caretNew(x); };
+  const start = (kind: BlockKind) => { if (kind === 'image') { choose({ before: null }); return; } const x = make(pieces.length === 1 && pieces[0].kind === kind ? 'text' : kind); setPieces([x]); setEdit(null); caretNew(x); };
+
+  // ---------- pictures: chosen, pasted or dropped ----------
+  const asText = (ps: Piece[]) => ps.map((p) => (p.kind === 'link' ? { ...p, kind: 'text' as const } : p)); // a link among other pieces is a chip in the text
+  const place = (made: Piece[], spot: Spot) => {
+    const ps = asText(now.current.pieces), k = 'piece' in spot ? ps.findIndex((p) => p.id === spot.piece) : spot.before === null ? -1 : ps.findIndex((p) => p.id === spot.before) - 1;
+    let left = k < 0 && !('before' in spot && spot.before !== null) ? ps : ps.slice(0, k + 1), right = ps.slice(left.length);
+    if ('piece' in spot && spot.at !== undefined && ps[k]?.kind === 'text') {
+      const p = ps[k], rest = cut(p.text, spot.at).replace(/^\s+/, '');
+      left = [...left.slice(0, -1), { ...p, text: cut(p.text, 0, spot.at).replace(/\s+$/, '') }]; if (rest) right = [make('text', { text: rest }), ...right];
+    }
+    const kept = (x: Piece[]) => x.filter((p) => p.kind !== 'text' || full(p)); left = kept(left); right = kept(right);
+    if (!right.length) right = [make('text')]; // somewhere to go on writing
+    glide(); setEdit(null); change([...left, ...made, ...right]);
+    if (right[0].kind === 'text') caretNew(right[0]);
+  };
+  const [reading, setReading] = React.useState(false);
+  const addPictures = async (files: File[], spot: Spot) => {
+    const pics = files.filter(isPicture), made: Piece[] = []; let bad = pics.length < files.length ? 'Only pictures can go inside a note' : '';
+    setReading(true);
+    for (const f of pics) { try { made.push(make('image', await keepPicture(f))); } catch (e) { bad = errText(e); } }
+    if (!alive.current) return;
+    setReading(false);
+    if (made.length) place(made, spot);
+    if (bad) showToast({ kind: 'bad', text: made.length ? 'Some files were left out' : 'Couldn’t add that', sub: bad });
+  };
+  const chooser = React.useRef<HTMLInputElement>(null), chosenFor = React.useRef<Spot>({ before: null });
+  const choose = (spot: Spot) => { chosenFor.current = spot; small?.onAway(true); chooser.current?.click(); };
+  const onAway = small?.onAway;
+  React.useEffect(() => { const el = chooser.current, off = () => onAway?.(false); el?.addEventListener('cancel', off); return () => { el?.removeEventListener('cancel', off); off(); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    const paste = (e: ClipboardEvent) => {
+      const el = document.activeElement as HTMLElement | null, here = !el || el === document.body || !!root.current?.contains(el);
+      if (e.defaultPrevented || !here || e.clipboardData?.getData('text/plain').trim()) return; // copied from a sheet or a page: the words win over their picture
+      const box = el?.closest<HTMLElement>('[data-piece]'), field = el instanceof HTMLTextAreaElement && 'marked' in el.dataset ? el : null;
+      const spot: Spot = box ? { piece: Number(box.dataset.piece), at: field ? field.selectionEnd : undefined } : { before: el === titleRef.current ? now.current.pieces[0].id : null };
+      e.preventDefault(); const files = [...(e.clipboardData?.files || [])];
+      if (files.length) void addPictures(files, spot);
+      else api.clipboardImage().then((b) => { if (b) void addPictures([new File([b], 'image.png', { type: 'image/png' })], spot); }, () => {});
+    };
+    document.addEventListener('paste', paste);
+    return () => document.removeEventListener('paste', paste);
+  });
+  const [drop, setDrop] = React.useState<{ before: number | null; y: number } | null>(null);
+  const hasFiles = (e: React.DragEvent) => { const on = e.dataTransfer.types.includes('Files'); if (on && small) e.stopPropagation(); return on; };
+  const [picsShown, setPicsShown] = React.useState(false); // the pictures of a masked note, for 30 seconds
+  React.useEffect(() => { if (!picsShown) return; const t = window.setTimeout(() => setPicsShown(false), 30000); return () => window.clearTimeout(t); }, [picsShown]);
+  React.useEffect(() => setPicsShown(false), [hide]);
+  const showPics = () => { if (asked) setPicsShown(true); else askReveal(() => { setAsked(true); setPicsShown(true); }); };
+
+  // ---------- dressing words, and turning lines into something else ----------
+  const rawOf = (s: Picked) => { const p = pieces.find((x) => x.id === s.piece); return (s.row === null ? p?.text : p?.items.find((x) => x.id === s.row)?.t) || ''; };
+  const keepPicked = (s: Picked) => { want.current = { id: s.piece, at: [s.from, s.to], row: s.row ?? undefined }; if (s.row === null) setEdit(s.piece); setSel(s); };
+  /** `url`: a link's address, or a highlight's colour. */
+  const dress = (kind: Dress, url?: string, s = sel) => {
+    if (!s) return;
+    const next = toggleMark(rawOf(s), s.from, s.to, kind, url);
+    change((ps) => ps.map((p) => (p.id !== s.piece ? p : s.row === null ? { ...p, text: next } : { ...p, items: p.items.map((x) => (x.id === s.row ? { ...x, t: next } : x)) })));
+    keepPicked(s);
+  };
+  /** The lines the selection touches become this kind of piece. What already is one goes back to plain text. */
+  const shape = (kind: Shape, s = sel, size?: Piece['size'], stay = false) => {
+    const p = s && pieces.find((x) => x.id === s.piece); if (!s || !p) return;
+    if (kind === 'head' && p.kind === 'head' && stay && p.size !== size) { const n = { ...p, id: seq++, size }; swap(p.id, [n]); keepPicked({ ...s, piece: n.id }); return; } // only another size
+    const as = (lines: string[], to: BlockKind): Piece[] => (to === 'head' ? lines.filter((t) => t.trim()).map((t) => make('head', { size, text: t.trim() }))
+      : isRows(to) ? [make(to, { items: lines.filter((t) => t.trim()).map((t) => row(t.trim())) })] : [make(to, { text: (to === 'code' ? lines.map(bare) : lines).join('\n') })]);
+    let next: Piece[], done: Piece[], first = 0; // first: where the lines that change start in the words
+    if (isRows(p.kind)) {
+      const all = p.items.map((x) => x.t), n = p.items.findIndex((x) => x.id === s.row);
+      if (p.kind === kind || isRows(kind)) next = done = as(all, p.kind === kind ? 'text' : kind);
+      else { const part = (items: Row[]) => (items.length ? [{ ...p, id: seq++, items }] : []); done = as([all[n]], kind); next = [...part(p.items.slice(0, n)), ...done, ...part(p.items.slice(n + 1))]; }
+    } else {
+      const words = bare(p.text), a = words.lastIndexOf('\n', s.from - 1) + 1, end = words.indexOf('\n', Math.max(s.from, s.to - 1)), z = end < 0 ? words.length : end;
+      const part = (t: string) => (t.trim() ? [{ ...p, id: seq++, text: t.replace(/^\n+|\s+$/g, '') }] : []), lines: string[] = [];
+      for (let x = a, l = words.slice(a, z).split('\n'), k = 0; k < l.length; x += l[k].length + 1, k++) lines.push(cut(p.text, x, x + l[k].length));
+      first = a; done = as(lines, p.kind === kind ? 'text' : kind); next = [...part(cut(p.text, 0, a)), ...done, ...part(cut(p.text, z))];
+    }
+    if (!done.length) return;
+    swap(p.id, next); setEdit(null);
+    // For the dial the same words stay selected, when that is one place in the new piece.
+    const d = done[0], many = isRows(p.kind), r = !isRows(d.kind) ? null : many ? d.items[p.items.filter((x) => x.t.trim()).findIndex((x) => x.id === s.row)] : d.items.length === 1 ? d.items[0] : undefined;
+    const line = bare(many ? p.items.find((x) => x.id === s.row)!.t : p.text).slice(first), lead = d.kind === 'head' || r ? line.length - line.trimStart().length : 0;
+    const before = many && d.kind === 'text' ? p.items.slice(0, p.items.findIndex((x) => x.id === s.row)).reduce((n, x) => n + bare(x.t).length + 1, 0) : 0;
+    const from = Math.max(0, before + s.from - first - lead), to = from + s.to - s.from, room = r ? bare(r.t).length : r === null ? bare(d.text).length : -1;
+    if (stay && done.length === 1 && d.kind !== 'code' && to <= room) keepPicked({ ...s, piece: d.id, row: r ? r.id : null, from, to });
+    else caretNew(done[done.length - 1], 'end');
+  };
+  /** Where someone is typing, for the keys that need no selection. */
+  const typingAt = (): Picked | null => {
+    const el = document.activeElement, box = el?.closest<HTMLElement>('[data-piece]'), r = el?.closest<HTMLElement>('[data-row]');
+    return box && el instanceof HTMLTextAreaElement && 'marked' in el.dataset && root.current?.contains(el) ? { piece: Number(box.dataset.piece), row: r ? Number(r.dataset.row) : null, from: el.selectionStart, to: el.selectionEnd, x: 0, top: 0, bottom: 0, left: 0, right: 0, mid: 0, tall: 0 } : null;
+  };
+  const frozen = React.useRef(false); frozen.current = linking;
+  const held = React.useRef(false); // the button waits until the mouse has let go of the words
+  React.useEffect(() => {
+    const look = () => { if (!held.current && !frozen.current) setSel(root.current ? pickedIn(root.current) : null); };
+    const down = () => { held.current = true; setSel(null); setLinking(false); }, up = () => { held.current = false; window.setTimeout(look); };
+    document.addEventListener('selectionchange', look); document.addEventListener('pointerdown', down); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    return () => { document.removeEventListener('selectionchange', look); document.removeEventListener('pointerdown', down); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); };
+  }, []);
 
   // ---------- the menu on the six dots ----------
   const [menu, setMenu] = React.useState<Menu | null>(null);
@@ -209,30 +340,34 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
     setMenu({ piece, row: r, x: mouse ? e.clientX : g.left, y: mouse ? e.clientY : g.bottom + 4 }); setMenuOpen(true);
   };
   const copy = (text: string, done: string) => { navigator.clipboard.writeText(text).catch(() => {}); showToast({ kind: 'ok', text: done, ms: 2000 }); };
+  const copyPic = (file: string) => { copyPicture(file).then(() => showToast({ kind: 'ok', text: 'Picture copied', ms: 2000 }), () => showToast({ kind: 'bad', text: 'Couldn’t copy that picture' })); };
   const menuItems = (): (null | [React.ElementType, string, string, () => void])[] => {
     const p = menu && pieces.find((x) => x.id === menu.piece); if (!p || !menu) return [];
     if (menu.row !== null) {
       const n = p.items.findIndex((x) => x.id === menu.row), x = p.items[n]; if (!x) return [];
-      const open = p.items.filter((y) => !y.done).length, below = Math.min(n + 1, open);
+      const [lo, hi] = reach(p.items, x, stay), below = stay ? n + 1 : Math.min(n + 1, p.items.filter((y) => !y.done).length);
       const add = (to: number, y: Row) => put(p.id, { items: [...p.items.slice(0, to), y, ...p.items.slice(to)] });
       return ([
-        [CheckIcon, x.done ? 'Untick' : 'Tick', '', () => { tick(p, x.id); holdGrip(p.id, x.id); }],
+        p.kind === 'list' ? [CheckIcon, x.done ? 'Untick' : 'Tick', '', () => { tick(p, x.id); holdGrip(p.id, x.id); }] : false,
         [AddIcon, 'Add an item below', '', () => { add(below, row()); want.current = { id: p.id, at: below }; }],
-        x.t.trim() ? [CopyIcon, 'Copy', '', () => copy(x.t.trim(), 'Item copied')] : false,
+        x.t.trim() ? [CopyIcon, 'Copy', '', () => copy(bare(x.t).trim(), 'Item copied')] : false,
         x.t.trim() ? [DuplicateIcon, 'Duplicate', '', () => { glide(); add(n + 1, row(x.t, x.done)); holdGrip(p.id, x.id); }] : false,
-        n > (x.done ? open : 0) ? [UpIcon, 'Move up', os('Alt ↑'), () => moveRow(p, x.id, -1)] : false,
-        n < (x.done ? p.items.length : open) - 1 ? [DownIcon, 'Move down', os('Alt ↓'), () => moveRow(p, x.id, 1)] : false,
+        n > lo ? [UpIcon, 'Move up', os('Alt ↑'), () => moveRow(p, x.id, -1)] : false,
+        n < hi - 1 ? [DownIcon, 'Move down', os('Alt ↓'), () => moveRow(p, x.id, 1)] : false,
         null, [DeleteIcon, 'Delete', '', () => removeRow(p, x.id)],
       ] as (false | null | [React.ElementType, string, string, () => void])[]).filter((q): q is null | [React.ElementType, string, string, () => void] => q !== false);
     }
     const i = at(p.id), lines = p.text.split('\n').filter((l) => l.trim());
     const turn = (x: Piece) => () => { swap(p.id, [x]); setEdit(null); holdGrip(x.id); };
     return ([
-      full(p) ? [CopyIcon, 'Copy', '', () => copy(p.kind === 'code' ? p.text : blockText(asBlock(p), true), `${NAME[p.kind]} copied`)] : false,
+      full(p) ? [CopyIcon, 'Copy', '', () => (p.kind === 'image' ? copyPic(p.file) : copy(p.kind === 'code' ? p.text : plainWords(blockText(asBlock(p), true)), `${NAME[p.kind]} copied`))] : false,
       full(p) ? [DuplicateIcon, 'Duplicate', '', () => { const x = make(p.kind, { ...p, id: undefined, items: p.items.map((y) => row(y.t, y.done)) } as Partial<Piece>); x.id = seq++; glide(); swap(p.id, [p, x]); holdGrip(x.id); }] : false,
-      p.kind === 'text' && lines.length ? [SelectIcon, 'Turn into a list', '', turn(make('list', { items: lines.map((l) => row(l.trim())) }))] : false,
-      p.kind === 'text' && lines.length ? [CodeIcon, 'Turn into code', '', turn(make('code', { text: p.text }))] : false,
-      (p.kind === 'list' || p.kind === 'code') && full(p) ? [TextInIcon, 'Turn into text', '', turn(make('text', { text: p.kind === 'code' ? p.text : p.items.map((y) => y.t).filter((t) => t.trim()).join('\n') }))] : false,
+      p.kind === 'text' && lines.length === 1 ? [HeadIcon, 'Turn into a subheading', '', turn(make('head', { text: lines[0].trim() }))] : false,
+      ...(p.kind === 'head' && full(p) ? ([['large', 'Make it large'], [undefined, 'Make it medium'], ['small', 'Make it small']] as const).map(([size, name]): false | [React.ElementType, string, string, () => void] => (p.size !== size && [HeadIcon, name, '', turn(make('head', { text: p.text, size }))])) : []),
+      ...([['list', SelectIcon, 'Turn into a list to tick'], ['dots', DotsIcon, 'Turn into bullets'], ['nums', NumsIcon, 'Turn into numbers']] as const).map(([k, I, name]) => (p.kind !== k && (p.kind === 'text' ? lines.length : isRows(p.kind) && full(p)) ? [I, name, '', turn(make(k, { items: p.kind === 'text' ? lines.map((l) => row(l.trim())) : p.items.map((y) => row(y.t)) }))] : false)),
+      p.kind === 'text' && lines.length ? [QuoteIcon, 'Turn into a quote', '', turn(make('quote', { text: p.text }))] : false,
+      p.kind === 'text' && lines.length ? [CodeIcon, 'Turn into code', '', turn(make('code', { text: bare(p.text) }))] : false,
+      (isRows(p.kind) || p.kind === 'code' || p.kind === 'head' || p.kind === 'quote') && full(p) ? [TextInIcon, 'Turn into text', '', turn(make('text', { text: !isRows(p.kind) ? p.text : p.items.map((y) => y.t).filter((t) => t.trim()).join('\n') }))] : false,
       i > 0 ? [UpIcon, 'Move up', os('Alt Shift ↑'), () => movePiece(p.id, -1)] : false,
       i < pieces.length - 1 ? [DownIcon, 'Move down', os('Alt Shift ↓'), () => movePiece(p.id, 1)] : false,
       null, [DeleteIcon, 'Delete', '', () => removePiece(p.id)],
@@ -242,8 +377,21 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
 
   // ---------- the page ----------
   const details = useDetails();
-  const pick = React.useRef<(() => void) | null>(null);
+  const pick = React.useRef<PickNow | null>(null);
   const [asked, setAsked] = React.useState(false); // Show was agreed to once on this page
+  // Ctrl B and the like, before the window's own shortcuts see them. Only while words are selected or being typed.
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(MAC ? e.metaKey : e.ctrlKey || e.metaKey) || e.altKey || linking) return; // on a Mac Ctrl E and the like move the cursor
+      const here = sel || typingAt(), k = `${e.shiftKey ? 'shift ' : ''}${/^Digit\d$/.test(e.code) ? e.code.slice(5) : e.key.toLowerCase()}`;
+      const kind = ({ b: 'b', i: 'i', u: 'u', e: 'code', k: 'link', 'shift x': 's', 'shift h': 'mark' } as Record<string, Dress>)[k], to = ({ 'shift 7': 'nums', 'shift 8': 'dots', 'shift 9': 'quote' } as Record<string, Shape>)[k];
+      if (!here || (!kind && !to)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (to) shape(to, here); else if (kind === 'link') { if (sel) setLinking(true); } else if (here.to > here.from) dress(kind, undefined, here);
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  });
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || document.querySelector(small ? '[role=alertdialog],[role=menu]' : '[role=dialog],[role=alertdialog],[role=menu],[data-slot=popover-content]')) return;
@@ -252,14 +400,15 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
       if (e.key === 'Escape') { if (details.narrow && details.open) details.setOpen(false); else onBack(); }
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !(el?.id === 'note-input')) { e.preventDefault(); onBack(); }
       if (it && document.activeElement === document.body && hits(e, 'remove')) { e.preventDefault(); onDelete(it); return; }
-      if (it && hits(e, 'labels', typing)) { e.preventDefault(); if (!details.open) details.setOpen(true); window.setTimeout(() => pick.current?.()); }
+      const w = it && hits(e, 'labels', typing) ? 'labels' : it && hits(e, 'collections', typing) ? 'collections' : null;
+      if (w) { e.preventDefault(); if (!details.open) details.setOpen(true); window.setTimeout(() => pick.current?.(w)); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
-  const secretTitle = hide && shown({ masked: true }, title) !== title;
+  const secretTitle = hide && shown({ masked: true, bare: it?.bare }, title) !== title;
   const sum = kindsOf(pieces.map(asBlock)), contains = sum.has.map((k) => HAS[k]).join(', ') || 'Nothing yet';
-  const words = [title, ...pieces.map((p) => (p.kind === 'list' ? p.items.map((i) => i.t).join(' ') : p.kind === 'secret' ? '' : blockText(asBlock(p), true).replace(/^`{3,}.*$/gm, '')))].join(' ');
+  const words = [title, ...pieces.map((p) => (isRows(p.kind) ? p.items.map((i) => bare(i.t)).join(' ') : p.kind === 'secret' || p.kind === 'image' ? '' : p.kind === 'code' ? p.text : bare(p.text || blockText(asBlock(p), true))))].join(' ');
   const multi = pieces.length > 1;
   // Out of the small window: write what is left first, so nothing typed is lost on the way.
   const flushed = async () => { await save(); return rec.current.id && pieces.some(full) ? rec.current.id : null; };
@@ -275,47 +424,49 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
         <Button variant='ghost' size='icon' className='pd-shelf-ctl' aria-label='Open full size in Pandora' title='Open full size in Pandora' onClick={async () => small.onFull(await flushed())}><ArrowUpRightIcon /></Button>
         <Button title={os('Ctrl Enter')} onClick={done}>{opened ? 'Done' : 'Save'}</Button>
       </header> : <header className={`drag flex h-14 flex-none items-center gap-3 ${MAC ? 'pr-6' : 'pr-[136px]'}`}>
-        <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown({ masked: hide }, title.trim()) || (it ? shown(it, it.title) : 'New note')}</span>} />
+        <Crumbs icon={<BackIcon />} page={from} onPage={onBack} here={<span className='truncate'>{shown({ masked: hide, bare: it?.bare }, title.trim()) || (it ? shown(it, it.title) : 'New note')}</span>} />
         <span role='status' className='flex-none text-xs text-muted-foreground max-[760px]:sr-only'>{blank ? 'Saves as you write' : state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'bad' ? 'Not saved' : ''}</span>
         <div className='no-drag flex flex-none items-center gap-1'>
-          <Button variant='ghost' size='icon-lg' className={`rounded-full ${it?.pinned ? 'text-highlight' : ''}`} disabled={!it} aria-pressed={!!it?.pinned} aria-label={it?.pinned ? 'Unpin' : 'Pin to the top'} title={it?.pinned ? 'Unpin' : 'Pin to the top'} onClick={() => { if (it) pinSaves([it], !it.pinned, showToast); }}><PinIcon /></Button>
+          <PinButton size='icon-lg' className='rounded-full' disabled={!it} on={!!it?.pinned} onChange={(to) => { if (it) pinSaves([it], to, showToast); }} />
           <Button variant='ghost' size='icon-lg' className={`rounded-full ${hide ? 'text-highlight' : ''}`} aria-pressed={hide} aria-label={hide ? 'Stop masking' : 'Mask this note'} title={hide ? 'Stop masking' : 'Mask this note (hides what looks private)'} onClick={() => maskIt(!hide)}>{hide ? <PadlockIcon /> : <HideIcon />}</Button>
-          <Button variant='ghost' size='icon-lg' className='rounded-full' disabled={!pieces.some(full)} aria-label='Copy text' title='Copy text' onClick={() => { const f = pieces.filter(full); copy(f.length === 1 && f[0].kind === 'code' ? f[0].text : textOf(pieces), 'Text copied'); }}><CopyIcon /></Button>
+          <Button variant='ghost' size='icon-lg' className='rounded-full' disabled={!pieces.some(full)} aria-label='Copy text' title='Copy text' onClick={() => { const f = pieces.filter(full), text = f.length === 1 && f[0].kind === 'code' ? f[0].text : copyText(textOf(pieces)); if (text) copy(text, 'Text copied'); else copyPic(f[0].file); }}><CopyIcon /></Button>
           <Button variant='ghost' size='icon-lg' className='rounded-full' disabled={!it} aria-label='Delete note' title='Move to Trash' onClick={() => { if (it) { rec.current.dirty = false; window.clearTimeout(rec.current.timer); rec.current.made = false; onDelete(it); } }}><DeleteIcon /></Button>
-          <Button variant='ghost' size='icon-lg' className={`rounded-full ${details.open ? 'bg-foreground/10' : ''}`} aria-pressed={details.open} aria-label='Details' title={details.open ? 'Hide details' : 'Show details'} onClick={() => details.setOpen(!details.open)}><DetailsIcon /></Button>
+          <Button variant='ghost' size='icon-lg' className={`rounded-full ${details.open ? 'bg-foreground/10' : ''}`} aria-expanded={details.open} aria-label={details.open ? 'Collapse details' : 'Expand details'} title={details.open ? 'Collapse details' : 'Expand details'} onClick={() => details.setOpen(!details.open)}><DetailsIcon /></Button>
         </div>
       </header>}
       <div ref={details.ref} className='pd-page-body relative flex min-h-0 flex-1'>
-        <div className='pd-thin min-w-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]'>
-          <div ref={root} data-fold='mid' tabIndex={-1} className={`pd-note mx-auto flex min-h-full w-full max-w-[840px] flex-col outline-none ${small ? 'pb-3 pl-[54px] pr-5 pt-4' : 'px-[60px] pb-10 pt-12'}`} onPointerDown={() => setSlash(null)}>
-            <textarea ref={titleRef} rows={1} aria-label='Title' placeholder='Untitled' maxLength={200} value={secretTitle ? shown({ masked: true }, title) : title} readOnly={secretTitle}
+        <div className='pd-thin min-w-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]' onDragEnter={hasFiles}
+          onDragOver={(e) => { if (!hasFiles(e) || !root.current) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const to = landing(root.current, e.clientY); if (drop?.before !== to.before || drop?.y !== to.y) setDrop(to); }}
+          onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null); }}
+          onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setDrop(null); void addPictures([...e.dataTransfer.files], { before: drop ? drop.before : null }); }}>
+          <div ref={root} data-fold='mid' tabIndex={-1} className={`pd-note relative mx-auto flex min-h-full w-full max-w-[840px] flex-col outline-none ${small ? 'pb-3 pl-[54px] pr-5 pt-4 [--pd-in:20px]' : 'px-[60px] pb-10 pt-12 [--pd-in:60px]'}`} onPointerDown={() => setSlash(null)}>
+            <textarea ref={titleRef} rows={1} spellCheck={prefs.spell} aria-label='Title' placeholder='Untitled' maxLength={200} value={secretTitle ? shown({ masked: true, bare: it?.bare }, title) : title} readOnly={secretTitle}
               onChange={(e) => { setTitle(e.target.value.replace(/\n/g, ' ')); touch(); }}
               onKeyDown={(e) => { if (plainEnter(e) || (e.key === 'ArrowDown' && e.currentTarget.selectionStart === title.length)) { e.preventDefault(); caret(pieces[0].id, e.key === 'Enter' && pieces[0].kind === 'text' ? 'end' : 'start'); } }}
-              className={`flex-none font-heading font-bold tracking-tight placeholder:text-foreground/20 ${small ? 'mb-2 text-xl leading-7' : 'mb-5 text-[34px] leading-[44px]'}`} />
+              className={`flex-none font-heading font-bold tracking-tight placeholder:text-foreground/20 ${small ? 'mb-2 text-xl leading-7' : 'mb-4 text-[34px] leading-[44px]'}`} />
 
-            <Reorder.Group as='div' axis='y' values={pieces.map((p) => p.id)} onReorder={(ids: number[]) => change(ids.map((id) => pieces.find((p) => p.id === id)!))} className={`flex flex-col ${small ? 'gap-3.5' : 'gap-5'}`}>
+            <Reorder.Group as='div' axis='y' values={pieces.map((p) => p.id)} onReorder={(ids: number[]) => change(ids.map((id) => pieces.find((p) => p.id === id)!))} className='flex flex-col gap-3.5'>
               {pieces.map((p) => (
                 <PieceBox key={p.id} p={p} multi={multi} gliding={gliding} lit={menuOpen && menu?.piece === p.id && menu.row === null} onDragging={setGliding}
                   onMenu={(e) => openMenu(e, p.id, null)} onMove={(d) => movePiece(p.id, d)}>
                   {p.kind === 'text' ? (
-                    <TextPiece p={p} typing={edit === p.id || !p.text.trim()} hint={blank ? 'Write or paste anything, or press / to add a list, colours or code' : edit === p.id || !multi ? 'Write, or press / to add a list, colours or code' : ''}
+                    <TextPiece p={p} typing={edit === p.id || !p.text.trim()} hint={blank ? 'Write or paste anything, or press / to add a picture, a list and more' : edit === p.id || !multi ? 'Write, or press / to add a picture, a list and more' : ''}
                       slash={slash?.piece === p.id ? slash : null} setSlash={setSlash}
                       onEdit={(pos) => caret(p.id, pos)} onFocus={() => setEdit(p.id)}
                       onBlur={() => {
                         setEdit((x) => (x === p.id ? null : x)); setSlash(null);
-                        if (hide && findSecrets(p.text).length) setPieces((ps) => ps.flatMap((x) => (x.id === p.id ? toPieces(toBlocks(x.text, { hide })) : [x])));
+                        if (hide && findSecrets(p.text).length) setPieces((ps) => ps.flatMap((x) => (x.id === p.id ? toPieces(toBlocks(x.text, { hide: hidden })) : [x])));
                       }}
-                      onText={(t) => put(p.id, { text: t })} onInsert={(a, k, z) => insert(p, a, k, z)} onLift={(e) => lift(e, p)}
+                      onText={(t) => put(p.id, { text: t })} onInsert={(a, k, z) => insert(p, a, k, z)} onPicture={(pos) => choose({ piece: p.id, at: pos })} onLift={(e) => lift(e, p)}
                       onUp={() => near(p.id, -1)} onDown={pieces[at(p.id) + 1] ? () => near(p.id, 1) : undefined}
                       onJoin={() => {
                         const up = pieces[at(p.id) - 1]; if (!up) return false;
-                        if (up.kind === 'text') { const n = up.text.length; change(pieces.filter((x) => x.id !== p.id).map((x) => (x.id === up.id ? { ...up, text: up.text + (p.text ? `\n${p.text}` : '') } : x))); caret(up.id, n); return true; }
+                        if (up.kind === 'text') { const n = bare(up.text).length; change(pieces.filter((x) => x.id !== p.id).map((x) => (x.id === up.id ? { ...up, text: up.text + (p.text ? `\n${p.text}` : '') } : x))); caret(up.id, n); return true; }
                         if (!p.text.trim()) { change(pieces.filter((x) => x.id !== p.id)); setEdit(null); caret(up.id); return true; }
                         return false;
-                      }}
-                      onHide={!hide && edit !== p.id && findSecrets(p.text).length ? () => maskIt(true) : undefined} />
-                  ) : p.kind === 'list' ? (
-                    <ListPiece p={p} gliding={gliding} menuRow={menuOpen && menu?.piece === p.id ? menu.row : null} onDragging={setGliding}
+                      }} />
+                  ) : isRows(p.kind) ? (
+                    <ListPiece p={p} stay={stay} hideDone={prefs.done === 'hide'} onKind={(kind, items) => put(p.id, { kind, items })} gliding={gliding} menuRow={menuOpen && menu?.piece === p.id ? menu.row : null} onDragging={setGliding}
                       onItems={(items) => put(p.id, { items })} onTick={(id) => tick(p, id)} onMenu={(e, id) => openMenu(e, p.id, id)} onMove={(id, d, keep) => moveRow(p, id, d, keep)}
                       onLift={(e) => lift(e, p)} onUp={() => near(p.id, -1)} onDown={() => near(p.id, 1)} onAt={(n) => { want.current = { id: p.id, at: n }; poke(); }}
                       onOut={() => {
@@ -325,6 +476,41 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
                         if (t) caretNew(t); else caret(nx.id, 'start');
                       }}
                       onEmpty={() => { const t = make('text'); swap(p.id, [t]); caretNew(t); }} />
+                  ) : p.kind === 'head' ? (
+                    <div><MarkedBox raw={p.text} aria-label='Subheading' placeholder='Subheading' data-first className={`font-heading font-bold tracking-tight ${small ? (p.size === 'large' ? 'text-[20px] leading-7' : p.size === 'small' ? 'text-[15px] leading-6' : 'text-[17px] leading-6') : 'pd-n-head'}`} data-size={p.size}
+                      onRaw={(raw) => put(p.id, { text: raw.replace(/\n/g, ' ') })}
+                      onKeyDown={(e) => {
+                        if (lift(e, p)) return;
+                        const f = e.currentTarget, a = f.selectionStart, none = a === f.selectionEnd;
+                        if (plainEnter(e)) {
+                          e.preventDefault(); const rest = cut(p.text, f.selectionEnd).trimStart(), nx = pieces[at(p.id) + 1];
+                          if (!full(p)) { const t = make('text'); swap(p.id, [t]); caretNew(t); return; }
+                          if (!rest && nx?.kind === 'text') { caret(nx.id, 'start'); return; }
+                          const t = make('text', { text: rest }); swap(p.id, [{ ...p, text: cut(p.text, 0, a).trimEnd() }, t]); caretNew(t);
+                        } else if (e.key === 'Backspace' && none && a === 0) { e.preventDefault(); const t = make('text', { text: p.text }); swap(p.id, [t]); caretNew(t); }
+                        else if (e.key === 'ArrowUp' && none && a === 0) { e.preventDefault(); near(p.id, -1); }
+                        else if (e.key === 'ArrowDown' && none && a === f.value.length) { e.preventDefault(); near(p.id, 1); }
+                      }} /></div>
+                  ) : p.kind === 'quote' ? (
+                    <div className='pd-quote pl-4!'><MarkedBox raw={p.text} aria-label='Quote' placeholder='Quote' data-first className='pd-n-text'
+                      onRaw={(raw) => put(p.id, { text: raw })}
+                      onKeyDown={(e) => {
+                        if (lift(e, p)) return;
+                        const f = e.currentTarget, a = f.selectionStart, none = a === f.selectionEnd, words = f.value;
+                        // Enter on an empty last line leaves the quote.
+                        if (plainEnter(e) && none && a === words.length && (!words.trim() || words.endsWith('\n'))) {
+                          e.preventDefault(); const nx = pieces[at(p.id) + 1], text = p.text.replace(/\s+$/, '');
+                          if (text && nx?.kind === 'text') { put(p.id, { text }); caret(nx.id, 'start'); return; }
+                          const t = make('text'); swap(p.id, [...(text ? [{ ...p, text }] : []), t]); caretNew(t);
+                        } else if (e.key === 'Backspace' && none && a === 0) { e.preventDefault(); const t = make('text', { text: p.text }); swap(p.id, [t]); caretNew(t); }
+                        else if (e.key === 'ArrowUp' && none && a === 0) { e.preventDefault(); near(p.id, -1); }
+                        else if (e.key === 'ArrowDown' && none && a === words.length) { e.preventDefault(); near(p.id, 1); }
+                      }} /></div>
+                  ) : p.kind === 'image' ? (
+                    <div onContextMenu={(e) => openMenu(e, p.id, null)}>
+                      <PicturePiece pic={p} small={!!small} veiled={hide && !picsShown} onShow={showPics} onRemove={() => removePiece(p.id)} onUp={() => near(p.id, -1)} onDown={() => near(p.id, 1)}
+                        onEnter={() => { const nx = pieces[at(p.id) + 1]; if (nx?.kind === 'text') caret(nx.id, 'start'); else { const t = make('text'); swap(p.id, [p, t]); caretNew(t); } }} />
+                    </div>
                   ) : p.kind === 'code' ? (
                     <CodePiece p={p} onChange={(o) => put(p.id, o)} onLift={(e) => lift(e, p)} onUp={() => near(p.id, -1)} onDown={() => near(p.id, 1)} onEmpty={() => { const t = make('text'); swap(p.id, [t]); caretNew(t); }} />
                   ) : p.kind === 'colour' ? (
@@ -340,31 +526,38 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
                       {linkOf(p.text) && <Button size='lg' onClick={() => api.openExternal(linkOf(p.text)!)}>Open<ExternalIcon data-icon='inline-end' /></Button>}
                     </div>
                   ) : (
-                    <div className='flex max-w-[480px] flex-col gap-3'>{p.lines.flatMap(secretRows).map((r, n) => <SecretRow key={n} {...r} ask={!asked} onAsked={() => setAsked(true)} />)}</div>
+                    <div className='flex max-w-[480px] flex-col gap-3'>{p.lines.flatMap((l) => secretRows(l, hidden)).map((r, n) => <SecretRow key={n} {...r} ask={!asked} onAsked={() => setAsked(true)} />)}</div>
                   )}
                 </PieceBox>
               ))}
             </Reorder.Group>
 
             <div aria-hidden className={`flex-1 cursor-text ${small ? 'min-h-4' : 'min-h-16'}`} onClick={tail} />
-            <div className={small ? 'flex flex-none items-center gap-3' : 'flex flex-none flex-col gap-3'}>
+            <div className={small ? 'flex flex-none items-center gap-3' : '@container flex flex-none flex-col gap-2.5'}>
               <span className='flex-none text-sm text-muted-foreground'>{blank ? 'Start with' : 'Add'}</span>
-              <div className={`flex flex-wrap ${small ? 'gap-1.5' : 'gap-2'}`}>
-                {[...ADDS, ...(blank ? [['link', 'Link', '', LinkIcon] as typeof ADDS[number]] : [])].map(([k, name, , Icon]) => (
-                  <Button key={k} variant={blank && pieces[0].kind === k ? 'default' : 'secondary'} size={small ? 'sm' : 'lg'} aria-pressed={blank ? pieces[0].kind === k : undefined} onClick={() => (blank ? start(k) : addEnd(k))}><Icon data-icon='inline-start' />{name}</Button>
+              <div className={`grid w-fit justify-items-stretch ${small ? 'gap-1.5' : 'gap-2'} ${blank ? 'grid-cols-[repeat(4,auto)]' : 'grid-cols-[repeat(3,auto)] @min-[640px]:grid-cols-[repeat(6,auto)]'}`}>
+                {[...ADDS.filter(([k]) => k !== 'nums' && (blank || k !== 'quote')), ...(blank ? [['link', 'Link', '', LinkIcon] as typeof ADDS[number]] : [])].map(([k, name, , Icon]) => (
+                  <Button key={k} variant={blank && pieces[0].kind === k ? 'default' : 'secondary'} size={small ? 'sm' : blank ? 'default' : 'lg'} className='justify-start' aria-pressed={blank ? pieces[0].kind === k : undefined} onClick={() => (blank ? start(k) : addEnd(k))}><Icon data-icon='inline-start' />{name}</Button>
                 ))}
               </div>
             </div>
-            <span className='sr-only' role='status'>{say}</span>
+            {sel && !slash && !linking && prefs.bar && prefs.style === 'dial' && <Dial at={sel} words={bare(rawOf(sel)).slice(sel.from, sel.to)} shape={pieces.find((x) => x.id === sel.piece)?.kind || 'text'} size={pieces.find((x) => x.id === sel.piece)?.size}
+              isOn={(k, tint) => (k === 'link' ? !!linkAt(rawOf(sel), sel.from, sel.to) : isMarked(rawOf(sel), sel.from, sel.to, k, tint))} onDress={(k, tint) => dress(k, tint)} onShape={(k, size) => shape(k, sel, size, true)} onLink={() => setLinking(true)} />}
+            {sel && !slash && ((prefs.bar && prefs.style === 'bar' && prefs.off.length < prefs.tools.length) || linking) && <FormatBar at={sel} isOn={(k) => (k === 'link' ? !!linkAt(rawOf(sel), sel.from, sel.to) : isMarked(rawOf(sel), sel.from, sel.to, k))} shape={pieces.find((x) => x.id === sel.piece)?.kind || 'text'} url={linkAt(rawOf(sel), sel.from, sel.to)}
+              linking={linking} onDress={(k) => dress(k)} onShape={(k) => shape(k)} onLinking={(on) => { setLinking(on); if (!on) keepPicked(sel); }} onLink={(url) => dress('link', url || undefined)} />}
+            {it && asking && <div className='absolute left-[var(--pd-in)] z-[8] max-w-[calc(100%-var(--pd-in)-8px)]' style={{ top: askAt + 8 }} ref={seen} onPointerDown={(e) => e.stopPropagation()}><div className={`${ASK_FRAME} max-w-full`}><MaskAsk it={it} ask={asking} plain live onGone={() => { wasAsked(it); setAsking(null); }} /></div></div>}
+            {drop && <LandingLine y={drop.y} />}
+            <input ref={chooser} type='file' accept='image/png,image/jpeg,image/gif,image/webp,image/bmp,image/avif' multiple hidden aria-hidden tabIndex={-1} onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ''; onAway?.(false); if (f.length) void addPictures(f, chosenFor.current); }} />
+            <span className='sr-only' role='status'>{reading ? 'Adding the picture' : say}</span>
           </div>
         </div>
-        {!small && details.narrow && details.open && <button type='button' aria-label='Hide details' onClick={() => details.setOpen(false)} className='pd-fade-in absolute inset-0 z-[5] cursor-default bg-black/45' />}
+        {!small && details.narrow && details.open && <button type='button' aria-label='Collapse the details' onClick={() => details.setOpen(false)} className='pd-fade-in absolute inset-0 z-[5] cursor-default bg-black/45' />}
         {!small && details.open && (it
           ? <ItemAside key={it.id} it={it} lib={lib} all={all} narrow={details.narrow} words={words} contains={contains} pickRef={pick} showToast={showToast} />
           : (
             <aside aria-label='Details' className={`flex w-80 max-w-full flex-none flex-col gap-4 border-l border-divider px-5 pt-4 ${details.narrow ? 'absolute inset-y-0 right-0 z-[6] bg-[var(--pd-page)] shadow-2xl' : ''}`}>
               <span className='flex min-h-9 items-center text-sm font-medium text-muted-foreground'>Details</span>
-              <p className='m-0 text-sm leading-5 text-muted-foreground'>{into ? `Saves into ${into}. ` : ''}Collections and the rest show here once you’ve written something.</p>
+              <p className='m-0 text-sm leading-5 text-muted-foreground'>{into ? `Saves into ${labelOf(into)}. ` : ''}Collections and the rest show here once you’ve written something.</p>
             </aside>
           ))}
       </div>
@@ -412,11 +605,11 @@ function Grip({ label, lit, className, onDown, onMenu, onNudge }: { label: strin
   );
 }
 
-const GRIP_TOP: Record<BlockKind, string> = { text: 'top-0 -left-8', list: 'top-0.5 -left-[52px]', code: 'top-2 -left-8', colour: 'top-2 -left-8', link: 'top-2 -left-8', secret: 'top-7 -left-8' };
+const GRIP_TOP: Record<BlockKind, string> = { text: 'pd-grip-text -left-8', list: 'pd-grip-row -left-[52px]', dots: 'pd-grip-row -left-[52px]', nums: 'pd-grip-row -left-[52px]', quote: 'pd-grip-text -left-8', code: 'top-2 -left-8', colour: 'top-2 -left-8', link: 'top-2 -left-8', secret: 'top-7 -left-8', head: 'top-0 -left-8', image: 'top-2 -left-8' };
 function PieceBox({ p, multi, gliding, lit, onDragging, onMenu, onMove, children }: { p: Piece; multi: boolean; gliding: boolean; lit: boolean; onDragging: Drag; onMenu: (e: React.MouseEvent) => void; onMove: (d: 1 | -1) => void; children: React.ReactNode }) {
   const g = useGrip(onDragging);
   return (
-    <Reorder.Item as='div' value={p.id} {...g.item} layout='position' transition={still(gliding)} whileDrag={{ zIndex: 3 }} data-piece={p.id} className='pd-piece relative'>
+    <Reorder.Item as='div' value={p.id} {...g.item} layout='position' transition={still(gliding)} whileDrag={{ zIndex: 3 }} data-piece={p.id} data-kind={p.kind} className='pd-piece relative'>
       {multi && <Grip label={NAME[p.kind].toLowerCase()} lit={lit} className={GRIP_TOP[p.kind]} onDown={g.down} onMenu={(e) => { if (e.type === 'contextmenu' || g.clicked()) onMenu(e); }} onNudge={onMove} />}
       {children}
     </Reorder.Item>
@@ -425,57 +618,85 @@ function PieceBox({ p, multi, gliding, lit, onDragging, onMenu, onMove, children
 
 // ---------- text ----------
 /** Where the caret sits in a text box, so the "/" list can open under it. */
-function caretAt(el: HTMLTextAreaElement) {
+function caretAt(el: HTMLTextAreaElement, pos = el.selectionStart) {
   const m = document.createElement('div'), c = getComputedStyle(el), end = document.createElement('span');
   m.style.cssText = `position:absolute;visibility:hidden;left:0;top:0;white-space:pre-wrap;overflow-wrap:break-word;width:${el.offsetWidth}px;font:${c.font};line-height:${c.lineHeight};letter-spacing:${c.letterSpacing}`;
-  m.textContent = el.value.slice(0, el.selectionStart); end.textContent = '|'; m.appendChild(end); el.parentElement!.appendChild(m);
+  m.textContent = el.value.slice(0, pos); end.textContent = '|'; m.appendChild(end); el.parentElement!.appendChild(m);
   const r = { x: end.offsetLeft, y: end.offsetTop + end.offsetHeight }; m.remove(); return r;
 }
-function TextPiece({ p, typing, hint, slash, setSlash, onEdit, onFocus, onBlur, onText, onInsert, onLift, onUp, onDown, onJoin, onHide }: {
+/** The popover comes into view when it opens under the last line of the page. */
+const seen = (el: HTMLElement | null) => { if (el && !el.dataset.seen) { el.dataset.seen = ''; el.scrollIntoView({ block: 'nearest' }); } };
+/** Where the last of these private words ends, from the top of the page. */
+function underWords(root: HTMLElement, pieces: Piece[], ask: Part[]): number | null {
+  const top = root.getBoundingClientRect().top; let y: number | null = null;
+  for (const p of pieces) {
+    const text = textOf([p]), el = root.querySelector<HTMLElement>(`[data-piece="${p.id}"]`); if (!el) continue;
+    for (const { value } of ask) {
+      if (!text.includes(value)) continue;
+      const box = el.querySelector('textarea'), last = value.split('\n').pop()!; let at = el.getBoundingClientRect().bottom;
+      if (p.kind === 'text' && box) { const to = box.value.lastIndexOf(value); if (to >= 0) at = box.getBoundingClientRect().top + caretAt(box, to + value.length).y; }
+      else if (p.kind === 'text') {
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) { const from = n.textContent!.lastIndexOf(last); if (from >= 0) { const r = document.createRange(); r.setStart(n, from); r.setEnd(n, from + last.length); at = r.getBoundingClientRect().bottom; } }
+      }
+      y = Math.max(y ?? 0, at - top);
+    }
+  }
+  return y;
+}
+function TextPiece({ p, typing, hint, slash, setSlash, onEdit, onFocus, onBlur, onText, onInsert, onPicture, onLift, onUp, onDown, onJoin }: {
   p: Piece; typing: boolean; hint: string; slash: Slash | null; setSlash: (s: Slash | null) => void;
   onEdit: (pos: number) => void; onFocus: () => void; onBlur: () => void; onText: (t: string) => void; onInsert: (before: string, add: Piece[], after: string) => void;
-  onLift: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean; onUp: () => void; onDown?: () => void; onJoin: () => boolean; onHide?: () => void;
+  /** choose a picture for this place in the words */ onPicture: (pos: number) => void;
+  onLift: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean; onUp: () => void; onDown?: () => void; onJoin: () => boolean;
 }) {
-  const adds = slash ? ADDS.filter((a) => a[1].toLowerCase().startsWith(slash.word)) : [];
-  const pick = (kind: BlockKind) => { if (slash) onInsert(p.text.slice(0, slash.at), [make(kind)], p.text.slice(slash.at + 1 + slash.word.length)); };
-  const type = 'text-base leading-[27px]';
+  const words = bare(p.text), read = React.useRef<HTMLDivElement>(null);
+  useBold(read, typing ? '' : p.text);
+  const adds = slash ? ADDS.filter((a) => found(a, slash.word)) : [];
+  const pick = (kind: BlockKind) => {
+    if (!slash) return;
+    const a = cut(p.text, 0, slash.at), z = cut(p.text, slash.at + 1 + slash.word.length);
+    if (kind === 'image') { setSlash(null); onText(a + z); onPicture(slash.at); } else onInsert(a, [make(kind)], z);
+  };
+  const type = 'pd-n-text';
   if (!typing) return (
     <>
-      <div role='group' tabIndex={0} aria-label='Text. Press Enter to edit' className={`${type} cursor-text whitespace-pre-wrap rounded-md outline-none [overflow-wrap:anywhere] focus-visible:ring-3 focus-visible:ring-ring/50`}
+      <div ref={read} role='group' tabIndex={0} data-read={words.length} aria-label='Text. Press Enter to edit' className={`${type} cursor-text whitespace-pre-wrap rounded-md outline-none [overflow-wrap:anywhere] focus-visible:ring-3 focus-visible:ring-ring/50`}
         onClick={(e) => {
           if (window.getSelection()?.toString()) return; // selecting words to copy, not placing the caret
-          const r = document.caretRangeFromPoint(e.clientX, e.clientY); let pos = p.text.length;
-          if (r && e.currentTarget.contains(r.startContainer)) { const q = document.createRange(); q.setStart(e.currentTarget, 0); q.setEnd(r.startContainer, r.startOffset); pos = Math.min(pos, q.toString().length); }
-          onEdit(pos);
+          const r = document.caretRangeFromPoint(e.clientX, e.clientY);
+          onEdit(r && e.currentTarget.contains(r.startContainer) ? wordAt(e.currentTarget, r.startContainer, r.startOffset, true) : words.length);
         }}
-        onKeyDown={(e) => { if (plainEnter(e) && e.target === e.currentTarget) { e.preventDefault(); onEdit(p.text.length); } }}><Words text={p.text} live /></div>
-      {onHide && (
-        <div className='mt-2 flex h-9 w-fit items-center gap-2 rounded-full bg-foreground/[0.055] pl-3.5 pr-1 text-[13px] text-muted-foreground'>
-          <PadlockIcon className='size-3.5 text-highlight' />That looks private.
-          <Button variant='secondary' size='sm' className='h-7 rounded-full px-3' onClick={onHide}>Hide it</Button>
-        </div>
-      )}
+        onKeyDown={(e) => { if (plainEnter(e) && e.target === e.currentTarget) { e.preventDefault(); onEdit(words.length); } }}><Words text={p.text} live /></div>
     </>
   );
   return (
     <>
-      <textarea data-first rows={1} aria-label='Text' placeholder={hint} value={p.text} onFocus={onFocus} onBlur={onBlur} className={type}
+      <MarkedBox data-first aria-label='Text' placeholder={hint} raw={p.text} onFocus={onFocus} onBlur={onBlur} className={type}
         onPaste={(e) => {
           // Pasted lists, code and colours arrive as pieces when they land on an empty line.
           const got = e.clipboardData.getData('text/plain').replace(/\r\n/g, '\n'); if (!got.trim()) return;
-          const f = e.currentTarget, a = p.text.slice(0, f.selectionStart), z = p.text.slice(f.selectionEnd);
+          const f = e.currentTarget, a = cut(p.text, 0, f.selectionStart), z = cut(p.text, f.selectionEnd);
           if (a.slice(a.lastIndexOf('\n') + 1).trim() || z.split('\n')[0].trim()) return;
           const b = toBlocks(got); if (b.every((x) => x.kind === 'text' || x.kind === 'link')) return;
           e.preventDefault(); onInsert(a, toPieces(b), z);
         }}
-        onChange={(e) => {
-          const f = e.target, t = f.value, pos = f.selectionStart, pre = t.slice(0, pos), line = pre.slice(pre.lastIndexOf('\n') + 1), head = pre.slice(0, pre.length - line.length);
-          if (/^(- )?\[ ?\] $/.test(line)) { onInsert(head, [make('list')], t.slice(pos)); return; }
-          if (line === '```') { onInsert(head, [make('code')], t.slice(pos)); return; }
+        onRaw={(raw, t, pos) => {
+          const pre = t.slice(0, pos), line = pre.slice(pre.lastIndexOf('\n') + 1), head = cut(raw, 0, pre.length - line.length), rest = () => cut(raw, pos);
+          if (/^(- )?\[ ?\] $/.test(line)) { onInsert(head, [make('list')], rest()); return; }
+          const sized = ({ '# ': 'large', '## ': undefined, '### ': 'small' } as const);
+          if (line in sized && t.length > words.length) { const nl = t.indexOf('\n', pos); onInsert(head, [make('head', { size: sized[line as '# '], text: cut(raw, pos, nl < 0 ? undefined : nl).trim() })], nl < 0 ? '' : cut(raw, nl + 1)); return; }
+          const rows = ({ '- ': 'dots', '* ': 'dots', '• ': 'dots', '1. ': 'nums', '1) ': 'nums', '> ': 'quote' } as Record<string, 'dots' | 'nums' | 'quote'>)[line];
+          if (rows && t.length > words.length) {
+            const nl = t.indexOf('\n', pos), said = cut(raw, pos, nl < 0 ? undefined : nl).trim();
+            onInsert(head, [make(rows, rows === 'quote' ? { text: said } : { items: [row(said)] })], nl < 0 ? '' : cut(raw, nl + 1)); return;
+          }
+          if (line === '```') { onInsert(head, [make('code')], rest()); return; }
           const m = /(?:^|\s)\/([a-z]*)$/i.exec(pre), word = m ? m[1].toLowerCase() : '';
-          if (m && ADDS.some((x) => x[1].toLowerCase().startsWith(word))) { const c = caretAt(f); setSlash({ piece: p.id, at: pos - word.length - 1, word, n: 0, x: Math.max(0, Math.min(c.x, f.offsetWidth - 244)), y: c.y + 4 }); }
+          const f = document.activeElement;
+          if (m && f instanceof HTMLTextAreaElement && ADDS.some((x) => found(x, word))) { const c = caretAt(f); setSlash({ piece: p.id, at: pos - word.length - 1, word, n: 0, x: Math.max(0, Math.min(c.x, f.offsetWidth - 244)), y: c.y + 4 }); }
           else if (slash) setSlash(null);
-          onText(t);
+          onText(raw);
         }}
         onKeyDown={(e) => {
           if (slash && adds.length) {
@@ -503,32 +724,37 @@ function TextPiece({ p, typing, hint, slash, setSlash, onEdit, onFocus, onBlur, 
 
 // ---------- list ----------
 type RowsProps = {
-  p: Piece; gliding: boolean; menuRow: number | null; onDragging: Drag; onItems: (items: Row[]) => void; onTick: (id: number) => void; onMenu: (e: React.MouseEvent, id: number) => void;
+  p: Piece; /** finished items keep their place */ stay: boolean; hideDone: boolean; onKind: (kind: BlockKind, items: Row[]) => void; gliding: boolean; menuRow: number | null; onDragging: Drag; onItems: (items: Row[]) => void; onTick: (id: number) => void; onMenu: (e: React.MouseEvent, id: number) => void;
   onMove: (id: number, d: 1 | -1, keep?: () => void) => void; onLift: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean; onUp: () => void; onDown: () => void; onAt: (n: number) => void; onOut: () => void; onEmpty: () => void;
 };
 function ListPiece(q: RowsProps) {
-  const { p } = q;
+  const { p } = q, [all, setAll] = React.useState(false);
+  const away = q.hideDone && !all && p.kind === 'list' ? p.items.filter((x) => x.done) : [], here = away.length ? p.items.filter((x) => !x.done) : p.items, done = p.items.filter((x) => x.done).length;
   return (
-    <Reorder.Group as='div' axis='y' values={p.items.map((x) => x.id)} onReorder={(ids: number[]) => q.onItems(sink(ids.map((id) => p.items.find((x) => x.id === id)!)))} className='flex flex-col'>
-      {p.items.map((x, n) => <ListRow key={x.id} x={x} n={n} {...q} />)}
-    </Reorder.Group>
+    <>
+      <Reorder.Group as='div' axis='y' values={here.map((x) => x.id)} onReorder={(ids: number[]) => q.onItems(sink([...ids.map((id) => p.items.find((x) => x.id === id)!), ...away]))} className='flex flex-col'>
+        {here.map((x, n) => <ListRow key={x.id} x={x} n={n} count={here.length} {...q} />)}
+      </Reorder.Group>
+      {q.hideDone && p.kind === 'list' && done > 0 && <Button variant='ghost' size='sm' className='-ml-1 mt-0.5 h-7 rounded-full px-2.5 text-xs text-muted-foreground' aria-expanded={all} onClick={() => setAll(!all)}><CheckIcon data-icon='inline-start' />{all ? 'Hide finished' : `${done} finished`}</Button>}
+    </>
   );
 }
-function ListRow({ x, n, p, gliding, menuRow, onDragging, onItems, onTick, onMenu, onMove, onLift, onUp, onDown, onAt, onOut, onEmpty }: RowsProps & { x: Row; n: number }) {
-  const g = useGrip(onDragging);
-  const open = p.items.filter((y) => !y.done).length;
+function ListRow({ x, n, count, p, stay, onKind, gliding, menuRow, onDragging, onItems, onTick, onMenu, onMove, onLift, onUp, onDown, onAt, onOut, onEmpty }: RowsProps & { x: Row; n: number; count: number }) {
+  const g = useGrip(onDragging), words = bare(x.t);
+  const open = p.items.filter((y) => !y.done).length, ticks = p.kind === 'list';
   return (
     <Reorder.Item as='div' value={x.id} {...g.item} layout='position' transition={still(gliding)} whileDrag={{ zIndex: 2, backgroundColor: 'var(--secondary)', boxShadow: '0 8px 20px rgb(0 0 0 / .35)' }} data-row={x.id} className='pd-row relative -ml-2.5 flex items-start rounded-[18px]'>
-      <Grip label={x.t || `item ${n + 1}`} lit={menuRow === x.id} className='-left-[18px] top-1' onDown={g.down} onMenu={(e) => { if (e.type === 'contextmenu' || g.clicked()) onMenu(e, x.id); }} onNudge={(d) => onMove(x.id, d)} />
-      <button type='button' role='checkbox' aria-checked={x.done} aria-label={x.t || `Item ${n + 1}`} onClick={() => onTick(x.id)} className='flex size-9 flex-none items-center justify-center rounded-full outline-none hover:bg-foreground/[0.07] focus-visible:ring-3 focus-visible:ring-ring/50'><TickBox on={x.done} /></button>
-      <textarea data-item={n} rows={1} aria-label={`Item ${n + 1}`} placeholder={n ? 'Next item' : 'First item'} value={x.t}
-        className={`ml-1 mr-3 py-1.5 text-base leading-6 ${x.done ? '!text-muted-foreground line-through' : ''}`}
-        onChange={(e) => onItems(p.items.map((y) => (y.id === x.id ? { ...y, t: e.target.value.replace(/\n/g, ' ') } : y)))}
+      <Grip label={words || `item ${n + 1}`} lit={menuRow === x.id} className='pd-grip-row -left-[18px]' onDown={g.down} onMenu={(e) => { if (e.type === 'contextmenu' || g.clicked()) onMenu(e, x.id); }} onNudge={(d) => onMove(x.id, d)} />
+      {!ticks ? <span aria-hidden className='pd-n-row flex h-[calc(var(--n-row)+6px)] w-9 flex-none items-center justify-center tabular-nums text-muted-foreground'>{p.kind === 'dots' ? <i className='size-1.5 rounded-full bg-current' /> : `${n + 1}.`}</span>
+        : <button type='button' role='checkbox' aria-checked={x.done} aria-label={words || `Item ${n + 1}`} onClick={() => onTick(x.id)} className='flex h-[calc(var(--n-row)+6px)] w-9 flex-none items-center justify-center rounded-full outline-none hover:bg-foreground/[0.07] focus-visible:ring-3 focus-visible:ring-ring/50'><TickBox on={x.done} /></button>}
+      <MarkedBox data-item={n} aria-label={`Item ${n + 1}`} placeholder={n ? 'Next item' : 'First item'} raw={x.t} wrap='ml-1 mr-3 flex-1'
+        className={`pd-n-row py-[3px] ${x.done ? '!text-muted-foreground line-through' : ''}`}
+        onRaw={(raw, t) => (!ticks && /^\[ ?\] $/.test(t) ? onKind('list', p.items.map((y) => (y.id === x.id ? { ...y, t: '' } : y))) : onItems(p.items.map((y) => (y.id === x.id ? { ...y, t: raw.replace(/\n/g, ' ') } : y))))}
         onPaste={(e) => {
           const got = e.clipboardData.getData('text/plain').split(/\r?\n/).map((l) => ({ t: l.replace(/^\s*(?:[-*•]\s+(?:\[[ xX]\]\s*)?|\[[ xX]\]\s+|\d+[.)]\s+)/, '').trim(), done: /^\s*(?:[-*•]\s+)?\[[xX]\]/.test(l) })).filter((l) => l.t);
           if (got.length < 2) return;
-          e.preventDefault(); const f = e.currentTarget, first = x.t.slice(0, f.selectionStart) + got[0].t + x.t.slice(f.selectionEnd);
-          onItems(sink(p.items.flatMap((y) => (y.id === x.id ? [{ ...y, t: first, done: y.done || (!x.t && got[0].done) }, ...got.slice(1).map((l) => row(l.t, l.done))] : [y]))));
+          e.preventDefault(); const f = e.currentTarget, first = retype(x.t, words.slice(0, f.selectionStart) + got[0].t + words.slice(f.selectionEnd));
+          onItems(sink(p.items.flatMap((y) => (y.id === x.id ? [{ ...y, t: first, done: y.done || (ticks && !x.t && got[0].done) }, ...got.slice(1).map((l) => row(l.t, ticks && l.done))] : [y]))));
         }}
         onKeyDown={(e) => {
           if (onLift(e)) return;
@@ -536,13 +762,13 @@ function ListRow({ x, n, p, gliding, menuRow, onDragging, onItems, onTick, onMen
           if (plainEnter(e)) {
             e.preventDefault(); if (!x.t.trim()) { onOut(); return; }
             // Enter in the middle splits the item; at the end it starts the next one.
-            const cut = none && a > 0 && a < x.t.length && !x.done, to = x.done ? open : n + 1;
-            const items = p.items.map((y) => (y.id === x.id && cut ? { ...y, t: x.t.slice(0, a).trimEnd() } : y));
-            onItems([...items.slice(0, to), row(cut ? x.t.slice(a).trimStart() : ''), ...items.slice(to)]); onAt(to);
+            const split = none && a > 0 && a < words.length && !x.done, to = x.done && !stay ? open : n + 1;
+            const items = p.items.map((y) => (y.id === x.id && split ? { ...y, t: cut(x.t, 0, a).trimEnd() } : y));
+            onItems([...items.slice(0, to), row(split ? cut(x.t, a).trimStart() : ''), ...items.slice(to)]); onAt(to);
           } else if (e.altKey && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); onMove(x.id, e.key === 'ArrowDown' ? 1 : -1, () => window.setTimeout(() => { f.focus({ preventScroll: true }); f.setSelectionRange(a, a); })); }
           else if (e.key === 'Backspace' && !x.t) { e.preventDefault(); if (p.items.length > 1) { onItems(p.items.filter((y) => y.id !== x.id)); onAt(Math.max(0, n - 1)); } else onEmpty(); }
-          else if (e.key === 'ArrowDown' && a === x.t.length) { e.preventDefault(); if (n + 1 < p.items.length) onAt(n + 1); else onDown(); }
-          else if (e.key === 'ArrowUp' && (a === 0 || a === x.t.length)) { e.preventDefault(); if (n) onAt(n - 1); else onUp(); }
+          else if (e.key === 'ArrowDown' && a === words.length) { e.preventDefault(); if (n + 1 < count) onAt(n + 1); else onDown(); }
+          else if (e.key === 'ArrowUp' && (a === 0 || a === words.length)) { e.preventDefault(); if (n) onAt(n - 1); else onUp(); }
         }} />
     </Reorder.Item>
   );
@@ -590,6 +816,8 @@ function ColourPiece({ p, big, onCols, onUp, onDown, onCopy, onEmpty }: { p: Pie
   const [draft, setDraft] = React.useState('');
   const ref = React.useRef<HTMLInputElement>(null);
   const now = parseColour(draft);
+  const [picking, setPicking] = React.useState(false);
+  const pickingNow = React.useRef(false); pickingNow.current = picking;
   const add = () => { if (!now) return; onCols([...p.cols, draft.trim()]); setDraft(''); };
   return (
     <div className='flex flex-col gap-3'>
@@ -615,10 +843,13 @@ function ColourPiece({ p, big, onCols, onUp, onDown, onCopy, onEmpty }: { p: Pie
       {adding && (
         <div className='flex flex-col gap-1.5'>
           <label className='flex h-11 items-center gap-3 rounded-full border border-foreground/10 bg-background pl-3 pr-2 focus-within:border-foreground/25'>
-            <span aria-hidden className='size-5 flex-none rounded-full border border-foreground/20' style={{ background: now ? cssOf(now) : undefined }} />
+            <Popover open={picking} onOpenChange={(o) => { setPicking(o); if (!o) { if (now) add(); setAdding(false); } }}>
+              <PopoverTrigger render={<button type='button' aria-label='Pick a colour' title='Pick a colour' onMouseDown={(e) => e.preventDefault()} className='flex-none rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><span className={`block size-5 rounded-full ${now ? 'border border-foreground/20' : 'pd-cp-any'}`} style={{ background: now ? cssOf(now) : undefined }} /></button>} />
+              <PopoverContent align='start' className='w-[272px]' aria-label='Pick a colour'><ColourPick alpha value={now ? draft : '#7735FF'} onValue={setDraft} ready={HUES} fromScreen={api.mneme?.pick} /></PopoverContent>
+            </Popover>
             <input ref={ref} data-first type='text' spellCheck={false} aria-label='Add a colour' placeholder={p.cols.length ? 'Add another' : 'Type or paste a colour, like #7735FF'} value={draft} className='font-mono text-sm'
               onChange={(e) => { const many = lineColours(e.target.value.replace(/\n/g, ' ')); if (many && many.length > 1) { onCols([...p.cols, ...many]); setDraft(''); } else setDraft(e.target.value); }}
-              onBlur={() => { if (now) add(); if (p.cols.length || now) setAdding(false); }}
+              onBlur={() => { if (pickingNow.current) return; if (now) add(); if (p.cols.length || now) setAdding(false); }}
               onKeyDown={(e) => {
                 if (plainEnter(e)) { e.preventDefault(); if (now) add(); else if (!draft) onDown(); }
                 else if (e.key === 'Backspace' && !draft && !p.cols.length) { e.preventDefault(); onEmpty(); }

@@ -8,20 +8,26 @@ import { Mark } from './Mark';
 const NEW: { title: string; lines: string[] }[] = [
   { title: 'A new Gallery', lines: [
     'Your saves come first now: bigger pictures, calmer cards, and a sidebar that folds down to its icons.',
-    'Pin what matters and it stays at the top.',
+    'Pin what matters, right from its card, and it stays at the top.',
     'Search looks through titles, notes and the words inside pictures, and the filters sit right beside it: app, collection, colour, light or dark.',
     'Select several saves and copy them together. Pictures, videos and sounds paste as files, words as text.',
   ] },
   { title: 'The Shelf', lines: [
     'A drawer at the top of your screen with your latest copies. Pull it down, drop things on it, or drag them out into any app.',
-    'Search your clips, or show only your pins, one type, one app or one tag.',
-    'It picks a colour from anywhere, grabs the words out of a picture, and collects several copies into one card, saved only when you say so.',
+    'Search your clips, or show only your pins, one type, one app or one collection.',
+    'Select several clips and they gather in a tray: copy, share or delete them together, with Undo.',
+    'Click a clip to see all of it. Copy it with its Copy button, or with Ctrl and its number.',
+    'It picks a colour from anywhere and keeps it, grabs the words out of a picture, and collects several copies into one card, saved only when you say so.',
     'Right-click a clip for everything the Gallery’s menu does: open, move, mask, select, delete.',
-    'When you save something, a small preview of it shows for a moment under the message.',
-    'Something lives in its corner: eyes, a moody box, a little box, a flame or the time. Choose in Settings, Quick save, or switch it off.',
+    'When you save something, a small preview of it shows for a moment under the message. You can add a comment to it there.',
     'It comes out only when you ask for it, never on its own.',
-    'The one you use has a page at the top of the sidebar: what you saved with it lately, and on the Shelf’s, your pins and tags.',
+    'The one you use has a page at the top of the sidebar: what you saved with it lately, and on the Shelf’s, your pins.',
     'Pyxis is now called Bubble, and it’s still here. Pick Bubble, Shelf or neither in Settings, Quick save.',
+  ] },
+  { title: 'Private things', lines: [
+    'Passwords, codes, cards, bank and ID numbers are masked the moment you save them, and a small popover asks if you’d like to keep it that way.',
+    'For phone numbers, addresses, dates of birth and UPI IDs it asks first. Settings, Notes turns each of those off.',
+    'Your PC does all of the checking. Nothing is sent anywhere.',
   ] },
   { title: 'One key to know', lines: [
     'Copy with Ctrl C as always, then press Alt V to save it: to your Shelf or Bubble, or straight into Pandora.',
@@ -32,11 +38,15 @@ const NEW: { title: string; lines: string[] }[] = [
     'They play right in Pandora, one at a time: on a sound’s own card, on the Shelf, or opened large, where you can change a sound’s speed.',
   ] },
   { title: 'Notes', lines: [
-    'Notes have a page of their own. Press / to add a list, a colour, code, a link or a picture, and drag the pieces into order.',
-    'Start from a template, or from a blank page.',
+    'Notes have a page of their own. Press / to add a subheading, a picture, a list, a colour or code, and drag the pieces into order. The highlight colour, text size and font are in Settings, Notes.',
+    'Select words in a note, and a small pill beside them opens into a dial: bold, links, lists, a colour for each highlight, three heading sizes and more. Prefer a bar with your own buttons? Pick it in Settings, Notes.',
   ] },
-  { title: 'Collections and Settings', lines: [
-    'Collections have their own page, and you can make a new one wherever you pick one.',
+  { title: 'Labels, collections and Settings', lines: [
+    'Label saves in their Details, several at once, or while you save with Bubble. Type a new name and it’s made on the spot. Press a label in the sidebar to see everything that has it.',
+    'An open save has one bar under the picture. Point at a button and it says its name.',
+    'Start from a template: say what you collect, and a project with collections and sub-collections is ready to fill. Change what comes along, and the colours.',
+    'Every collection is a folder with your newest saves on its papers, and search says where each one sits, like “UI/UX Design - Components - Buttons”.',
+    'Collections have their own page, and you can make a new one wherever you pick one. The menu stays put while you tick several. Give it any colour you like.',
     'Settings is a full page now, sorted by what you came to change.',
   ] },
   { title: 'Light mode', lines: [

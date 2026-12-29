@@ -3,7 +3,7 @@
 // Main copies the file and never holds it in memory. The window only opens it, to take a still from a video, the length,
 // and a sound's shape. Nothing plays by itself in a list, and only one thing plays at a time, in any window.
 import * as React from 'react';
-import { api, errText, fileExt, videoSrc, type Item, type Pending } from './api';
+import { api, errText, fileExt, videoSrc, type Item, type Pending, imgSrc } from './api';
 
 const VIDEO = /\.(mp4|m4v|mov|webm)$/i, SOUND = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac)$/i;
 export const KEEPS = 'Pandora saves pictures, videos, sounds, links and text';
@@ -122,14 +122,14 @@ export function letGo(f: File) { const p = taken.get(f); taken.delete(f); p?.the
 // ---------- one thing playing ----------
 let now: HTMLMediaElement | null = null;
 /** Something started: everything else stops, in the other window too. */
-export function claim(el: HTMLMediaElement) { if (now && now !== el) now.pause(); now = el; api.playing(); }
+export function claim(el: HTMLMediaElement) { if (now && now !== el) now.pause(); now = el; last = el === audio ? playing : film?.id || ''; api.playing(); }
 export const hush = () => { now?.pause(); };
 api.onQuiet(hush);
 
 // Sounds share one player, so a sound goes on while its card is scrolled away or opened, and every place that shows it agrees.
-export type Playing = { on: boolean; at: number; length: number; bad: string };
-const still: Playing = { on: false, at: 0, length: 0, bad: '' };
-let audio: HTMLAudioElement | null = null, playing = '', state = still;
+export type Playing = { on: boolean; at: number; length: number; mute: boolean; bad: string };
+const still: Playing = { on: false, at: 0, length: 0, mute: false, bad: '' };
+let audio: HTMLAudioElement | null = null, playing = '', state = still, last = '';
 const told = new Set<() => void>();
 const say = (s: Partial<Playing>) => { state = { ...state, ...s }; told.forEach((f) => f()); };
 function player() {
@@ -141,11 +141,12 @@ function player() {
   audio.addEventListener('play', () => { claim(audio!); say({ on: true }); });
   audio.addEventListener('pause', () => say({ on: false }));
   audio.addEventListener('ended', () => say({ on: false, at: 0 }));
+  audio.addEventListener('volumechange', () => say({ mute: audio!.muted }));
   return audio;
 }
 export function playSound(it: Item, from?: number) {
   const a = player();
-  if (playing !== it.id) { a.pause(); playing = it.id; a.src = videoSrc(it)!; say({ ...still, length: it.length || 0 }); }
+  if (playing !== it.id) { a.pause(); playing = it.id; a.muted = false; a.src = videoSrc(it)!; say({ ...still, length: it.length || 0 }); }
   if (from !== undefined) { a.currentTime = from; say({ at: from }); }
   a.play().catch((e) => { if ((e as Error).name !== 'AbortError') say({ on: false, bad: 'Pandora can’t play this one' }); });
 }
@@ -156,8 +157,45 @@ export function seekSound(it: Item, part: number) {
   if (playing === it.id && state.on) { player().currentTime = to; say({ at: to }); } else playSound(it, to);
 }
 /** Its save went, or nobody can see it any more. */
-export function stopSound(unless?: (id: string) => boolean) { if (playing && !unless?.(playing)) { audio!.pause(); audio!.removeAttribute('src'); audio!.load(); playing = ''; say(still); } }
+export function stopSound(unless?: (id: string) => boolean) { if (playing && !unless?.(playing)) { audio!.pause(); audio!.removeAttribute('src'); audio!.load(); if (last === playing) last = ''; playing = ''; say(still); } }
+export const muteSound = () => { if (audio) audio.muted = !audio.muted; };
 export const useSound = (id: string) => React.useSyncExternalStore((f) => { told.add(f); return () => { told.delete(f); }; }, () => (playing === id ? state : still));
+// A video is one element too, so it can move from its save to the small player and back without missing a beat: the browser
+// only stops a video that is still off the page when the task ends.
+type Film = { id: string; el: HTMLVideoElement; state: Playing };
+let film: Film | null = null, shed: HTMLElement | null = null;
+/** Put this save's video in `host`, the one that is playing if it is the same. `start`: a new one begins by itself. */
+export function showFilm(it: Item, host: HTMLElement, start: boolean) {
+  if (film?.id !== it.id) {
+    dropFilm();
+    const el = document.createElement('video'), mine: Film = { id: it.id, el, state: { ...still, length: it.length || 0 } };
+    const set = (s: Partial<Playing>) => { mine.state = { ...mine.state, ...s }; told.forEach((f) => f()); };
+    el.className = 'size-full object-contain'; el.preload = 'metadata'; el.playsInline = true; if (imgSrc(it)) el.poster = imgSrc(it)!;
+    el.addEventListener('play', () => { claim(el); set({ on: true }); });
+    el.addEventListener('pause', () => set({ on: false })); el.addEventListener('ended', () => set({ on: false }));
+    el.addEventListener('timeupdate', () => set({ at: el.currentTime })); el.addEventListener('seeking', () => set({ at: el.currentTime }));
+    el.addEventListener('durationchange', () => set({ length: isFinite(el.duration) ? el.duration : it.length || 0 }));
+    el.addEventListener('volumechange', () => set({ mute: el.muted })); el.addEventListener('error', () => { if (film === mine) set({ bad: 'Pandora can’t play this one' }); });
+    film = mine; el.src = videoSrc(it)!; host.append(el);
+    if (start) el.play().catch(() => {});
+    told.forEach((f) => f());
+  } else host.append(film.el);
+}
+/** The place that showed it goes: it plays on out of sight until the next one takes it, unless `keep` is off or it stands still. */
+export function leaveFilm(id: string, host: HTMLElement, keep: boolean) {
+  if (film?.id !== id || film.el.parentElement !== host) return;
+  if (!keep) { dropFilm(); return; }
+  if (!shed) { shed = document.createElement('div'); shed.hidden = true; document.body.append(shed); }
+  shed.append(film.el);
+}
+export function dropFilm(unless?: (id: string) => boolean) { if (!film || unless?.(film.id)) return; const { el, id } = film; film = null; if (last === id) last = ''; if (now === el) now = null; el.pause(); el.remove(); el.removeAttribute('src'); el.load(); told.forEach((f) => f()); }
+export const useFilm = (id: string) => React.useSyncExternalStore((f) => { told.add(f); return () => { told.delete(f); }; }, () => (film?.id === id ? film.state : still));
+export const flipFilm = () => { if (film?.el.paused) film.el.play().catch(() => {}); else film?.el.pause(); };
+export const seekFilm = (part: number) => { if (film?.state.length) film.el.currentTime = Math.max(0, Math.min(1, part)) * film.state.length; };
+export const muteFilm = () => { if (film) film.el.muted = !film.el.muted; };
+/** The save whose sound or video was started last, and whether it is playing. */
+export const useLast = () => React.useSyncExternalStore((f) => { told.add(f); return () => { told.delete(f); }; }, () => last);
+export const isOn = () => !!last && (last === playing ? state.on : !!film?.state.on);
 /** How fast sounds play. It stays for the next sound too, until Pandora closes. */
 export const RATES = [1, 1.25, 1.5, 2, 0.75];
 let rate = 1;

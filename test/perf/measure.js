@@ -105,6 +105,20 @@ async function measure(count) {
       out.scrollFrames = sc.length;
       out.scrollSlowPct = Math.round(100 * sc.filter((x) => x > 50).length / sc.length);
       out.scrollWorst = Math.round(Math.max(...sc));
+      // wheel: 3 s of turning a mouse wheel, 12 notches a second, gliding as it does for people
+      await g.evaluate(() => { document.querySelector('main').scrollTop = 0; }); await g.waitForTimeout(500);
+      const wh = await g.evaluate(() => new Promise((done) => {
+        const el = document.querySelector('main'); const d = []; let last = performance.now(), next = last; const end = last + 3000;
+        const step = (now) => {
+          d.push(now - last); last = now;
+          if (now >= next) { next = now + 83; const e = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }); Object.defineProperty(e, 'wheelDeltaY', { value: -120 }); el.firstElementChild.dispatchEvent(e); }
+          if (now < end) requestAnimationFrame(step); else done({ d, moved: el.scrollTop });
+        };
+        requestAnimationFrame(step);
+      }));
+      out.wheelMoved = Math.round(wh.moved);
+      out.wheelSlowPct = Math.round(100 * wh.d.filter((x) => x > 50).length / wh.d.length);
+      out.wheelWorst = Math.round(Math.max(...wh.d));
       await g.waitForTimeout(1000);
       out.cardsAfterScroll = await g.evaluate(() => document.querySelectorAll('article').length);
       await g.evaluate(() => { document.querySelector('main').scrollTop = 0; });

@@ -6,7 +6,8 @@ import * as React from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CloseIcon } from './icons';
 
-const TAG = 'inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full bg-foreground/8 px-2.5 text-xs text-foreground/80';
+const SHAPE = 'inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs';
+const TAG = `${SHAPE} bg-foreground/8 text-foreground/80`;
 
 /** A number that rolls when it changes: the old one rises out, the new one rises in. Still when it first shows. */
 export function Roll({ n, className = '' }: { n: number; className?: string }) {
@@ -31,7 +32,7 @@ export const Tag = ({ children }: { children: React.ReactNode }) => <span classN
 export const Tags = ({ children }: { children: React.ReactNode }) => <AnimatePresence initial={false}>{children}</AnimatePresence>;
 
 /** A tag that a click takes off. `gap` is the space between the tags, which closes with it. */
-export function RemovableTag({ children, label, gap, onRemove }: { children: React.ReactNode; label: string; gap: number; onRemove: () => void }) {
+export function RemovableTag({ children, label, gap, onRemove, tint = 'bg-foreground/8 text-foreground/80 hover:bg-foreground/12 hover:text-foreground' }: { children: React.ReactNode; label: string; gap: number; onRemove: () => void; tint?: string }) {
   const still = useReducedMotion();
   const out = still ? { opacity: 0, transition: { duration: 0 } }
     : { width: 0, marginRight: -gap, paddingLeft: 0, paddingRight: 0, opacity: 0, scale: 0.85, transition: { duration: 0.24, ease: [0.4, 0, 0.2, 1] as const } };
@@ -44,7 +45,7 @@ export function RemovableTag({ children, label, gap, onRemove }: { children: Rea
         if (e.detail === 0) ((el.nextElementSibling || el.previousElementSibling) as HTMLElement | null)?.focus();
         onRemove();
       }}
-      className={`${TAG} group/tag h-6.5 max-w-full overflow-hidden pl-2.5 pr-1.5 outline-none transition-colors hover:bg-foreground/12 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50`}>
+      className={`${SHAPE} group/tag h-6.5 max-w-full overflow-hidden pl-2.5 pr-1.5 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 ${tint}`}>
       {children}
       <span className='flex size-4 flex-none items-center justify-center rounded-full text-muted-foreground transition-colors group-hover/tag:text-foreground'><CloseIcon className='size-3' /></span>
     </motion.button>

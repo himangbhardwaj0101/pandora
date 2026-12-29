@@ -133,6 +133,16 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
     assert.strictEqual(await app.evaluate(({ app }) => app.dock.isVisible()), true); assert.match(front(), /Pandora|Electron/); assert.strictEqual(await g.getByRole('button', { name: 'Close', exact: true }).count(), 0); assert.ok((await box()).seen, 'the Shelf went away');
     assert.ok(!/Ctrl|Windows|\bPC\b/.test(await g.evaluate(() => document.body.innerText)));
   });
+  await t('a label and a collection picked with a real click', async () => {
+    const inG = async (l) => { await l.scrollIntoViewIfNeeded(); const b = await info('gallery'), r = await l.boundingBox(); return [Math.round(b.x + r.x + r.width / 2), Math.round(b.y + r.y + r.height / 2)]; };
+    const id = saves().find((s) => s.kind === 'image').id, now = () => saves().find((s) => s.id === id), menu = g.locator('[role=listbox][aria-multiselectable]');
+    await g.evaluate(async () => { await window.pandora.addCollection('Picked on a Mac', true); }); await wait(800);
+    await click(await inG(g.locator(`main [data-save="${id}"]`))); await wait(1200);
+    await click(await inG(g.getByRole('button', { name: /^Add label/ }).last())); await menu.waitFor({ timeout: 4000 }); await g.keyboard.type('by hand'); await wait(500); await click(await inG(menu.getByText(/^Create new/).last())); await until('the label', () => (now().tags || []).includes('by hand')); await wait(600);
+    if (await menu.count()) { await tap([], K.ESC); await wait(500); }
+    await click(await inG(g.getByRole('button', { name: /^Add collection/ }).last())); await menu.waitFor({ timeout: 4000 }); await wait(500); picture('12b-picking'); await click(await inG(menu.locator('[role=option]').filter({ hasText: 'Picked on a Mac' }).first())); await until('the collection', () => now().collections.includes('Picked on a Mac')); await wait(600);
+    for (let i = 0; i < 3 && !(await g.locator('main article').count()); i++) { await tap([], K.ESC); await wait(700); }
+  });
   await t('⌘V in the Gallery saves, ⌘, opens Settings, ⌘F searches or the page has its keys', async () => {
     const n = saves().length; await clip('Pasted into the Gallery'); await tap(['cmd'], K.V); await until('the save', () => saves().length === n + 1); await wait(800); await tap(['cmd'], 43); await until('Settings', () => g.evaluate(() => /Quick save/.test(document.body.innerText))); await wait(900); picture('13-settings');
   });

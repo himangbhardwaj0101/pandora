@@ -166,7 +166,7 @@ test.describe('setup keyboard', () => {
     const all = [];
     for (let step = 0; step < 9; step++) {
       const { bad } = await tabWalk(g, 14); all.push(...bad);
-      const next = g.getByRole('dialog', { name: 'Set up Pandora' }).getByRole('button', { name: /^(Get started|Continue|Open the box|Done|Finish)/ }).first();
+      const next = g.getByRole('dialog', { name: 'Set up Pandora' }).getByRole('button', { name: /^(Get started|Continue|Open the box|Done|Finish|Skip$)/ }).first();
       if (!(await next.count())) break;
       await next.focus(); await g.keyboard.press('Enter'); await settle(g, 1300);
     }

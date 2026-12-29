@@ -12,9 +12,10 @@ const NO_KEYS = TEST_HOME && !process.env.PANDORA_TEST_KEYS; // tests leave the 
 if (TEST_HOME) { app.setPath('documents', path.join(TEST_HOME, 'Documents')); app.setPath('userData', path.join(TEST_HOME, 'userData')); }
 // Tests also fix the clock (PANDORA_TEST_NOW) so dates on screen don't change with the day the suite runs.
 if (TEST_HOME && process.env.PANDORA_TEST_NOW) require('./lib/test-clock').freezeClock(Date.parse(process.env.PANDORA_TEST_NOW));
-const { Library, suggestCollection } = require('./lib/library');
-const { kindsIn, maskText } = require('./lib/sensitive');
-const { noteTitle, copyText } = require('./lib/notes');
+const { Library } = require('./lib/library');
+const { KINDS: PRIVATE, maskText, sureIn } = require('./lib/sensitive');
+const { noteTitle, copyText, picturesIn } = require('./lib/notes');
+const { tidyPrefs } = require('./lib/noteprefs');
 const { Mneme, KEEPS } = require('./lib/mneme');
 const keys = require('./lib/keys');
 const mac = process.platform === 'darwin' ? require('./lib/mac') : null; // null on Windows: nothing below changes there
@@ -43,8 +44,7 @@ let lib, tray, widget, gallery;
 const pending = new Map(); // token -> { buffer, ext, meta } waiting for Save
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { widgetAnchor: null, alwaysOnTop: true, shortcut: 'CommandOrControl+Shift+P', galleryBounds: null, galleryMaximized: false, welcomed: false, libraryPath: null, hadLibrary: false, autoBackup: false, lastBackup: null, trashDays: 30, theme: 'default', mode: 'dark', highContrast: false, tourDone: undefined, widgetLocked: false, widgetMini: false, widgetCorner: true, autoUpdate: true, setupDone: undefined,
-  helper: 'pyxis', copyShortcut: undefined, saveShortcut: undefined, saveKeyTold: undefined, mnemeShortcut: 'CommandOrControl+Alt+Down', mnemeKeep: 24, mnemePal: 'eyes' };
-const PALS = ['eyes', 'words', 'box', 'flame', 'time', 'off']; // who lives in the corner of the Shelf's bar
+  helper: 'pyxis', copyShortcut: undefined, saveShortcut: undefined, saveKeyTold: undefined, mnemeShortcut: 'CommandOrControl+Alt+Down', mnemeKeep: 24 };
 let mneme;
 let libraryMissing = null; // the folder Pandora expected but couldn't find
 let widgetSize = { w: 56, h: 56 };
@@ -56,6 +56,7 @@ function checkForUpdatesFromTray() { openGallery('settings:updates'); updates.ch
 
 function loadSettings() {
   try { settings = { ...settings, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch {}
+  delete settings.mnemePal; // the Shelf's corner characters, gone since 27 Dec 2026
 }
 function saveSettings() {
   try { fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)); } catch {}
@@ -95,7 +96,7 @@ const trayIcon = () => { if (mac) return mac.menuBarIcon(); const own = path.joi
 // anyway, so there's no extra copy made here first.
 const forWidget = () => {
   const near = settings.helper === 'mneme' && mneme ? mneme.near(lib.data.items, settings.mnemeKeep) : { items: [] }; // the Shelf shows its own saves
-  return { ...lib.outline(), ...near, trash: [] };
+  return { ...lib.outline(), ...near, trash: [], tags: lib.allTags() };
 };
 function broadcast() {
   clearTimeout(broadcastTimer); broadcastTimer = null;
@@ -137,7 +138,7 @@ function boundsFor(w, h) {
 // more. For everything else it gets one window big enough for its largest shape, so the shape can grow and shrink
 // inside it without the window ever changing size on the way. The empty part of that window lets clicks through:
 // main looks where the pointer is (`watchPointer`) and only holds the mouse over the shapes the page named.
-const SHELF = { rest: [184, 8], full: [1160, 784] };
+const SHELF = { rest: [184, 8], full: [1160, 832] };
 let mnemeShape = 'rest';
 function mnemeBounds() {
   const wa = screen.getPrimaryDisplay().workArea;
@@ -366,6 +367,15 @@ function openGallery(focusId) {
     if (input.key === '=' || input.key === '+' || input.code === 'NumpadAdd') { e.preventDefault(); zoomTo(z + 0.1); }
     else if (input.key === '-' || input.code === 'NumpadSubtract') { e.preventDefault(); zoomTo(z - 0.1); }
     else if (input.key === '0' || input.code === 'Numpad0') { e.preventDefault(); zoomTo(1); }
+  });
+  // A right click on a word that is underlined as misspelled offers the right ones. Everywhere else Pandora has menus of its own.
+  gallery.webContents.on('context-menu', (_e, p) => {
+    if (!p.isEditable || !p.misspelledWord) return;
+    const wc = gallery.webContents, words = p.dictionarySuggestions.slice(0, 5);
+    Menu.buildFromTemplate([
+      ...(words.length ? words.map((label) => ({ label, click: () => wc.replaceMisspelling(label) })) : [{ label: 'No suggestions', enabled: false }]),
+      { type: 'separator' }, { label: `Add “${p.misspelledWord}” to the dictionary`, click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) },
+    ]).popup({ window: gallery });
   });
   gallery.webContents.on('zoom-changed', (_e, dir) => zoomTo(gallery.webContents.getZoomFactor() + (dir === 'in' ? 0.1 : -0.1)));
 }
@@ -703,7 +713,9 @@ async function pumpText() {
         text = await ocr.readText(plain, flat);
       }
     } catch (e) { console.error('read text failed', e && e.message); }
-    lib.setMeta(id, { text });
+    const was = it.masked, now = lib.setMeta(id, { text });
+    // Something private turned up in a picture that Bubble just saved: it says so, like the Shelf and the gallery do.
+    if (now && now.masked && !was && settings.helper === 'pyxis' && now.via?.bubble && widget && !widget.isDestroyed()) widget.webContents.send('mask:found', now);
     if (rereads.delete(id) && !rereads.size) { settings.textVersion = 2; saveSettings(); }
     broadcastSoon();
     await new Promise((r) => setTimeout(r, 150)); // stay gentle on the CPU
@@ -720,7 +732,7 @@ function previewFromImage(buffer, ext, title) {
   const meta = { kind: 'image', title: title || 'Screenshot', site: 'Screenshot', width: size.width, height: size.height, ext, ...analyzeImage(img) };
   pending.set(token, { buffer, ext, meta });
   const snap = lib.outline();
-  return { token, ...meta, preview: dataUrl(buffer, ext), suggested: title ? suggestCollection(title, snap.collections) : null, lastCollection: snap.lastCollection, duplicate: dupBytes(buffer) };
+  return { token, ...meta, preview: dataUrl(buffer, ext), suggested: title ? lib.suggest(title) : null, lastCollection: snap.lastCollection, duplicate: dupBytes(buffer) };
 }
 
 // Same image bytes as a save already in the library (screenshots pasted twice).
@@ -756,7 +768,7 @@ async function openMedia(file, name) {
   const kind = media.mediaOf(name), token = newToken(), title = path.basename(name, path.extname(name)).trim() || (kind === 'video' ? 'Video' : 'Sound');
   const meta = { kind: 'image', media: kind, bytes, title, site: kind === 'video' ? 'Video' : 'Sound' }, snap = lib.outline();
   pending.set(token, { buffer: null, ext: 'jpg', meta, file, fileExt: media.extOf(name) });
-  return { token, ...meta, src: `pandora://pending/${token}.${media.extOf(name)}`, preview: null, suggested: suggestCollection(title, snap.collections), lastCollection: snap.lastCollection, duplicate: await dupFile(file, bytes) };
+  return { token, ...meta, src: `pandora://pending/${token}.${media.extOf(name)}`, preview: null, suggested: lib.suggest(title), lastCollection: snap.lastCollection, duplicate: await dupFile(file, bytes) };
 }
 const dropTemp = (p) => { if (p && p.temp) fs.unlink(p.file, () => {}); };
 /** Into the library for good. A video or sound is copied first. */
@@ -825,7 +837,7 @@ function registerIpc() {
     return {
       token, ...meta, warning: r.warning,
       preview: r.image ? dataUrl(r.image.buffer, r.image.ext) : null,
-      suggested: suggestCollection(`${r.title} ${r.url}`, snap.collections),
+      suggested: lib.suggest(`${r.title} ${r.url}`),
       lastCollection: snap.lastCollection,
       duplicate: dupInfo(r.url) || dupInfo(url)
     };
@@ -840,7 +852,7 @@ function registerIpc() {
     pending.set(token, { buffer: null, ext: null, meta });
     const snap = lib.outline();
     const same = lib.data.items.find((i) => i.kind === 'note' && i.text === body);
-    return { token, ...meta, preview: null, sensitive: kindsIn(body), suggested: suggestCollection(body, snap.collections), lastCollection: snap.lastCollection,
+    return { token, ...meta, preview: null, sensitive: sureIn(body), suggested: lib.suggest(body), lastCollection: snap.lastCollection,
       duplicate: same ? { id: same.id, title: same.title, collections: same.collections, createdAt: same.createdAt } : null };
   });
 
@@ -892,12 +904,12 @@ function registerIpc() {
 
   // Bubble's page lists what came in through Bubble. (The Shelf adds its own, in mneme:add.)
   const byBubble = (e, item) => { if (settings.helper === 'pyxis' && widget && !widget.isDestroyed() && e.sender === widget.webContents) lib.came([item.id], 'bubble'); };
-  ipcMain.handle('save', async (e, token, collections, title, masked) => {
+  ipcMain.handle('save', async (e, token, collections, title, masked, tags) => {
     const p = pending.get(token);
     if (!p) throw new Error('Nothing to save. Paste it again');
     pending.delete(token); // taken, so a second press while a video is copied can't save it twice
     let item;
-    try { item = await keep(p, { collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, ...(typeof masked === 'boolean' ? { masked } : {}) }); }
+    try { item = await keep(p, { collections: Array.isArray(collections) ? collections : (collections ? [collections] : []), title: title || p.meta.title, tags, ...(typeof masked === 'boolean' ? { masked } : {}) }); }
     catch (err) { pending.set(token, p); throw err; }
     dropTemp(p);
     byBubble(e, item); afterSave(item);
@@ -917,7 +929,7 @@ function registerIpc() {
     const r = await resolveLink(text, net.fetch.bind(net));
     let width, height, analysis = {};
     if (r.image) { const s = nativeImage.createFromBuffer(r.image.buffer); if (!s.isEmpty()) ({ width, height } = s.getSize()); analysis = analyzeImage(s); }
-    const target = collection || suggestCollection(`${r.title} ${r.url}`, lib.data.collections) || null;
+    const target = collection || lib.suggest(`${r.title} ${r.url}`) || null;
     const item = lib.addItem({ kind: 'link', url: r.url, site: r.site, title: r.title || r.site, width, height, ext: r.image && r.image.ext, isVideo: r.isVideo, collections: target ? [target] : [], ...analysis }, r.image && r.image.buffer, r.video);
     byBubble(e, item); afterSave(item);
     return { item, warning: r.warning };
@@ -927,13 +939,22 @@ function registerIpc() {
   ipcMain.handle('quicksave:text', (e, text, collection, title, masked) => {
     const body = String(text || '').replace(/\r\n/g, '\n').trim();
     if (!body) throw new Error('Write something first');
-    const target = collection || suggestCollection(body, lib.data.collections) || null;
+    const target = collection || lib.suggest(body) || null;
     const item = lib.addItem({ kind: 'note', title: String(title || '').trim() || noteTitle(body), text: body, site: 'Note', collections: target ? [target] : [], ...(typeof masked === 'boolean' ? { masked } : {}) });
     byBubble(e, item); broadcast();
     return item;
   });
 
+  // A picture put in a note. Its file is kept beside the library's other pictures; the note's words say where it goes.
+  ipcMain.handle('note:picture', (_e, bytes, ext, small) => {
+    const buf = Buffer.from(bytes || []);
+    if (buf.length > 25 * 1024 * 1024) throw new Error('Image is larger than 25 MB');
+    try { return lib.addNotePicture(buf, ext, small && Buffer.from(small)); }
+    catch (e) { if (e && e.code === 'ENOSPC') throw new Error('There isn’t enough free space for it'); throw e; }
+  });
+
   ipcMain.handle('discard', (_e, token) => { dropTemp(pending.get(token)); pending.delete(token); });
+  ipcMain.handle('items:tag', (_e, ids, change) => { const r = lib.tagItems(ids, change); broadcast(); return r; });
   ipcMain.handle('item:update', (_e, id, patch) => { const r = lib.updateItem(id, patch); broadcast(); return r; });
   ipcMain.handle('item:delete', (_e, id) => { lib.deleteItem(id); broadcast(); });
   ipcMain.handle('trash:restore', (_e, ids) => { const n = lib.restoreItems(ids); broadcast(); return n; });
@@ -952,7 +973,13 @@ function registerIpc() {
     const it = lib.data.items.find((i) => i.id === id);
     if (it && it.media) { const r = await copyTogether([id]); return r && r.files ? 'file' : null; }
     if (it && it.image) { const img = nativeImage.createFromPath(lib.imagePath(it.image)); if (!img.isEmpty()) { await clip.writeImage(img); return 'image'; } }
-    if (it && it.kind === 'note' && it.text) { await clip.writeText(copyText(it.text, it.noteKind)); return 'text'; }
+    if (it && it.kind === 'note' && it.text) {
+      const words = copyText(it.text, it.noteKind);
+      if (words) { await clip.writeText(words); return 'text'; }
+      const pic = picturesIn(it.text)[0], img = pic && nativeImage.createFromPath(lib.notePath(pic)); // a note that is only a picture
+      if (img && !img.isEmpty()) { await clip.writeImage(img); return 'image'; }
+      return null;
+    }
     if (it && it.url) { await clip.writeText(it.url); return 'link'; }
     return null;
   });
@@ -973,10 +1000,13 @@ function registerIpc() {
   ipcMain.handle('item:reveal', (_e, id) => { const it = lib.data.items.find((i) => i.id === id); const f = it && fileOf(it); if (f) shell.showItemInFolder(f); });
   ipcMain.handle('open:external', (_e, url) => { if (/^https?:\/\//i.test(String(url))) shell.openExternal(url); });
 
-  ipcMain.handle('collection:add', (_e, name, inWidget) => { const n = lib.addCollection(name, { inWidget: inWidget !== false }); broadcast(); return n; });
-  ipcMain.handle('collection:rename', (_e, from, to) => { lib.renameCollection(from, to); mneme.renamed(from, to); broadcast(); mnemeSend(); });
+  ipcMain.handle('collection:add', (_e, name, inWidget, parent) => { const n = lib.addCollection(name, { inWidget: inWidget !== false, parent: parent || null }); broadcast(); return n; });
+  ipcMain.handle('collection:rename', (_e, from, to) => { const key = lib.renameCollection(from, to); if (key !== from) mneme.renamed(from, key); broadcast(); mnemeSend(); return key; });
   ipcMain.handle('collection:delete', (_e, name) => { const r = lib.deleteCollection(name); mneme.renamed(name, null); broadcast(); mnemeSend(); return r; });
   ipcMain.handle('collection:restore', (_e, name, ids, index, inWidget, undo) => { lib.restoreCollection(name, ids, index, inWidget, undo); broadcast(); });
+  ipcMain.handle('project:add', (_e, spec) => { const r = lib.addProject(spec); broadcast(); return r; });
+  ipcMain.handle('collection:deleteTree', (_e, name) => { const r = lib.deleteTree(name); (r.gone || []).forEach((c) => mneme.renamed(c, null)); broadcast(); mnemeSend(); return r; });
+  ipcMain.handle('collection:restoreTree', (_e, undo) => { lib.restoreTree(undo); broadcast(); mnemeSend(); });
   ipcMain.handle('collection:info', (_e, name, patch) => { const r = lib.setCollectionInfo(name, patch || {}); broadcast(); return r; });
   // An uploaded cover is kept no bigger than it is ever shown.
   ipcMain.handle('collection:cover', (_e, bytes, ext) => {
@@ -1013,7 +1043,7 @@ function registerIpc() {
     const l = mneme.list(settings.mnemeKeep);
     if (settings.helper === 'mneme' && widget && !widget.isDestroyed()) widget.webContents.send('library:changed', forWidget()); // the saves behind the list, first
     for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mneme:changed', l, mnemeOwn()); return l; };
-  const mnemeOwn = () => ({ fav: mneme.fav, cats: mneme.cats });
+  const mnemeOwn = () => ({ fav: mneme.fav, cats: mneme.cats, sets: mneme.sets });
   ipcMain.handle('mneme:own', mnemeOwn);
   ipcMain.handle('mneme:get', () => mneme.list(settings.mnemeKeep));
   const partsOf = (id) => { const c = mneme.clips.find((x) => x.id === id); return (c && c.parts) || [id]; };
@@ -1050,7 +1080,7 @@ function registerIpc() {
     }
     const text = (await clip.readText()).trim();
     if (!text) return null;
-    return { sig: sig(text), kind: normalizeUrl(text) ? 'link' : 'text', text: maskText(text).slice(0, 300), secret: kindsIn(text).length > 0 };
+    return { sig: sig(text), kind: normalizeUrl(text) ? 'link' : 'text', text: maskText(text, { sure: true }).slice(0, 300), secret: sureIn(text).length > 0 };
   };
   ipcMain.handle('mneme:copy', (_e, text) => clip.writeText(String(text || '')));
   // What is dragged out of the Shelf leaves as files: pictures as they are, and words that go with them as one text file.
@@ -1097,10 +1127,10 @@ function registerIpc() {
   // ---- settings screen ----
   const settingsSnap = () => ({
     libraryPath: lib.root, shortcut: sayKeys(settings.shortcut), canCopy: winkeys.available || !!TEST_HOME, copyShortcut: winkeys.available || TEST_HOME ? sayKeys(settings.copyShortcut) : '', saveShortcut: sayKeys(settings.saveShortcut), mnemeShortcut: sayKeys(settings.mnemeShortcut),
-    keys: keys.keymap(settings), taken: Object.keys(taken).filter((k) => taken[k]), saveKeyNew: settings.saveKeyTold === false, helper: settings.helper, mnemeKeep: settings.mnemeKeep, mnemePal: PALS.includes(settings.mnemePal) ? settings.mnemePal : 'eyes', alwaysOnTop: settings.alwaysOnTop,
+    keys: keys.keymap(settings), taken: Object.keys(taken).filter((k) => taken[k]), saveKeyNew: settings.saveKeyTold === false, helper: settings.helper, mnemeKeep: settings.mnemeKeep, alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: startup.get(), version: app.getVersion(), libraryMissing,
-    autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
-    trashDays: settings.trashDays, theme: settings.theme, mode: settings.mode, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false,
+    maskQuiet: settings.maskQuiet || [], autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
+    trashDays: settings.trashDays, theme: settings.theme, mode: settings.mode, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false, notes: tidyPrefs(settings.notes),
   });
   ipcMain.handle('settings:get', () => settingsSnap());
   ipcMain.handle('keys:set', (_e, changes) => { setKeys(Object(changes)); return settingsSnap(); });
@@ -1124,6 +1154,9 @@ function registerIpc() {
     else if (key === 'mode') { settings.mode = ['light', 'system'].includes(value) ? value : 'dark'; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mode', settings.mode); if (gallery && !gallery.isDestroyed()) gallery.setBackgroundColor(lightNow() ? '#FAFAFC' : '#0F0F0F'); }
     else if (key === 'lite') { settings.lite = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('lite', settings.lite); }
     else if (key === 'highContrast') { settings.highContrast = !!value; saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('contrast', settings.highContrast); }
+    else if (key === 'notes') { settings.notes = tidyPrefs(value); saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('notes:prefs', settings.notes); }
+    // "Don't ask about phone numbers": the kinds Pandora no longer offers to mask.
+    else if (key === 'maskQuiet') { settings.maskQuiet = (Array.isArray(value) ? value : []).filter((k) => PRIVATE[k]?.ask); saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mask:quiet', settings.maskQuiet); }
     else if (key === 'autoUpdate') { settings.autoUpdate = !!value; saveSettings(); if (value) updates.check({ quiet: true }); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
     else if (key === 'setupDone') {
@@ -1142,7 +1175,6 @@ function registerIpc() {
     }
     else if (key === 'saveKeyTold') { settings.saveKeyTold = !!value; saveSettings(); }
     else if (key === 'mnemeKeep') { if (!KEEPS.includes(value)) throw new Error('Pick 24 hours, 7 days, 30 days or forever'); settings.mnemeKeep = value; saveSettings(); mnemeSend(); }
-    else if (key === 'mnemePal') { settings.mnemePal = PALS.includes(value) ? value : 'eyes'; saveSettings(); mnemeSend(); }
     else if (key === 'helper') {
       // Pyxis, Mneme or neither, never both: they share the one small window.
       if (!['pyxis', 'mneme', 'none'].includes(value)) throw new Error('Pick Bubble, Shelf or None');
@@ -1195,7 +1227,7 @@ function registerIpc() {
     if (!fs.existsSync(path.join(dir, 'pandora.json'))) {
       // copy the current library across so nothing is left behind; the old folder stays as a backup
       fs.mkdirSync(path.join(dir, 'images', 'thumbs'), { recursive: true });
-      for (const sub of ['images', path.join('images', 'thumbs'), path.join('images', 'covers')]) {
+      for (const sub of ['images', path.join('images', 'thumbs'), path.join('images', 'covers'), path.join('images', 'notes'), path.join('images', 'notes', 'thumbs')]) {
         const from = path.join(lib.root, sub);
         if (fs.existsSync(from)) fs.mkdirSync(path.join(dir, sub), { recursive: true });
         if (fs.existsSync(from)) for (const f of fs.readdirSync(from)) { const src = path.join(from, f); if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(dir, sub, f)); }
@@ -1278,20 +1310,45 @@ function registerIpc() {
     for (const f of files) await fs.promises.copyFile(f.file, path.join(dir, f.name));
     return files.length;
   });
+  // Several for somebody else: one zip on the clipboard, ready to paste in a chat or an email, or a new folder. Pictures,
+  // videos and sounds go as they are, words and links in one text file. Masked saves never go along.
+  ipcMain.handle('items:share', async (_e, ids, as) => {
+    const its = (Array.isArray(ids) ? ids : []).map((id) => lib.data.items.find((i) => i.id === id)).filter(Boolean), open = its.filter((i) => !i.masked), left = its.length - open.length;
+    const entries = imageEntries(open.filter((i) => i.kind === 'image').map((i) => i.id)), said = open.map(wordsOf).filter(Boolean), count = entries.length + said.length;
+    if (said.length) entries.push({ name: 'Notes and links.txt', data: Buffer.from(said.join('\r\n\r\n')) });
+    if (!count) return { count, left };
+    if (as === 'folder') {
+      const parent = await pickFolder('Save to…'); if (!parent) return null;
+      let dir = path.join(parent, 'From Pandora'), n = 2;
+      while (fs.existsSync(dir)) dir = path.join(parent, `From Pandora (${n++})`);
+      fs.mkdirSync(dir, { recursive: true });
+      for (const f of entries) { const to = path.join(dir, f.name); if (f.data) await fs.promises.writeFile(to, f.data); else await fs.promises.copyFile(f.file, to); }
+      return { count, left };
+    }
+    // Each in its own place, because the app it was pasted into may still be reading the last one. Older ones go after an hour.
+    const home = path.join(dragDir(), 'zips'); fs.mkdirSync(home, { recursive: true });
+    for (const d of fs.readdirSync(home)) if (Date.now() - Number(d) > 36e5) fs.rm(path.join(home, d), { recursive: true, force: true }, () => {});
+    const zip = path.join(home, String(Date.now()), `From Pandora (${count}).zip`);
+    fs.mkdirSync(path.dirname(zip)); await writeZipAsync(zip, entries);
+    const owner = [widget, gallery].find((w) => w && !w.isDestroyed());
+    if (winkeys.available && owner && await winkeys.put(owner.getNativeWindowHandle().readBigInt64LE(), [zip], '')) return { count, left };
+    shell.showItemInFolder(zip); return { count, left, shown: true };
+  });
   ipcMain.handle('collection:export', async (_e, name, as) => {
-    const ids = lib.data.items.filter((i) => (name === 'Unsorted' ? i.collections.length === 0 : i.collections.includes(name))).map((i) => i.id);
+    const tree = new Set(lib.data.collections.includes(name) ? lib._treeOf(name) : []), label = lib.labelOf(name); // a collection brings what is inside it
+    const ids = lib.data.items.filter((i) => (name === 'Unsorted' ? i.collections.length === 0 : i.collections.some((c) => tree.has(c)))).map((i) => i.id);
     const files = imageEntries(ids); if (!files.length) return { count: 0 };
     const owner = gallery && !gallery.isDestroyed() ? gallery : undefined;
     if (as === 'zip') {
-      const r = await dialog.showSaveDialog(owner, { defaultPath: path.join(app.getPath('downloads'), safe(name) + '.zip'), filters: [{ name: 'Zip', extensions: ['zip'] }] });
+      const r = await dialog.showSaveDialog(owner, { defaultPath: path.join(app.getPath('downloads'), safe(label) + '.zip'), filters: [{ name: 'Zip', extensions: ['zip'] }] });
       if (r.canceled || !r.filePath) return { count: 0 };
       const tmp = r.filePath + '.part';
       try { await writeZipAsync(tmp, files); fs.renameSync(tmp, r.filePath); } catch (e) { try { fs.unlinkSync(tmp); } catch {} if (e && e.code === 'ENOSPC') throw new Error('There isn\'t enough free space for the zip. Free up some space, or pick another drive.'); throw e; }
       return { count: files.length, path: r.filePath };
     }
-    const parent = await pickFolder(`Export ${name} to…`); if (!parent) return { count: 0 };
-    let dir = path.join(parent, safe(name)); let n = 2;
-    while (fs.existsSync(dir)) dir = path.join(parent, `${safe(name)} (${n++})`);
+    const parent = await pickFolder(`Export ${label} to…`); if (!parent) return { count: 0 };
+    let dir = path.join(parent, safe(label)); let n = 2;
+    while (fs.existsSync(dir)) dir = path.join(parent, `${safe(label)} (${n++})`);
     fs.mkdirSync(dir, { recursive: true });
     for (const f of files) await fs.promises.copyFile(f.file, path.join(dir, f.name));
     return { count: files.length, path: dir };
@@ -1318,7 +1375,8 @@ app.whenReady().then(() => {
     const name = decodeURIComponent(u.pathname.replace(/^\//, ''));
     if (u.host === 'pending') { const p = pending.get(name.replace(/\.\w+$/, '')); return p && p.file ? media.serve(p.file, req.headers.get('range')) : new Response(null, { status: 404 }); }
     if (u.host === 'img' && media.mediaOf(name)) return media.serve(lib.imagePath(name), req.headers.get('range'));
-    const file = u.host === 'thumb' ? lib.thumbPath(name) : u.host === 'cover' ? lib.coverPath(name) : lib.imagePath(name);
+    const small = u.host === 'notethumb' && lib.notePath(name, true);
+    const file = small ? (fs.existsSync(small) ? small : lib.notePath(name)) : u.host === 'note' ? lib.notePath(name) : u.host === 'thumb' ? lib.thumbPath(name) : u.host === 'cover' ? lib.coverPath(name) : lib.imagePath(name);
     // CORS so Kyma (distortion-waves) can picture saves: it fetches images to draw the pill.
     return net.fetch(pathToFileURL(file).toString()).then((r) => { const h = new Headers(r.headers); h.set('Access-Control-Allow-Origin', '*'); return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h }); });
   });
@@ -1383,7 +1441,7 @@ app.whenReady().then(() => {
 
 // Older saves without a stored picture size: read each size once, after
 // backing the library up, so the gallery can reserve every card's space
-// exactly before its picture loads (the way Pinterest lays out pins).
+// exactly before its picture loads.
 // Reads each picture's size from its file header (no decoding; decoding is
 // only the fallback for formats the header reader doesn't know), a few
 // hundred at a time with breaks, after the app is up. The library is backed up
@@ -1423,7 +1481,7 @@ function openLibrary(root) {
 
 function purgeTrash() {
   if (!lib || libraryMissing) return;
-  try { if (lib.purgeExpired(settings.trashDays)) broadcast(); } catch (e) { console.error('trash purge failed', e && e.message); }
+  try { if (lib.purgeExpired(settings.trashDays)) broadcast(); lib.sweepNotePictures(); } catch (e) { console.error('trash purge failed', e && e.message); }
 }
 
 // Saves made before colour analysis existed get their palette filled in once.

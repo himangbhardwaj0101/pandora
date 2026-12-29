@@ -4,12 +4,13 @@ import {
   Add01Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUpRight01Icon, Tick02Icon, Cancel01Icon,
   Delete02Icon, Download04Icon, FilterHorizontalIcon, LinkSquare02Icon, Copy01Icon, Folder01Icon, GridViewIcon,
   Link01Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, SentIcon, Upload04Icon, PaintBoardIcon,
-  ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon, TextIcon, ChartIncreaseIcon, Globe02Icon, Layers01Icon, Settings02Icon, PowerIcon, LockIcon, ArrowShrink02Icon,
+  ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon, TextIcon, ChartIncreaseIcon, Globe02Icon, Layers01Icon, Settings02Icon, PowerIcon, LockIcon, Share01Icon, ArrowShrink02Icon,
   KeyboardIcon as KbIcon, FileZipIcon, WifiOff01Icon, FolderSearchIcon, FolderOpenIcon, RotateClockwiseIcon, InformationCircleIcon, FolderAddIcon, CheckListIcon, DeletePutBackIcon, Clock01Icon, Delete04Icon, PlayIcon as PlayI, Undo02Icon, ArrowMoveDownRightIcon,
   Sun03Icon as SunI, Moon02Icon as MoonI, Note01Icon, ViewIcon, PanelLeftCloseIcon, PanelLeftOpenIcon,
   ArrowLeft02Icon, ArrowUp02Icon, ArrowDown02Icon, SourceCodeIcon, CircleIcon as RoundIcon, DragDropVerticalIcon, PanelRightIcon, CopyPlusIcon, PreferenceHorizontalIcon, PinOffIcon as HugePinOffIcon, CommentAdd01Icon, ClipboardIcon as ClipIcon, BubblesIcon,
   HistoryIcon as History, Tag01Icon as Tag, StarIcon as Star, NoteAddIcon as NoteAdd, ScanTextIcon as ScanText, PipetteIcon as Pipette, Alert02Icon as Alert,
-  PauseIcon as PauseI, Video01Icon, MusicNote03Icon, VolumeHighIcon, VolumeOffIcon, FullScreenIcon as FullI,
+  PauseIcon as PauseI, MinusSignIcon, MinusSignCircleIcon, Video01Icon, MusicNote03Icon, VolumeHighIcon, VolumeOffIcon, FullScreenIcon as FullI, HeadingIcon as Head, HighlighterIcon,
+  TextBoldIcon, TextItalicIcon, TextUnderlineIcon, TextStrikethroughIcon, LeftToRightListBulletIcon, LeftToRightListNumberIcon, LeftToRightBlockQuoteIcon, CodeSquareIcon, Unlink01Icon,
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -45,16 +46,29 @@ export const PaletteIcon = make(PaintBoardIcon);
 export const ThemeIcon = make(ContrastIcon);
 export const AppsIcon = make(DashboardSquare01Icon);
 export const ImageIcon = make(Image01Icon);
+export const HeadIcon = make(Head);
+export const HighlightIcon = make(HighlighterIcon);
+export const BoldIcon = make(TextBoldIcon);
+export const ItalicIcon = make(TextItalicIcon);
+export const UnderlineIcon = make(TextUnderlineIcon);
+export const StrikeIcon = make(TextStrikethroughIcon);
+export const DotsIcon = make(LeftToRightListBulletIcon);
+export const NumsIcon = make(LeftToRightListNumberIcon);
+export const QuoteIcon = make(LeftToRightBlockQuoteIcon);
+export const CodeBlockIcon = make(CodeSquareIcon);
+export const UnlinkIcon = make(Unlink01Icon);
 export const SpinnerIcon = make(Loading03Icon);
 export const RetryIcon = make(RefreshIcon);
 export const SnipIcon = make(Scissor01Icon);
 export const PinTopIcon = make(PinIcon);
+export const TakeOffIcon = make(MinusSignCircleIcon);
 export const HideIcon = make(ViewOffSlashIcon);
 export const MinimizeIcon = make(ArrowShrink02Icon);
 export const QuitIcon = make(Logout03Icon);
 export const TextInIcon = make(TextIcon);
 export const TrendIcon = make(ChartIncreaseIcon);
 export const GlobeIcon = make(Globe02Icon);
+export const ShareIcon = make(Share01Icon);
 export const StackIcon = make(Layers01Icon);
 export const SettingsIcon = make(Settings02Icon);
 export const PowerOnIcon = make(PowerIcon);
@@ -114,6 +128,7 @@ export const BubbleIcon = make(BubblesIcon);
 // the Shelf's own buttons
 export const HistoryIcon = make(History);
 export const TagIcon = make(Tag);
+export const MinusIcon = make(MinusSignIcon);
 export const StarIcon = make(Star);
 export const NewNoteIcon = make(NoteAdd);
 export const GrabTextIcon = make(ScanText);

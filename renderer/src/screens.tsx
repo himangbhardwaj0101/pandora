@@ -10,12 +10,12 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, ExternalIcon, FolderIcon, LinkIcon,
   LocateIcon, NewFolderIcon, OfflineIcon, ChevronRightIcon, ChevronDownIcon, SelectIcon, FolderOpenIcon2, InfoIcon, ZipIcon,
-  StarIcon, PinIcon, UnpinIcon, ResetPositionIcon,
+  StarIcon, PinIcon, UnpinIcon, TagIcon, ResetPositionIcon,
   PadlockIcon as MaskIcon, ShowIcon,
   PullCordIcon,
 } from './icons';
 import { shown } from './secrets';
-import { api, errText, relTime, UNSORTED, type Item, type Settings, type ShortcutKey } from './api';
+import { api, depthOf, errText, labelOf, pathOf, relTime, UNSORTED, type Item, type Settings, type ShortcutKey } from './api';
 import { CollTile } from './CollectionPicker';
 import { HeatLogo } from './HeatLogo';
 import { KeyBand } from './GreekKey';
@@ -23,7 +23,7 @@ import { TimerPicker } from './trash';
 import { UpdatePanel } from './updates';
 import { WhatsNew } from './whatsNew';
 import { HelperCards } from './HelperClip';
-import { PalCards } from './ShelfCorner';
+import { NoteSettings } from './NoteSettings';
 import { Kyma } from './kyma';
 export { UpdateBanner } from './updates';
 import { Mark } from './Mark';
@@ -69,7 +69,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
   const { mode, light } = useMode();
   const [lite, setLite] = React.useState(getLite());
   React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
-  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'helper' | 'mnemeKeep' | 'mnemePal' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
+  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'helper' | 'mnemeKeep' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
     try { setS(await api.setSetting(key, v)); return true; }
     catch (e) { showToast({ kind: 'bad', text: 'Couldn’t change that', sub: errText(e) }); return false; }
   };
@@ -158,7 +158,6 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
               </DropdownMenuGroup></DropdownMenuContent>
             </DropdownMenu>)}
           {keyRow('mnemeShortcut', 'Works from any app. The same keys close it.')}
-          <div>{row('In the corner', 'Something small lives in the Shelf’s bar. It wakes when you come by.', null)}<PalCards value={s.mnemePal} onPick={(v) => set('mnemePal', v)} /></div>
         </>) : s.helper === 'none' ? group(<>
           {keyRow('saveShortcut', 'Saves what you already copied.')}
           {s.canCopy && keyRow('copyShortcut', 'Saves what you selected in any app, in one press.')}
@@ -173,6 +172,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
         <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Nothing is saved until you click, drop or press the shortcut.</p>
       </>; }
       case 'shortcuts': return <ShortcutsPage s={s} onSettings={setS} showToast={showToast} />;
+      case 'notes': return <NoteSettings row={row} group={group} />;
       case 'look': return <>
         {group(<>
           <div data-setting='Light or dark' className='flex min-h-[124px] items-stretch gap-4 pl-4 pr-10'>
@@ -217,7 +217,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
       case 'tour': return <>
         {group(<>
           {row('First-save tour', 'Walks you through saving, once more.', <Button variant='outline' className='rounded-full' onClick={onTour}>Replay the tour<LearnChevron /></Button>)}
-          {row('First-run setup', 'The welcome and the three steps, once more. Your saves stay where they are.', <Button variant='outline' className='rounded-full' onClick={async () => { await api.setSetting('setupDone', false); location.reload(); }}>Replay setup<LearnChevron /></Button>)}
+          {row('First-run setup', 'The welcome and its few steps, once more. Your saves stay where they are.', <Button variant='outline' className='rounded-full' onClick={async () => { await api.setSetting('setupDone', false); location.reload(); }}>Replay setup<LearnChevron /></Button>)}
         </>)}
       </>;
       case 'about': return <>
@@ -228,6 +228,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
             <span className='text-sm text-muted-foreground'>{os('Keeps what catches your eye. Only on this PC.')}</span>
           </div>
         </div>)}
+        <MakerNote plain={lite} version={s.version} />
         {count && <div className='grid grid-cols-3 gap-2'>
           {([[count.saves, 'in the box'], [count.colls, count.colls === 1 ? 'collection' : 'collections'], [count.trash, 'in Trash']] as const).map(([n, label]) => (
             <div key={label} className='flex min-w-0 flex-col items-start gap-0.5 rounded-2xl border border-border bg-card px-3 pb-2.5 pt-3'>
@@ -261,6 +262,27 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
 }
 
 const KEEPS: [number, string][] = [[24, '24 hours'], [168, '7 days'], [720, '30 days'], [0, 'Forever']];
+
+const Marble = React.lazy(() => import('./marble/Marble'));
+const SITE = 'https://openpandora.pages.dev'; // the website; its report page fills in the version and the system from the link
+const reportAt = (version: string) => `${SITE}/report-a-bug?${new URLSearchParams({ version, os: /Mac/.test(navigator.userAgent) ? 'Mac' : 'Windows' })}`;
+const LINKS = { work: 'https://www.behance.net/himangbhardwaj' };
+// Himang's own words (2026-12-29), with a glass marble on them to roll about. `plain`: Fewer effects, only the words.
+function MakerNote({ plain, version }: { plain: boolean; version: string }) {
+  const box = React.useRef<HTMLDivElement>(null);
+  const to = (href: string, words: string) => <a href={href} onClick={(e) => { e.preventDefault(); api.openExternal(href); }} className='rounded-sm text-foreground underline decoration-foreground/35 underline-offset-3 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring'>{words}</a>;
+  return (
+    <section ref={box} aria-label='A note from the maker' className='@container relative overflow-hidden rounded-2xl border border-foreground/10 bg-card'>
+      <div className={`mbl-text flex flex-col gap-3.5 px-6 pb-7 ${plain ? '' : '@max-[620px]:pb-34'} pt-6 text-[15px] leading-6.5 text-muted-foreground [&>p]:m-0 [&>p]:max-w-[54ch] [&>p]:text-pretty`}>
+        <p className='font-heading text-lg font-semibold text-foreground'>Hello from the bottom of the box.</p>
+        <p>I’m Himang, a UI/UX and product designer. I started Pandora because I was fed up with losing things. They were in my screenshot folders, in my saved links on Instagram, and in random screenshots mixed up with daily life. So I made one place where it all stays together.</p>
+        <p>It started as a fun little project, and turned into a showcase of what I can do as a designer. I made it for all the great designers out there.</p>
+        <p>Thank you for looking inside. If something breaks, or you have an idea, {to(reportAt(version), 'write to me')}. My other work is on {to(LINKS.work, 'Behance')}.</p>
+      </div>
+      {!plain && <React.Suspense fallback={null}><Marble text={box} /></React.Suspense>}
+    </section>
+  );
+}
 
 // A big pick with a picture: a theme, or Pyxis / Mneme.
 function Choice({ on, name, note, onPick, children }: { on: boolean; name: string; note: string; onPick: () => void; children: React.ReactNode }) {
@@ -449,9 +471,9 @@ export function Tour({ step, keys: k, onStep, onDone }: { step: number; keys: Sh
 }
 
 // ---------------- right-click menu on a card ----------------
-export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onToggleColl, onDownload, onSelect, onPin, shelf, many, onDelete }: {
+export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onToggleColl, onDownload, onTags, onSelect, onPin, shelf, many, onDelete }: {
   it: Item; x: number; y: number; collections: string[]; onClose: () => void; onOpen: () => void; onCopy: () => void;
-  onToggleColl: (name: string, on: boolean) => void; onDownload: () => void; onSelect: () => void; onPin: () => void; onDelete: () => void;
+  onToggleColl: (name: string, on: boolean) => void; onDownload: () => void; onTags?: () => void; onSelect: () => void; onPin: () => void; onDelete: () => void;
   /** on the Shelf's page: pinning there, and taking it off the Shelf */ shelf?: { on: boolean; pin: () => void; off?: () => void; /** on the floating Shelf, where Enter copies and Del only takes it off */ here?: boolean };
   /** a card of several: what applies to all of them */ many?: Item[];
 }) {
@@ -539,8 +561,8 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
               {collections.map((c) => {
                 const on = its.every((i) => i.collections.includes(c));
                 return (
-                  <button key={c} type='button' role='menuitemcheckbox' aria-checked={on} className={item} onClick={() => onToggleColl(c, !on)}>
-                    <CollTile name={c} /><span className='min-w-0 flex-1 truncate text-left'>{c}</span>{on && <CheckIcon className='size-4 flex-none' />}
+                  <button key={c} type='button' role='menuitemcheckbox' aria-checked={on} title={pathOf(c)} className={item} style={{ paddingLeft: 10 + depthOf(c) * 14 }} onClick={() => onToggleColl(c, !on)}>
+                    <CollTile name={c} /><span className='min-w-0 flex-1 truncate text-left'>{labelOf(c)}</span>{on && <CheckIcon className='size-4 flex-none' />}
                   </button>
                 );
               })}
@@ -548,6 +570,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
           )}
         </AnimatePresence>
       </div>
+      {onTags && <button type='button' role='menuitem' className={item} onClick={act(onTags)}><TagIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Labels…</span></button>}
       {!set && (it.image || it.media) && <button type='button' role='menuitem' className={item} onClick={act(onDownload)}><DownloadIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Download</span></button>}
       {!set && (it.image || it.media) && <button type='button' role='menuitem' className={item} onClick={act(() => api.revealItem(it.id))}><FolderOpenIcon2 className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Show in folder</span></button>}
       <button type='button' role='menuitem' className={item} onClick={act(() => { if (masked) askUnmask(its.map((i) => i.id)); else for (const i of its) void api.updateItem(i.id, { masked: true }); })}>{masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{masked ? 'Stop masking' : 'Mask'}</span></button>
@@ -560,8 +583,8 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
 
 // ---------------- several selected ----------------
 // In the middle of the whole window, like dialogs and toasts; the width keeps it off the icon strip.
-export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onCopy, onDownload, onDelete, onAll, onClear, allPinned, onPin, onShelf }: {
-  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onCopy: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void; allPinned: boolean; onPin: () => void; /** on the Shelf's page: collections are tags, and pins are the Shelf's */ onShelf?: boolean;
+export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onCopy, onDownload, onDelete, onAll, onClear, allPinned, onPin, onTag, onShelf }: {
+  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onCopy: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void; allPinned: boolean; onPin: () => void; /** opens the tags beside the button */ onTag: (at: DOMRect) => void; /** on the Shelf's page pins are the Shelf's */ onShelf?: boolean;
 }) {
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
@@ -572,18 +595,19 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
       {count < total && <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={onAll}><span><span className='max-[720px]:sr-only'>Select </span><span className='inline-block max-[720px]:first-letter:uppercase'>all</span> {total}</span></Button>}
       <Separator orientation='vertical' className='mx-1 h-6' />
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={onShelf ? 'Tag them' : 'Move to'} />}><FolderIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>{onShelf ? 'Tag' : 'Move to'}</span></DropdownMenuTrigger>
+        <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Move to' />}><FolderIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Move to</span></DropdownMenuTrigger>
         <DropdownMenuContent align='center' side='top' className='w-52'>
           <DropdownMenuGroup>
             <DropdownMenuLabel>Add {count} to</DropdownMenuLabel>
             {[...collections, UNSORTED].map((c) => (
-              <DropdownMenuCheckboxItem key={c} checked={false} onCheckedChange={() => onMove(c)}>
-                <CollTile name={c} />{c}
+              <DropdownMenuCheckboxItem key={c} checked={false} title={pathOf(c)} style={{ paddingLeft: 10 + depthOf(c) * 14 }} onCheckedChange={() => onMove(c)}>
+                <CollTile name={c} /><span className='truncate'>{labelOf(c)}</span>
               </DropdownMenuCheckboxItem>
             ))}
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Add or remove labels' onClick={(e) => onTag(e.currentTarget.getBoundingClientRect())}><TagIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Label</span></Button>
       <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={onShelf ? (allPinned ? 'Unpin from the Shelf' : 'Pin on the Shelf') : allPinned ? 'Unpin' : 'Pin to the top'} onClick={onPin}>{allPinned ? <UnpinIcon data-icon='inline-start' /> : <PinIcon data-icon='inline-start' />}<span className='max-[1060px]:sr-only'>{allPinned ? 'Unpin' : 'Pin'}</span></Button>
       <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={allMasked ? 'Stop masking' : 'Mask'} onClick={onMask}>{allMasked ? <ShowIcon data-icon='inline-start' /> : <MaskIcon data-icon='inline-start' />}<span className='max-[1060px]:sr-only'>{allMasked ? 'Stop masking' : 'Mask'}</span></Button>
       <Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title={`${tip('Copy together', 'copy')}: pictures paste as files, words as text`} onClick={onCopy}><CopyIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Copy</span></Button>
