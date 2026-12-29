@@ -4,6 +4,7 @@ const { app, BrowserWindow, nativeImage, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const clip = require('../lib/clip');
 const out = path.resolve(process.argv[process.argv.length - 1]);
 fs.mkdirSync(out, { recursive: true });
 
@@ -58,18 +59,18 @@ app.whenReady().then(async () => {
     await wait(2500);
     const shot = async (w, name) => { const im = await w.webContents.capturePage(); fs.writeFileSync(path.join(out, name), im.toPNG()); log(`saved ${name} ${JSON.stringify(w.getBounds())}`); };
     const widget = BrowserWindow.getAllWindows()[0];
-    widget.webContents.on('console-message', (_e, _l, msg) => log('widget console ' + msg.slice(0, 300)));
+    widget.webContents.on('console-message', (e) => log('widget console ' + e.message.slice(0, 300)));
     widget.show();
     await wait(800);
     await shot(widget, '01-widget-idle.png');
     // Clicking the star with nothing copied opens the card with a hint...
-    clipboard.clear();
+    await clipboard.clear();
     const starClick = `(() => { const b = document.querySelector('button[aria-label="Paste into Pandora"]'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 })); b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 })); return 1; })()`;
     await run(widget, starClick); await wait(700);
     await shot(widget, '01b-star-empty-clipboard.png');
     await run(widget, `document.querySelector('button[aria-label="Close"]').click(), 1`); await wait(500);
     // ...and with a screenshot copied it goes straight to the preview.
-    clipboard.writeImage(nativeImage.createFromPath(path.join(root, 'images', 'seed1.png')));
+    await clip.writeImage(nativeImage.createFromPath(path.join(root, 'images', 'seed1.png')));
     await run(widget, starClick); await wait(900);
     await shot(widget, '01c-star-pasted.png');
     await run(widget, `document.querySelector('button[aria-label="Discard"]').click(), 1`); await wait(500);
@@ -95,7 +96,7 @@ app.whenReady().then(async () => {
     await run(widget, 'window.pandora.openGallery(), 1');
     await wait(3000);
     const gallery = BrowserWindow.getAllWindows().find((w) => w !== widget);
-    gallery.webContents.on('console-message', (_e, _l, msg) => log('gallery console ' + msg.slice(0, 300)));
+    gallery.webContents.on('console-message', (e) => log('gallery console ' + e.message.slice(0, 300)));
     gallery.setSize(1440, 960); await wait(9000); // let thumbnails and text reading finish
     await shot(gallery, '10-gallery.png');
     log('search ' + await click(gallery, 'Search saves')); await wait(500);

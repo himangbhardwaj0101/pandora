@@ -11,4 +11,8 @@ test/visual/__screenshots__/darwin/
 
 # accessibility tests
 test-results-a11y/
+test-results-layout/
+test-results-motion/
+motion-out/
 a11y-report.json
+mac-out/

@@ -1,4 +1,4 @@
-// Updates: the panel in Settings › About, the banner over the gallery and
+// Updates: the panel in Settings › Updates, the banner over the gallery and
 // the patch notes both show. The state comes from main (lib/updater.js),
 // so all of them always say the same thing.
 import * as React from 'react';
@@ -63,7 +63,7 @@ export function PatchNotes({ md }: { md: string }) {
   return (
     <div className='flex flex-col gap-2 text-sm leading-[22px] text-muted-foreground'>
       {bs.map((b, i) => b.kind === 'h'
-        ? <h4 key={i} className='m-0 mt-1.5 font-heading text-[13px] font-semibold uppercase tracking-wider text-foreground first:mt-0'>{inline(b.text)}</h4>
+        ? <h3 key={i} className='m-0 mt-1.5 text-[13px] font-semibold text-foreground first:mt-0'>{inline(b.text)}</h3>
         : b.kind === 'li'
           ? <div key={i} className={`flex gap-2.5 ${b.depth ? 'pl-5' : ''}`}><span aria-hidden className='mt-[9px] size-1.5 flex-none rounded-full bg-[var(--heat-2)]' /><span className='min-w-0'>{inline(b.text, i)}</span></div>
           : <p key={i} className='m-0'>{inline(b.text, i)}</p>)}
@@ -95,7 +95,7 @@ function ReleaseNotes({ releases }: { releases: Release[] }) {
   );
 }
 
-// ---------------- Settings › About › Updates ----------------
+// ---------------- Settings › Updates ----------------
 export function UpdatePanel({ auto, onAuto }: { auto: boolean; onAuto: (v: boolean) => void }) {
   const [u, setU] = React.useState<UpdateState | null>(null);
   React.useEffect(() => {
@@ -155,7 +155,7 @@ export function UpdatePanel({ auto, onAuto }: { auto: boolean; onAuto: (v: boole
       )}
       {notes.length > 0 && (
         <div className='flex flex-col gap-2 rounded-xl bg-muted/50 p-4 ring-1 ring-foreground/5'>
-          <span className='text-xs font-semibold uppercase tracking-wider text-muted-foreground'>What’s in the box</span>
+          <span className='text-[13px] font-medium text-muted-foreground'>What’s in the box</span>
           <ReleaseNotes releases={notes} />
         </div>
       )}
@@ -171,7 +171,7 @@ export function UpdatePanel({ auto, onAuto }: { auto: boolean; onAuto: (v: boole
 
   return (
     <section className='flex flex-col gap-2'>
-      <h3 className='m-0 px-1 font-heading text-xs font-semibold uppercase leading-4 tracking-wider text-muted-foreground'>Updates</h3>
+      <h2 className='m-0 px-4 text-[13px] font-medium leading-5 text-muted-foreground'>Updates</h2>
       <div className={`flex flex-col divide-y divide-border/60 rounded-2xl bg-card ${big ? 'pd-heat-ring' : 'ring-1 ring-foreground/10'}`}>
         {head}
         <div className={rowCls}>
