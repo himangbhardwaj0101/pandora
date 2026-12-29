@@ -52,7 +52,7 @@ const TYPES: Type[] = [['Text', TextInIcon, ['Text']], ['Links', LinkIcon, ['Lin
 type State = Mode | News['kind'] | 'open';
 const SIZE: Record<State, Size> = {
   bar: [148, 4, 4], tab: [349, 60, 26], saving: [300, 60, 26], saved: [333, 60, 26], dupe: [372, 60, 26], fail: [404, 60, 26], none: [349, 60, 26],
-  collect: [333, 146, 28], open: [1000, 366, 32],
+  collect: [333, 116, 28], open: [1000, 366, 32],
 };
 // On a short screen (a laptop at 150%) the open Shelf sits closer together, so a clip's preview still fits under it.
 const snug = () => screen.availHeight < 760;
@@ -661,9 +661,8 @@ function Shelf() {
         <Button variant='ghost' size='icon' className={x} aria-label='Cancel, and save nothing' title='Cancel. Nothing here is saved (Esc)' onClick={() => stopCollect(false)}><CloseIcon /></Button>
         <Button className='rounded-full' disabled={!tray.length} title={tray.length > 1 ? 'Save them as one card' : 'Save it to your Shelf'} onClick={() => stopCollect(true)}>{tray.length > 1 ? `Save ${tray.length}` : 'Save'}</Button>
       </div>
-      {/* Himang, 2026-12-29: it says how, for as long as it collects */}
-      <span className='flex h-5 flex-none items-center gap-1.5 text-[13px] text-muted-foreground'><Kbd>Ctrl C</Kbd><span className='truncate'>or copy anything to add it to this group</span></span>
-      <div className='flex h-[46px] justify-start overflow-hidden'>{(tray.length > 4 ? tray.slice(-4) : tray).map((p) => <span key={p.token} data-kyma-still='' className='pd-shelf-bit relative'>{p.preview && !p.sensitive?.length ? <img src={p.preview} alt='' draggable={false} className='absolute inset-0 size-full object-cover' /> : <Face card={single(notYet(p))} small />}</span>)}</div>
+      {/* it says how only until the first thing is in (Himang, 2026-12-29) */}
+      <div className='flex h-[46px] justify-start overflow-hidden'>{!tray.length ? <span className='flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground'><Kbd>Ctrl C</Kbd><span className='truncate'>or copy anything to add it to this group</span></span> : (tray.length > 4 ? tray.slice(-4) : tray).map((p) => <span key={p.token} data-kyma-still='' className='pd-shelf-bit relative'>{p.preview && !p.sensitive?.length ? <img src={p.preview} alt='' draggable={false} className='absolute inset-0 size-full object-cover' /> : <Face card={single(notYet(p))} small />}</span>)}</div>
     </div>);
   else if (state === 'open') node = openView();
 
