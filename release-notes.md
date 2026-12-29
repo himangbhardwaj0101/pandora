@@ -1,4 +1,4 @@
-A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages for your notes, light mode, and one key that saves from any app.
+A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages for your notes, light mode, and one key that saves from any app. It now runs on Mac too, where Alt is ⌥ and Ctrl is mostly ⌘.
 
 ## New
 - **A new Gallery.** Your saves come first: bigger pictures, calmer cards, and a sidebar that folds down to its icons.
@@ -14,8 +14,8 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **Videos and sounds.** Drop them in, or copy them and press Alt V: MP4, MOV and WebM, and MP3, WAV, M4A, OGG and FLAC. A video shows a still and its length, a sound shows its shape, and both play right in Pandora, one at a time. Open a sound large to change its speed or download it. Videos can be up to 200 MB and sounds up to 100 MB.
 - **Notes, with a page of their own.** Mix words, subheadings, lists, colours, code, links and pictures in one note. Paste or drop a picture right where you want it, and select words to style them: a small pill beside them opens into a dial with everything in it, from bold and links to lists, quotes, a colour for each highlight and three heading sizes. Settings, Notes decides what a plain click on each part of it does. Prefer a bar? Pick it there, and choose its buttons and their order. The highlight colour, text size, font, finished items and spell check are there too. Press / to add a piece, and drag to reorder.
 - **Ctrl Z in notes.** It takes back whatever you did last: words, styles, ticks, moved items, pictures and pieces. Ctrl Shift Z or Ctrl Y does it again. Settings, Notes also decides whether styling part of a word takes the whole word or only the letters you selected.
-- **Light mode**, in all four themes. Pull the cord in Settings, Theme, or let Pandora match Windows.
-- **The taskbar follows your theme.** Pick a theme, and Pandora's icon on the taskbar changes with it.
+- **Light mode**, in all four themes. Pull the cord in Settings, Theme, or let Pandora match your computer.
+- **The taskbar follows your theme.** On Windows, pick a theme and Pandora's icon on the taskbar changes with it.
 - **Start from a template.** Tell Pandora what you collect, from UI/UX Design to Travel, and it sets up a project with collections and sub-collections ready to fill. Untick what you don’t need, add your own, and pick the colours. It’s the last step of the first setup, and it’s on the Collections page.
 - **Projects.** A project holds collections, and they can hold sub-collections. The same name can sit in different places, and search says which is which: “UI/UX Design - Components - Buttons”. Point at one to see what’s inside it.
 - **Folders that show what’s in them.** Every collection is a folder with your newest saves on its papers. Masked saves never show.
@@ -28,9 +28,9 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **A tray for what you select.** Select clips on the Shelf and they gather in a tray under it, and stay there while you search. Copy them, share them as one zip, a folder or only their links, keep them as one card, or delete them, with Undo. Private ones are never shared.
 - **Kept together, everywhere.** Clips you keep as one card on the Shelf are one card on the Shelf page in Pandora too, also after they left the Shelf. Click it to see what is in it.
 - **Open Pandora and small tips on the Shelf's bar.** The button is there as soon as the bar comes down, and the line beside it tells you one thing the Shelf can do, with your own keys.
-- **Private things, masked the moment you save them.** Passwords, one-time codes, API keys, cards, bank and ID numbers and more turn into dots at once, and a small popover asks if you’d like to keep it that way. For a phone number, an address, a date of birth or a UPI ID it asks first. If there are several, decide for each one. It checks your comments too, and knows a wallet’s recovery phrase when it sees one. Your PC does all of the checking, and nothing is sent anywhere.
+- **Private things, masked the moment you save them.** Passwords, one-time codes, API keys, cards, bank and ID numbers and more turn into dots at once, and a small popover asks if you’d like to keep it that way. For a phone number, an address, a date of birth or a UPI ID it asks first. If there are several, decide for each one. It checks your comments too, and knows a wallet’s recovery phrase when it sees one. Your computer does all of the checking, and nothing is sent anywhere.
 - **Masked notes stay masked.** A note you mask yourself is hidden whole when Pandora can't tell which part is private.
-- **Several at once.** Select a few saves or clips and copy them together. Pictures, videos and sounds paste as files, words as text. Copy several files in Explorer, and one press saves them all.
+- **Several at once.** Select a few saves or clips and copy them together. Pictures, videos and sounds paste as files, words as text. Copy several files in Explorer or Finder, and one press saves them all.
 - **A note from the maker** in Settings, About, with a glass marble to roll over it.
 
 ## Better

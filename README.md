@@ -64,7 +64,7 @@ You need [Node.js](https://nodejs.org).
 npm install
 npm start        # builds the windows, then runs the app
 npm test         # library, colour, masking and link tests
-npm run dist     # the Windows installer and portable app, into dist/
+npm run dist     # the Windows installer and portable app, into dist/ (for a Mac, see docs/mac.md)
 ```
 
 `main.js` runs the app, `lib/` keeps the library and does the reading, and `renderer/src/` draws the windows (React, Vite, Tailwind).
