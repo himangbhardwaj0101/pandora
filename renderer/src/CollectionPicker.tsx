@@ -25,7 +25,7 @@ export function CollName({ name, className = '' }: { name: string; className?: s
   const home = homeOf(name);
   return (
     <span title={pathOf(name)} className={`flex min-w-0 text-left ${className}`}>
-      {home && <><span className='min-w-0 truncate opacity-60'>{home}</span><span aria-hidden className='flex-none whitespace-pre opacity-60'> - </span></>}
+      {home && <><span className='min-w-0 truncate opacity-70'>{home}</span><span aria-hidden className='flex-none whitespace-pre opacity-60'> - </span></>}
       <span className={home ? 'max-w-[75%] flex-none truncate' : 'truncate'}>{labelOf(name)}</span>
     </span>
   );
