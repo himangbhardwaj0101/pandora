@@ -17,7 +17,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **The taskbar follows your theme.** Pick a theme, and Pandora's icon on the taskbar changes with it.
 - **Collections** have their own page, and you can make a new one wherever you pick one. The menu stays where it opened while you tick, so you can file a save under several in one go.
 - **Labels.** Add them in a save’s Details, to several saves at once, or while you save with Bubble. Tick a few in one go, or type a new one and it’s made on the spot. Point at a save’s labels or collections to see all of them at once. Your labels wait in the sidebar: press one to see everything that has it. Search and filters know them too.
-- **An open save, tidied up.** What you can do with it sits in one bar under the picture, and each button says its name when you point at it. In Details, the text found in a picture stays folded until you want it.
+- **An open save, tidied up.** What you can do with it sits in one bar under the picture, with Open in browser first, and each button says its name when you point at it. In Details, the text found in a picture stays folded until you want it.
 - **Settings** is a full page now, sorted by what you came to change.
 - **Pin** the saves that matter right from their card, and they stay at the top.
 - **Any colour you like.** Collections and notes have a colour picker now, next to the ready-made ones.

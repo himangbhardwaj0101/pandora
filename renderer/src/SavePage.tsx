@@ -105,9 +105,10 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
           </div>
           {/* The bar is centred on the preview, so it stays under the picture with Details open or closed. Words give way first in a small window. */}
           <div className='@container flex-none px-6 pb-5'>
-          <div className='grid min-h-11 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3'>
+          <div className='grid min-h-11 grid-cols-[minmax(max-content,1fr)_auto_minmax(0,1fr)] items-center gap-3'>
             <span data-fold='move' className='truncate text-sm tabular-nums text-muted-foreground'>{pos}</span>
             <NamePill lead label='What to do with this save' className='pd-save-bar'>
+              {link && <Act icon={<ExternalIcon />} word='Open in browser' aria-label='Open in browser' title={shown(it, link, reveal)} onClick={() => api.openExternal(link)} />}
               {cm.can && <Act icon={<CommentIcon />} word='Comment' aria-pressed={cm.mode} aria-label='Comment on a part' title={tip('Comment on a part', 'comment')} onClick={cm.toggle} />}
               <PinButton words on={!!it.pinned} onChange={(to) => pinSaves([it], to, showToast)} />
               <Act icon={it.masked ? <PadlockIcon /> : <HideIcon />} word={it.masked ? 'Unmask' : 'Mask'} done={did === 'mask' ? 'Masked' : ''} aria-pressed={!!it.masked} aria-label={it.masked ? 'Stop masking' : 'Mask this save'} title={it.masked ? 'Stop masking' : 'Mask this save (hide it until you choose Show)'} onClick={() => { setSeen(null); if (!it.masked) setDid('mask'); setMasked(it, !it.masked, showToast); }} />
@@ -116,9 +117,6 @@ export function SavePage({ it, from, pos, lib, all, onBack, onStep, onOpen, onDe
               <Act icon={<DeleteIcon />} word='Delete' aria-label='Delete save' title={tip('Move to Trash', 'remove')} onClick={onDelete} />
               <Act icon={<DetailsIcon />} word={details.open ? 'Collapse details' : 'Expand details'} aria-expanded={details.open} aria-label={details.open ? 'Collapse details' : 'Expand details'} title={details.open ? 'Collapse details' : 'Expand details'} onClick={() => details.setOpen(!details.open)} />
             </NamePill>
-            <div className='flex items-center justify-end'>
-              {link && <Button variant='secondary' size='lg' aria-label='Open in browser' title={shown(it, link, reveal)} onClick={() => api.openExternal(link)} className='@max-[720px]:size-9 @max-[720px]:p-0'><span className='@max-[720px]:hidden'>Open in browser</span><ExternalIcon data-icon='inline-end' /></Button>}
-            </div>
           </div>
           </div>
         </div>

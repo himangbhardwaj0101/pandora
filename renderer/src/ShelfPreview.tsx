@@ -53,7 +53,8 @@ export function ShelfPreview(p: Props) {
   const [asking, askedIt] = useCommentAsk(p.note ? null : it);
   const veiled = !!it?.masked && !seen;
   const cols = it && k === 'colour' && !p.note ? coloursIn(it) : [], pic = (!!it?.image || !!it?.media) && !p.note;
-  const H = Math.min(previewHeight(card, p.note), innerHeight - top - GAP - 56), tall = React.useRef(H); tall.current = H;
+  // On a short screen (a small laptop, or 200%) it would be squashed under the Shelf, so there it comes up over the clips.
+  const want = previewHeight(card, p.note), under = innerHeight - top - GAP - 56, H = under >= Math.min(want, 300) ? Math.min(want, under) : Math.min(want, 340, innerHeight - 24), tall = React.useRef(H); tall.current = H;
   React.useEffect(() => { setCi(0); setAsk(null); }, [card?.id]);
 
   // Shown for half a minute at most, and never still shown in the next clip.
@@ -74,7 +75,7 @@ export function ShelfPreview(p: Props) {
       const el = box.current, from = now.current.source()?.getBoundingClientRect();
       if (!el) return;
       if (t <= 0.001) { el.style.visibility = 'hidden'; return; }
-      const W = Math.min(PREVIEW_W, innerWidth - 24), X = (innerWidth - W) / 2, Y = now.current.top + GAP, h1 = tall.current;
+      const W = Math.min(PREVIEW_W, innerWidth - 24), X = (innerWidth - W) / 2, h1 = tall.current, Y = Math.min(now.current.top + GAP, innerHeight - 12 - h1);
       const a = from && from.width ? from : new DOMRect(X + 40, Y - 20, W - 80, h1 - 40), m = (x: number, y: number) => x + (y - x) * t;
       const w = m(a.width, W), h = m(a.height, h1), s = el.style;
       s.visibility = 'visible'; s.opacity = String(Math.max(0, Math.min(1, closing && !now.current.ready() ? (t - 0.4) * 2.4 : t * 9)));
