@@ -22,7 +22,9 @@ import { playHeatText, heatTextCan } from './heatText';
 import { palettesNow } from './logoPalette';
 import { LearnChevron } from './kit';
 import { HelperCards } from './HelperClip';
-import type { Helper } from './api';
+import type { Helper, ProjectSpec } from './api';
+import { TemplatesDialog, TemplatesStep } from './Templates';
+import type { Template } from './templates';
 
 // What setup needs from the app. The real app passes window.pandora through
 // realBackend(); the design preview passes a pretend one.
@@ -38,12 +40,15 @@ export type SetupBackend = {
   setShortcut(acc: string): Promise<void>;          // throws with a message when taken
   setSaveShortcut(acc: string): Promise<void>;      // the keys that save what you copied, '' for none; throws when taken
   onShortcutPressed(fn: (which: 'show' | 'save') => void): () => void; // a real global shortcut fired
+  /** Makes a project out of a template; `names`: the projects there already. */
+  addProject(spec: ProjectSpec): Promise<void>;
+  projects(): Promise<string[]>;
   finish(o: { showP: boolean; onTop: boolean; login: boolean; skipped?: boolean }): Promise<void>;
   win(a: 'min' | 'toggle-max' | 'close'): void;
 };
 
-export type Step = 'intro' | 'welcome' | 'library' | 'theme' | 'helper' | 'shortcut' | 'paste' | 'ready';
-const ORDER: Step[] = ['library', 'theme', 'helper', 'shortcut', 'paste'];
+export type Step = 'intro' | 'welcome' | 'library' | 'theme' | 'helper' | 'shortcut' | 'paste' | 'templates' | 'ready';
+const ORDER: Step[] = ['library', 'theme', 'helper', 'shortcut', 'paste', 'templates'];
 const LAST = ORDER.length - 1;
 
 // The construction runs 3692 ms in the export; the P is solid ink at 81.04 %.
@@ -100,6 +105,7 @@ function Hero({ step, solid, still }: { step: Step; solid: boolean; still?: bool
     helper: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
     shortcut: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
     paste: { scale: 56 / HERO, y: STEP_P(h) - h / 2 },
+    templates: { scale: 40 / HERO, y: 58 - h / 2 },
     ready: { scale: 128 / HERO, y: BIG_P(h) - h / 2 },
   }[step];
   const heat = step !== 'intro' || solid;
@@ -407,6 +413,9 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
   const [saveAcc, setSaveAcc] = React.useState('');
   const [o, setO] = React.useState<Toggles>({ showP: !preview?.hidden, onTop: true, login: true });
   const [closing, setClosing] = React.useState(false);
+  const root = React.useRef<HTMLDivElement>(null);
+  const [tpl, setTpl] = React.useState<'all' | Template | null>(null), [added, setAdded] = React.useState<string[]>([]), [names, setNames] = React.useState<string[]>([]);
+  React.useEffect(() => { if (step === 'templates') backend.projects().then(setNames).catch(() => {}); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   React.useEffect(() => {
     backend.libraryPath().then(setPath).catch(() => {});
@@ -436,8 +445,9 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
     if (step === 'paste') {
       if (pick === 'other' && (recording || !saveAcc)) { setRecording(true); setKeyErr('Press the keys you want first, or pick another answer.'); return; }
       try { await backend.setSaveShortcut(pick === 'keep' ? SAVE_KEYS : pick === 'other' ? saveAcc : ''); } catch (e) { setKeyErr(why(e)); return; }
-      await backend.finish(o).catch(() => {}); setStep('ready'); return;
+      go('templates'); return;
     }
+    if (step === 'templates') { await backend.finish(o).catch(() => {}); setStep('ready'); return; }
     go(ORDER[idx + 1]);
   };
   const skip = async () => { await backend.setSaveShortcut(SAVE_KEYS).catch(() => {}); await backend.finish({ ...o, skipped: true }).catch(() => {}); setStep('ready'); };
@@ -488,6 +498,7 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
     add(3200, () => setStep('shortcut'));
     add(1800, () => setTried(true));
     add(2400, () => setStep('paste'));
+    add(2400, () => setStep('templates'));
     add(2400, () => setStep('ready'));
     const ids = at.map(([ms, f]) => window.setTimeout(f, ms));
     return () => ids.forEach((i) => window.clearTimeout(i));
@@ -497,20 +508,21 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
   const idx = ORDER.indexOf(step);
   const inSteps = idx >= 0;
   return (
-    <motion.div role='dialog' aria-modal='true' aria-label='Set up Pandora' className='fixed inset-0 z-[80] overflow-hidden bg-background text-foreground' animate={{ opacity: closing ? 0 : 1 }} transition={base}>
+    <motion.div ref={root} role='dialog' aria-modal='true' aria-label='Set up Pandora' className='fixed inset-0 z-[80] overflow-hidden bg-background text-foreground' animate={{ opacity: closing ? 0 : 1 }} transition={base}>
       <Bar win={backend.win} />
       <Hero step={step} solid={solid} still={preview?.stillHeat} />
       <AnimatePresence mode='wait' custom={dir}>
         {step === 'welcome' && <motion.div key='w' className='absolute inset-0 flex justify-center' exit={{ opacity: 0, transition: base }}><Welcome onStart={() => go('library')} onSkip={skip} /></motion.div>}
         {step === 'ready' && <motion.div key='r' className='absolute inset-0 flex justify-center'><Ready onOpen={open} returning={!!box && choice === 'use'} /></motion.div>}
         {inSteps && (
-          <motion.div key={step} custom={dir} className='pd-thin absolute inset-x-0 flex justify-center overflow-y-auto overflow-x-hidden px-6' style={{ top: STEP_P(h) + 40, bottom: FOOT(h) + 8 }}
+          <motion.div key={step} custom={dir} className='pd-thin absolute inset-x-0 flex justify-center overflow-y-auto overflow-x-hidden px-6' style={{ top: step === 'templates' ? 88 : STEP_P(h) + 40, bottom: FOOT(h) + 8 }}
             initial={{ opacity: 0, x: dir * 48 }} animate={{ opacity: 1, x: 0, transition: { ...soft, delay: 0.08 } }} exit={{ opacity: 0, x: dir * -48, transition: quick }}>
-            <div className={`flex h-fit w-full ${step === 'helper' ? 'max-w-[880px]' : 'max-w-[560px]'} justify-center pb-2`} style={{ paddingTop: Math.max(8, Math.min(76, (h - 720) * 0.5 + 8)) }}>
+            <div className={`flex h-fit w-full ${step === 'helper' ? 'max-w-[880px]' : step === 'templates' ? 'max-w-[760px]' : 'max-w-[560px]'} justify-center pb-2`} style={{ paddingTop: step === 'templates' ? Math.max(0, Math.min(40, (h - 800) * 0.3)) : Math.max(8, Math.min(76, (h - 720) * 0.5 + 8)) }}>
             {step === 'library' && <Library box={box} path={path} choice={choice} setChoice={setChoice} onChange={changeFolder} err={libErr} />}
             {step === 'theme' && <Theme theme={theme} setTheme={setTheme} />}
             {step === 'helper' && <div className='flex w-full flex-col gap-5'><StepHead n={3} title='How do you want to save?' body='Pick what waits on your screen. You can change it any time in Settings.' /><HelperCards value={helper} onPick={setHelper} /></div>}
             {step === 'shortcut' && <ShortcutStep helper={helper} tried={tried} keyName={keyName} recording={recording} setRecording={(v) => { setRecording(v); setKeyErr(''); }} keyErr={keyErr} o={o} set={setO} />}
+            {step === 'templates' && <div className='flex w-full flex-col gap-6'><StepHead n={6} title='What do you collect?' body='Pick one or a few. Each becomes a project with its collections ready, and you can change everything first.' /><TemplatesStep added={added} onPick={setTpl} onMore={() => setTpl('all')} /></div>}
             {step === 'paste' && <Paste helper={helper} pick={pick} setPick={setPick} acc={saveAcc} recording={recording} err={keyErr} />}
             </div>
           </motion.div>
@@ -522,10 +534,12 @@ export function Setup({ backend, onDone, preview }: { backend: SetupBackend; onD
             initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: soft }} exit={{ opacity: 0, transition: quick }}>
             <Button variant='ghost' className='rounded-full text-muted-foreground' onClick={() => (idx === 0 ? setStep('welcome') : go(ORDER[idx - 1]))}>Back</Button>
             <Dots at={idx} />
-            <Button className='h-10 rounded-full px-5' onClick={next}>{idx === LAST ? 'Finish' : <>Continue<LearnChevron /></>}</Button>
+            <Button className='h-10 rounded-full px-5' onClick={next}>{idx === LAST && !added.length ? 'Skip' : <>Continue<LearnChevron /></>}</Button>
           </motion.footer>
         )}
       </AnimatePresence>
+      <TemplatesDialog container={root} open={tpl} onOpen={setTpl} names={names} added={added}
+        onAdd={async (spec) => { await backend.addProject({ ...spec, fresh: true }); setAdded((a) => [...new Set([...a, spec.project!])]); setNames((n) => [...n, spec.name]); }} />
     </motion.div>
   );
 }

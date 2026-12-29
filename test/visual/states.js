@@ -186,7 +186,7 @@ const GALLERY = [
 ];
 
 // Separate app starts: a brand-new install (setup), an empty box, a library that went missing.
-// The five steps, by how many times Continue is pressed. `pick` chooses Shelf or None on the way, which changes the later steps.
+// The six steps, by how many times Continue is pressed. `pick` chooses Shelf or None on the way, which changes the later steps.
 const step = (n, pick) => async (p) => {
   await p.getByText('Welcome to Pandora').waitFor({ timeout: 15000 }); await settle(p, 900);
   await p.getByRole('dialog', { name: 'Set up Pandora' }).getByRole('button', { name: 'Get started' }).click(); await settle(p, 1000);
@@ -202,6 +202,7 @@ const SETUP = [
   { name: 'setup-shortcut-shelf', sizes: 'half', dirty: true, go: step(3, 'A drawer at the top') },
   { name: 'setup-shortcut-none', sizes: 'half', dirty: true, go: step(3, 'Nothing on your screen') },
   { name: 'setup-paste', sizes: 'all', go: step(4) },
+  { name: 'setup-templates', sizes: 'all', go: step(5) },
   { name: 'setup-ready', sizes: 'all', dirty: true, go: async (p) => { await p.getByText('Welcome to Pandora').waitFor({ timeout: 15000 }); await settle(p, 800); await clickBtn(p, 'Skip, use the defaults'); await settle(p, 1500); } },
 ];
 const EMPTY = [
@@ -267,7 +268,7 @@ const DROP = [
   { name: 'drop-saving', sizes: 'all', dirty: true, go: async (p) => { await dropOn(p, dropPics(6, 10 + 0, [LONG_NAME]), { hold: true, extra: [{ name: 'notes.txt', type: 'text/plain', text: 'hi' }] }); await settle(p, 1800); } },
   { name: 'drop-saved', sizes: 'all', dirty: true, go: async (p) => { await dropOn(p, dropPics(1, 30 + 3)); await settle(p, 2200); } },
   { name: 'drop-saved-many', sizes: 'half', dirty: true, go: async (p) => { await dropOn(p, dropPics(4, 50 + 6)); await settle(p, 3000); } },
-  { name: 'drop-into-collection', sizes: 'half', dirty: true, go: async (p) => { await dropOn(p, dropPics(1, 70 + 7), { sel: 'nav[aria-label="Library"] button[title^="Interfaces I want to steal"]' }); await settle(p, 2200); } },
+  { name: 'drop-into-collection', sizes: 'half', dirty: true, go: async (p) => { await dropOn(p, dropPics(1, 70 + 7), { sel: 'nav[aria-label="Library"] button[title*="Interfaces I want to steal"]' }); await settle(p, 2200); } },
 ];
 const DROP_WIDGET = [
   { name: 'widget-dropping', dirty: true, go: async (w) => { await dropOn(w, dropPics(3, 90 + 8), { sel: 'button[aria-label="Paste into Pandora"]', hold: true }); await settle(w, 1800); } },

@@ -43,6 +43,8 @@ const NEW: { title: string; lines: string[] }[] = [
   { title: 'Labels, collections and Settings', lines: [
     'Label saves in their Details, several at once, or while you save with Bubble. Type a new name and it’s made on the spot. Press a label in the sidebar to see everything that has it.',
     'An open save has one bar under the picture. Point at a button and it says its name.',
+    'Start from a template: say what you collect, and a project with collections and sub-collections is ready to fill. Change what comes along, and the colours.',
+    'Every collection is a folder with your newest saves on its papers, and search says where each one sits, like “UI/UX Design - Components - Buttons”.',
     'Collections have their own page, and you can make a new one wherever you pick one. The menu stays put while you tick several. Give it any colour you like.',
     'Settings is a full page now, sorted by what you came to change.',
   ] },
