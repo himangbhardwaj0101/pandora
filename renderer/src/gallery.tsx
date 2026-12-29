@@ -1306,7 +1306,7 @@ function SideRow({ on, label, count, icon, onClick, toggle = false }: { on: bool
 }
 
 // A save is just its picture. Hovering (or tabbing onto) it shows the
-// actions on top, Pinterest style: collection top-left, Copy top-right,
+// actions on top: collection top-left, Copy top-right,
 // where it came from bottom-left, download bottom-right.
 const genericTitle = (t?: string | null) => !t || /^(screenshot|image|untitled|pasted)\b/i.test(t.trim());
 
@@ -1920,7 +1920,7 @@ function FirstRun({ keys }: { keys: ShortcutInfo }) {
   const none = keys.helper === 'none', take = keys.copyShortcut;
   const opens = none ? <>{keys.shortcut ? <>{say(keys.shortcut)} opens Pandora from anywhere. </> : null} Search reads the words in your screenshots too.</> : shelf && !keys.mnemeShortcut ? <>Your Shelf is at the top of your screen: point at it to open it.</> : !shelf && !keys.shortcut ? <>Click the P in the corner of your screen.</> : <>{say(shelf ? keys.mnemeShortcut : keys.shortcut)} opens {name} anywhere{shelf ? ', at the top of your screen' : ', or click the P in the corner of your screen'}.</>;
   const steps: [string, React.ReactNode][] = [
-    ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a Pinterest, Dribbble or Behance link.</>],
+    ['Snip or copy', <><Kbd>Win Shift S</Kbd> for a screenshot, or copy a link to any page or picture.</>],
     take ? [`Press ${said(take)}`, <>From any app. What you selected goes straight {none ? 'into this box' : <>into {name} and stays in this box</>}{keys.saveShortcut ? <>. {say(keys.saveShortcut)} saves what you already copied</> : null}.</>]
       : keys.saveShortcut ? [`Press ${said(keys.saveShortcut)}`, <>From any app. What you copied goes straight {none ? 'into this box' : <>into {name} and stays in this box</>}.</>] : ['Paste and save', <>{none ? 'Press' : <>Click {name}, or press</>} <Kbd>Ctrl V</Kbd> right here.</>],
     ['Find it again', opens],
@@ -2035,6 +2035,7 @@ function FiltersPanel({ group: picked, setGroup, f, setF, lib, all, matches, sum
           <div key={group} className='pd-chips-in flex flex-wrap gap-2'>
             {group === 'source' && SOURCES.map((s) => {
               const on = f.source === s;
+              if (!on && !all.some((i) => sourceOf(i) === s)) return null; // only where something came from
               return (
                 <SourceChip key={s} source={s} on={on} n={all.filter((i) => matches(i, 'source') && sourceOf(i) === s).length} onClick={() => setF({ ...f, source: on ? null : s })} />
               );

@@ -1419,7 +1419,7 @@ app.whenReady().then(() => {
 
 // Older saves without a stored picture size: read each size once, after
 // backing the library up, so the gallery can reserve every card's space
-// exactly before its picture loads (the way Pinterest lays out pins).
+// exactly before its picture loads.
 // Reads each picture's size from its file header (no decoding; decoding is
 // only the fallback for formats the header reader doesn't know), a few
 // hundred at a time with breaks, after the app is up. The library is backed up
