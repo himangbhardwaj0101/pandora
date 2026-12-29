@@ -327,7 +327,10 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
   React.useEffect(() => { stopSound((id) => all.some((i) => i.id === id && !i.masked)); dropFilm((id) => all.some((i) => i.id === id && (!i.masked || id === openId))); }, [all]); // deleted or masked while it played
   // Leaving a save, or a page, while its sound or video plays: it plays on in a small player (Himang, 2026-12-29).
   const lastPlayed = useLast(), [mini, setMini] = React.useState<string | null>(null);
-  React.useEffect(() => { setMini((was) => (lastPlayed && lastPlayed !== openId && isOn() ? lastPlayed : was === openId || was !== lastPlayed ? null : was)); }, [openId, view, f, settingsAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    if (lastPlayed && lastPlayed !== openId && all.some((i) => i.id === lastPlayed && i.masked)) { stopSound((id) => id !== lastPlayed); dropFilm((id) => id !== lastPlayed); setMini(null); return; } // a private one stops when you leave it
+    setMini((was) => (lastPlayed && lastPlayed !== openId && isOn() ? lastPlayed : was === openId || was !== lastPlayed ? null : was));
+  }, [openId, view, f, settingsAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const miniItem = mini && mini === lastPlayed && mini !== openId ? all.find((i) => i.id === mini) : undefined;
   // Get search ready while nothing else is happening, so the first letter typed doesn't have to read 10,000 saves first.
   React.useEffect(() => {

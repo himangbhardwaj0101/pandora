@@ -120,7 +120,8 @@ function Film({ it, start = false, small = false, keep = false }: FilmProps) {
   const [idle, setIdle] = React.useState(false), [bad, setBad] = React.useState(''), t = React.useRef(0);
   const full = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void box.current!.requestFullscreen().catch(() => {}); };
   const stir = () => { setIdle(false); window.clearTimeout(t.current); t.current = window.setTimeout(() => setIdle(true), 2200); };
-  React.useLayoutEffect(() => { const h = host.current; if (!h) return; showFilm(it, h, start); return () => { window.clearTimeout(t.current); leaveFilm(it.id, h, keep && isOn()); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const may = React.useRef(keep); may.current = keep;
+  React.useLayoutEffect(() => { const h = host.current; if (!h) return; showFilm(it, h, start); return () => { window.clearTimeout(t.current); leaveFilm(it.id, h, may.current && isOn()); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => { if (s.on) stir(); }, [s.on]); // eslint-disable-line react-hooks/exhaustive-deps
   if (it.cant || s.bad) return <Cant it={it} what={bad || undefined} onBad={setBad} />;
   const bar = 'text-white hover:bg-white/15 hover:text-white';
