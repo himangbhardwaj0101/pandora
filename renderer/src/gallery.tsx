@@ -1463,7 +1463,7 @@ function NoteCard({ it, index, width, fresh, dragging, collections, selected, se
   const [menu, setMenu] = React.useState(false);
   const onToggle = (name: string, v: boolean) => on.toggleColl(it, name, v);
   return (
-    <article draggable onDragStart={(e) => on.dragStart(it, e)} onDragEnd={on.dragEnd} onContextMenu={(e) => on.menu(it, e)}
+    <article draggable data-star={(star && !selecting) || undefined} onDragStart={(e) => on.dragStart(it, e)} onDragEnd={on.dragEnd} onContextMenu={(e) => on.menu(it, e)}
       style={{ '--d': `${Math.min(index, 12) * 10}ms` } as React.CSSProperties}
       className={`pd-card block size-full min-w-0 ${fresh ? 'pd-card-new' : ''} group relative overflow-hidden rounded-2xl bg-card border transition-[box-shadow] ${selected ? 'border-transparent pd-picked' : fresh ? 'border-transparent pd-heat-ring' : 'border-foreground/10'} ${dragging ? 'opacity-35' : ''}`}>
       <motion.div transition={spring} animate={{ scale: selected ? 0.92 : 1, borderRadius: selected ? 12 : 0 }} className='size-full overflow-hidden'><NoteFace it={star !== undefined && it.pinned ? { ...it, pinned: undefined } : it} width={width} live={!selecting} /></motion.div>

@@ -10,7 +10,7 @@ import { CheckIcon, CodeIcon, ExternalIcon, ImageIcon, LinkIcon, NoteIcon, Padlo
 import { Dressed, letters, NotePicture } from './NoteParts';
 import { inOrder, notePrefs, useNotePrefs } from './noteprefs';
 import { PinMark } from './pins';
-import { bare, bitsOf, blockText, cssOf, firstPieces, hideOf, inkOn, isAutoTitle, isFull, isRows, KIND_NAME, langOf, linkOf, noteOf, paint, parseColour, plainWords, secretRows, toText, type Block, type NoteHas, type NoteSum } from './notes';
+import { ago, bare, bitsOf, blockText, cssOf, firstPieces, hideOf, colourRows, inkOn, softOn, isAutoTitle, isFull, isRows, KIND_NAME, langOf, linkOf, noteOf, paint, parseColour, plainWords, secretRows, toText, type Block, type NoteHas, type NoteSum, type Rgba } from './notes';
 import { askReveal } from './screens';
 import { shown } from './secrets';
 
@@ -112,6 +112,14 @@ export function noteWords(it: Item) {
 
 const HAS_ORDER: NoteHas[] = ['image', 'list', 'code', 'colour', 'link', 'masked'];
 
+/** One colour's code, large, and the same colour written two other ways under it. */
+export function ColourCode({ c, v }: { c: string; v: Rgba }) {
+  return <>
+    <b className='truncate font-heading text-[23px] font-semibold leading-7 tracking-[-.01em]'>{c.toUpperCase()}</b>
+    {colourRows(v).filter(([n, x]) => n !== 'HEX' && x.toUpperCase() !== c.toUpperCase()).slice(0, 2).map(([n, x]) => <span key={n} className='truncate text-xs leading-[18px]' style={{ opacity: softOn(v) }}>{x}</span>)}
+  </>;
+}
+
 /** The face of a note. width: the card's width, where the caller knows it (it decides how much is shown). */
 export function NoteFace({ it, width, live = false, className = '' }: { it: Item; width?: number; live?: boolean; className?: string }) {
   useNotePrefs();
@@ -123,6 +131,17 @@ export function NoteFace({ it, width, live = false, className = '' }: { it: Item
     const items = b.items.map((x, k) => (k === n ? { ...x, done: !x.done } : x));
     api.updateItem(it.id, { text: toText(blocks.map((x) => (x === b ? { ...b, items: inOrder(items) } : x))) });
   };
+  // One colour is the whole card, as on the Shelf (Himang, 2026-12-29).
+  const only = faces.length === 1 && !rest && !it.masked && faces[0].b.kind === 'colour' && faces[0].b.cols.length === 1 ? faces[0].b.cols[0] : null, paint1 = only ? parseColour(only) : null;
+  if (only && paint1) return (
+    <div className={`pd-colour-face flex size-full flex-col overflow-hidden p-4 text-left ${className}`} style={{ '--tint': cssOf(paint1), '--ink': inkOn(paint1) } as React.CSSProperties}>
+      <ColourCode c={only} v={paint1} />
+      {title && <span className='mt-auto line-clamp-2 pt-2 font-heading text-sm font-semibold leading-5 [overflow-wrap:anywhere]'>{title}</span>}
+      <span className={`flex min-w-0 flex-none items-center gap-1.5 whitespace-nowrap text-xs leading-4 ${title ? 'mt-1' : 'mt-auto pt-2'}`}>
+        <Icon className='size-3.5 flex-none' /><span className='font-medium'>{KIND_NAME[sum.label]}</span>{it.pinned && <PinMark />}<span className='pd-colour-when ml-auto truncate' style={{ opacity: softOn(paint1) }}>{ago(+new Date(it.createdAt))}</span>
+      </span>
+    </div>
+  );
   return (
     <div className={`flex size-full flex-col overflow-hidden bg-[color-mix(in_oklch,var(--card),var(--foreground)_3%)] p-4 text-left text-sm leading-5 ${className}`}>
       <span className='flex h-4 min-w-0 flex-none items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground'>

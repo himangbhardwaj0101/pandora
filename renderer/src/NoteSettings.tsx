@@ -42,7 +42,7 @@ function BarPreview({ ids }: { ids: ToolId[] }) {
   // It starts where the picked words start, as in a note, as far as there is room.
   React.useLayoutEffect(() => {
     const el = ref.current, box = el?.parentElement; if (!el || !box) return;
-    const fit = () => { const words = box.querySelector<HTMLElement>('.pd-picked'); setLeft(Math.max(0, Math.min((words?.getClientRects()[0]?.left ?? 0) - box.getBoundingClientRect().left, box.clientWidth - el.offsetWidth))); };
+    const fit = () => { const words = box.querySelector<HTMLElement>('.pd-words-held'); setLeft(Math.max(0, Math.min((words?.getClientRects()[0]?.left ?? 0) - box.getBoundingClientRect().left, box.clientWidth - el.offsetWidth))); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(box); ro.observe(el); return () => ro.disconnect();
   }, [p.size, p.font]);
   return (
@@ -66,7 +66,7 @@ export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNo
       <span className='pd-n-head font-heading font-bold tracking-tight'>Launch post</span>
       <span className='pd-n-text flex flex-col gap-1.5'>
         {p.bar && ids.length > 0 && <BarPreview ids={ids} />}
-        <span><Marked text='Keep it ==short and warm==, and ' /><span className={p.bar && ids.length ? 'pd-picked' : ''}><Marked text='**lead with the picture**' /></span>.</span>
+        <span><Marked text='Keep it ==short and warm==, and ' /><span className={p.bar && ids.length ? 'pd-words-held' : ''}><Marked text='**lead with the picture**' /></span>.</span>
       </span>
       <span className='flex flex-col'>{list.map((i) => <span key={i.t} className='pd-n-row flex items-center gap-3 py-[3px]'><TickBox on={i.done} /><span className={i.done ? 'text-muted-foreground line-through' : ''}><Marked text={i.t} /></span></span>)}</span>
     </div>

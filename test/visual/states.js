@@ -114,6 +114,7 @@ const GALLERY = [
   { name: 'details-sensitive', sizes: 'all', go: (p) => openSave(p, 'Dashboard with an API key showing') },
   // videos and sounds, and one Pandora keeps but can't play. The video starts by itself, so it is held on its first picture.
   { name: 'details-video', sizes: 'all', go: async (p) => { await openSave(p, 'Checkout flow, screen recording'); await still(p); } },
+  { name: 'card-colour', sizes: 'half', dirty: true, go: async (p) => { for (const t of ['#F4F4F5', '#E5484D', 'rgb(119 119 119)', '#FFE27A', '#7735FF']) await p.evaluate((x) => window.pandora.quickSaveText(x, null, x === '#E5484D' ? 'Error red' : ''), t); await settle(p, 1500); } },
   { name: 'mini-video', sizes: 'half', go: async (p) => { await openSave(p, 'Checkout flow, screen recording'); await settle(p, 500); await p.evaluate(() => { document.querySelector('video').loop = true; return document.querySelector('video').play(); }); await p.keyboard.press('Escape'); await settle(p, 700); await p.evaluate(() => { const v = document.querySelector('video'); v.pause(); v.currentTime = 1; }); await settle(p, 600); } },
   { name: 'details-sound', sizes: 'all', go: (p) => openSave(p, 'Voice memo about the empty states') },
   { name: 'details-cant-play', sizes: 'half', go: async (p) => { await openSave(p, 'Clip from an old camera'); await still(p); } },

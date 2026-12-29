@@ -1,5 +1,6 @@
 // A line of things that may not all fit: it scrolls sideways and fades out at the ends, so what follows it stays in reach.
 import * as React from 'react';
+import { glide } from './glide';
 
 /** `watch` changes when what is in it does. `toEnd`: it follows what is added last, instead of what is chosen. */
 export function PillRow({ watch, toEnd = false, className = '', children, ...rest }: { watch: string; toEnd?: boolean } & React.ComponentProps<'span'>) {
@@ -10,5 +11,5 @@ export function PillRow({ watch, toEnd = false, className = '', children, ...res
     if (on && (on.offsetLeft < e.scrollLeft || on.offsetLeft + on.offsetWidth > e.scrollLeft + e.clientWidth)) e.scrollLeft = on.offsetLeft - 24;
     fade(); const ro = new ResizeObserver(fade); ro.observe(e); return () => ro.disconnect();
   }, [watch, toEnd]);
-  return <span {...rest} ref={el} onScroll={fade} onWheel={(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }} className={`pd-pills ${className}`}>{children}</span>;
+  return <span {...rest} ref={el} onScroll={fade} onWheel={glide} className={`pd-pills ${className}`}>{children}</span>;
 }

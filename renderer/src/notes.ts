@@ -65,11 +65,19 @@ export function firstPieces(full: Block[], n: number): Block[] {
 
 export const KIND_NAME: Record<NoteSum['label'], string> = { plain: 'Note', list: 'List', code: 'Code', colour: 'Colour', link: 'Link', image: 'Picture', masked: 'Masked', mixed: 'Note' };
 
+/** How long ago, on a card. */
+export function ago(at: number) {
+  const m = (Date.now() - at) / 60000;
+  return m < 1.5 ? 'Just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} ${m < 2160 ? 'day' : 'days'} ago`;
+}
+
 const hex2 = (n: number) => Math.round(n).toString(16).padStart(2, '0').toUpperCase();
 export const cssOf = ([r, g, b, a]: Rgba) => `rgb(${r} ${g} ${b} / ${a})`;
 const light = ([r, g, b]: Rgba) => { const c = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b); };
 /** Black or white, whichever reads better on this colour. */
 export const inkOn = (c: Rgba) => ((light(c) + 0.05) ** 2 > 1.05 * (0.0048 + 0.05) ? '#0F0F0F' : '#FFFFFF');
+/** How see-through small words may be on it: a middling colour has no contrast to spare. */
+export const softOn = (c: Rgba) => { const l = light(c) + 0.05, k = inkOn(c) === '#FFFFFF' ? 1.05 / l : l / (0.0048 + 0.05); return k > 7 ? 0.8 : k > 5.6 ? 0.9 : 1; };
 /** One colour written four ways, to copy. */
 export function colourRows([r, g, b, a]: Rgba): [string, string][] {
   const alpha = a < 1 ? ` / ${+a.toFixed(2)}` : '';
