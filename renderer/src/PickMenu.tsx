@@ -75,7 +75,7 @@ const Row = React.memo(function Row({ id, k, name, label, before, deep = 0, open
   onHot: (k: number) => void; onPick: (k: number, stay: boolean) => void;
 }) {
   return (
-    <div id={`${id}-${k}`} data-row={k} role='option' aria-selected={make ? undefined : state === 'on'} aria-checked={state === 'mixed' ? 'mixed' : undefined} aria-expanded={open} style={deep ? { paddingLeft: 10 + deep * 18 } : undefined}
+    <div id={`${id}-${k}`} data-row={k} role='option' aria-selected={make ? undefined : state === 'on'} aria-checked={state === 'mixed' ? 'mixed' : undefined} style={deep ? { paddingLeft: 10 + deep * 18 } : undefined}
       onPointerMove={() => { if (!hot) onHot(k); }} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { const at = e.target as Element; if (at.closest('[data-open]')) onOpen?.(name); else onPick(k, !!at.closest('[data-box]')); }}
       className={`flex h-8 flex-none cursor-default items-center gap-2.5 rounded-[10px] px-2.5 text-sm [contain-intrinsic-size:auto_32px] [content-visibility:auto] ${hot ? 'bg-foreground/10' : ''}`}>
       {make ? <>
@@ -237,7 +237,7 @@ export function PickMenu({ open, onOpenChange, trigger, spot, words, art, say = 
     else if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void pick(at, e.ctrlKey || e.metaKey); }
   };
 
-  const row = (name: string, k: number, deep = 0, open?: boolean) => <Row key={`${k < top.length + often.length ? '^' : ''}${name}`} id={id} k={k} name={name} label={say(name)} before={needle && tree ? within(name) : undefined} deep={deep} open={open} onOpen={openIt} state={on.has(name) ? 'on' : some.has(name) ? 'mixed' : 'off'} hot={k === at} art={art} sub={roomy || (needle && tree) || deep ? '' : within(name)} said={[roomy && !(needle && tree) && within(name) && `in ${within(name)}`, savesOf(count(name))].filter(Boolean).join(', ')} onHot={setActive} onPick={onPick} />;
+  const row = (name: string, k: number, deep = 0, open?: boolean) => <Row key={`${k < top.length + often.length ? '^' : ''}${name}`} id={id} k={k} name={name} label={say(name)} before={needle && tree ? within(name) : undefined} deep={deep} open={open} onOpen={openIt} state={on.has(name) ? 'on' : some.has(name) ? 'mixed' : 'off'} hot={k === at} art={art} sub={roomy || (needle && tree) || deep ? '' : within(name)} said={[roomy && !(needle && tree) && within(name) && `in ${within(name)}`, savesOf(count(name)), open !== undefined && `${tree!.inside(name).length} inside, ${open ? 'shown' : 'hidden, right arrow to show'}`].filter(Boolean).join(', ')} onHot={setActive} onPick={onPick} />;
   const hovered = open ? rows[at] : undefined, where = hovered && (within(hovered) || (tree?.project(hovered) ? `Project, ${tree.inside(hovered).length} inside` : ''));
   const line = <div role='presentation' className='-mx-1 my-1 h-px flex-none bg-divider' />, title = (t: string) => <div className='px-2.5 pb-1 pt-1.5 text-xs text-muted-foreground'>{t}</div>;
 
