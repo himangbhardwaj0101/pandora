@@ -6,7 +6,7 @@ import P from '../../lib/noteprefs.js';
 
 /** A button of the formatting bar. */
 export type ToolId = 'b' | 'i' | 'u' | 's' | 'mark' | 'code' | 'link' | 'head' | 'dots' | 'nums' | 'quote' | 'block';
-export type NotePrefs = { mark: string; bar: boolean; /** every button, in order */ tools: ToolId[]; /** the ones left out */ off: ToolId[]; size: 's' | 'm' | 'l'; font: 'sans' | 'serif' | 'mono'; done: 'bottom' | 'stay' | 'hide'; spell: boolean };
+export type NotePrefs = { mark: string; bar: boolean; /** what shows by selected words */ style: 'bar' | 'dial'; /** every button, in order */ tools: ToolId[]; /** the ones left out */ off: ToolId[]; size: 's' | 'm' | 'l'; font: 'sans' | 'serif' | 'mono'; done: 'bottom' | 'stay' | 'hide'; spell: boolean };
 const tidy: (p: unknown) => NotePrefs = P.tidyPrefs;
 export const TOOL_IDS: ToolId[] = P.TOOLS;
 export const shownTools: (p: NotePrefs) => ToolId[] = P.shownTools;

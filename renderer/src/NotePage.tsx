@@ -14,6 +14,7 @@ import {
 } from './icons';
 import { hits } from './keymap';
 import { ColourPick } from './ColourPick';
+import { Dial } from './Dial';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { PinButton } from './PinButton';
 import { pinSaves } from './pins';
@@ -318,7 +319,7 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
   /** Where someone is typing, for the keys that need no selection. */
   const typingAt = (): Picked | null => {
     const el = document.activeElement, box = el?.closest<HTMLElement>('[data-piece]'), r = el?.closest<HTMLElement>('[data-row]');
-    return box && el instanceof HTMLTextAreaElement && 'marked' in el.dataset && root.current?.contains(el) ? { piece: Number(box.dataset.piece), row: r ? Number(r.dataset.row) : null, from: el.selectionStart, to: el.selectionEnd, x: 0, top: 0, bottom: 0 } : null;
+    return box && el instanceof HTMLTextAreaElement && 'marked' in el.dataset && root.current?.contains(el) ? { piece: Number(box.dataset.piece), row: r ? Number(r.dataset.row) : null, from: el.selectionStart, to: el.selectionEnd, x: 0, top: 0, bottom: 0, left: 0, right: 0, mid: 0, tall: 0 } : null;
   };
   const frozen = React.useRef(false); frozen.current = linking;
   const held = React.useRef(false); // the button waits until the mouse has let go of the words
@@ -539,7 +540,9 @@ export function NotePage({ it: opened, from, into, lib, all, onBack, onDelete, o
                 ))}
               </div>
             </div>
-            {sel && !slash && ((prefs.bar && prefs.off.length < prefs.tools.length) || linking) && <FormatBar at={sel} isOn={(k) => (k === 'link' ? !!linkAt(rawOf(sel), sel.from, sel.to) : isMarked(rawOf(sel), sel.from, sel.to, k))} shape={pieces.find((x) => x.id === sel.piece)?.kind || 'text'} url={linkAt(rawOf(sel), sel.from, sel.to)}
+            {sel && !slash && !linking && prefs.bar && prefs.style === 'dial' && <Dial at={sel} words={bare(rawOf(sel)).slice(sel.from, sel.to)} shape={pieces.find((x) => x.id === sel.piece)?.kind || 'text'} size={pieces.find((x) => x.id === sel.piece)?.size}
+              isOn={(k, tint) => (k === 'link' ? !!linkAt(rawOf(sel), sel.from, sel.to) : isMarked(rawOf(sel), sel.from, sel.to, k, tint))} onDress={(k, tint) => dress(k, tint)} onShape={(k, size) => shape(k, sel, size, true)} onLink={() => setLinking(true)} />}
+            {sel && !slash && ((prefs.bar && prefs.style === 'bar' && prefs.off.length < prefs.tools.length) || linking) && <FormatBar at={sel} isOn={(k) => (k === 'link' ? !!linkAt(rawOf(sel), sel.from, sel.to) : isMarked(rawOf(sel), sel.from, sel.to, k))} shape={pieces.find((x) => x.id === sel.piece)?.kind || 'text'} url={linkAt(rawOf(sel), sel.from, sel.to)}
               linking={linking} onDress={(k) => dress(k)} onShape={(k) => shape(k)} onLinking={(on) => { setLinking(on); if (!on) keepPicked(sel); }} onLink={(url) => dress('link', url || undefined)} />}
             {it && asking && <div className='absolute left-[var(--pd-in)] z-[8] max-w-[calc(100%-var(--pd-in)-8px)]' style={{ top: askAt + 8 }} ref={seen} onPointerDown={(e) => e.stopPropagation()}><div className={`${ASK_FRAME} max-w-full`}><MaskAsk it={it} ask={asking} plain live onGone={() => { wasAsked(it); setAsking(null); }} /></div></div>}
             {drop && <LandingLine y={drop.y} />}

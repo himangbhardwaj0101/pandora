@@ -7,6 +7,8 @@ import { AddIcon, CheckIcon } from './icons';
 import { inOrder, movedTools, setNotePrefs, shownTools, TOOL_IDS, useNotePrefs, type NotePrefs, type ToolId } from './noteprefs';
 import { Marked, TickBox } from './NoteCard';
 import { BAR, BAR_BUTTON, BarLine, lineBefore, TOOLS } from './NoteParts';
+import { Dial, type HeadSize } from './Dial';
+import { bare, isMarked, TINTS, toggleMark, type BlockKind } from './notes';
 import { KINDS, quietNow, setQuiet, watchQuiet } from './secrets';
 import type { SecretKind } from './api';
 import { Button } from '@/components/ui/button';
@@ -14,11 +16,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
-const COLOURS: [string, string][] = [['Yellow', '#FACC15'], ['Orange', '#FB923C'], ['Pink', '#F472B6'], ['Green', '#4ADE80'], ['Blue', '#38BDF8']];
+const COLOURS: [string, string][] = Object.entries(TINTS).map(([k, c]) => [k[0].toUpperCase() + k.slice(1), c]);
 const OFFERED = (Object.keys(KINDS) as SecretKind[]).filter((k) => KINDS[k].many);
 const LIST = [{ t: 'Pick a cover', done: false }, { t: 'Record the sidebar', done: true }, { t: 'Write ==three lines==', done: false }];
 
-function Pick<K extends 'size' | 'font' | 'done'>({ name, k, of }: { name: string; k: K; of: [NotePrefs[K], string][] }) {
+function Pick<K extends 'size' | 'font' | 'done' | 'style'>({ name, k, of }: { name: string; k: K; of: [NotePrefs[K], string][] }) {
   const p = useNotePrefs();
   return (
     <ToggleGroup aria-label={name} value={[p[k]]} onValueChange={(v: string[]) => { if (v[0]) setNotePrefs({ [k]: v[0] } as Partial<NotePrefs>); }} spacing={0} pill='rounded-full bg-background shadow-sm' className='flex-none rounded-full bg-muted p-1'>
@@ -56,23 +58,46 @@ function BarPreview({ ids }: { ids: ToolId[] }) {
     </Reorder.Group>
   );
 }
+/** The dial, open beside the words it is for. It works on them, so it can be tried right here. */
+function DialPreview({ children }: { children: React.ReactNode }) {
+  const [raw, setRaw] = React.useState('**Lead with the picture**'), [as, setAs] = React.useState<{ kind: BlockKind; size?: HeadSize }>({ kind: 'text' });
+  const words = bare(raw), line = <span className='pd-picked'><Marked text={raw} /></span>;
+  return (
+    <span className='flex flex-wrap items-center gap-x-6 gap-y-3'>
+      <span className='pd-n-text flex min-w-[200px] flex-1 flex-col gap-2.5'>
+        <span className='pd-n-head font-heading font-bold tracking-tight'>Launch post</span>
+        <span><Marked text='Keep it ==short and warm=={pink}, and end with ==one question=={blue}.' /></span>
+        {as.kind === 'head' ? <span className='pd-n-head font-heading font-bold tracking-tight' data-size={as.size}>{line}</span>
+          : as.kind === 'quote' ? <span className='pd-quote'>{line}</span>
+          : as.kind === 'code' ? <span className='rounded-xl bg-foreground/[0.06] px-3 py-1.5 font-mono text-[14px]'>{words}</span>
+          : as.kind === 'text' ? <span>{line}</span>
+          : <span className='flex items-center gap-3'>{as.kind === 'list' ? <TickBox on={false} /> : <span className='w-4 text-center text-muted-foreground'>{as.kind === 'dots' ? '•' : '1.'}</span>}{line}</span>}
+        {children}
+      </span>
+      <Dial at={null} words={words} shape={as.kind} size={as.size} isOn={(k, tint) => isMarked(raw, 0, words.length, k, tint)}
+        onDress={(k, tint) => setRaw(toggleMark(raw, 0, words.length, k, tint))} onShape={(kind, size) => setAs(as.kind === kind && as.size === size ? { kind: 'text' } : { kind, size })}
+        onLink={() => setRaw(toggleMark(raw, 0, words.length, 'link', isMarked(raw, 0, words.length, 'link') ? undefined : 'https://pandora.app'))} />
+    </span>
+  );
+}
 const ABOUT: Partial<Record<SecretKind, string>> = { phone: 'Passwords, cards and IDs are always masked at once.', upi: 'Like name@okaxis.', dob: 'With a day, a month and a year.', address: 'With a house number and a postcode.' };
 export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNode, control: React.ReactNode, id?: string) => React.ReactNode; group: (children: React.ReactNode, title?: string) => React.ReactNode }) {
   const quiet = React.useSyncExternalStore(watchQuiet, quietNow);
   const p = useNotePrefs(), own = p.mark !== 'theme' && !COLOURS.some(([, c]) => c === p.mark), list = inOrder(LIST).filter((i) => p.done !== 'hide' || !i.done);
-  const ids = shownTools(p), same = !p.off.length && p.tools.join() === TOOL_IDS.join();
+  const dial = p.bar && p.style === 'dial', ids = shownTools(p), same = !p.off.length && p.tools.join() === TOOL_IDS.join();
+  const items = <span className='flex flex-col'>{list.map((i) => <span key={i.t} className='pd-n-row flex items-center gap-3 py-[3px]'><TickBox on={i.done} /><span className={i.done ? 'text-muted-foreground line-through' : ''}><Marked text={i.t} /></span></span>)}</span>;
   return <>
     <div aria-label='How a note looks' role='group' className='pd-note flex min-h-[248px] flex-col justify-center gap-2.5 rounded-2xl border border-foreground/10 bg-card p-4'>
-      <span className='pd-n-head font-heading font-bold tracking-tight'>Launch post</span>
-      <span className='pd-n-text flex flex-col gap-1.5'>
+      {dial ? <DialPreview>{items}</DialPreview> : <><span className='pd-n-head font-heading font-bold tracking-tight'>Launch post</span><span className='pd-n-text flex flex-col gap-1.5'>
         {p.bar && ids.length > 0 && <BarPreview ids={ids} />}
         <span><Marked text='Keep it ==short and warm==, and ' /><span className={p.bar && ids.length ? 'pd-picked' : ''}><Marked text='**lead with the picture**' /></span>.</span>
       </span>
-      <span className='flex flex-col'>{list.map((i) => <span key={i.t} className='pd-n-row flex items-center gap-3 py-[3px]'><TickBox on={i.done} /><span className={i.done ? 'text-muted-foreground line-through' : ''}><Marked text={i.t} /></span></span>)}</span>
+      {items}</>}
     </div>
     {group(<>
-      {row('Show the bar', 'When you select words. Off: the shortcuts, like Ctrl B, still work.', <Switch id='st-bar' checked={p.bar} onCheckedChange={(bar) => setNotePrefs({ bar })} />, 'st-bar')}
-      {p.bar && <div className='flex flex-col pb-4'>
+      {row('Show it for selected words', 'Off: the shortcuts, like Ctrl B, still work.', <Switch id='st-bar' checked={p.bar} onCheckedChange={(bar) => setNotePrefs({ bar })} />, 'st-bar')}
+      {p.bar && row('Style', dial ? 'A small pill by the words opens into a ring with everything in it. Try it in the preview above.' : 'A bar with the buttons you choose, or a round dial with everything in it.', <Pick name='Style' k='style' of={[['bar', 'Bar'], ['dial', 'Dial']]} />)}
+      {p.bar && !dial && <div className='flex flex-col pb-4'>
         {row('Buttons in the bar', ids.length ? 'Press one to add it or take it out. Drag them in the preview above to change the order.' : 'With no buttons, the bar stays hidden. Press one to add it.',
           <Button variant='secondary' className='flex-none rounded-full' disabled={same} onClick={() => { setNotePrefs({ tools: TOOL_IDS, off: [] }); announce('The bar is as it was at the start'); }}>Reset</Button>)}
         <div role='group' aria-label='Buttons in the bar' className='grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-2 px-4'>
@@ -83,9 +108,9 @@ export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNo
             </button>); })}
         </div>
       </div>}
-    </>, 'Formatting bar')}
+    </>, 'Formatting')}
     {group(<>
-      {row('Highlight colour', 'For words you highlight, in every note.',
+      {row('Highlight colour', 'For words you highlight without choosing another colour in the dial.',
         <span role='radiogroup' aria-label='Highlight colour' className='flex flex-none flex-wrap items-center justify-end gap-2.5'>
           <Dot name='Your theme’s colour' on={p.mark === 'theme'} colour='var(--heat-2)' onPick={() => setNotePrefs({ mark: 'theme' })} />
           {COLOURS.map(([name, c]) => <Dot key={c} name={name} on={p.mark === c} colour={c} onPick={() => setNotePrefs({ mark: c })} />)}

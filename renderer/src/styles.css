@@ -574,7 +574,9 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 a.pd-link-word:hover { text-decoration-color: currentColor; }
 :is(u, s) > .pd-link-word, .pd-link-word :is(u, s) { text-decoration-color: currentColor; }
 .pd-quote { border-left: 2px solid color-mix(in oklch, var(--heat-2) 65%, transparent); padding-left: 12px; }
-/* words that are selected, in the sample note in Settings */
+/* words that are selected: while a note is read, and in the sample note in Settings */
+.pd-note [data-read] ::selection { background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
+[data-mode='light'] .pd-note [data-read] ::selection { background: color-mix(in oklch, var(--heat-1) 30%, transparent); }
 .pd-picked { background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
 [data-mode='light'] .pd-picked { background: color-mix(in oklch, var(--heat-1) 30%, transparent); }
 .pd-under { position: absolute; z-index: 1; inset: 0; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; user-select: none; }
@@ -583,6 +585,31 @@ a.pd-link-word:hover { text-decoration-color: currentColor; }
 .pd-note textarea[data-marked]::placeholder { -webkit-text-fill-color: var(--muted-foreground); }
 .pd-note textarea[data-marked]::selection { color: transparent; background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
 [data-mode='light'] .pd-note textarea[data-marked]::selection { background: color-mix(in oklch, var(--heat-1) 30%, transparent); }
+/* the dial (Dial.tsx): a pill by the words that becomes the middle of a ring */
+.pd-dial { --dial-back: color-mix(in oklch, var(--popover), var(--background) 65%); --dial-rim: color-mix(in oklch, var(--dial-back), var(--foreground) 14%); --dial-seg: color-mix(in oklch, var(--popover), var(--foreground) 8%); user-select: none; }
+.pd-dial-ring { position: absolute; transform: scale(var(--k, 1)); width: 1px; height: 1px; overflow: visible; pointer-events: none; transition: top .36s var(--pd-dial-ease); --pd-dial-ease: cubic-bezier(.22, 1, .36, 1); }
+.pd-dial-ring [data-plate] > * { fill: var(--dial-back); stroke: var(--dial-back); stroke-linejoin: round; }
+.pd-dial-ring [data-plate] > [data-rim] { fill: var(--dial-rim); stroke: var(--dial-rim); }
+.pd-dial-ring [data-plate] > circle[data-rim], .pd-dial-ring [data-plate] > circle { stroke: none; }
+.pd-dial-ring [data-p='body'] { fill: color-mix(in oklab, var(--background) var(--h, 0%), var(--dial-seg)); stroke: color-mix(in oklab, var(--background) var(--h, 0%), var(--dial-seg)); }
+.pd-dial-ring [data-part] { color: color-mix(in oklab, var(--foreground) var(--h, 0%), color-mix(in oklab, var(--foreground) 80%, var(--background))); }
+.pd-dial-ring [data-lit='true'] { color: var(--highlight); }
+.pd-dial-ring text { font-size: 12px; font-weight: 500; fill: currentColor; }
+.pd-dial-ring [data-p='dot'] { fill: var(--heat-2); }
+.pd-dial-hit { position: absolute; width: 308px; height: 308px; border-radius: 50%; transform: translate(-50%, -50%) scale(var(--k, 1)); cursor: pointer; touch-action: none; transition: top .36s cubic-bezier(.22, 1, .36, 1); }
+.pd-dial-hub { position: absolute; display: grid; place-items: center; overflow: hidden; width: 96px; height: 32px; padding: 0; border: 1px solid color-mix(in oklch, var(--foreground) 13%, transparent); border-radius: 44px; outline: 0; color: var(--foreground); background: var(--popover); box-shadow: 0 8px 24px rgb(0 0 0 / .4); cursor: pointer; transform: translate(-50%, -50%); transition: left .36s cubic-bezier(.22, 1, .36, 1), top .36s cubic-bezier(.22, 1, .36, 1), width .36s cubic-bezier(.22, 1, .36, 1), height .36s cubic-bezier(.22, 1, .36, 1); }
+.pd-dial-hub[data-open='true'] { transform: translate(-50%, -50%) scale(var(--k, 1)); width: 98px; height: 98px; background: var(--dial-back); box-shadow: none; cursor: default; }
+.pd-dial-hub:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }
+.pd-dial-hub > * { grid-area: 1 / 1; transition: opacity .16s; }
+.pd-dial-hub[data-open='true'] > [data-pill], .pd-dial-hub:not([data-open='true']) > [data-mid] { opacity: 0; }
+.pd-dial-hub > [data-mid] { position: absolute; left: 50%; top: 50%; width: 98px; height: 98px; margin: -49px; }
+[data-mid] > span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; transform-origin: 50% 190%; }
+[data-mid] b { font-family: var(--font-heading); font-size: 19px; line-height: 25px; font-weight: 600; white-space: nowrap; }
+[data-mid] small { max-width: 76px; font-size: 11px; line-height: 14px; text-align: center; color: var(--muted-foreground); }
+[data-mid] .pd-mark { padding: 0 3px; }
+.pd-dial-in { animation: pd-dial-in var(--pd-med) var(--pd-spring) backwards; }
+@keyframes pd-dial-in { from { opacity: 0; scale: .9; } }
+@media (prefers-reduced-motion: reduce) { .pd-dial-ring, .pd-dial-hit, .pd-dial-hub, .pd-dial-hub > * { transition: none; animation: none; } }
 /* the words of a note, as Settings, Notes has them. Upright letters only on purpose: a serif's own slanted ones are of another width, so they are slanted here */
 .pd-note { --n-size: 16px; --n-line: 27px; --n-row: 24px; --n-head: 22px; --n-head-l: 27px; --n-head-s: 18px; }
 [data-note-size='s'] .pd-note { --n-size: 14px; --n-line: 23px; --n-row: 22px; --n-head: 19px; --n-head-l: 23px; --n-head-s: 16px; }

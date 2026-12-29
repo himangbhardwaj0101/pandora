@@ -87,7 +87,7 @@ export function wordAt(box: Element, node: Node, offset: number, end = false): n
 }
 
 // ---------- the bar over selected words ----------
-export type Picked = { piece: number; row: number | null; from: number; to: number; /** where they start, and their upper and lower edge */ x: number; top: number; bottom: number };
+export type Picked = { piece: number; row: number | null; from: number; to: number; /** where they start, and their upper and lower edge */ x: number; top: number; bottom: number; /** their sides, and the middle of their last line */ left: number; right: number; mid: number; /** how tall their letters are */ tall: number };
 /** Which words of the note are selected, and where on the page they are. */
 export function pickedIn(root: HTMLElement): Picked | null {
   const el = document.activeElement, range = document.createRange(); let box: HTMLElement | null = null, from = 0, to = 0;
@@ -103,13 +103,14 @@ export function pickedIn(root: HTMLElement): Picked | null {
     from = wordAt(box, r.startContainer, r.startOffset); to = box.contains(r.endContainer) ? wordAt(box, r.endContainer, r.endOffset, true) : Number(box.dataset.read);
     range.setStart(r.startContainer, r.startOffset); range.setEnd(r.endContainer, r.endOffset);
   }
-  const piece = box.closest<HTMLElement>('[data-piece]'), row = box.closest<HTMLElement>('[data-row]'), at = range.getClientRects()[0];
+  const piece = box.closest<HTMLElement>('[data-piece]'), row = box.closest<HTMLElement>('[data-row]'), rects = [...range.getClientRects()], at = rects[0];
   if (!piece || !at || from >= to) return null;
-  const page = root.getBoundingClientRect();
-  return { piece: Number(piece.dataset.piece), row: row ? Number(row.dataset.row) : null, from, to, x: at.left - page.left, top: at.top - page.top, bottom: range.getBoundingClientRect().bottom - page.top };
+  const page = root.getBoundingClientRect(), all = range.getBoundingClientRect(), low = rects.filter((r) => r.width > 0 && r.bottom > all.bottom - 6);
+  const mid = low.length ? (Math.min(...low.map((r) => r.left)) + Math.max(...low.map((r) => r.right))) / 2 : at.left;
+  return { piece: Number(piece.dataset.piece), row: row ? Number(row.dataset.row) : null, from, to, x: at.left - page.left, top: at.top - page.top, bottom: all.bottom - page.top, left: all.left - page.left, right: all.right - page.left, mid: mid - page.left, tall: Math.max(...rects.map((r) => r.height)) };
 }
 const GAP = 6; // between the bar and the words
-export type Shape = Extract<BlockKind, 'head' | 'dots' | 'nums' | 'quote' | 'code'>;
+export type Shape = Extract<BlockKind, 'head' | 'dots' | 'nums' | 'list' | 'quote' | 'code'>;
 type Tool = { name: string; keys: string; Icon: React.ElementType; /** what it does to the words, or to the whole piece */ dress?: Mark[2]; shape?: Shape };
 export const TOOLS: Record<ToolId, Tool> = {
   b: { name: 'Bold', keys: 'Ctrl B', Icon: BoldIcon, dress: 'b' }, i: { name: 'Italic', keys: 'Ctrl I', Icon: ItalicIcon, dress: 'i' }, u: { name: 'Underline', keys: 'Ctrl U', Icon: UnderlineIcon, dress: 'u' }, s: { name: 'Strikethrough', keys: 'Ctrl Shift X', Icon: StrikeIcon, dress: 's' },
