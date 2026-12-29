@@ -264,7 +264,7 @@ const DROP = [
   { name: 'drop-saving', sizes: 'all', dirty: true, go: async (p) => { await dropOn(p, dropPics(6, 10 + 0, [LONG_NAME]), { hold: true, extra: [{ name: 'notes.txt', type: 'text/plain', text: 'hi' }] }); await settle(p, 1800); } },
   { name: 'drop-saved', sizes: 'all', dirty: true, go: async (p) => { await dropOn(p, dropPics(1, 30 + 3)); await settle(p, 2200); } },
   { name: 'drop-saved-many', sizes: 'half', dirty: true, go: async (p) => { await dropOn(p, dropPics(4, 50 + 6)); await settle(p, 3000); } },
-  { name: 'drop-into-collection', sizes: 'half', dirty: true, go: async (p) => { await dropOn(p, dropPics(1, 70 + 7), { sel: 'nav[aria-label="Library"] button[title^="Interfaces I want to steal"]' }); await settle(p, 2200); } },
+  { name: 'drop-into-collection', sizes: 'half', dirty: true, go: async (p) => { await dropOn(p, dropPics(1, 70 + 7), { sel: 'nav[aria-label="Library"] button[title*="Interfaces I want to steal"]' }); await settle(p, 2200); } },
 ];
 const DROP_WIDGET = [
   { name: 'widget-dropping', dirty: true, go: async (w) => { await dropOn(w, dropPics(3, 90 + 8), { sel: 'button[aria-label="Paste into Pandora"]', hold: true }); await settle(w, 1800); } },
