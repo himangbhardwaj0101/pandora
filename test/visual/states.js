@@ -43,7 +43,7 @@ const DETAILS = /^(Expand|Collapse) details$/;
 const withDetails = async (p, title) => { await openSave(p, title); const b = btn(p, DETAILS); if (await b.getAttribute('aria-expanded') !== 'true') { await b.click(); await settle(p); } };
 const openSections = (p) => p.evaluate(() => document.querySelectorAll('nav[aria-label="Library"] button[aria-expanded="false"]').forEach((b) => b.click()));
 // In a narrow window the sidebar starts closed, over the page.
-const dialOn = async (p) => { await p.evaluate(() => window.pandora.setSetting('notes', { style: 'dial' })); await settle(p, 300); };
+const barOn = async (p) => { await p.evaluate(() => window.pandora.setSetting('notes', { style: 'bar' })); await settle(p, 300); };
 const showSide = async (p) => { const b = p.getByRole('button', { name: 'Show sidebar', exact: true }); if (await b.count()) { await b.click(); await settle(p, 600); } };
 const sidebar = async (p, label) => { await showSide(p); await openSections(p); await settle(p, 500); await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: label }).first().click(); await settle(p, 900); };
 // a page on the icon strip: Gallery, Notes, Collections
@@ -101,7 +101,7 @@ const GALLERY = [
   { name: 'details-note-mixed', sizes: 'all', go: (p) => openSave(p, 'Landing page plan') },
   { name: 'note-new', sizes: 'all', go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 900); } },
   { name: 'note-bold', sizes: 'half', go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 700); await p.keyboard.insertText('**Launch week**: the page goes up on **Thursday**, the note to testers on Friday.\n\n**Nobody gets a build before the backup has run**, and ==every **price** is checked twice==.'); await settle(p, 700); } },
-  { name: 'note-dial', sizes: 'half', dirty: true, keepMouse: true, go: async (p) => { await dialOn(p); await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 700); await p.keyboard.insertText('The page goes up on ==Thursday=={pink} with the new pictures.'); await p.keyboard.press('Home'); await p.keyboard.press('Control+Shift+ArrowRight'); await p.keyboard.press('Control+Shift+ArrowRight'); await settle(p, 500); await p.keyboard.press('Tab'); for (let k = 0; k < 3; k++) await p.keyboard.press('ArrowRight'); await settle(p, 900); } },
+  { name: 'note-dial', sizes: 'half', dirty: true, keepMouse: true, go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 700); await p.keyboard.insertText('The page goes up on ==Thursday=={pink} with the new pictures.'); await p.keyboard.press('Home'); await p.keyboard.press('Control+Shift+ArrowRight'); await p.keyboard.press('Control+Shift+ArrowRight'); await settle(p, 500); await p.keyboard.press('Tab'); for (let k = 0; k < 3; k++) await p.keyboard.press('ArrowRight'); await settle(p, 900); } },
   { name: 'note-slash', sizes: 'all', go: async (p) => { await strip(p, 'Notes'); await p.getByRole('button', { name: /New note/ }).first().click(); await settle(p, 700); await p.keyboard.type('/'); await settle(p, 500); } },
   { name: 'notes-lists', sizes: 'half', go: async (p) => { await strip(p, 'Notes'); await sidebar(p, /^Lists/); } },
   { name: 'notes-filters', sizes: 'half', go: async (p) => { await strip(p, 'Notes'); await clickBtn(p, 'Filters', true); } },
@@ -164,7 +164,7 @@ const GALLERY = [
   { name: 'settings-shortcuts', sizes: 'all', go: (p) => settingsPage(p, 'shortcuts') },
   { name: 'settings-shortcuts-recording', sizes: 'half', go: async (p) => { await settingsPage(p, 'shortcuts'); await p.getByRole('button', { name: /Change$/ }).first().click(); await settle(p, 500); } },
   { name: 'settings-notes', sizes: 'all', go: (p) => settingsPage(p, 'notes') },
-  { name: 'settings-notes-dial', sizes: 'all', dirty: true, go: async (p) => { await dialOn(p); await settingsPage(p, 'notes'); } },
+  { name: 'settings-notes-bar', sizes: 'all', dirty: true, go: async (p) => { await barOn(p); await settingsPage(p, 'notes'); } },
   { name: 'settings-look', sizes: 'all', go: (p) => settingsPage(p, 'look') },
   { name: 'settings-windows', sizes: 'all', go: (p) => settingsPage(p, 'windows') },
   { name: 'settings-about', sizes: 'all', go: (p) => settingsPage(p, 'about') },

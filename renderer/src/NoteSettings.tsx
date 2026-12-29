@@ -96,7 +96,7 @@ export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNo
     </div>
     {group(<>
       {row('Show it for selected words', 'Off: the shortcuts, like Ctrl B, still work.', <Switch id='st-bar' checked={p.bar} onCheckedChange={(bar) => setNotePrefs({ bar })} />, 'st-bar')}
-      {p.bar && row('Style', dial ? 'A small pill by the words opens into a ring with everything in it. Try it in the preview above.' : 'A bar with the buttons you choose, or a round dial with everything in it.', <Pick name='Style' k='style' of={[['bar', 'Bar'], ['dial', 'Dial']]} />)}
+      {p.bar && row('Style', dial ? 'A small pill by the words opens into a ring with everything in it. Try it in the preview above.' : 'A bar with the buttons you choose, or a round dial with everything in it.', <Pick name='Style' k='style' of={[['dial', 'Dial'], ['bar', 'Bar']]} />)}
       {p.bar && !dial && <div className='flex flex-col pb-4'>
         {row('Buttons in the bar', ids.length ? 'Press one to add it or take it out. Drag them in the preview above to change the order.' : 'With no buttons, the bar stays hidden. Press one to add it.',
           <Button variant='secondary' className='flex-none rounded-full' disabled={same} onClick={() => { setNotePrefs({ tools: TOOL_IDS, off: [] }); announce('The bar is as it was at the start'); }}>Reset</Button>)}

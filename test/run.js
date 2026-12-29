@@ -896,6 +896,7 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
     const N = require('../lib/notes'), s = 'Buy\n\n• a **b**\n• c\n\n1. x\n2. y\n\n> q\n>\n> r', b = N.toBlocks(s);
     assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'dots', 'nums', 'quote']); assert.strictEqual(N.toText(b), s); assert.deepStrictEqual(N.kindsOf(b), { label: 'plain', has: ['plain'], done: 0, items: 0 });
     assert.deepStrictEqual(N.toBlocks('- a\n- b').map((x) => x.kind), ['list']); assert.deepStrictEqual(N.toBlocks('5. a').map((x) => x.kind), ['text']); assert.deepStrictEqual(N.toBlocks(s, { kind: 'plain' }).map((x) => x.kind), ['text']);
+    { const Q = require('../lib/noteprefs'); assert.strictEqual(Q.tidyPrefs({ mark: '#FACC15', bar: true, tools: ['link'], off: ['i'] }).style, 'dial'); assert.strictEqual(Q.tidyPrefs({ style: 'bar' }).style, 'bar'); } // settings from before there was a dial get it, whoever picks the bar keeps it
     const P = require('../lib/noteprefs'); assert.deepStrictEqual(P.tidyPrefs({ mark: 'red', size: 'xl', bar: 0 }), P.tidyPrefs()); assert.strictEqual(P.tidyPrefs({ mark: '#facc15' }).mark, '#FACC15');
   });
   await t('notes: the bar keeps every button once, in the chosen order, with the hidden ones in their places', () => {
