@@ -135,6 +135,7 @@ function Gallery() {
   const [fGroup, setFGroup] = React.useState<FilterGroup>('source');
   const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
   const [collFind, setCollFind] = React.useState<string | null>(null); // the sidebar's own "Filter collections" field, once opened
+  const [tagFind, setTagFind] = React.useState<string | null>(null); // and the one for labels
   const panelRef = React.useRef<HTMLDivElement>(null);
   const [settingsAt, setSettingsAt] = React.useState<SettingsPage | null>(null); // the Settings page, when it's open
   const side = useSidebar(panelRef, !!settingsAt);
@@ -744,6 +745,7 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
     : [{ id: 'all', label: 'Everything', icon: <GridIcon />, n: libN('all') }, { id: 'images', label: 'Screenshots', icon: <ImageIcon />, n: libN('images') }, ...(all.some((i) => i.media === 'video') ? [{ id: 'videos', label: 'Videos', icon: <VideoIcon />, n: libN('videos') }] : []), ...(all.some((i) => i.media === 'sound') ? [{ id: 'sounds', label: 'Sounds', icon: <SoundIcon />, n: libN('sounds') }] : []), { id: 'links', label: 'Links', icon: <LinkIcon />, n: libN('links') },
       { id: 'trash', label: 'Trash', icon: <DeleteIcon />, n: trash.length }, { id: 'recent', label: 'Recently saved', icon: <TimerIcon />, n: libN('recent'), off: true }];
   const tags = tagList(onNotes ? allNotes : all, lib.collections), tagged = tags.list.filter((t) => tags.n.get(t) || f.tags.includes(t)); // one only an empty collection has would find nothing
+  const tagRows = tagFind?.trim() ? tagged.filter((t) => t.toLowerCase().includes(tagFind.trim().toLowerCase())) : tagged;
   const secRows: SideItem[] = [{ id: 'colls', label: 'Collections', icon: <FolderIcon />, n: lib.collections.length }, { id: 'tags', label: 'Labels', icon: <TagIcon />, n: tagged.length }, ...(onNotes ? [] : [
     { id: 'bg', label: 'Background', icon: <ThemeIcon />, badge: false }, { id: 'colour', label: 'Colour', icon: <PaletteIcon />, badge: false },
     { id: 'sources', label: 'Sources', icon: <GlobeIcon />, n: SOURCES.filter((s) => all.some((i) => sourceOf(i) === s)).length }])];
@@ -841,22 +843,18 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
         )}
 
         {sidePrefs.rows(secRows).map((r) => (r.id === 'tags' ? (tagRow ? (
-        <Section key='tags' id='tags' title='Labels' collapsed={collapsed} setCollapsed={setCollapsed}>
-          <TagCloud list={tagged} n={tags.n} on={view === 'gallery' ? f.tags : []} onTag={(t, more) => { openTag(t, more); if (side.narrow) side.setOpen(false); }} />
+        <Section key='tags' id='tags' title='Labels' collapsed={collapsed} setCollapsed={setCollapsed}
+          extra={<span className='flex items-center text-muted-foreground'><FindButton what='labels' on={tagFind !== null} onClick={() => { setCollapsed((c) => ({ ...c, tags: false })); setTagFind(tagFind === null ? '' : null); }} /></span>}>
+          {tagFind !== null && <FindField what='labels' value={tagFind} none={!tagRows.length} set={setTagFind} />}
+          <TagCloud list={tagRows} finding={!!tagFind?.trim()} n={tags.n} on={view === 'gallery' ? f.tags : []} onTag={(t, more) => { openTag(t, more); if (side.narrow) side.setOpen(false); }} />
         </Section>
         ) : null) : r.id === 'colls' ? (
         <Section key='colls' id='colls' title='Collections' collapsed={collapsed} setCollapsed={setCollapsed}
           extra={<span className='flex items-center gap-0.5 text-muted-foreground'>
-            <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='Filter collections' title='Filter collections' aria-expanded={collFind !== null} onClick={() => { setCollapsed((c) => ({ ...c, colls: false })); setCollFind(collFind === null ? '' : null); }}><SearchIcon /></Button>
+            <FindButton what='collections' on={collFind !== null} onClick={() => { setCollapsed((c) => ({ ...c, colls: false })); setCollFind(collFind === null ? '' : null); }} />
             <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='New collection' title='New collection' onClick={() => colls.make()}><AddIcon /></Button>
           </span>}>
-          {collFind !== null && (
-            <InputGroup className='pd-section-in mb-1 h-8'>
-              <InputGroupAddon><SearchIcon className='size-3.5' /></InputGroupAddon>
-              <InputGroupInput autoFocus value={collFind} aria-label='Filter collections' placeholder='Filter collections' onChange={(e) => setCollFind(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setCollFind(null); } }} />
-            </InputGroup>
-          )}
+          {collFind !== null && <FindField what='collections' value={collFind} none={!collRows.length} set={setCollFind} />}
           {collRows.map((name, at) => {
             const tgt = dropTarget === name;
             const on = view === 'gallery' && !box && f.coll === name;
@@ -1260,6 +1258,22 @@ const plain = (k: string) => k.replace(/\+/g, ' ');
 }
 
 // ---------------- small pieces ----------------
+/** The search in a sidebar section's header, and the field it opens. It narrows only the list under it. */
+function FindButton({ what, on, onClick }: { what: string; on: boolean; onClick: () => void }) {
+  return <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' data-find={what} aria-label={`Filter ${what}`} title={`Filter ${what}`} aria-expanded={on} onClick={onClick}><SearchIcon /></Button>;
+}
+function FindField({ what, value, none, set }: { what: string; value: string; none: boolean; set: (v: string | null) => void }) {
+  return (
+    <>
+      <InputGroup className='pd-section-in mb-1 h-8'>
+        <InputGroupAddon><SearchIcon className='size-3.5' /></InputGroupAddon>
+        <InputGroupInput autoFocus value={value} aria-label={`Filter ${what}`} placeholder={`Filter ${what}`} onChange={(e) => set(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); set(null); document.querySelector<HTMLElement>(`[data-find=${what}]`)?.focus(); } }} />
+      </InputGroup>
+      <span role='status' className={none ? 'px-2 py-1 text-xs text-muted-foreground [overflow-wrap:anywhere]' : 'sr-only'}>{none ? `No ${what} match “${value.trim()}”` : ''}</span>
+    </>
+  );
+}
 function Section({ id, title, extra, children, collapsed, setCollapsed }: {
   id: string; title: string; extra?: React.ReactNode; children: React.ReactNode;
   collapsed: Record<string, boolean>; setCollapsed: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;

@@ -35,6 +35,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 ## Better
 - **Colours you can see.** A saved colour fills its whole card in the Gallery, with its code large on top.
 - **A smoother Shelf.** The mouse wheel glides along your clips.
+- **Find a label.** Labels in the sidebar have a search now, like Collections.
 - **Keep listening.** Leave a sound or video while it plays, and it carries on in a small player in the corner. Press it to go back to the save.
 - **Back means back.** One step at a time, to the page as you left it.
 - **A sidebar as wide as you like.** Drag its edge. Push it all the way in and it folds, then comes back as wide as you left it.

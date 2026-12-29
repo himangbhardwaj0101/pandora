@@ -132,6 +132,7 @@ const GALLERY = [
   { name: 'sidebar-least', sizes: 'half', dirty: true, go: async (p) => { const e = p.getByRole('separator', { name: 'Sidebar width' }); if (!(await e.count()) || await e.getAttribute('aria-valuenow') === '0') await showSide(p); await openSections(p); await e.focus(); await p.keyboard.press('Home'); await settle(p, 700); } },
   { name: 'note-dialog', sizes: 'all', dirty: true, go: async (p) => { await p.mouse.click(5, 300); await p.keyboard.press('n'); await settle(p, 700); await p.keyboard.type('Client portal\nlogin: studio@acme.test\npassword: Orchard-77-blue'); await settle(p, 900); } },
   // the sidebar: closed, open over a narrow window, and the window that arranges it
+  { name: 'sidebar-find', sizes: 'half', go: async (p) => { await showSide(p); await clickBtn(p, 'Filter labels', true); await p.getByRole('textbox', { name: 'Filter labels' }).fill('wo'); await clickBtn(p, 'Filter collections', true); await p.getByRole('textbox', { name: 'Filter collections' }).fill('zzz'); await settle(p, 400); } },
   { name: 'sidebar-closed', sizes: 'half', go: async (p) => { await showSide(p); await clickBtn(p, 'Hide sidebar', true); } },
   { name: 'sidebar-over', sizes: 'min', go: showSide },
   { name: 'customize-sidebar', sizes: 'all', go: async (p) => { await clickBtn(p, 'Customize sidebar', true); } },

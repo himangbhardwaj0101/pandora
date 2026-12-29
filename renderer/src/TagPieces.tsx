@@ -97,13 +97,13 @@ export function TagAsk({ lib, all, showToast, onOpen }: { lib: Library; all: Ite
 
 // ---------------- in the sidebar ----------------
 const FEW = 12;
-export function TagCloud({ list, n, on, onTag }: { list: string[]; n: Map<string, number>; on: string[]; onTag: (t: string, more: boolean) => void }) {
+export function TagCloud({ list, finding, n, on, onTag }: { list: string[]; /** someone typed: every match shows */ finding?: boolean; n: Map<string, number>; on: string[]; onTag: (t: string, more: boolean) => void }) {
   const [every, setEvery] = React.useState(false);
-  const few = list.slice(0, FEW), shown = every ? list : [...few, ...on.filter((t) => list.includes(t) && !few.includes(t))];
+  const few = list.slice(0, FEW), shown = every || finding ? list : [...few, ...on.filter((t) => list.includes(t) && !few.includes(t))];
   return (
     <div className='flex flex-wrap gap-1.5 px-2 pt-1.5'>
       {shown.map((t) => <TagButton key={t} tag={t} n={n.get(t) || 0} on={on.includes(t)} onClick={(e) => onTag(t, e.ctrlKey || e.metaKey)} />)}
-      {list.length > FEW + 1 && (
+      {!finding && list.length > FEW + 1 && (
         <button type='button' aria-expanded={every} onClick={() => setEvery(!every)} className='h-6.5 rounded-full px-2.5 text-xs text-muted-foreground outline-none transition-colors hover:bg-foreground/8 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'>{every ? 'Show fewer' : `All ${list.length}`}</button>
       )}
     </div>
