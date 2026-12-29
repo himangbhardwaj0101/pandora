@@ -96,6 +96,71 @@ function mockFetch(routes) {
     assert.deepStrictEqual(new Library(d).snapshot().info, {});
     assert.ok(fs.existsSync(path.join(d, 'images', 'collections.json.damaged')));
   });
+  await t('projects: three levels, the same name in different places, and Undo', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-'));
+    const lib = new Library(d);
+    const { name, made } = lib.addProject({ name: 'UI/UX Design', project: 'ui-ux', color: '#9a86c9', inside: [{ name: 'Components', color: '#7fa892', inside: ['Buttons', 'Menus'] }, { name: 'Typography', inside: ['Buttons'] }] });
+    assert.strictEqual(name, 'UI/UX Design'); assert.strictEqual(made.length, 6);
+    let s = new Library(d).snapshot();
+    assert.strictEqual(s.collections[0], 'UI/UX Design', 'projects come first');
+    assert.strictEqual(new Set(s.collections.map((c) => c.toLowerCase())).size, s.collections.length, 'every key is its own');
+    assert.strictEqual(s.info['Typography (UI/UX Design)'].name, 'Typography');
+    assert.deepStrictEqual(s.info['Buttons (Typography)'], { parent: 'Typography (UI/UX Design)', name: 'Buttons' });
+    assert.throws(() => lib.addProject({ name: 'ui/ux design', inside: [] }));
+    assert.throws(() => lib.setCollectionInfo('UI', { parent: 'Buttons' }), 'no fourth level');
+    assert.throws(() => lib.setCollectionInfo(name, { parent: 'UI' }));
+    assert.throws(() => lib.setCollectionInfo('Typography', { parent: name }), 'one of that name is there');
+    // a new one goes where it was asked for, and an old name is found only in its own place
+    assert.strictEqual(lib.addCollection('Buttons', { parent: 'Components' }), 'Buttons');
+    assert.strictEqual(lib.addCollection('Menus'), 'Menus 2');
+    assert.strictEqual(lib.labelOf('Menus 2'), 'Menus');
+    // a loose one with sub-collections can move into a project, and back
+    lib.addCollection('Pricing', { parent: 'UI' });
+    lib.setCollectionInfo('UI', { parent: name });
+    assert.strictEqual(lib.snapshot().info.Pricing.parent, 'UI');
+    lib.setCollectionInfo('UI', { parent: null });
+    assert.throws(() => lib.setCollectionInfo('UI', { parent: 'Branding' }));
+    // names: the key follows, what is inside follows the key
+    assert.strictEqual(lib.renameCollection('Components', 'Branding'), 'Branding (UI/UX Design)');
+    assert.strictEqual(lib.snapshot().info.Buttons.parent, 'Branding (UI/UX Design)');
+    assert.throws(() => lib.renameCollection('Typography (UI/UX Design)', 'Branding'));
+    assert.strictEqual(lib.renameCollection('Branding (UI/UX Design)', 'Components'), 'Components');
+    // deleted with everything in it, the saves stay, and Undo puts all of it back
+    const it = lib.addItem({ kind: 'note', title: 'a', text: 'x', collections: ['Buttons (Typography)', 'UI'] }), only = lib.addItem({ kind: 'note', title: 'b', text: 'y', collections: ['Buttons'] });
+    const had = lib.snapshot(), { moved, undo } = lib.deleteTree(name);
+    assert.strictEqual(moved, 1); assert.deepStrictEqual(lib._find(it.id).collections, ['UI']); assert.deepStrictEqual(lib._find(only.id).collections, []);
+    assert.ok(!new Library(d).snapshot().collections.includes('Buttons'));
+    lib.restoreTree(JSON.parse(JSON.stringify(undo)));
+    s = new Library(d).snapshot();
+    assert.deepStrictEqual(s.collections, had.collections); assert.deepStrictEqual(s.info, had.info);
+    assert.deepStrictEqual([...s.items.find((i) => i.id === it.id).collections].sort(), ['Buttons (Typography)', 'UI']);
+    // one collection taken out of a project leaves what was inside it in the project
+    lib.deleteCollection('Components');
+    assert.strictEqual(lib.snapshot().info.Menus.parent, name);
+    // a loop in the file is not followed
+    lib.info.UI = { parent: 'Branding' }; lib.info.Branding = { parent: 'UI' };
+    assert.ok(lib.snapshot().collections.includes('UI') && lib.snapshot().collections.includes('Branding'));
+    assert.strictEqual(lib.suggest('A tidy menus page'), 'Menus');
+  });
+  await t('projects: an older library opens untouched, and 1.3.0 reads one with projects', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-old-')); fs.mkdirSync(path.join(d, 'images'));
+    const old = JSON.stringify({ version: 2, collections: ['UI', 'Motion', 'Pricing'], widgetHidden: ['Motion'], items: [{ id: 'a', kind: 'note', title: 't', text: 'x', collections: ['Pricing'], comments: [], createdAt: '2026-01-01T00:00:00.000Z' }], lastCollection: 'UI' });
+    const info = JSON.stringify({ version: 1, info: { Pricing: { parent: 'UI', color: '#9a86c9' } } });
+    fs.writeFileSync(path.join(d, 'pandora.json'), old); fs.writeFileSync(path.join(d, 'images', 'collections.json'), info);
+    const lib = new Library(d), s = lib.snapshot();
+    assert.deepStrictEqual(s.collections, ['UI', 'Pricing', 'Motion']); assert.deepStrictEqual(s.info, { Pricing: { parent: 'UI', color: '#9a86c9' } });
+    assert.strictEqual(fs.readFileSync(path.join(d, 'pandora.json'), 'utf8'), old); assert.strictEqual(fs.readFileSync(path.join(d, 'images', 'collections.json'), 'utf8'), info);
+    lib.addProject({ name: 'Work', project: 'ui-ux', inside: [{ name: 'UI', inside: ['Pricing'] }] });
+    lib.setInCollection('a', 'Pricing (UI)', true);
+    // the 1.3.0 release's own library, as it was published
+    const Old = require('./fixtures/1.3.0/library').Library, then = new Old(d);
+    assert.deepStrictEqual(then.data.collections, ['UI', 'Motion', 'Pricing', 'Work', 'UI (Work)', 'Pricing (UI)']);
+    then.renameCollection('Motion', 'Moving'); then.addItem({ kind: 'note', title: 'new', text: 'z', collections: ['UI (Work)'] });
+    const back = new Library(d).snapshot();
+    assert.strictEqual(back.info['Pricing (UI)'].parent, 'UI (Work)'); assert.strictEqual(back.info['UI (Work)'].name, 'UI');
+    assert.deepStrictEqual(back.items.find((i) => i.id === 'a').collections, ['Pricing', 'Pricing (UI)']);
+    assert.ok(back.collections.includes('Moving'));
+  });
   await t('pins stay with saves and collections; pinned collections come first', () => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-pin-'));
     const lib = new Library(d);

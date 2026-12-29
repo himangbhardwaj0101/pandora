@@ -12,7 +12,7 @@ const NO_KEYS = TEST_HOME && !process.env.PANDORA_TEST_KEYS; // tests leave the 
 if (TEST_HOME) { app.setPath('documents', path.join(TEST_HOME, 'Documents')); app.setPath('userData', path.join(TEST_HOME, 'userData')); }
 // Tests also fix the clock (PANDORA_TEST_NOW) so dates on screen don't change with the day the suite runs.
 if (TEST_HOME && process.env.PANDORA_TEST_NOW) require('./lib/test-clock').freezeClock(Date.parse(process.env.PANDORA_TEST_NOW));
-const { Library, suggestCollection } = require('./lib/library');
+const { Library } = require('./lib/library');
 const { KINDS: PRIVATE, maskText, sureIn } = require('./lib/sensitive');
 const { noteTitle, copyText, picturesIn } = require('./lib/notes');
 const { tidyPrefs } = require('./lib/noteprefs');
@@ -721,7 +721,7 @@ function previewFromImage(buffer, ext, title) {
   const meta = { kind: 'image', title: title || 'Screenshot', site: 'Screenshot', width: size.width, height: size.height, ext, ...analyzeImage(img) };
   pending.set(token, { buffer, ext, meta });
   const snap = lib.outline();
-  return { token, ...meta, preview: dataUrl(buffer, ext), suggested: title ? suggestCollection(title, snap.collections) : null, lastCollection: snap.lastCollection, duplicate: dupBytes(buffer) };
+  return { token, ...meta, preview: dataUrl(buffer, ext), suggested: title ? lib.suggest(title) : null, lastCollection: snap.lastCollection, duplicate: dupBytes(buffer) };
 }
 
 // Same image bytes as a save already in the library (screenshots pasted twice).
@@ -757,7 +757,7 @@ async function openMedia(file, name) {
   const kind = media.mediaOf(name), token = newToken(), title = path.basename(name, path.extname(name)).trim() || (kind === 'video' ? 'Video' : 'Sound');
   const meta = { kind: 'image', media: kind, bytes, title, site: kind === 'video' ? 'Video' : 'Sound' }, snap = lib.outline();
   pending.set(token, { buffer: null, ext: 'jpg', meta, file, fileExt: media.extOf(name) });
-  return { token, ...meta, src: `pandora://pending/${token}.${media.extOf(name)}`, preview: null, suggested: suggestCollection(title, snap.collections), lastCollection: snap.lastCollection, duplicate: await dupFile(file, bytes) };
+  return { token, ...meta, src: `pandora://pending/${token}.${media.extOf(name)}`, preview: null, suggested: lib.suggest(title), lastCollection: snap.lastCollection, duplicate: await dupFile(file, bytes) };
 }
 const dropTemp = (p) => { if (p && p.temp) fs.unlink(p.file, () => {}); };
 /** Into the library for good. A video or sound is copied first. */
@@ -826,7 +826,7 @@ function registerIpc() {
     return {
       token, ...meta, warning: r.warning,
       preview: r.image ? dataUrl(r.image.buffer, r.image.ext) : null,
-      suggested: suggestCollection(`${r.title} ${r.url}`, snap.collections),
+      suggested: lib.suggest(`${r.title} ${r.url}`),
       lastCollection: snap.lastCollection,
       duplicate: dupInfo(r.url) || dupInfo(url)
     };
@@ -841,7 +841,7 @@ function registerIpc() {
     pending.set(token, { buffer: null, ext: null, meta });
     const snap = lib.outline();
     const same = lib.data.items.find((i) => i.kind === 'note' && i.text === body);
-    return { token, ...meta, preview: null, sensitive: sureIn(body), suggested: suggestCollection(body, snap.collections), lastCollection: snap.lastCollection,
+    return { token, ...meta, preview: null, sensitive: sureIn(body), suggested: lib.suggest(body), lastCollection: snap.lastCollection,
       duplicate: same ? { id: same.id, title: same.title, collections: same.collections, createdAt: same.createdAt } : null };
   });
 
@@ -918,7 +918,7 @@ function registerIpc() {
     const r = await resolveLink(text, net.fetch.bind(net));
     let width, height, analysis = {};
     if (r.image) { const s = nativeImage.createFromBuffer(r.image.buffer); if (!s.isEmpty()) ({ width, height } = s.getSize()); analysis = analyzeImage(s); }
-    const target = collection || suggestCollection(`${r.title} ${r.url}`, lib.data.collections) || null;
+    const target = collection || lib.suggest(`${r.title} ${r.url}`) || null;
     const item = lib.addItem({ kind: 'link', url: r.url, site: r.site, title: r.title || r.site, width, height, ext: r.image && r.image.ext, isVideo: r.isVideo, collections: target ? [target] : [], ...analysis }, r.image && r.image.buffer, r.video);
     byBubble(e, item); afterSave(item);
     return { item, warning: r.warning };
@@ -928,7 +928,7 @@ function registerIpc() {
   ipcMain.handle('quicksave:text', (e, text, collection, title, masked) => {
     const body = String(text || '').replace(/\r\n/g, '\n').trim();
     if (!body) throw new Error('Write something first');
-    const target = collection || suggestCollection(body, lib.data.collections) || null;
+    const target = collection || lib.suggest(body) || null;
     const item = lib.addItem({ kind: 'note', title: String(title || '').trim() || noteTitle(body), text: body, site: 'Note', collections: target ? [target] : [], ...(typeof masked === 'boolean' ? { masked } : {}) });
     byBubble(e, item); broadcast();
     return item;
@@ -989,10 +989,13 @@ function registerIpc() {
   ipcMain.handle('item:reveal', (_e, id) => { const it = lib.data.items.find((i) => i.id === id); const f = it && fileOf(it); if (f) shell.showItemInFolder(f); });
   ipcMain.handle('open:external', (_e, url) => { if (/^https?:\/\//i.test(String(url))) shell.openExternal(url); });
 
-  ipcMain.handle('collection:add', (_e, name, inWidget) => { const n = lib.addCollection(name, { inWidget: inWidget !== false }); broadcast(); return n; });
-  ipcMain.handle('collection:rename', (_e, from, to) => { lib.renameCollection(from, to); mneme.renamed(from, to); broadcast(); mnemeSend(); });
+  ipcMain.handle('collection:add', (_e, name, inWidget, parent) => { const n = lib.addCollection(name, { inWidget: inWidget !== false, parent: parent || null }); broadcast(); return n; });
+  ipcMain.handle('collection:rename', (_e, from, to) => { const key = lib.renameCollection(from, to); if (key !== from) mneme.renamed(from, key); broadcast(); mnemeSend(); return key; });
   ipcMain.handle('collection:delete', (_e, name) => { const r = lib.deleteCollection(name); mneme.renamed(name, null); broadcast(); mnemeSend(); return r; });
   ipcMain.handle('collection:restore', (_e, name, ids, index, inWidget, undo) => { lib.restoreCollection(name, ids, index, inWidget, undo); broadcast(); });
+  ipcMain.handle('project:add', (_e, spec) => { const r = lib.addProject(spec); broadcast(); return r; });
+  ipcMain.handle('collection:deleteTree', (_e, name) => { const r = lib.deleteTree(name); (r.gone || []).forEach((c) => mneme.renamed(c, null)); broadcast(); mnemeSend(); return r; });
+  ipcMain.handle('collection:restoreTree', (_e, undo) => { lib.restoreTree(undo); broadcast(); mnemeSend(); });
   ipcMain.handle('collection:info', (_e, name, patch) => { const r = lib.setCollectionInfo(name, patch || {}); broadcast(); return r; });
   // An uploaded cover is kept no bigger than it is ever shown.
   ipcMain.handle('collection:cover', (_e, bytes, ext) => {
@@ -1313,19 +1316,20 @@ function registerIpc() {
     shell.showItemInFolder(zip); return { count, left, shown: true };
   });
   ipcMain.handle('collection:export', async (_e, name, as) => {
-    const ids = lib.data.items.filter((i) => (name === 'Unsorted' ? i.collections.length === 0 : i.collections.includes(name))).map((i) => i.id);
+    const tree = new Set(lib.data.collections.includes(name) ? lib._treeOf(name) : []), label = lib.labelOf(name); // a collection brings what is inside it
+    const ids = lib.data.items.filter((i) => (name === 'Unsorted' ? i.collections.length === 0 : i.collections.some((c) => tree.has(c)))).map((i) => i.id);
     const files = imageEntries(ids); if (!files.length) return { count: 0 };
     const owner = gallery && !gallery.isDestroyed() ? gallery : undefined;
     if (as === 'zip') {
-      const r = await dialog.showSaveDialog(owner, { defaultPath: path.join(app.getPath('downloads'), safe(name) + '.zip'), filters: [{ name: 'Zip', extensions: ['zip'] }] });
+      const r = await dialog.showSaveDialog(owner, { defaultPath: path.join(app.getPath('downloads'), safe(label) + '.zip'), filters: [{ name: 'Zip', extensions: ['zip'] }] });
       if (r.canceled || !r.filePath) return { count: 0 };
       const tmp = r.filePath + '.part';
       try { await writeZipAsync(tmp, files); fs.renameSync(tmp, r.filePath); } catch (e) { try { fs.unlinkSync(tmp); } catch {} if (e && e.code === 'ENOSPC') throw new Error('There isn\'t enough free space for the zip. Free up some space, or pick another drive.'); throw e; }
       return { count: files.length, path: r.filePath };
     }
-    const parent = await pickFolder(`Export ${name} to…`); if (!parent) return { count: 0 };
-    let dir = path.join(parent, safe(name)); let n = 2;
-    while (fs.existsSync(dir)) dir = path.join(parent, `${safe(name)} (${n++})`);
+    const parent = await pickFolder(`Export ${label} to…`); if (!parent) return { count: 0 };
+    let dir = path.join(parent, safe(label)); let n = 2;
+    while (fs.existsSync(dir)) dir = path.join(parent, `${safe(label)} (${n++})`);
     fs.mkdirSync(dir, { recursive: true });
     for (const f of files) await fs.promises.copyFile(f.file, path.join(dir, f.name));
     return { count: files.length, path: dir };
