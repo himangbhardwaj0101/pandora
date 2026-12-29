@@ -1376,7 +1376,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
         <CollectionPicker open={menu} onOpenChange={setMenu} applied={it.collections} collections={collections}
           count={on.count} onToggle={onToggleColl}
           onCreate={async (name, up) => { const n = await api.addCollection(name, true, up); onToggleColl(n, true); }}
-          trigger={<Button variant='ghost' {...(it.collections.some((c) => c !== UNSORTED) ? collTip(it.collections, true) : { title: 'Add collection' })} className={`pointer-events-auto min-w-0 max-w-[60%] justify-start gap-1.5 ${chip}`}>
+          trigger={<Button variant='ghost' {...(it.collections.some((c) => c !== UNSORTED) ? collTip(it.collections, true) : { title: 'Add collection' })} className={`pointer-events-auto min-w-0 max-w-[60%] shrink justify-start gap-1.5 ${chip}`}>
             <CollFace short names={it.collections} none={<span className='truncate'>{UNSORTED}</span>} />
             <ChevronDownIcon className='size-3.5 flex-none opacity-70' />
           </Button>} />
@@ -1385,7 +1385,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
 
       <div className={`pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-end justify-between gap-2 transition-[opacity,translate] duration-200 ${show} ${menu ? '' : 'translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0'}`}>
         {link ? (
-          <Button variant='ghost' className={`pointer-events-auto min-w-0 justify-start gap-1.5 ${chip}`} onClick={() => api.openExternal(link)} title={link}>
+          <Button variant='ghost' className={`pointer-events-auto min-w-0 shrink justify-start gap-1.5 ${chip}`} onClick={() => api.openExternal(link)} title={link}>
             <ArrowUpRightIcon className='size-3.5 flex-none' /><span className='truncate'>{host || 'Visit site'}</span>
           </Button>
         ) : named ? (

@@ -76,7 +76,7 @@ const Row = React.memo(function Row({ id, k, name, label, before, deep = 0, open
 }) {
   return (
     <div id={`${id}-${k}`} data-row={k} role='option' aria-selected={make ? undefined : state === 'on'} aria-checked={state === 'mixed' ? 'mixed' : undefined} style={deep ? { paddingLeft: 10 + deep * 18 } : undefined}
-      onPointerMove={() => { if (!hot) onHot(k); }} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { const at = e.target as Element; if (at.closest('[data-open]')) onOpen?.(name); else onPick(k, !!at.closest('[data-box]')); }}
+      onPointerMove={() => { if (!hot) onHot(k); }} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { const at = e.target as Element; if (at.closest('[data-unfold]')) onOpen?.(name); else onPick(k, !!at.closest('[data-box]')); }}
       className={`flex h-8 flex-none cursor-default items-center gap-2.5 rounded-[10px] px-2.5 text-sm [contain-intrinsic-size:auto_32px] [content-visibility:auto] ${hot ? 'bg-foreground/10' : ''}`}>
       {make ? <>
         <AddIcon className='size-4 flex-none text-muted-foreground' />
@@ -90,7 +90,7 @@ const Row = React.memo(function Row({ id, k, name, label, before, deep = 0, open
         <Dot name={name} art={art} />
         <span className='flex min-w-0 flex-1'>{before && <span className='min-w-0 flex-[0_1_auto] truncate whitespace-pre text-muted-foreground'>{before}</span>}{before && <span className='flex-none whitespace-pre text-muted-foreground'> - </span>}<span className={before ? 'max-w-[75%] flex-none truncate' : 'min-w-0 truncate'}>{label}{sub && <span className='text-muted-foreground'> in {sub}</span>}</span></span>
         {said && <span className='sr-only'>, {said}</span>}
-        {open !== undefined && <span aria-hidden data-open='' className='-my-1 -mr-2 flex h-8 w-8 flex-none items-center justify-center text-muted-foreground hover:text-foreground'><ChevronDownIcon className={`size-3.5 transition-transform duration-200 ${open ? '' : '-rotate-90'}`} /></span>}
+        {open !== undefined && <span aria-hidden data-unfold='' className='-my-1 -mr-2 flex h-8 w-8 flex-none items-center justify-center text-muted-foreground hover:text-foreground'><ChevronDownIcon className={`size-3.5 transition-transform duration-200 ${open ? '' : '-rotate-90'}`} /></span>}
       </>}
     </div>
   );
@@ -173,8 +173,10 @@ export function PickMenu({ open, onOpenChange, trigger, spot, words, art, say = 
   const grown = React.useMemo(() => {
     if (!tree || needle) return null;
     const here = new Set(names), up = new Set([...order.top, ...order.often]), out: { name: string; deep: number; open?: boolean }[] = [];
+    // what opening it would show: something that stands at the top already, with nothing in it, is not shown again
+    const shows = (name: string): string[] => tree.inside(name).filter((c) => here.has(c) && (!up.has(c) || shows(c).length > 0));
     const walk = (name: string, deep: number) => {
-      const kids = tree.inside(name).filter((c) => here.has(c));
+      const kids = shows(name);
       if (up.has(name) && !kids.length) return;
       const open = kids.length ? opened.includes(name) : undefined;
       out.push({ name, deep, open }); if (open) kids.forEach((c) => walk(c, deep + 1));
