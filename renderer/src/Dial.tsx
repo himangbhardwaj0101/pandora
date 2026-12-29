@@ -8,7 +8,7 @@ import * as React from 'react';
 import { announce } from './announce';
 import { still as calm } from './glow';
 import { BoldIcon, DotsIcon, HeadIcon, HighlightIcon, ItalicIcon, LinkIcon, QuoteIcon, UnderlineIcon } from './icons';
-import { notePrefs } from './noteprefs';
+import { notePrefs, type First } from './noteprefs';
 import type { Picked, Shape } from './NoteParts';
 import { TINTS, type BlockKind, type Dress, type Tint } from './notes';
 
@@ -32,7 +32,9 @@ const SEG: Seg[] = [
   { n: 'Blocks', Icon: QuoteIcon, w: 43, of: [{ n: 'Quote', pre: '❘', shape: 'quote' }, { n: 'Code', keys: 'Ctrl E', css: 'font-family:monospace', dress: 'code' }, { n: 'Code block', pre: '{ }', css: 'font-family:monospace;font-size:15px', shape: 'code' }] },
   { n: 'Link', Icon: LinkIcon, keys: 'Ctrl K', css: 'text-decoration:underline;color:var(--highlight)', dress: 'link' },
 ];
-const lastUsed: number[] = SEG.map((s) => (s.n === 'Heading' ? 1 : 0)); // clicking a group itself does what was chosen in it last
+/** Clicking a group itself does what was picked for it in Settings, Notes; for highlights that is your highlight colour. */
+const FIRST: Record<string, [keyof First, string[]]> = { Underline: ['under', ['u', 's']], List: ['list', ['dots', 'nums', 'list']], Heading: ['head', ['large', 'medium', 'small']], Blocks: ['block', ['quote', 'code', 'block']] };
+const firstOf = (g: Seg) => { const f = FIRST[g.n]; return g.of![f ? f[1].indexOf(notePrefs().first[f[0]]) : 0]; };
 const tintOf = (x: Choice) => (x.dress !== 'mark' ? null : x.tint ? TINTS[x.tint as Tint] : 'var(--pd-mark, var(--heat-2))');
 const nameOf = (x: Choice) => (x.dress === 'mark' && x.tint === '' ? (notePrefs().mark === 'theme' ? 'Theme' : 'Your colour') : x.n);
 
@@ -182,7 +184,7 @@ function engine(host: HTMLElement, get: () => DialProps) {
   }
 
   // ---------- the middle: how the words would look ----------
-  const chosen = (): Choice | null => { const g = SEG[hov]; return !g ? null : !g.of ? g : sub >= 0 ? g.of[sub] : g.of.find(on) || g.of[lastUsed[hov]]; };
+  const chosen = (): Choice | null => { const g = SEG[hov]; return !g ? null : !g.of ? g : sub >= 0 ? g.of[sub] : g.of.find(on) || firstOf(g); };
   function centre(first = false) {
     const g = SEG[hov], x = chosen(), n = get().words.split(/\s+/).filter(Boolean).length, is = !!x && on(x), now = x ? `${hov}/${sub}${nameOf(x)}${is}` : `idle${n}`; if (now === said && !first) return; said = now;
     const d = document.createElement('span'), b = document.createElement('b'), s = document.createElement('small'), c = x && tintOf(x);
@@ -209,7 +211,7 @@ function engine(host: HTMLElement, get: () => DialProps) {
     aim(h);
   }
   function use() {
-    const x = chosen(), g = SEG[hov], p = get(); if (!x) return; if (g.of) lastUsed[hov] = g.of.indexOf(x);
+    const x = chosen(), p = get(); if (!x) return;
     own = performance.now(); if (x.dress === 'link') p.onLink(); else if (x.dress) p.onDress(x.dress, x.tint); else p.onShape(x.shape!, x.size);
   }
 

@@ -1,7 +1,7 @@
 // Labels and collections picked with a real mouse, everywhere they can be picked, and written to the library.
 const { test, expect } = require('@playwright/test');
 const { launch } = require('../visual/app');
-const { strip, sidebar } = require('../visual/states');
+const { strip, sidebar, settingsPage } = require('../visual/states');
 
 test.describe('pick', () => {
   let c, g, id;
@@ -71,5 +71,17 @@ test.describe('pick', () => {
     const out = await g.evaluate(() => [...document.querySelectorAll('main article')].flatMap((a) => { const was = a.style.cssText; a.style.width = '205px'; const b = a.getBoundingClientRect();
       const bad = [...a.querySelectorAll('button:not([data-save])')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.right > b.right - 4 || r.left < b.left + 4); }).map((x) => x.innerText || x.ariaLabel); a.style.cssText = was; return bad; }));
     expect(out).toEqual([]);
+  });
+
+  test('a click on a part of the dial does what was picked for it in Settings', async () => {
+    const open = async () => { await strip(g, 'Notes'); await g.getByRole('button', { name: /New note/ }).first().click(); await wait(800); await g.keyboard.insertText('Three small words'); await g.keyboard.press('Home'); await g.keyboard.press('Shift+End'); await wait(600); };
+    /** Out along the dial: the list is under its middle, the heading to its lower left. */
+    const click = async (turn) => { const h = g.locator('[data-hub]'); await h.hover(); await wait(700); const b = await g.locator('[data-hit]').boundingBox(), a = ((turn - 90) * Math.PI) / 180, k = b.width / 308;
+      await g.mouse.move(b.x + b.width / 2 + 78 * k * Math.cos(a), b.y + b.height / 2 + 78 * k * Math.sin(a), { steps: 6 }); await wait(500); await g.mouse.down(); await wait(60); await g.mouse.up(); await wait(900); };
+    const newest = () => g.evaluate(async () => { const l = (await window.pandora.getLibrary()).items.filter((i) => i.kind === 'note').sort((a, b) => b.createdAt - a.createdAt); return JSON.stringify(l.find((i) => JSON.stringify(i).includes('Three small words')) || null); });
+    await open(); await click(180); await g.keyboard.press('Escape'); await g.keyboard.press('Escape'); await wait(1200); expect(await newest()).toContain('• Three small words');
+    await settingsPage(g, 'notes'); await press(g.getByRole('group', { name: 'A click on List' }).getByText('Numbers')); await press(g.getByRole('group', { name: 'A click on Heading' }).getByText('Large')); await wait(400);
+    expect(await g.evaluate(async () => (await window.pandora.getSettings()).notes.first)).toEqual({ under: 'u', list: 'nums', head: 'large', block: 'quote' });
+    await open(); await click(180); await g.keyboard.press('Escape'); await g.keyboard.press('Escape'); await wait(1200); expect(await newest()).toContain('1. Three small words');
   });
 });

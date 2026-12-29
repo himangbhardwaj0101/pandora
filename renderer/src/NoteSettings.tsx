@@ -4,7 +4,7 @@ import { Reorder } from 'motion/react';
 import { announce } from './announce';
 import { ColourPick } from './ColourPick';
 import { AddIcon, CheckIcon } from './icons';
-import { inOrder, movedTools, setNotePrefs, shownTools, TOOL_IDS, useNotePrefs, type NotePrefs, type ToolId } from './noteprefs';
+import { inOrder, movedTools, setNotePrefs, shownTools, TOOL_IDS, useNotePrefs, type First, type NotePrefs, type ToolId } from './noteprefs';
 import { Marked, TickBox } from './NoteCard';
 import { BAR, BAR_BUTTON, BarLine, lineBefore, TOOLS } from './NoteParts';
 import { Dial, type HeadSize } from './Dial';
@@ -58,6 +58,15 @@ function BarPreview({ ids }: { ids: ToolId[] }) {
     </Reorder.Group>
   );
 }
+/** What a plain click on one part of the dial does. */
+function FirstPick<K extends keyof First>({ name, k, of }: { name: string; k: K; of: [First[K], string][] }) {
+  const p = useNotePrefs();
+  return (
+    <ToggleGroup aria-label={name} value={[p.first[k]]} onValueChange={(v: string[]) => { if (v[0]) setNotePrefs({ first: { ...p.first, [k]: v[0] } }); }} spacing={0} pill='rounded-full bg-background shadow-sm' className='flex-none rounded-full bg-muted p-1'>
+      {of.map(([v, label]) => <ToggleGroupItem key={v} value={v} size='sm' className='rounded-full px-3.5 aria-pressed:bg-transparent'>{label}</ToggleGroupItem>)}
+    </ToggleGroup>
+  );
+}
 /** The dial, open beside the words it is for. It works on them, so it can be tried right here. */
 function DialPreview({ children }: { children: React.ReactNode }) {
   const [raw, setRaw] = React.useState('**Lead with the picture**'), [as, setAs] = React.useState<{ kind: BlockKind; size?: HeadSize }>({ kind: 'text' });
@@ -109,6 +118,12 @@ export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNo
         </div>
       </div>}
     </>, 'Formatting')}
+    {dial && group(<>
+      {row('Underline', 'Point at a part of the dial for its other choices. A click on the part itself does this one.', <FirstPick name='A click on Underline' k='under' of={[['u', 'Underline'], ['s', 'Strikethrough']]} />)}
+      {row('List', 'If the words are a list already, a click takes it off.', <FirstPick name='A click on List' k='list' of={[['dots', 'Bullets'], ['nums', 'Numbers'], ['list', 'To tick']]} />)}
+      {row('Heading', 'How big a heading starts.', <FirstPick name='A click on Heading' k='head' of={[['large', 'Large'], ['medium', 'Medium'], ['small', 'Small']]} />)}
+      {row('Blocks', 'Highlight uses your highlight colour, just below.', <FirstPick name='A click on Blocks' k='block' of={[['quote', 'Quote'], ['code', 'Code'], ['block', 'Code block']]} />)}
+    </>, 'What a click in the dial does')}
     {group(<>
       {row('Highlight colour', 'For words you highlight without choosing another colour in the dial.',
         <span role='radiogroup' aria-label='Highlight colour' className='flex flex-none flex-wrap items-center justify-end gap-2.5'>
