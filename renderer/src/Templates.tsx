@@ -8,7 +8,7 @@ import { Folder, useFan } from './Folder';
 import { AddIcon, CheckIcon, ChevronLeftIcon } from './icons';
 import { glow, stepped, TINTS } from './tint';
 import { drawing } from './templateArt';
-import { TEMPLATES, type Template } from './templates';
+import { TEMPLATES, type Template } from './templateList';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';

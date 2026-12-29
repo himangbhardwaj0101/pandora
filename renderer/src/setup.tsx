@@ -24,7 +24,7 @@ import { LearnChevron } from './kit';
 import { HelperCards } from './HelperClip';
 import type { Helper, ProjectSpec } from './api';
 import { TemplatesDialog, TemplatesStep } from './Templates';
-import type { Template } from './templates';
+import type { Template } from './templateList';
 
 // What setup needs from the app. The real app passes window.pandora through
 // realBackend(); the design preview passes a pretend one.

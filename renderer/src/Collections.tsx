@@ -12,7 +12,7 @@ import { useHelper } from './helper';
 import { CollDot, CollTile } from './CollectionPicker';
 import { Folder, useFan, type Paper } from './Folder';
 import { projectsIn, TemplateFace, TemplatesDialog } from './Templates';
-import { examplesFor, type Template } from './templates';
+import { examplesFor, type Template } from './templateList';
 import { glow } from './tint';
 import { COVERS } from './covers';
 import { Mark } from './Mark';

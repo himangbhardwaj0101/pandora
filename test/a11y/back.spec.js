@@ -27,10 +27,12 @@ test.describe('back', () => {
   });
 
   test('labels, collections, filters, scrolling and an open save are each one step', async () => {
+    await strip(g, 'Gallery'); await sidebar(g, /^Everything/); await wait(); // the test before ends on the Shelf page, which can be too short to scroll
     const first = await at(); await sidebar(g, /^Screenshots/); await wait(); const shots = await at(); expect(shots.title).toBe('Screenshots');
     await sidebar(g, /^Navigation/); await wait(); const coll = await at(); expect(coll).not.toEqual(shots);
     await back(); expect(await at()).toEqual(shots); await back(); expect(await at()).toEqual(first);
-    await g.locator('main').evaluate((m) => { (m.scrollHeight > m.clientHeight ? m : [...m.querySelectorAll('*')].find((e) => e.scrollHeight > e.clientHeight + 300 && /auto|scroll/.test(getComputedStyle(e).overflowY)) || m).scrollTop = 700; }); await wait(); const low = await at(); expect(low.top).toBeGreaterThan(300);
+    // the list may still be growing right after a page change
+    await expect.poll(async () => { await g.locator('main').evaluate((m) => { (m.scrollHeight > m.clientHeight ? m : [...m.querySelectorAll('*')].find((e) => e.scrollHeight > e.clientHeight + 300 && /auto|scroll/.test(getComputedStyle(e).overflowY)) || m).scrollTop = 700; }); return (await at()).top; }).toBeGreaterThan(300); await wait(); const low = await at(); expect(low.top).toBeGreaterThan(300);
     await sidebar(g, /^Navigation/); await wait(); await back(); await wait(); expect(Math.abs((await at()).top - low.top)).toBeLessThan(3);
     await sidebar(g, /^Screenshots/); await sidebar(g, /^Screenshots/); await wait(); await back(); await wait(); expect((await at()).title).toBe(first.title); // the same page twice is no step
     // a label pressed in an open save: back is that save again, then the page under it
