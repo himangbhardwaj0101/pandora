@@ -27,6 +27,7 @@ A bigger box, and a shelf above it. Pandora 1.4 has a new Gallery, real pages fo
 - **Private things, masked the moment you save them.** Passwords, one-time codes, API keys, cards, bank and ID numbers and more turn into dots at once, and a small popover asks if you’d like to keep it that way. For a phone number, an address, a date of birth or a UPI ID it asks first. If there are several, decide for each one. It checks your comments too, and knows a wallet’s recovery phrase when it sees one. Your PC does all of the checking, and nothing is sent anywhere.
 - **Masked notes stay masked.** A note you mask yourself is hidden whole when Pandora can't tell which part is private.
 - **Several at once.** Select a few saves or clips and copy them together. Pictures, videos and sounds paste as files, words as text. Copy several files in Explorer, and one press saves them all.
+- **A note from the maker** in Settings, About, with a glass marble to roll over it.
 
 ## Better
 - **Keep listening.** Leave a sound or video while it plays, and it carries on in a small player in the corner. Press it to go back to the save.

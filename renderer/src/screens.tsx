@@ -227,6 +227,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
             <span className='text-sm text-muted-foreground'>Keeps what catches your eye. Only on this PC.</span>
           </div>
         </div>)}
+        <MakerNote plain={lite} />
         {count && <div className='grid grid-cols-3 gap-2'>
           {([[count.saves, 'in the box'], [count.colls, count.colls === 1 ? 'collection' : 'collections'], [count.trash, 'in Trash']] as const).map(([n, label]) => (
             <div key={label} className='flex min-w-0 flex-col items-start gap-0.5 rounded-2xl border border-border bg-card px-3 pb-2.5 pt-3'>
@@ -260,6 +261,25 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
 }
 
 const KEEPS: [number, string][] = [[24, '24 hours'], [168, '7 days'], [720, '30 days'], [0, 'Forever']];
+
+const Marble = React.lazy(() => import('./marble/Marble'));
+const LINKS = { write: 'https://github.com/himangbhardwaj0101/pandora/issues', work: 'https://www.behance.net/himangbhardwaj' };
+// Himang's own words (2026-12-29), with a glass marble on them to roll about. `plain`: Fewer effects, only the words.
+function MakerNote({ plain }: { plain: boolean }) {
+  const box = React.useRef<HTMLDivElement>(null);
+  const to = (href: string, words: string) => <a href={href} onClick={(e) => { e.preventDefault(); api.openExternal(href); }} className='rounded-sm text-foreground underline decoration-foreground/35 underline-offset-3 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring'>{words}</a>;
+  return (
+    <section ref={box} aria-label='A note from the maker' className='@container relative overflow-hidden rounded-2xl border border-foreground/10 bg-card'>
+      <div className={`mbl-text flex flex-col gap-3.5 px-6 pb-7 ${plain ? '' : '@max-[620px]:pb-34'} pt-6 text-[15px] leading-6.5 text-muted-foreground [&>p]:m-0 [&>p]:max-w-[54ch] [&>p]:text-pretty`}>
+        <p className='font-heading text-lg font-semibold text-foreground'>Hello from the bottom of the box.</p>
+        <p>I’m Himang, a UI/UX and product designer. I started Pandora because I was fed up with losing things. They were in my screenshot folders, in my saved links on Instagram, and in random screenshots mixed up with daily life. So I made one place where it all stays together.</p>
+        <p>It started as a fun little project, and turned into a showcase of what I can do as a designer. I made it for all the great designers out there.</p>
+        <p>Thank you for looking inside. If something breaks, or you have an idea, {to(LINKS.write, 'write to me')}. My other work is on {to(LINKS.work, 'Behance')}.</p>
+      </div>
+      {!plain && <React.Suspense fallback={null}><Marble text={box} /></React.Suspense>}
+    </section>
+  );
+}
 
 // A big pick with a picture: a theme, or Pyxis / Mneme.
 function Choice({ on, name, note, onPick, children }: { on: boolean; name: string; note: string; onPick: () => void; children: React.ReactNode }) {

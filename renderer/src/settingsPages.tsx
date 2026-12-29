@@ -32,7 +32,7 @@ const GROUPS: [string, Page[]][] = [
     { id: 'windows', name: 'Start-up', sub: 'How Pandora starts with your PC.', icon: <PowerOnIcon /> },
     { id: 'updates', name: 'Updates', sub: 'What’s new, and what’s next.', icon: <RestartIcon /> },
     { id: 'tour', name: 'Tour & setup', sub: 'See the first steps once more.', icon: <PlayIcon /> },
-    { id: 'about', name: 'About', sub: 'The box, and the story it’s named after.', icon: <InfoIcon /> },
+    { id: 'about', name: 'About', sub: 'The box, who made it, and the story it’s named after.', icon: <InfoIcon /> },
   ]],
 ];
 export const SETTINGS_PAGES = GROUPS.flatMap(([, l]) => l);
