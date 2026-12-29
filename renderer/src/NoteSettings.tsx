@@ -24,7 +24,7 @@ function Pick<K extends 'size' | 'font' | 'done' | 'style'>({ name, k, of }: { n
   const p = useNotePrefs();
   return (
     <ToggleGroup aria-label={name} value={[p[k]]} onValueChange={(v: string[]) => { if (v[0]) setNotePrefs({ [k]: v[0] } as Partial<NotePrefs>); }} spacing={0} pill='rounded-full bg-background shadow-sm' className='flex-none rounded-full bg-muted p-1'>
-      {of.map(([v, label]) => <ToggleGroupItem key={v} value={v} size='sm' className='rounded-full px-3.5 aria-pressed:bg-transparent'>{label}</ToggleGroupItem>)}
+      {of.map(([v, label]) => <ToggleGroupItem key={v} value={v} size='sm' className='rounded-full! px-3.5 aria-pressed:bg-transparent'>{label}</ToggleGroupItem>)}
     </ToggleGroup>
   );
 }
@@ -63,7 +63,7 @@ function FirstPick<K extends keyof First>({ name, k, of }: { name: string; k: K;
   const p = useNotePrefs();
   return (
     <ToggleGroup aria-label={name} value={[p.first[k]]} onValueChange={(v: string[]) => { if (v[0]) setNotePrefs({ first: { ...p.first, [k]: v[0] } }); }} spacing={0} pill='rounded-full bg-background shadow-sm' className='flex-none rounded-full bg-muted p-1'>
-      {of.map(([v, label]) => <ToggleGroupItem key={v} value={v} size='sm' className='rounded-full px-3.5 aria-pressed:bg-transparent'>{label}</ToggleGroupItem>)}
+      {of.map(([v, label]) => <ToggleGroupItem key={v} value={v} size='sm' className='rounded-full! px-3.5 aria-pressed:bg-transparent'>{label}</ToggleGroupItem>)}
     </ToggleGroup>
   );
 }
