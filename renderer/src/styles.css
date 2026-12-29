@@ -574,11 +574,12 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 a.pd-link-word:hover { text-decoration-color: currentColor; }
 :is(u, s) > .pd-link-word, .pd-link-word :is(u, s) { text-decoration-color: currentColor; }
 .pd-quote { border-left: 2px solid color-mix(in oklch, var(--heat-2) 65%, transparent); padding-left: 12px; }
-/* words that are selected: while a note is read, and in the sample note in Settings */
+/* words that are selected: while a note is read */
 .pd-note [data-read] ::selection { background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
 [data-mode='light'] .pd-note [data-read] ::selection { background: color-mix(in oklch, var(--heat-1) 30%, transparent); }
-.pd-picked { background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
-[data-mode='light'] .pd-picked { background: color-mix(in oklch, var(--heat-1) 30%, transparent); }
+/* the words held in Settings, Notes (not .pd-picked: that is a selected save, and its outline ran round the whole page) */
+.pd-words-held { background: color-mix(in oklch, var(--heat-1) 70%, transparent); }
+[data-mode='light'] .pd-words-held { background: color-mix(in oklch, var(--heat-1) 30%, transparent); }
 .pd-under { position: absolute; z-index: 1; inset: 0; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; user-select: none; }
 .pd-under .pd-code-word { font: inherit; }
 .pd-note textarea[data-marked] { text-decoration: none; -webkit-text-fill-color: transparent; }
@@ -733,9 +734,11 @@ a.pd-link-word:hover { text-decoration-color: currentColor; }
 /* A picture or a colour is the whole card. SoftPicture.tsx paints the picture's soft foot, and picks white or dark ink for it. */
 .pd-clip[data-wears='picture'] { background: color-mix(in oklab, var(--tint) var(--wash, 30%), var(--shelf-card, var(--card))); }
 .pd-clip[data-wears='colour'] { background: linear-gradient(170deg, color-mix(in oklab, var(--tint) 90%, white), var(--tint) 45%, color-mix(in oklab, var(--tint) 92%, black)); color: var(--ink); --kind: var(--ink); }
+.pd-colour-face { background: linear-gradient(170deg, color-mix(in oklab, var(--tint) 90%, white), var(--tint) 45%, color-mix(in oklab, var(--tint) 92%, black)); color: var(--ink); }
+[data-star] > * > .pd-colour-face .pd-colour-when { margin-right: 34px; }
 .pd-clip[data-wears='picture'] { --ink: #fff; }
 .pd-clip[data-wears='picture'] .pd-clip-foot { --kind: var(--ink); }
-.pd-clip[data-wears] .pd-clip-foot { --foreground: var(--ink); --muted-foreground: color-mix(in srgb, var(--ink) 86%, transparent); }
+.pd-clip[data-wears] .pd-clip-foot { --foreground: var(--ink); --muted-foreground: color-mix(in srgb, var(--ink) var(--soft, 86%), transparent); }
 .pd-cover { position: absolute; inset: 0; overflow: hidden; }
 .pd-cover-pic { position: absolute; inset: 0; transition: scale 420ms cubic-bezier(.22, 1, .36, 1); }
 .pd-clip:is(:hover, :focus-within) .pd-cover-pic { scale: 1.04; }

@@ -44,7 +44,7 @@ function BarPreview({ ids }: { ids: ToolId[] }) {
   // It starts where the picked words start, as in a note, as far as there is room.
   React.useLayoutEffect(() => {
     const el = ref.current, box = el?.parentElement; if (!el || !box) return;
-    const fit = () => { const words = box.querySelector<HTMLElement>('.pd-picked'); setLeft(Math.max(0, Math.min((words?.getClientRects()[0]?.left ?? 0) - box.getBoundingClientRect().left, box.clientWidth - el.offsetWidth))); };
+    const fit = () => { const words = box.querySelector<HTMLElement>('.pd-words-held'); setLeft(Math.max(0, Math.min((words?.getClientRects()[0]?.left ?? 0) - box.getBoundingClientRect().left, box.clientWidth - el.offsetWidth))); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(box); ro.observe(el); return () => ro.disconnect();
   }, [p.size, p.font]);
   return (
@@ -61,7 +61,7 @@ function BarPreview({ ids }: { ids: ToolId[] }) {
 /** The dial, open beside the words it is for. It works on them, so it can be tried right here. */
 function DialPreview({ children }: { children: React.ReactNode }) {
   const [raw, setRaw] = React.useState('**Lead with the picture**'), [as, setAs] = React.useState<{ kind: BlockKind; size?: HeadSize }>({ kind: 'text' });
-  const words = bare(raw), line = <span className='pd-picked'><Marked text={raw} /></span>;
+  const words = bare(raw), line = <span className='pd-words-held'><Marked text={raw} /></span>;
   return (
     <span className='flex flex-wrap items-center gap-x-6 gap-y-3'>
       <span className='pd-n-text flex min-w-[200px] flex-1 flex-col gap-2.5'>
@@ -90,7 +90,7 @@ export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNo
     <div aria-label='How a note looks' role='group' className='pd-note flex min-h-[248px] flex-col justify-center gap-2.5 rounded-2xl border border-foreground/10 bg-card p-4'>
       {dial ? <DialPreview>{items}</DialPreview> : <><span className='pd-n-head font-heading font-bold tracking-tight'>Launch post</span><span className='pd-n-text flex flex-col gap-1.5'>
         {p.bar && ids.length > 0 && <BarPreview ids={ids} />}
-        <span><Marked text='Keep it ==short and warm==, and ' /><span className={p.bar && ids.length ? 'pd-picked' : ''}><Marked text='**lead with the picture**' /></span>.</span>
+        <span><Marked text='Keep it ==short and warm==, and ' /><span className={p.bar && ids.length ? 'pd-words-held' : ''}><Marked text='**lead with the picture**' /></span>.</span>
       </span>
       {items}</>}
     </div>

@@ -11,7 +11,7 @@ import { tip } from './keymap';
 import { BareVideo, Length, SoundFace } from './MediaPieces';
 import { Marked, Painted, Points, TickBox } from './NoteCard';
 import { NotePicture } from './NoteParts';
-import { blockText, cssOf, firstPieces, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
+import { blockText, cssOf, firstPieces, ago, inkOn, softOn, isFull, noteOf, parseColour, type Block } from './notes';
 import { shown } from './secrets';
 import { detailOf, KIND_ICON, KIND_TINT, pageName, ShelfFace, tintOf, wearsOf } from './ShelfFace';
 
@@ -33,10 +33,7 @@ export const groupOf = (k: Kind): Group => (k === 'picture' ? 'Pictures' : k ===
 export const KIND_LABEL: Record<Kind, string> = { picture: 'Picture', video: 'Video', sound: 'Sound', link: 'Link', colour: 'Colour', list: 'List', code: 'Code', text: 'Text', private: 'Private', mixed: 'Note', set: 'Kept together' };
 export const coloursIn = (it: Item) => noteOf(it).blocks.flatMap((b) => (b.kind === 'colour' ? b.cols : []));
 export const nameOf = (c: Card) => (c.set ? `${c.its.length} clips` : shown(c.its[0], c.its[0].title) || KIND_LABEL[kindOf(c)]);
-export function ago(at: number) {
-  const m = (Date.now() - at) / 60000;
-  return m < 1.5 ? 'Just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} ${m < 2160 ? 'day' : 'days'} ago`;
-}
+export { ago };
 
 /** Which pictures of a save the Shelf may show, and how: blurred for good while it's masked. */
 export function Pic({ it, full = false, reveal = false, cors = false, fit = 'object-cover', className = '' }: { it: Item; full?: boolean; /* the same way SoftFoot asks for it, so it is held in memory once */ cors?: boolean; reveal?: boolean; fit?: string; className?: string }) {
@@ -91,7 +88,7 @@ export function ClipCard({ card, n, fav, picked, picking, hit, done, looked, onC
   const when = said ? <span className='flex flex-none items-center gap-1 font-medium text-foreground'>{done ? <CheckIcon className='size-3.5' /> : <CopyIcon className='size-3.5' />}{said}</span> : <span className='pd-clip-when flex-none'>{ago(card.at)}</span>;
   const key = n < 10 && !picking && !said && <span className='pd-clip-key'>Ctrl {n}</span>;
   return (
-    <div data-kyma-still='' data-wears={wears} data-kind={k} data-clip={card.id} data-hit={hit || undefined} data-picked={picked || looked || undefined} data-picking={picking || undefined} data-words={title ? undefined : ''} data-new={Date.now() - card.at < 15000 || undefined} style={{ '--tint': tintOf(card), '--of': KIND_TINT[k], ...(wears === 'colour' ? { '--ink': inkOn(parseColour(cols[0])!) } : {}) } as React.CSSProperties} draggable onContextMenu={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); if (e.clientX || e.clientY) onMenu(e.clientX, e.clientY); else onMenu(r.left + 16, r.top + 40); }} onDragStart={onDragStart} onDragEnd={onDragEnd} className='pd-clip group/clip'>
+    <div data-kyma-still='' data-wears={wears} data-kind={k} data-clip={card.id} data-hit={hit || undefined} data-picked={picked || looked || undefined} data-picking={picking || undefined} data-words={title ? undefined : ''} data-new={Date.now() - card.at < 15000 || undefined} style={{ '--tint': tintOf(card), '--of': KIND_TINT[k], ...(wears === 'colour' ? { '--ink': inkOn(parseColour(cols[0])!), '--soft': `${softOn(parseColour(cols[0])!) * 100}%` } : {}) } as React.CSSProperties} draggable onContextMenu={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); if (e.clientX || e.clientY) onMenu(e.clientX, e.clientY); else onMenu(r.left + 16, r.top + 40); }} onDragStart={onDragStart} onDragEnd={onDragEnd} className='pd-clip group/clip'>
       <ShelfFace card={card} live={!picking} />
       <span className='pd-clip-foot pointer-events-none absolute inset-x-(--in) bottom-[calc(var(--in)-2px)] z-[1] flex flex-col gap-0.5 text-xs leading-4 text-muted-foreground'>
         <span className='flex items-center gap-1.5'><Icon className='size-3.5 flex-none text-[var(--kind)]' /><span className='flex-none font-medium text-[var(--kind)]'>{card.set ? 'Together' : k === 'text' ? 'Note' : KIND_LABEL[k]}</span><span className='relative flex min-w-0 flex-1 self-stretch'>{detail && !said && <span className='pd-clip-detail truncate tabular-nums'>{detail}</span>}{key && <span className={`absolute top-0 ${title ? 'right-0' : 'left-0'}`}>{key}</span>}</span>{!title && when}</span>

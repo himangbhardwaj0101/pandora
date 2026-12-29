@@ -16,6 +16,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { api, errText, sourceOf, takeLibrary, type Clip, type Item, type Library, type Pending } from './api';
 import { CollectionPicker } from './CollectionPicker';
+import { glide } from './glide';
 import { searchable } from './pieces';
 import { copyText as noteOut } from './notes';
 import { Mark } from './Mark';
@@ -725,7 +726,7 @@ function Shelf() {
               onCreate={async (name) => { const c = await api.addCollection(name, true); await api.mneme.cats([...cats.filter((o) => o !== c), c]); }}
               trigger={<button type='button' className='pd-pill pd-pill-round' aria-label='Choose which collections show here' title='Choose which collections show here'><AddIcon className='size-4' /></button>} />
         </div>
-        <div ref={row} data-kyma-still='' onScroll={measure} onWheel={(e) => { if (!e.deltaX && row.current) row.current.scrollLeft += e.deltaY; }} data-more={more || undefined} className='pd-shelf-row flex overflow-x-auto'>
+        <div ref={row} data-kyma-still='' onScroll={measure} onWheel={glide} data-more={more || undefined} className='pd-shelf-row flex overflow-x-auto'>
           {slot && <Spot key={`slot-${slot.n}`} slot={slot.kind === 'saving'
             ? <span className='pd-slot pd-slot-up flex size-full flex-col items-center justify-center gap-1.5'><Sign icon={UploadIcon} on={false} /><b className='text-sm font-semibold'>Saving…</b></span>
             : <span data-tone='red' className='pd-slot flex size-full flex-col items-center justify-center gap-1 px-3 text-center'><b className='text-sm font-semibold leading-5'>{slot.title}</b><span className='line-clamp-2 text-xs leading-4 text-muted-foreground'>{slot.sub}</span><span className='mt-1.5 flex gap-1.5'><Button className='rounded-full' onClick={slot.retry}>Try again</Button><Button variant='ghost' size='icon' className={x} aria-label='Close' onClick={dismiss}><CloseIcon /></Button></span></span>} />}

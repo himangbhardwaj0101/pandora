@@ -5,9 +5,9 @@ import { SOURCE_META, sourceOf, type Item } from './api';
 import { CodeIcon, ImageIcon, LinkIcon, SelectIcon, NoteIcon, PadlockIcon, PaletteIcon, PlayIcon, SoundIcon, StackIcon, VideoIcon } from './icons';
 import { SoundPill } from './MediaPieces';
 import { clock, formatOf } from './media';
-import { Marked, Painted, Points, TickBox } from './NoteCard';
+import { ColourCode, Marked, Painted, Points, TickBox } from './NoteCard';
 import { NotePicture } from './NoteParts';
-import { bare, blockText, colourRows, plainWords, cssOf, firstPieces, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
+import { bare, blockText, plainWords, cssOf, firstPieces, inkOn, isFull, noteOf, parseColour, type Block } from './notes';
 import { shown } from './secrets';
 import { coloursIn, Face, hostOf, kindOf, Pic, type Card, type Kind } from './ShelfClip';
 import { SoftFoot } from './SoftPicture';
@@ -97,8 +97,7 @@ export function ShelfFace({ card, live }: { card: Card; live: boolean }) {
     if (cols.length > 1) return <span className='pd-cover bottom-[60px]! flex'>{cols.map(({ c, v }) => <i key={c} className='flex-1' style={{ background: cssOf(v) }} />)}</span>;
     const { c, v } = cols[0];
     return <span className='absolute inset-x-(--in) top-(--in) flex flex-col gap-0.5' style={{ color: inkOn(v) }}>
-      <b className='truncate font-heading text-[23px] font-semibold leading-7 tracking-[-.01em]'>{c.toUpperCase()}</b>
-      {colourRows(v).filter(([n, x]) => n !== 'HEX' && x.toUpperCase() !== c.toUpperCase()).slice(0, 2).map(([n, x]) => <span key={n} className='truncate text-xs leading-[18px] opacity-80'>{x}</span>)}</span>;
+      <ColourCode c={c} v={v} /></span>;
   }
   if (k === 'private') return <span className='pd-stage'><span className='flex flex-col items-center gap-2.5 text-muted-foreground'><span className='flex size-12 items-center justify-center rounded-full bg-foreground/10 text-foreground'><PadlockIcon className='size-5' /></span><span className='font-mono text-sm tracking-[.25em]'>••••••••</span></span></span>;
   const full = noteOf(it).blocks.filter(isFull), alone = full.length === 1;
