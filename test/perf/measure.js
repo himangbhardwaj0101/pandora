@@ -5,7 +5,7 @@
 //   PD_PERF_JSON=out.json ...             -> also writes the numbers as JSON
 //
 // Measures, per library size:
-//   load      reading pandora.json (main process, plain node)
+//   load      the first start: moving a 1.4 library in (main process, plain node)
 //   write     one change written to disk (a comment added)
 //   open      gallery asked to open -> first card picture on screen
 //   cards     how many cards are in the page (should stay small: only what's near the screen)
@@ -61,6 +61,7 @@ async function measure(count) {
     fs.rmSync(path.join(home, 'backup.zip'), { force: true });
     // ---- Trash: everything older than 0 days goes ----
     t = performance.now(); lib.purgeExpired(0.0001, Date.now() + 864e5 * 60); if (lib.flush) lib.flush(); out.trash = ms(t);
+    lib.close(); for (const f of ['library.db', '.pandora']) fs.rmSync(path.join(built.root, f), { recursive: true, force: true }); // the app moves it in itself
     rebuildTrash(built, home, count);
 
     // ---- the app ----

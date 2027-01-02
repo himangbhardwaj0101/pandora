@@ -95,12 +95,12 @@ const trayIcon = () => { if (mac) return mac.menuBarIcon(); const own = path.joi
 // so it isn't sent megabytes of saves on every change. Sending copies the data
 // anyway, so there's no extra copy made here first.
 const forWidget = () => {
-  const near = settings.helper === 'mneme' && mneme ? mneme.near(lib.data.items, settings.mnemeKeep) : { items: [] }; // the Shelf shows its own saves
+  const near = settings.helper === 'mneme' && mneme ? mneme.near(lib.data.items, settings.mnemeKeep, lib.info) : { items: [] }; // the Shelf shows its own saves
   return { ...lib.outline(), ...near, trash: [], tags: lib.allTags() };
 };
 function broadcast() {
   clearTimeout(broadcastTimer); broadcastTimer = null;
-  if (!settings.hadLibrary && fs.existsSync(lib.file)) { settings.hadLibrary = true; saveSettings(); }
+  if (!settings.hadLibrary && lib.kept) { settings.hadLibrary = true; saveSettings(); }
   if (widget && !widget.isDestroyed()) widget.webContents.send('library:changed', forWidget());
   if (gallery && !gallery.isDestroyed()) gallery.webContents.send('library:changed', galleryUpdate());
 }
@@ -632,7 +632,7 @@ function makeThumb(it) {
   } catch (e) { console.error('thumbnail failed', it.id, e && e.message); }
 }
 
-// ---------- backups: the whole library (pandora.json + images + thumbnails) in one .zip ----------
+// ---------- backups: the whole library (library.db + images + thumbnails) in one .zip ----------
 const backupDir = () => path.join(app.getPath('documents'), 'Pandora backups');
 const stamp = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
 function libraryFiles(root) {
@@ -659,11 +659,11 @@ function writeBackup(file) {
 }
 async function writeBackupNow(file) {
   lib.flush();
-  if (!fs.existsSync(lib.file)) throw new Error('There\'s nothing saved yet to back up');
+  if (!lib.kept) throw new Error('There\'s nothing saved yet to back up');
   const info = { app: 'Pandora', version: app.getVersion(), createdAt: new Date().toISOString(), items: lib.data.items.length, collections: lib.data.collections.length };
-  // pandora.json is copied as it is now, so saves made during a long backup can't tear it
-  const json = fs.readFileSync(lib.file);
-  const entries = [{ name: 'pandora-backup.json', data: Buffer.from(JSON.stringify(info, null, 2)) }, { name: 'pandora.json', data: json }, ...libraryFiles(lib.root)];
+  // read as it is now, so saves made during a long backup can't tear it
+  const whole = fs.readFileSync(lib.file);
+  const entries = [{ name: 'pandora-backup.json', data: Buffer.from(JSON.stringify(info, null, 2)) }, { name: path.basename(lib.file), data: whole }, ...libraryFiles(lib.root)];
   const tmp = file + '.part';
   try { await writeZipAsync(tmp, entries.filter((e) => e.data || fs.existsSync(e.file))); fs.renameSync(tmp, file); } catch (e) {
     try { fs.unlinkSync(tmp); } catch {}
@@ -678,7 +678,7 @@ let autoTimer = null;
 function autoBackupSoon(ms) { clearTimeout(autoTimer); autoTimer = setTimeout(runAutoBackup, ms); }
 function runAutoBackup() {
   autoBackupSoon(6 * 3600 * 1000);
-  if (!settings.autoBackup || libraryMissing || !fs.existsSync(lib.file)) return;
+  if (!settings.autoBackup || libraryMissing || !lib.kept) return;
   if (settings.lastBackup && Date.now() - Date.parse(settings.lastBackup) < 7 * 24 * 3600 * 1000) return;
   try {
     fs.mkdirSync(backupDir(), { recursive: true });
@@ -810,6 +810,12 @@ async function copiedPictures() {
 const dragDir = () => { const d = path.join(app.getPath('temp'), 'Pandora drag'); fs.mkdirSync(d, { recursive: true }); return d; };
 
 // ---------- IPC ----------
+// For the newer calls: only Pandora's own pages may ask.
+const OURS = pathToFileURL(path.join(__dirname, 'dist-renderer')).toString();
+function handle(channel, fn) {
+  ipcMain.handle(channel, (e, ...args) => { if (!e.senderFrame || !e.senderFrame.url.startsWith(`${OURS}/`)) throw new Error('Blocked sender'); return fn(...args); });
+}
+
 function registerIpc() {
   ipcMain.handle('library:get', (e) => {
     if (widget && e.sender === widget.webContents) return forWidget();
@@ -820,6 +826,7 @@ function registerIpc() {
   // Told once, the first time the gallery opens after it happened.
   ipcMain.handle('library:notice', () => {
     if (lib.recovered && !lib.recovered.told) { lib.recovered.told = true; return lib.recovered.from; }
+    if (lib.stuck) return lib.stuck.newer ? 'newer' : 'stuck';
     return lib.writeError ? (lib.writeError.code === 'ENOSPC' ? 'full' : 'error') : null;
   });
 
@@ -916,12 +923,15 @@ function registerIpc() {
     return { item, total: lib.data.items.length };
   });
 
+  // Where it was put, else the collection that is collecting (Collect here).
+  const into = (collection) => { const c = collection || (lib.current() || {}).id; return c ? [c] : []; };
+
   // Gallery quick-save: paste straight into a collection, no preview step
   ipcMain.handle('quicksave:image', (e, bytes, ext, collection) => {
     const buf = Buffer.from(bytes);
     const prev = previewFromImage(buf, (ext || 'png').toLowerCase(), null);
     const p = pending.get(prev.token);
-    const item = lib.addItem({ ...p.meta, collections: collection ? [collection] : [], ext: p.ext }, p.buffer);
+    const item = lib.addItem({ ...p.meta, collections: into(collection), ext: p.ext }, p.buffer);
     pending.delete(prev.token); byBubble(e, item); afterSave(item);
     return item;
   });
@@ -954,6 +964,21 @@ function registerIpc() {
   });
 
   ipcMain.handle('discard', (_e, token) => { dropTemp(pending.get(token)); pending.delete(token); });
+  // ---- the library base (docs/library.md) ----
+  const colls = {
+    list: () => lib.listCollections(), create: (name, parent, rule) => lib.createCollection(name, { parent, rule }),
+    update: (id, { name, colour, parentId, coverId, rule } = {}) => { lib.setCollectionInfo(id, { ...(name !== undefined ? { name } : {}), ...(colour !== undefined ? { color: colour } : {}), ...(parentId !== undefined ? { parent: parentId } : {}), ...(coverId !== undefined ? { cover: coverId && /^(k|u|b\d)/.test(coverId) && !lib._find(coverId) ? coverId : coverId && `k${coverId}` } : {}), ...(rule ? { rule } : {}) }); },
+    add: (id, ids) => lib.addToCollection(id, ids), move: (from, to, ids) => lib.moveSaves(from, to, ids), remove: (id, ids) => lib.removeFromCollection(id, ids), onBoards: (id, ids) => lib.onBoards(id, ids),
+    reorder: (id, save, before) => lib.reorderSave(id, save, before || null), order: (id) => lib.orderOf(id),
+    delete: (id) => lib.deleteCollection(id), restore: (ids, at) => lib.restoreCollections(ids, at), purge: (ids) => lib.purgeCollections(ids),
+    setAccess: (id, a) => lib.setAccess(id, a), shareCount: (id) => lib.shareCount(id), setCurrent: (id) => lib.setCurrent(id || null), homesOf: (id) => lib.homesOf(id), opened: (id) => lib.openedCollection(id)
+  };
+  for (const [k, fn] of Object.entries(colls)) handle(`collections:${k}`, (...a) => { const r = fn(...a); if (broadcastTimer) broadcast(); return r; });
+  handle('library:undo', (id) => { const d = lib.undo(id); broadcast(); return d; });
+  handle('library:redo', () => { const d = lib.redo(); broadcast(); return d; });
+  handle('library:lastDid', () => lib.lastDid());
+  setInterval(() => { try { lib.checkCurrent(); } catch {} }, 60 * 1000);
+
   ipcMain.handle('items:tag', (_e, ids, change) => { const r = lib.tagItems(ids, change); broadcast(); return r; });
   ipcMain.handle('item:update', (_e, id, patch) => { const r = lib.updateItem(id, patch); broadcast(); return r; });
   ipcMain.handle('item:delete', (_e, id) => { lib.deleteItem(id); broadcast(); });
@@ -1001,12 +1026,8 @@ function registerIpc() {
   ipcMain.handle('open:external', (_e, url) => { if (/^https?:\/\//i.test(String(url))) shell.openExternal(url); });
 
   ipcMain.handle('collection:add', (_e, name, inWidget, parent) => { const n = lib.addCollection(name, { inWidget: inWidget !== false, parent: parent || null }); broadcast(); return n; });
-  ipcMain.handle('collection:rename', (_e, from, to) => { const key = lib.renameCollection(from, to); if (key !== from) mneme.renamed(from, key); broadcast(); mnemeSend(); return key; });
-  ipcMain.handle('collection:delete', (_e, name) => { const r = lib.deleteCollection(name); mneme.renamed(name, null); broadcast(); mnemeSend(); return r; });
-  ipcMain.handle('collection:restore', (_e, name, ids, index, inWidget, undo) => { lib.restoreCollection(name, ids, index, inWidget, undo); broadcast(); });
+  ipcMain.handle('collection:rename', (_e, id, to) => { lib.renameCollection(id, to); broadcast(); return id; });
   ipcMain.handle('project:add', (_e, spec) => { const r = lib.addProject(spec); broadcast(); return r; });
-  ipcMain.handle('collection:deleteTree', (_e, name) => { const r = lib.deleteTree(name); (r.gone || []).forEach((c) => mneme.renamed(c, null)); broadcast(); mnemeSend(); return r; });
-  ipcMain.handle('collection:restoreTree', (_e, undo) => { lib.restoreTree(undo); broadcast(); mnemeSend(); });
   ipcMain.handle('collection:info', (_e, name, patch) => { const r = lib.setCollectionInfo(name, patch || {}); broadcast(); return r; });
   // An uploaded cover is kept no bigger than it is ever shown.
   ipcMain.handle('collection:cover', (_e, bytes, ext) => {
@@ -1043,7 +1064,7 @@ function registerIpc() {
     const l = mneme.list(settings.mnemeKeep);
     if (settings.helper === 'mneme' && widget && !widget.isDestroyed()) widget.webContents.send('library:changed', forWidget()); // the saves behind the list, first
     for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mneme:changed', l, mnemeOwn()); return l; };
-  const mnemeOwn = () => ({ fav: mneme.fav, cats: mneme.cats, sets: mneme.sets });
+  const mnemeOwn = () => ({ fav: mneme.fav, cats: mneme.cats.filter((c) => lib.info[c]), sets: mneme.sets });
   ipcMain.handle('mneme:own', mnemeOwn);
   ipcMain.handle('mneme:get', () => mneme.list(settings.mnemeKeep));
   const partsOf = (id) => { const c = mneme.clips.find((x) => x.id === id); return (c && c.parts) || [id]; };
@@ -1199,16 +1220,16 @@ function registerIpc() {
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
   };
   const useLibrary = (root) => {
-    try { lib.flush(); } catch {}
+    try { lib.close(); } catch {}
     lib = openLibrary(root); libraryMissing = null;
-    settings.libraryPath = root; settings.hadLibrary = fs.existsSync(lib.file); saveSettings();
+    settings.libraryPath = root; settings.hadLibrary = lib.kept; saveSettings();
     backfillSizes(); broadcast(); setTimeout(analyzeOldSaves, 500);
     return settingsSnap();
   };
   ipcMain.handle('library:locate', async () => {
     const dir = await pickFolder('Find your Pandora folder');
     if (!dir) return null;
-    if (!fs.existsSync(path.join(dir, 'pandora.json'))) throw new Error('That folder has no pandora.json in it. Pick the folder that holds pandora.json and images.');
+    if (!Library.isIn(dir)) throw new Error('There is no Pandora library in that folder. Pick the one that holds library.db (or pandora.json) and images.');
     return useLibrary(dir);
   });
   // First-run setup's "Start a fresh box": a new, empty library next to the old one ("Pandora 2", "Pandora 3"…).
@@ -1224,7 +1245,7 @@ function registerIpc() {
   ipcMain.handle('library:change', async () => {
     const dir = await pickFolder('Choose where Pandora keeps your saves');
     if (!dir || path.resolve(dir) === path.resolve(lib.root)) return null;
-    if (!fs.existsSync(path.join(dir, 'pandora.json'))) {
+    if (!Library.isIn(dir)) {
       // copy the current library across so nothing is left behind; the old folder stays as a backup
       fs.mkdirSync(path.join(dir, 'images', 'thumbs'), { recursive: true });
       for (const sub of ['images', path.join('images', 'thumbs'), path.join('images', 'covers'), path.join('images', 'notes'), path.join('images', 'notes', 'thumbs')]) {
@@ -1233,7 +1254,7 @@ function registerIpc() {
         if (fs.existsSync(from)) for (const f of fs.readdirSync(from)) { const src = path.join(from, f); if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(dir, sub, f)); }
       }
       lib.flush();
-      if (fs.existsSync(lib.file)) fs.copyFileSync(lib.file, path.join(dir, 'pandora.json'));
+      if (lib.kept) fs.copyFileSync(lib.file, path.join(dir, path.basename(lib.file)));
     }
     return useLibrary(dir);
   });
@@ -1255,26 +1276,26 @@ function registerIpc() {
     const zipFile = r.filePaths[0];
     const files = listZip(zipFile);
     const small = (name) => { const e = files.find((f) => f.name === name); if (!e) return null; const fd = fs.openSync(zipFile, 'r'); try { return readEntry(fd, e); } finally { fs.closeSync(fd); } };
-    const json = small('pandora.json');
-    if (!json) throw new Error('That zip isn\'t a Pandora backup (no pandora.json inside)');
-    let data; try { data = JSON.parse(json.toString('utf8')); } catch { throw new Error('The backup\'s pandora.json is damaged'); }
-    if (!data || !Array.isArray(data.items)) throw new Error('The backup\'s pandora.json is damaged');
-    for (const f of files) if (f.name !== 'pandora.json' && f.name !== 'pandora-backup.json' && (!/^images(\/[^/\\]+)+$/.test(f.name) || f.name.split('/').includes('..'))) throw new Error('The backup has an unexpected file in it: ' + f.name);
+    const inZip = ['library.db', 'pandora.json'].find((n) => files.some((f) => f.name === n)); // pandora.json: a backup from 1.4 or before
+    if (!inZip) throw new Error('That zip isn\'t a Pandora backup (no library inside)');
+    const count = Library.look(small(inZip), inZip, app.getPath('temp')); // throws when it can't be read
+    for (const f of files) if (f.name !== inZip && f.name !== 'pandora-backup.json' && (!/^images(\/[^/\\]+)+$/.test(f.name) || f.name.split('/').includes('..'))) throw new Error('The backup has an unexpected file in it: ' + f.name);
     await verifyZip(zipFile, files);
     const info = small('pandora-backup.json');
     let when = ''; try { when = info ? new Date(JSON.parse(info.toString('utf8')).createdAt).toLocaleString() : ''; } catch {}
     const now = lib.data.items.length;
     const ok = await dialog.showMessageBox(owner, {
       type: 'question', buttons: ['Restore', 'Cancel'], defaultId: 0, cancelId: 1, noLink: true,
-      message: `Restore ${data.items.length} saves${when ? ' from ' + when : ''}?`,
+      message: `Restore ${count} saves${when ? ' from ' + when : ''}?`,
       detail: `Your current library${now ? ` (${now} saves)` : ''} is kept in a folder next to it, so nothing is lost.`,
     });
     if (ok.response !== 0) return null;
-    lib.flush();
     const root = lib.root; let keptAt = null;
+    lib.close(); // Windows won't move a folder with a file that is open
+    lib.box.forget();
     if (fs.existsSync(root) && fs.readdirSync(root).length) {
       keptAt = `${root} (before restore ${stamp()})`;
-      try { fs.renameSync(root, keptAt); } catch { fs.cpSync(root, keptAt, { recursive: true }); fs.rmSync(path.join(root, 'images'), { recursive: true, force: true }); try { fs.unlinkSync(path.join(root, 'pandora.json')); } catch {} }
+      try { fs.renameSync(root, keptAt); } catch { fs.cpSync(root, keptAt, { recursive: true }); fs.rmSync(path.join(root, 'images'), { recursive: true, force: true }); for (const f of ['pandora.json', 'pandora.json.bak', 'library.db']) fs.rmSync(path.join(root, f), { force: true }); }
     }
     const zfd = fs.openSync(zipFile, 'r');
     try {
@@ -1287,7 +1308,7 @@ function registerIpc() {
       }
     } finally { fs.closeSync(zfd); }
     useLibrary(root);
-    return { count: data.items.length, keptAt };
+    return { count, keptAt };
   });
 
   // ---- several at once, and export ----
@@ -1365,7 +1386,7 @@ app.whenReady().then(() => {
   const libRoot = settings.libraryPath || path.join(app.getPath('documents'), 'Pandora');
   // A library that used to exist but is gone (deleted or moved) gets a
   // recovery screen in the gallery instead of silently starting empty.
-  if (settings.hadLibrary && !fs.existsSync(path.join(libRoot, 'pandora.json'))) libraryMissing = libRoot;
+  if (settings.hadLibrary && !Library.isIn(libRoot)) libraryMissing = libRoot;
   lib = openLibrary(libRoot);
   ocr.setCacheDir(path.join(app.getPath('userData'), 'ocr'));
 
@@ -1403,7 +1424,7 @@ app.whenReady().then(() => {
   if (!settings.altCOff) { if (settings.copyShortcut === undefined || settings.copyShortcut === 'Alt+C') settings.copyShortcut = ''; settings.altCOff = true; saveSettings(); }
   // Ctrl Alt Down opens the Shelf (Himang, 2026-12-24); it was Ctrl Shift M. Keys that somebody picked stay.
   if (!settings.shelfDown) { if (settings.mnemeShortcut === 'CommandOrControl+Shift+M') settings.mnemeShortcut = 'CommandOrControl+Alt+Down'; settings.shelfDown = true; saveSettings(); }
-  mneme = new Mneme(path.join(app.getPath('userData'), 'mneme.json'));
+  mneme = new Mneme(path.join(app.getPath('userData'), 'mneme.json')); adoptNames(lib);
   // Saves didn't remember how they came in before 1.4: what the Shelf still keeps is where its page starts from.
   for (const c of mneme.clips) lib.came((c.parts || [c.id]).filter((id) => { const i = lib.data.items.find((x) => x.id === id); return i && !(i.via && i.via.shelf); }), 'shelf', c.at);
   registerIpc();
@@ -1471,17 +1492,25 @@ async function backfillSizes() {
   } catch (e) { console.error('size backfill failed', e && e.message); } finally { backfilling = false; }
 }
 
+// The Shelf's collection buttons were kept by name before 1.5.
+function adoptNames(l) { const to = l.db.meta('movedNames') || {}; if (mneme.cats.some((c) => to[c])) mneme.setCats(mneme.cats.map((c) => to[c] || c)); }
+
 // Opens a library and wires up what the app needs to hear from it.
 function openLibrary(root) {
-  const l = new Library(root);
+  const l = new Library(root, app.getPath('userData'));
+  l.collectHours = settings.collectHours;
+  // Every window hears what changed (docs/library.md), and the ones that keep a copy of the saves get them a moment later.
+  l.onChange = (c) => { if (l !== lib) return; for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('library:change', c); broadcastSoon(60); };
   l.onWriteError = (e) => { if (e && gallery && !gallery.isDestroyed()) gallery.webContents.send('library:notice', e.code === 'ENOSPC' ? 'full' : 'error'); };
-  if (l.recovered) console.error('pandora.json could not be read', l.recovered);
+  if (l.recovered) console.error('the library could not be read', l.recovered);
+  if (l.stuck) console.error('the library could not be opened safely', l.stuck);
+  if (mneme) adoptNames(l);
   return l;
 }
 
 function purgeTrash() {
   if (!lib || libraryMissing) return;
-  try { if (lib.purgeExpired(settings.trashDays)) broadcast(); lib.sweepNotePictures(); } catch (e) { console.error('trash purge failed', e && e.message); }
+  try { if (lib.purgeExpired(settings.trashDays)) broadcast(); lib.sweepNotePictures(); lib.sweepCovers(); } catch (e) { console.error('trash purge failed', e && e.message); }
 }
 
 // Saves made before colour analysis existed get their palette filled in once.
@@ -1537,4 +1566,4 @@ app.on('second-instance', again);
 if (mac) app.on('activate', () => { if (gallery && !gallery.isDestroyed()) openGallery(); else if (lib) again(); });
 app.on('window-all-closed', (e) => e.preventDefault()); // live in the tray
 app.on('before-quit', () => { app.isQuitting = true; });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); try { fs.rmSync(dragDir(), { recursive: true, force: true }); } catch {} ocr.stop(); try { if (lib) lib.flush(); } catch (e) { console.error('last save failed', e && e.message); } });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); try { fs.rmSync(dragDir(), { recursive: true, force: true }); } catch {} ocr.stop(); try { if (lib) lib.close(); } catch (e) { console.error('last save failed', e && e.message); } });

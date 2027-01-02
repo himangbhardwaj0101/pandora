@@ -14,6 +14,7 @@ export type Item = {
   /** when it came in through the Shelf or Bubble, if it did */ via?: { shelf?: number; bubble?: number };
   /** its own tags; see tags.ts for the ones it gets from its collections */ tags?: string[];
   sensitive?: SecretKind[]; masked?: boolean; /** ids of the private things left readable in a masked note */ bare?: string[]; /** all of its words are hidden */ whole?: boolean; /** when it was pinned to the top of its list */ pinned?: string; noteKind?: 'plain' | 'link' | 'colour' | 'list';
+  /** goes up with every change of the title or the words */ version?: number; /** the AI app that made it, and whose note it still is */ addedBy?: string; owner?: string;
 };
 /** What's pinned on the Shelf, and the collections it shows as tags. */
 export type ShelfOwn = { fav: string[]; cats: string[]; /** saves kept together, also after the card left the Shelf */ sets: { id: string; parts: string[] }[] };
@@ -56,7 +57,7 @@ export type Collections = {
   reorder(id: string, saveId: string, beforeId: string | null): Promise<void>;
   /** The saves of one collection in its own order. */
   order(id: string): Promise<string[]>;
-  delete(id: string): Promise<{ ids: string[]; at: string; saves: number; boards: number }>;
+  delete(id: string): Promise<{ ids: string[]; at: string; saves: number; boards: number; /** for undo() */ did: number | null }>;
   restore(ids: string[], at?: string): Promise<void>;
   purge(ids: string[]): Promise<void>;
   setAccess(id: string, access: Access | null): Promise<void>;
@@ -66,15 +67,18 @@ export type Collections = {
   opened(id: string): Promise<void>;
 };
 export type Trashed = Item & { deletedAt: string };
-export type CollInfo = { /** what people see, when it isn't the key */ name?: string; /** the template it was made from */ project?: string; parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
+export type CollInfo = { name?: string; /** the template it was made from */ project?: string; parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string;
+  /** its own choice about AI apps; accessOf says what counts */ access?: Access; rule?: Rule; /** the AI app that made it */ madeBy?: string; /** … and nobody opened it yet */ fresh?: boolean };
+/** A collection in the trash, with what went along with it. */
+export type GoneColl = { id: string; name: string; ids: string[]; at: string; color?: string; saves: number; boards: number };
+/** A board, as the lists know it. What is on it: window.pandora.boards. */
+export type BoardItem = { id: string; kind: 'board'; title: string; collections: string[]; createdAt: string };
 export type ProjectSpec = { name: string; project?: string; color?: string; /** in the first setup: the five Pandora starts with go */ fresh?: boolean; inside: { name: string; color?: string; inside: string[] }[] };
-export type TreeUndo = { order: string[]; info: Record<string, CollInfo>; hidden: string[]; saves: Record<string, string[]> };
-export type CollUndo = { index: number; info: CollInfo; kids: string[] };
-export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[];
+export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[];
   /** only the Shelf's window gets this: its stars, its collection buttons, and how many saves each has */ shelf?: { fav: string[]; cats: string[]; n: Record<string, number> } };
 // What main sends after the first full library: only the saves that changed,
 // plus every id in order (see galleryUpdate in main.js).
-export type LibraryPatch = { patch: { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; lastCollection: string; items: string[]; trash: string[]; changed: (Item | Trashed)[] } };
+export type LibraryPatch = { patch: { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; items: string[]; trash: string[]; changed: (Item | Trashed)[] } };
 
 // Applies a patch to the library the window has. Saves that didn't change keep
 // the same object, so everything cached per save stays valid. Returns null if
@@ -90,11 +94,11 @@ export function applyLibraryUpdate(old: Library | null, m: Library | LibraryPatc
   const items: Item[] = [], trash: Trashed[] = [];
   for (const id of p.items) { const i = by.get(id); if (!i) return null; items.push(i as Item); }
   for (const id of p.trash) { const i = by.get(id); if (!i) return null; trash.push(i as Trashed); }
-  return { ...old, info: p.info, collections: p.collections, widgetHidden: p.widgetHidden, lastCollection: p.lastCollection, items, trash };
+  return { ...old, info: p.info, collections: p.collections, widgetHidden: p.widgetHidden, lastCollection: p.lastCollection, boards: p.boards, goneCollections: p.goneCollections, current: p.current, items, trash };
 }
 
 /** backup / nothing: a damaged library file, and what Pandora could bring back; full / error: a change couldn't be written. */
-export type LibraryNotice = 'backup' | 'nothing' | 'full' | 'error' | null;
+export type LibraryNotice = 'backup' | 'nothing' | 'full' | 'error' | /** made by a newer Pandora */ 'newer' | /** couldn't be opened safely: shown, and nothing can be changed */ 'stuck' | null;
 export type Duplicate = { id: string; title: string; collections: string[]; createdAt: string };
 export type Pending = {
   token: string; kind: 'link' | 'image' | 'note'; url?: string; text?: string; sensitive?: SecretKind[]; site?: string; title?: string; width?: number; height?: number;
@@ -159,16 +163,10 @@ type Api = {
   openExternal(url: string): Promise<void>;
   /** Gives back its key. parent: the key of what it goes in. */
   addCollection(name: string, inWidget?: boolean, parent?: string): Promise<string>;
-  addProject(spec: ProjectSpec): Promise<{ name: string; made: string[] }>;
-  /** It and everything inside it; the saves stay. */
-  deleteTree(name: string): Promise<{ moved: number; undo?: TreeUndo }>;
-  restoreTree(undo: TreeUndo): Promise<void>;
-  /** Gives back its key, which follows the name. */
+  addProject(spec: ProjectSpec): Promise<{ name: string; made: string[]; /** for undo() */ did: number | null }>;
   renameCollection(from: string, to: string): Promise<string>;
-  deleteCollection(name: string): Promise<{ moved: number; undo?: CollUndo }>;
   setCollectionInfo(name: string, patch: { [K in keyof CollInfo]: CollInfo[K] | null } | { pinned: string | boolean }): Promise<CollInfo | null>;
   addCover(bytes: Uint8Array, ext: string): Promise<string>;
-  restoreCollection(name: string, ids: string[], index: number, inWidget: boolean, undo?: CollUndo): Promise<void>;
   setCollectionInWidget(name: string, show: boolean): Promise<void>;
   hideWidget(): void;
   showWidget(): void;
@@ -301,12 +299,11 @@ export function takeLibrary(l: Library) {
 export const collectionsRev = () => infoRev;
 export const infoOf = (name: string): CollInfo => info[name] || {};
 
-// A collection is known by one key everywhere (item.collections, api calls); what people read is its label. The two differ
-// when the same name is used in two places. Anything on the screen goes through labelOf or pathOf.
+// A collection is known by its id everywhere (item.collections, api calls). Anything on the screen goes through labelOf or pathOf.
 export const labelOf = (name: string) => infoOf(name).name || name;
 export const insideOf = (name: string): string[] => inside.get(name) || [];
 /** From the project down to it. */
-export function chainOf(name: string): string[] { const out = [name]; for (let up = infoOf(name).parent; up && out.length < 4; up = infoOf(up).parent) out.unshift(up); return out; }
+export function chainOf(name: string): string[] { const out = [name]; for (let up = infoOf(name).parent; up && out.length < 5; up = infoOf(up).parent) out.unshift(up); return out; }
 /** "UI/UX Design - Components - Buttons" */
 export const pathOf = (name: string) => chainOf(name).map(labelOf).join(' - ');
 /** The same, without its own name. */
@@ -315,7 +312,7 @@ export const depthOf = (name: string) => chainOf(name).length - 1;
 /** Itself, or somewhere inside it. */
 export const isIn = (name: string, top: string) => name === top || chainOf(name).includes(top);
 /** Can something be made inside it? */
-export const canHold = (name: string) => { const c = chainOf(name); return c.length === 1 || (c.length === 2 && !!infoOf(c[0]).project); };
+export const canHold = (name: string) => chainOf(name).length < 5 && !infoOf(name).rule;
 
 export const HUES: [string, string][] = [['Slate', '#8a8fa8'], ['Sand', '#c2a37a'], ['Sage', '#7fa892'], ['Violet', '#9a86c9'], ['Clay', '#b98a8a'], ['Sky', '#7f9fc4'], ['Moss', '#9aa37a'], ['Rose', '#c48aa6']];
 // A collection's colour. Without one picked, its name decides, so it stays the same. A sub-collection wears its parent's;

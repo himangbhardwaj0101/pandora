@@ -46,7 +46,7 @@ setTimeout(() => { console.log('too long, stopped'); picture('too-long'); proces
   const shelf = await until('the Shelf', () => win('mneme'), 30000);
   await shelf.waitForLoadState(); await wait(5500);
   const state = () => shelf.evaluate(() => document.documentElement.dataset.shelf);
-  const saves = () => { const f = path.join(home, 'Documents', 'Pandora', 'pandora.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).items : []; };
+  const saves = () => require('./saves')(home);
   const clip = (x) => app.evaluate(({ clipboard }, v) => (v === undefined ? clipboard.readText() : clipboard.writeText(v)), x);
   const info = (name) => app.evaluate(({ BrowserWindow }, n) => { const w = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`/${n}.html`)); return w && { ...w.getBounds(), seen: w.isVisible(), opacity: w.getOpacity(), focused: w.isFocused(), top: w.isAlwaysOnTop() }; }, name);
   const box = () => info('mneme');

@@ -10,6 +10,11 @@ const { analyzeBitmap, nameOf } = require('../lib/analyze');
 let pass = 0;
 async function t(name, fn) { try { await fn(); pass++; console.log('  ✓', name); } catch (e) { console.error('  ✗', name, '\n   ', e.stack); process.exitCode = 1; } }
 
+// Collections go by id; these tests read them by name.
+const named = (lib, ids) => ids.map((c) => lib.labelOf(c));
+const idOf = (lib, name) => lib.data.collections.find((c) => lib.labelOf(c) === name);
+const upOf = (lib, name) => { const up = lib._up(idOf(lib, name)); return up ? lib.labelOf(up) : null; };
+
 const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
 
 function mockFetch(routes) {
@@ -30,7 +35,7 @@ function mockFetch(routes) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-'));
   await t('starts with default collections', () => {
     const lib = new Library(dir);
-    assert.deepStrictEqual(lib.data.collections, ['UI', 'Branding', 'Typography', 'Illustration', 'Artwork']);
+    assert.deepStrictEqual(named(lib, lib.data.collections), ['UI', 'Branding', 'Typography', 'Illustration', 'Artwork']);
   });
   await t('adds an item with image and persists it', () => {
     const lib = new Library(dir);
@@ -38,14 +43,14 @@ function mockFetch(routes) {
     assert.ok(fs.existsSync(path.join(dir, 'images', it.image)));
     const again = new Library(dir);
     assert.strictEqual(again.data.items[0].title, 'Dash');
-    assert.deepStrictEqual(again.data.items[0].collections, ['UI']);
-    assert.strictEqual(again.data.lastCollection, 'UI');
+    assert.deepStrictEqual(named(again, again.data.items[0].collections), ['UI']);
+    assert.strictEqual(again.labelOf(again.data.lastCollection), 'UI');
   });
   await t('unknown collection on save is created', () => {
     const lib = new Library(dir);
     const it = lib.addItem({ kind: 'image', title: 'x', collections: ['Motion'] }, PNG);
-    assert.deepStrictEqual(it.collections, ['Motion']);
-    assert.ok(lib.data.collections.includes('Motion'));
+    assert.deepStrictEqual(named(lib, it.collections), ['Motion']);
+    assert.ok(idOf(lib, 'Motion'));
   });
   await t('a save with no collection is Unsorted and remembered as such', () => {
     const lib = new Library(dir);
@@ -55,123 +60,79 @@ function mockFetch(routes) {
     assert.throws(() => lib.addCollection('unsorted'));
   });
   await t('a save can sit in several collections', () => {
-    const lib = new Library(dir);
-    const it = lib.data.items.find((i) => i.title === 'Dash');
-    lib.setInCollection(it.id, 'Branding', true);
-    assert.deepStrictEqual(new Library(dir).data.items.find((i) => i.id === it.id).collections, ['UI', 'Branding']);
-    lib.setInCollection(it.id, 'Branding', false);
-    assert.deepStrictEqual(lib.data.items.find((i) => i.id === it.id).collections, ['UI']);
+    const lib = new Library(dir), id = lib.data.items.find((i) => i.title === 'Dash').id, its = (l) => named(l, l._find(id).collections);
+    lib.setInCollection(id, idOf(lib, 'Branding'), true);
+    assert.deepStrictEqual(its(new Library(dir)), ['UI', 'Branding']);
+    lib.setInCollection(id, idOf(lib, 'Branding'), false);
+    assert.deepStrictEqual(its(lib), ['UI']);
   });
-  await t('sub-collections, tags and covers live beside pandora.json and follow renames, delete and Undo', () => {
-    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-info-'));
-    const lib = new Library(d);
-    lib.addCollection('Pricing');
-    const before = fs.readFileSync(path.join(d, 'pandora.json'), 'utf8');
-    lib.setCollectionInfo('UI', { tags: ['#Dark', 'dark', ' web '], cover: 'b4', color: '#9a86c9' });
-    lib.setCollectionInfo('Pricing', { parent: 'UI' });
-    assert.strictEqual(fs.readFileSync(path.join(d, 'pandora.json'), 'utf8'), before, 'pandora.json is not touched');
+  await t('sub-collections, tags and covers follow renames, delete and Undo', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-info-')), lib = new Library(d);
+    const pricing = lib.addCollection('Pricing'), ui = idOf(lib, 'UI'), branding = idOf(lib, 'Branding');
+    lib.setCollectionInfo(ui, { tags: ['#Dark', 'dark', ' web '], cover: 'b4', color: '#9a86c9' });
+    lib.setCollectionInfo(pricing, { parent: ui });
     let s = new Library(d).snapshot();
-    assert.deepStrictEqual(s.info, { UI: { tags: ['dark', 'web'], cover: 'b4', color: '#9a86c9' }, Pricing: { parent: 'UI' } });
-    assert.deepStrictEqual(s.collections.slice(0, 2), ['UI', 'Pricing']);
-    assert.throws(() => lib.setCollectionInfo('Branding', { parent: 'Pricing' }));
-    assert.throws(() => lib.setCollectionInfo('UI', { parent: 'Branding' }));
-    lib.renameCollection('UI', 'Screens');
-    assert.strictEqual(lib.snapshot().info.Pricing.parent, 'Screens');
-    assert.strictEqual(lib.snapshot().info.Screens.cover, 'b4');
-    const { undo } = lib.deleteCollection('Screens');
-    assert.deepStrictEqual(new Library(d).snapshot().info, {});
-    lib.restoreCollection('Screens', [], undo.index, true, undo);
-    s = new Library(d).snapshot();
-    assert.strictEqual(s.info.Pricing.parent, 'Screens');
-    assert.deepStrictEqual(s.info.Screens.tags, ['dark', 'web']);
-    // an uploaded cover goes when another replaces it
+    assert.deepStrictEqual(s.info[ui].tags, ['dark', 'web']); assert.deepStrictEqual([s.info[ui].cover, s.info[ui].color, s.info[pricing].parent], ['b4', '#9a86c9', ui]);
+    assert.deepStrictEqual(s.collections.slice(0, 2), [ui, pricing]);
+    assert.throws(() => lib.setCollectionInfo(ui, { parent: pricing }), 'never inside itself');
+    lib.setCollectionInfo(ui, { parent: branding }); lib.setCollectionInfo(ui, { parent: null });
+    lib.renameCollection(ui, 'Screens');
+    assert.deepStrictEqual([lib.labelOf(ui), lib.info[ui].cover, lib.info[pricing].parent], ['Screens', 'b4', ui]);
+    const had = JSON.stringify(lib.snapshot().info), { did, ids } = lib.deleteCollection(ui);
+    assert.deepStrictEqual([...ids].sort(), [ui, pricing].sort()); s = new Library(d).snapshot(); assert.ok(!s.info[ui] && !s.info[pricing]);
+    lib.undo(did);
+    s = new Library(d).snapshot(); assert.strictEqual(s.info[pricing].parent, ui); assert.deepStrictEqual(s.info[ui].tags, ['dark', 'web']); assert.strictEqual(JSON.stringify(lib.snapshot().info), had);
     const up = lib.addCover(PNG, 'png');
-    lib.setCollectionInfo('Screens', { cover: up });
-    assert.ok(fs.existsSync(lib.coverPath(up.slice(1))));
-    lib.setCollectionInfo('Screens', { cover: null });
-    assert.ok(!fs.existsSync(lib.coverPath(up.slice(1))));
-    assert.strictEqual(lib.setCollectionInfo('Screens', { cover: '../../x' }).cover, undefined);
-    // a damaged file is put aside and the library still opens
-    fs.writeFileSync(path.join(d, 'images', 'collections.json'), '{oops');
-    assert.deepStrictEqual(new Library(d).snapshot().info, {});
-    assert.ok(fs.existsSync(path.join(d, 'images', 'collections.json.damaged')));
+    lib.setCollectionInfo(ui, { cover: up }); assert.ok(fs.existsSync(lib.coverPath(up.slice(1))));
+    assert.ok(!lib.setCollectionInfo(ui, { cover: '../../x' }).cover);
   });
-  await t('projects: three levels, the same name in different places, and Undo', () => {
-    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-'));
-    const lib = new Library(d);
-    const { name, made } = lib.addProject({ name: 'UI/UX Design', project: 'ui-ux', color: '#9a86c9', inside: [{ name: 'Components', color: '#7fa892', inside: ['Buttons', 'Menus'] }, { name: 'Typography', inside: ['Buttons'] }] });
-    assert.strictEqual(name, 'UI/UX Design'); assert.strictEqual(made.length, 6);
+  await t('projects: levels, the same name in different places, and Undo', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-')), lib = new Library(d);
+    const { name: top, made } = lib.addProject({ name: 'UI/UX Design', project: 'ui-ux', color: '#9a86c9', inside: [{ name: 'Components', color: '#7fa892', inside: ['Buttons', 'Menus'] }, { name: 'Typography', inside: ['Buttons'] }] });
+    const kid = (up, name) => lib._kidsOf(up).find((c) => lib.labelOf(c) === name), comp = kid(top, 'Components'), type = kid(top, 'Typography'), other = kid(type, 'Buttons'), ui = idOf(lib, 'UI');
+    assert.strictEqual(lib.labelOf(top), 'UI/UX Design'); assert.strictEqual(made.length, 6);
     let s = new Library(d).snapshot();
-    assert.strictEqual(s.collections[0], 'UI/UX Design', 'projects come first');
-    assert.strictEqual(new Set(s.collections.map((c) => c.toLowerCase())).size, s.collections.length, 'every key is its own');
-    assert.strictEqual(s.info['Typography (UI/UX Design)'].name, 'Typography');
-    assert.deepStrictEqual(s.info['Buttons (Typography)'], { parent: 'Typography (UI/UX Design)', name: 'Buttons' });
-    assert.throws(() => lib.addProject({ name: 'ui/ux design', inside: [] }));
-    assert.throws(() => lib.setCollectionInfo('UI', { parent: 'Buttons' }), 'no fourth level');
-    assert.throws(() => lib.setCollectionInfo(name, { parent: 'UI' }));
-    assert.throws(() => lib.setCollectionInfo('Typography', { parent: name }), 'one of that name is there');
-    // a new one goes where it was asked for, and an old name is found only in its own place
-    assert.strictEqual(lib.addCollection('Buttons', { parent: 'Components' }), 'Buttons');
-    assert.strictEqual(lib.addCollection('Menus'), 'Menus 2');
-    assert.strictEqual(lib.labelOf('Menus 2'), 'Menus');
-    // a loose one with sub-collections can move into a project, and back
-    lib.addCollection('Pricing', { parent: 'UI' });
-    lib.setCollectionInfo('UI', { parent: name });
-    assert.strictEqual(lib.snapshot().info.Pricing.parent, 'UI');
-    lib.setCollectionInfo('UI', { parent: null });
-    assert.throws(() => lib.setCollectionInfo('UI', { parent: 'Branding' }));
-    // names: the key follows, what is inside follows the key
-    assert.strictEqual(lib.renameCollection('Components', 'Branding'), 'Branding (UI/UX Design)');
-    assert.strictEqual(lib.snapshot().info.Buttons.parent, 'Branding (UI/UX Design)');
-    assert.throws(() => lib.renameCollection('Typography (UI/UX Design)', 'Branding'));
-    assert.strictEqual(lib.renameCollection('Branding (UI/UX Design)', 'Components'), 'Components');
+    assert.strictEqual(s.collections[0], top, 'projects come first'); assert.ok(comp && type && other && kid(comp, 'Buttons') !== other);
+    assert.throws(() => lib.setCollectionInfo(top, { parent: ui }), 'a project stays at the top');
+    assert.strictEqual(lib.addCollection('Buttons', { parent: comp }), kid(comp, 'Buttons'), 'found in its own place');
+    const menus = lib.addCollection('Menus'); assert.strictEqual(lib.labelOf(menus), 'Menus'); assert.ok(!lib._up(menus));
+    const pricing = lib.addCollection('Pricing', { parent: ui });
+    lib.setCollectionInfo(ui, { parent: top }); assert.strictEqual(lib.info[pricing].parent, ui); lib.setCollectionInfo(ui, { parent: null });
+    lib.renameCollection(type, 'Components'); assert.strictEqual(lib.labelOf(type), 'Components 2'); lib.renameCollection(type, 'Typography');
     // deleted with everything in it, the saves stay, and Undo puts all of it back
-    const it = lib.addItem({ kind: 'note', title: 'a', text: 'x', collections: ['Buttons (Typography)', 'UI'] }), only = lib.addItem({ kind: 'note', title: 'b', text: 'y', collections: ['Buttons'] });
-    const had = lib.snapshot(), { moved, undo } = lib.deleteTree(name);
-    assert.strictEqual(moved, 1); assert.deepStrictEqual(lib._find(it.id).collections, ['UI']); assert.deepStrictEqual(lib._find(only.id).collections, []);
-    assert.ok(!new Library(d).snapshot().collections.includes('Buttons'));
-    lib.restoreTree(JSON.parse(JSON.stringify(undo)));
-    s = new Library(d).snapshot();
+    const it = lib.addItem({ kind: 'note', title: 'a', text: 'x', collections: [other, ui] }), only = lib.addItem({ kind: 'note', title: 'b', text: 'y', collections: [kid(comp, 'Buttons')] });
+    const had = JSON.parse(JSON.stringify(lib.snapshot())), { moved, did } = lib.deleteCollection(top);
+    assert.strictEqual(moved, 1); assert.deepStrictEqual(lib._find(it.id).collections, [ui]); assert.deepStrictEqual(lib._find(only.id).collections, []);
+    assert.ok(!new Library(d).snapshot().collections.includes(other));
+    lib.undo(did); s = JSON.parse(JSON.stringify(new Library(d).snapshot()));
     assert.deepStrictEqual(s.collections, had.collections); assert.deepStrictEqual(s.info, had.info);
-    assert.deepStrictEqual([...s.items.find((i) => i.id === it.id).collections].sort(), ['Buttons (Typography)', 'UI']);
-    // one collection taken out of a project leaves what was inside it in the project
-    lib.deleteCollection('Components');
-    assert.strictEqual(lib.snapshot().info.Menus.parent, name);
-    // a loop in the file is not followed
-    lib.info.UI = { parent: 'Branding' }; lib.info.Branding = { parent: 'UI' };
-    assert.ok(lib.snapshot().collections.includes('UI') && lib.snapshot().collections.includes('Branding'));
-    assert.strictEqual(lib.suggest('A tidy menus page'), 'Menus');
+    assert.deepStrictEqual([...s.items.find((i) => i.id === it.id).collections].sort(), [other, ui].sort());
+    assert.strictEqual(lib.labelOf(lib.suggest('A tidy menus page')), 'Menus');
   });
   await t('projects: in the first setup the five starting collections make way, but never one that was used', () => {
   const spec = (name) => ({ name, project: 'coding', fresh: true, inside: [{ name: 'UI', inside: ['Forms'] }] });
   let lib = new Library(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-')));
   lib.addProject(spec('Coding')); lib.addProject(spec('More'));
-  assert.deepStrictEqual(lib.data.collections.filter((c) => !lib._up(c)), ['Coding', 'More']);
-  assert.strictEqual(lib.labelOf(lib._kidsOf('More')[0]), 'UI');
+  assert.deepStrictEqual(named(lib, lib.data.collections.filter((c) => !lib._up(c))), ['Coding', 'More']);
+  assert.strictEqual(lib.labelOf(lib._kidsOf(idOf(lib, 'More'))[0]), 'UI');
   lib = new Library(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-'))); lib.addCollection('Mine'); lib.addProject(spec('Coding'));
-  assert.ok(lib.data.collections.includes('Branding') && lib.data.collections.includes('Mine'));
+  assert.ok(idOf(lib, 'Branding') && idOf(lib, 'Mine'));
   lib = new Library(fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-project-'))); lib.addItem({ kind: 'note', text: 'hello', title: 'hello', collections: [] }); lib.addProject(spec('Coding'));
-  assert.ok(lib.data.collections.includes('Branding'));
+  assert.ok(idOf(lib, 'Branding'));
 });
 
-await t('projects: an older library opens untouched, and 1.3.0 reads one with projects', () => {
+  await t('projects: a 1.4 library with projects moves in as it was, and its own files stay untouched', () => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-old-')); fs.mkdirSync(path.join(d, 'images'));
-    const old = JSON.stringify({ version: 2, collections: ['UI', 'Motion', 'Pricing'], widgetHidden: ['Motion'], items: [{ id: 'a', kind: 'note', title: 't', text: 'x', collections: ['Pricing'], comments: [], createdAt: '2026-01-01T00:00:00.000Z' }], lastCollection: 'UI' });
-    const info = JSON.stringify({ version: 1, info: { Pricing: { parent: 'UI', color: '#9a86c9' } } });
+    const old = JSON.stringify({ version: 2, collections: ['UI', 'Motion', 'Pricing', 'Work', 'UI (Work)'], widgetHidden: ['Motion'], items: [{ id: 'a', kind: 'note', title: 't', text: 'x', collections: ['Pricing', 'UI (Work)'], comments: [], createdAt: '2026-01-01T00:00:00.000Z' }], lastCollection: 'UI' });
+    const info = JSON.stringify({ version: 1, info: { Pricing: { parent: 'UI', color: '#9a86c9' }, Work: { project: 'ui-ux' }, 'UI (Work)': { parent: 'Work', name: 'UI' } } });
     fs.writeFileSync(path.join(d, 'pandora.json'), old); fs.writeFileSync(path.join(d, 'images', 'collections.json'), info);
     const lib = new Library(d), s = lib.snapshot();
-    assert.deepStrictEqual(s.collections, ['UI', 'Pricing', 'Motion']); assert.deepStrictEqual(s.info, { Pricing: { parent: 'UI', color: '#9a86c9' } });
+    assert.deepStrictEqual(named(lib, s.collections), ['Work', 'UI', 'UI', 'Pricing', 'Motion']);
+    assert.strictEqual(upOf(lib, 'Pricing'), 'UI'); assert.strictEqual(s.info[idOf(lib, 'Pricing')].color, '#9a86c9'); assert.ok(lib.data.widgetHidden.includes(idOf(lib, 'Motion')));
+    assert.deepStrictEqual(lib.data.items[0].collections.map((c) => lib.pathOf(c).join ? lib.pathOf(c).join('/') : lib.pathOf(c)).length, 2);
+    assert.ok(lib.data.items[0].collections.some((c) => lib.labelOf(lib._up(c)) === 'Work'));
+    lib.addCollection('New'); lib.flush();
     assert.strictEqual(fs.readFileSync(path.join(d, 'pandora.json'), 'utf8'), old); assert.strictEqual(fs.readFileSync(path.join(d, 'images', 'collections.json'), 'utf8'), info);
-    lib.addProject({ name: 'Work', project: 'ui-ux', inside: [{ name: 'UI', inside: ['Pricing'] }] });
-    lib.setInCollection('a', 'Pricing (UI)', true);
-    // the 1.3.0 release's own library, as it was published
-    const Old = require('./fixtures/1.3.0/library').Library, then = new Old(d);
-    assert.deepStrictEqual(then.data.collections, ['UI', 'Motion', 'Pricing', 'Work', 'UI (Work)', 'Pricing (UI)']);
-    then.renameCollection('Motion', 'Moving'); then.addItem({ kind: 'note', title: 'new', text: 'z', collections: ['UI (Work)'] });
-    const back = new Library(d).snapshot();
-    assert.strictEqual(back.info['Pricing (UI)'].parent, 'UI (Work)'); assert.strictEqual(back.info['UI (Work)'].name, 'UI');
-    assert.deepStrictEqual(back.items.find((i) => i.id === 'a').collections, ['Pricing', 'Pricing (UI)']);
-    assert.ok(back.collections.includes('Moving'));
   });
   await t('pins stay with saves and collections; pinned collections come first', () => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-pin-'));
@@ -191,25 +152,19 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
     lib.setCollectionInfo(last, { pinned: false });
     assert.deepStrictEqual(lib.snapshot().collections, stored);
   });
-  await t('rename moves items; delete leaves saves in Unsorted, and can be undone', () => {
-    const lib = new Library(dir);
-    lib.renameCollection('UI', 'Interfaces');
-    const ids = lib.data.items.filter((i) => i.collections.includes('Interfaces')).map((i) => i.id);
-    assert.ok(ids.length);
-    const { moved } = lib.deleteCollection('Interfaces');
-    assert.ok(!lib.data.collections.includes('Interfaces'));
-    assert.strictEqual(moved, ids.length);
-    assert.ok(lib.data.items.every((i) => !i.collections.includes('Interfaces')));
-    lib.restoreCollection('Interfaces', ids, 0, true);
-    assert.strictEqual(lib.data.collections[0], 'Interfaces');
-    assert.ok(ids.every((id) => lib.data.items.find((i) => i.id === id).collections.includes('Interfaces')));
+  await t('rename keeps its saves; delete leaves saves in Unsorted, and can be undone', () => {
+    const lib = new Library(dir), ui = idOf(lib, 'UI'), its = () => lib.data.items.filter((i) => i.collections.includes(ui)).map((i) => i.id);
+    lib.renameCollection(ui, 'Interfaces'); assert.strictEqual(lib.labelOf(ui), 'Interfaces');
+    const ids = its(); assert.ok(ids.length);
+    const { moved, did } = lib.deleteCollection(ui);
+    assert.ok(!lib.data.collections.includes(ui)); assert.strictEqual(moved, ids.length); assert.deepStrictEqual(its(), []);
+    lib.undo(did);
+    assert.strictEqual(lib.data.collections[0], ui); assert.deepStrictEqual(its(), ids);
   });
   await t('collections can be hidden from the widget', () => {
-    const lib = new Library(dir);
-    lib.setCollectionInWidget('Branding', false);
-    assert.ok(new Library(dir).data.widgetHidden.includes('Branding'));
-    lib.setCollectionInWidget('Branding', true);
-    assert.ok(!lib.data.widgetHidden.includes('Branding'));
+    const lib = new Library(dir), id = idOf(lib, 'Branding');
+    lib.setCollectionInWidget(id, false); assert.ok(new Library(dir).data.widgetHidden.includes(id));
+    lib.setCollectionInWidget(id, true); assert.ok(!lib.data.widgetHidden.includes(id));
   });
   await t('comments are kept in order', () => {
     const lib = new Library(dir);
@@ -246,17 +201,18 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
       { id: 'b', kind: 'link', title: 'B', note: '', collection: 'Other', createdAt: '2026-11-02T00:00:00Z' }
     ] }));
     const lib = new Library(d);
-    assert.deepStrictEqual(lib.data.collections, ['UI', 'Posters']);
+    assert.deepStrictEqual(named(lib, lib.data.collections), ['UI', 'Posters']);
     assert.strictEqual(lib.data.lastCollection, '');
-    assert.deepStrictEqual(lib.data.items[0].collections, ['Posters']);
-    assert.strictEqual(lib.data.items[0].comments[0].text, 'why I kept it');
-    assert.deepStrictEqual(lib.data.items[1].collections, []);
-    assert.strictEqual(lib.data.items[1].collection, undefined);
+    assert.deepStrictEqual(named(lib, lib._find('a').collections), ['Posters']);
+    assert.strictEqual(lib._find('a').comments[0].text, 'why I kept it');
+    assert.deepStrictEqual(lib._find('b').collections, []);
+    assert.strictEqual(lib._find('b').collection, undefined);
   });
-  await t('duplicate collection names are rejected case-insensitively', () => {
-    const lib = new Library(dir);
-    assert.strictEqual(lib.addCollection('branding'), 'Branding');
-    assert.throws(() => lib.renameCollection('Artwork', 'BRANDING'));
+  await t('a collection name that is taken is found, whatever its capitals, and a second one gets a number', () => {
+    const lib = new Library(dir), art = idOf(lib, 'Artwork');
+    assert.strictEqual(lib.addCollection('branding'), idOf(lib, 'Branding'));
+    lib.renameCollection(art, 'BRANDING'); assert.strictEqual(lib.labelOf(art), 'BRANDING 2');
+    lib.renameCollection(art, 'Artwork');
   });
   await t('delete moves a save to Trash; restore brings it back', () => {
     const lib = new Library(dir);
@@ -512,9 +468,9 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
     assert.strictEqual(again(own).whole, true); assert.ok(S.isWhole(own));
     const pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')); lib.setMeta(pic.id, { text: 'Ana +91 98765 43210' }); assert.strictEqual(pic.masked, undefined); assert.strictEqual(pic.sensitive, undefined);
     // a library from before the list grew: a note hidden whole stays whole, a phone number in a masked note stays readable
-    const file = path.join(dir, 'pandora.json'), d = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const before = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-before-')), file = path.join(before, 'pandora.json'), d = { collections: [] };
     d.items = [{ id: 'w', kind: 'note', title: 'w', text: 'Ana +91 98765 43210', masked: true }, { id: 'k', kind: 'note', title: 'k', text: 'password: hunter22\nAna +91 98765 43210', masked: true, sensitive: ['password'] }]; fs.writeFileSync(file, JSON.stringify(d));
-    const [w, k] = new Library(dir).data.items; assert.strictEqual(w.whole, true); assert.strictEqual(k.whole, undefined); assert.deepStrictEqual(k.bare, [id]);
+    const moved = new Library(before), w = moved._find('w'), k = moved._find('k'); assert.strictEqual(w.whole, true); assert.strictEqual(k.whole, undefined); assert.deepStrictEqual(k.bare, [id]);
   });
 
   await t('sensitive text: a password nobody labelled, beside an address or alone, and what only looks like one', () => {
@@ -551,8 +507,8 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-late-')), lib = new Library(dir), text = 'ana@example.com\nSunrise@4821';
     const pic = lib.addItem({ kind: 'image', title: 'shot', ext: 'png' }, Buffer.from('x')); pic.text = ''; lib.setMeta(pic.id, { text });
     const a = lib.addItem({ kind: 'note', title: 'a', text }), b = lib.addItem({ kind: 'note', title: 'b', text }), c = lib.addItem({ kind: 'note', title: 'c', text }); lib.updateItem(b.id, { masked: false });
-    const file = path.join(dir, 'pandora.json'), d = JSON.parse(fs.readFileSync(file, 'utf8')); for (const i of d.items) if (i.id !== c.id) delete i.sensitive; fs.writeFileSync(file, JSON.stringify(d));
-    const now = Object.fromEntries(new Library(dir).data.items.map((i) => [i.id, i]));
+    const before = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-before-')), file = path.join(before, 'pandora.json'), d = JSON.parse(JSON.stringify({ collections: [], items: lib.data.items })); for (const i of d.items) if (i.id !== c.id) delete i.sensitive; fs.writeFileSync(file, JSON.stringify(d));
+    const now = Object.fromEntries(new Library(before).data.items.map((i) => [i.id, i]));
     assert.strictEqual(now[a.id].masked, true); assert.strictEqual(now[b.id].masked, false); assert.strictEqual(now[c.id].masked, true); assert.strictEqual(now[a.id].text, text); assert.strictEqual(now[pic.id].masked, undefined); assert.deepStrictEqual(now[pic.id].sensitive, ['password']); // an older picture is asked about, not hidden
   });
 
@@ -610,11 +566,9 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
 
   console.log('\nbig and broken libraries');
   const fresh = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-edge-'));
-  await t('a damaged pandora.json is kept, and the copy from the write before is used', () => {
-    const d = fresh();
-    const lib = new Library(d);
-    lib.addItem({ kind: 'image', title: 'first' }, PNG);
-    lib.addItem({ kind: 'image', title: 'second' }, PNG); // pandora.json.bak now holds "first"
+  await t('a damaged 1.4 pandora.json is kept, and the copy from the write before is used', () => {
+    const d = fresh(), note = (id) => ({ id, kind: 'note', title: id, text: id });
+    fs.writeFileSync(path.join(d, 'pandora.json.bak'), JSON.stringify({ collections: [], items: [note('first')] }));
     fs.writeFileSync(path.join(d, 'pandora.json'), '{"items": [ {"id": "cut sho');
     const back = new Library(d);
     assert.deepStrictEqual(back.data.items.map((i) => i.title), ['first']);
@@ -653,38 +607,30 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
     assert.strictEqual(a.image, 'evil.png', 'paths cannot leave the images folder');
     assert.deepStrictEqual(a.comments, [{ text: 'ok' }]);
     assert.ok(!isNaN(Date.parse(a.createdAt)) && !isNaN(Date.parse(lib.data.trash[0].deletedAt)));
-    assert.deepStrictEqual(lib.data.collections.slice(0, 2), ['UI', 'Spaced']);
-    assert.deepStrictEqual(lib.data.items[3].collections, ['Ünïcode']);
-    assert.ok(lib.data.collections.includes('Ünïcode'));
+    assert.deepStrictEqual(named(lib, lib.data.collections.slice(0, 2)), ['UI', 'Spaced']);
+    assert.deepStrictEqual(named(lib, lib._find('ü-日本').collections), ['Ünïcode']);
     fs.rmSync(d, { recursive: true, force: true });
   });
-  await t('a full disk: the change stays in memory, pandora.json is untouched, and the next write catches up', () => {
-    const d = fresh();
-    const lib = new Library(d);
-    lib.addItem({ kind: 'image', title: 'kept' }, PNG);
-    const before = fs.readFileSync(path.join(d, 'pandora.json'), 'utf8');
-    const real = fs.writeFileSync; let errors = [];
+  await t('a full disk: it is said in words, nothing is half written, and it works again when there is room', () => {
+    const d = fresh(), lib = new Library(d), errors = []; lib.addItem({ kind: 'image', title: 'kept' }, PNG); lib.flush();
     lib.onWriteError = (e) => errors.push(e && e.code);
-    fs.writeFileSync = (f, ...a) => { if (String(f).endsWith('.tmp')) throw Object.assign(new Error('no space'), { code: 'ENOSPC' }); return real(f, ...a); };
-    try { assert.throws(() => lib.addCollection('Lost?'), /disk is full/); } finally { fs.writeFileSync = real; }
-    assert.strictEqual(fs.readFileSync(path.join(d, 'pandora.json'), 'utf8'), before);
-    assert.ok(!fs.existsSync(path.join(d, 'pandora.json.tmp')));
-    assert.ok(lib.data.collections.includes('Lost?'));
-    lib.flush();
-    assert.ok(new Library(d).data.collections.includes('Lost?'));
+    const pages = lib.db.get('PRAGMA page_count').page_count; lib.db.sql.exec(`PRAGMA max_page_count = ${pages}`); // no room for one page more
+    const long = 'x'.repeat(200000);
+    assert.throws(() => lib.addItem({ kind: 'note', title: 'long', text: long }), /disk is full/);
+    assert.deepStrictEqual(new Library(d).data.items.map((i) => i.title), ['kept']);
+    lib.db.sql.exec('PRAGMA max_page_count = 1000000'); lib.flush();
+    const back = new Library(d); assert.ok(back.data.items.some((i) => i.title === 'kept')); assert.strictEqual(lib.writeError || null, null);
     assert.deepStrictEqual(errors, ['ENOSPC', null]);
     fs.rmSync(d, { recursive: true, force: true });
   });
-  await t('a library file held by another program (OneDrive, a virus scanner): the save works, and is written when it is free', async () => {
-    const dir = fresh(), l = new Library(dir), real = fs.renameSync; let n = 3; const held = () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
-    const titles = () => JSON.parse(fs.readFileSync(path.join(dir, 'pandora.json'), 'utf8')).items.map((i) => i.title);
+  await t('the library folder held by another program (OneDrive, a virus scanner): the save works, and the folder gets its copy later', async () => {
+    const d = fresh(), l = new Library(d), real = fs.renameSync, held = () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
+    l.addItem({ kind: 'note', title: 'one', text: 'one' }); l.flush(); const copy = () => fs.statSync(path.join(d, 'library.db')).mtimeMs, was = copy();
     try {
-      fs.renameSync = (a, b) => (n-- > 0 ? held() : real(a, b));
-      l.addItem({ kind: 'note', title: 'blink', text: 'blink' }); assert.deepStrictEqual(titles(), ['blink']);
-      n = 1e9; l.addItem({ kind: 'note', title: 'longer', text: 'longer' }); assert.strictEqual(l.writeError || null, null); assert.deepStrictEqual(titles(), ['blink']);
-      n = 0; await new Promise((r) => setTimeout(r, 900)); assert.deepStrictEqual(titles(), ['longer', 'blink']);
+      fs.renameSync = held; l.addItem({ kind: 'note', title: 'two', text: 'two' }); assert.throws(() => l.send());
+      assert.strictEqual(copy(), was); assert.deepStrictEqual(new Library(d).data.items.map((i) => i.title), ['two', 'one'], 'safe already');
     } finally { fs.renameSync = real; }
-    fs.rmSync(dir, { recursive: true, force: true });
+    l.send(); assert.ok(copy() > was); fs.rmSync(d, { recursive: true, force: true });
   });
   await t('background results are grouped into one write, and flush writes them now', () => {
     const d = fresh();
@@ -705,8 +651,8 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
     lib.addComment(a.id, 'hi'); lib.deleteItem(b.id);
     assert.deepStrictEqual([...lib.takeChanges().ids].sort(), [a.id, b.id].sort());
     assert.strictEqual(lib.takeChanges().ids.size, 0);
-    lib.renameCollection('UI', 'Screens');
-    assert.strictEqual(lib.takeChanges().all, true);
+    lib.renameCollection(idOf(lib, 'UI'), 'Screens');
+    assert.ok(named(lib, lib.outline().collections).includes('Screens'), 'names go along with every update');
     fs.rmSync(d, { recursive: true, force: true });
   });
   await t('picture sizes come from the file header (PNG, JPEG incl. EXIF rotation, GIF, WebP, BMP)', () => {
@@ -757,7 +703,8 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
     t0 = Date.now(); const gone = lib.purgeExpired(1, Date.now() + 864e5 * 60); const purge = Date.now() - t0;
     assert.strictEqual(gone, 1000);
     console.log(`      load ${load} ms, one change ${write} ms, Trash of 1,000 emptied ${purge} ms`);
-    assert.ok(load < 3000 && write < 1500 && purge < 5000);
+    lib.close(); t0 = Date.now(); new Library(b.root).close(); const again = Date.now() - t0;
+    assert.ok(load < 8000 && again < 3000 && write < 1500 && purge < 5000, `opened again in ${again} ms`); // the first time is the move from 1.4
     fs.rmSync(d, { recursive: true, force: true });
   });
 
@@ -983,9 +930,9 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
     old.drop('a'); assert.deepStrictEqual(new Mneme(f).sets, [], 'one alone is no longer a set'); m.write();
     m.star(set, true); m.star('c', true); m.star('c', false);
     assert.deepStrictEqual(m.list(24, 99 * h).map((c) => c.id), [set], 'a star outlasts the 24 hours');
-    m.setCats(['Icons', 'Icons', 'Dark UI', 7]); m.renamed('Icons', 'Signs'); m.renamed('Dark UI', null);
+    m.setCats(['Signs', 'Signs', 'Gone', 7]);
     const items = [{ id: 'a', collections: [] }, { id: 'x', collections: ['Signs'] }, { id: 'y', collections: ['Other'] }, ...Array.from({ length: 40 }, (_, i) => ({ id: `m${i}`, collections: ['Signs'] }))];
-    const near = m.near(items, 0);
+    const near = m.near(items, 0, { Signs: { name: 'Signs' } });
     assert.deepStrictEqual(near.shelf, { fav: [set], cats: ['Signs'], n: { Signs: 41 } });
     assert.strictEqual(near.items.length, 25, 'its clips, and the first 24 of a collection'); assert.ok(!near.items.some((i) => i.id === 'y'));
     m.drop(set); assert.deepStrictEqual(m.fav, []);
@@ -1016,7 +963,7 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
     lib.tagItems(['a'], { add: ['One'] }); const was = lib.tagItems(['a', 'b', 'gone'], { add: ['#Two'], remove: ['one'] });
     assert.deepStrictEqual(was, { a: ['one'], b: [] }); assert.deepStrictEqual([of(lib, 'a'), of(lib, 'b'), of(lib, 'c')], [['two'], ['two'], undefined]);
     assert.deepStrictEqual(lib.tagItems(['a'], { add: ['two'] }), {}, 'nothing to change, nothing written');
-    lib.setCollectionInfo('Refs', { tags: ['Three'] }); assert.deepStrictEqual(lib.allTags(), ['two', 'three']);
+    lib.setCollectionInfo(idOf(lib, 'Refs'), { tags: ['Three'] }); assert.deepStrictEqual(lib.allTags(), ['two', 'three']);
     assert.deepStrictEqual(of(new Library(d), 'a'), ['two'], 'still there after a restart');
     lib.tagItems(['a', 'b'], { set: was }); assert.deepStrictEqual([of(lib, 'a'), 'tags' in lib.data.items.find((i) => i.id === 'b')], [['one'], false]);
   });
@@ -1059,14 +1006,16 @@ await t('projects: an older library opens untouched, and 1.3.0 reads one with pr
   await t('trash: a renamed or deleted collection does not come back with something in Trash', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pandora-trash-')), lib = new Library(root);
     const a = lib.addItem({ kind: 'note', title: 'a', text: 'a', collections: ['Artwork', 'UI'] }); lib.deleteItem(a.id);
-    lib.renameCollection('Artwork', 'Art'); lib.deleteCollection('UI'); lib.flush();
-    const then = new Library(root); assert.deepStrictEqual(then.data.collections, ['Branding', 'Typography', 'Illustration', 'Art']);
-    then.restoreItems([a.id]); assert.deepStrictEqual(then.data.items[0].collections, ['Art']);
+    lib.renameCollection(idOf(lib, 'Artwork'), 'Art'); lib.deleteCollection(idOf(lib, 'UI')); lib.flush();
+    const then = new Library(root); assert.deepStrictEqual(named(then, then.data.collections), ['Branding', 'Typography', 'Illustration', 'Art']);
+    then.restoreItems([a.id]); assert.deepStrictEqual(named(then, then._find(a.id).collections), ['Art']);
   });
 
   await t('main.js parses (a broken main process means Pandora never starts)', () => {
     new (require('vm').Script)(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').replace(/^#!.*/, ''), { filename: 'main.js' });
   });
+
+  await require('./library')(t);
 
   console.log(`\n${pass} passed${process.exitCode ? ', some failed' : ''}`);
 })();

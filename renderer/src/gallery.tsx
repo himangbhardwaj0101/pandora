@@ -205,6 +205,7 @@ function Gallery() {
     const library = (n: LibraryNotice) => {
       if (n === 'backup') showToast({ kind: 'ok', text: 'Your damaged library file is back', sub: 'Restored from its last good copy. Check that your newest saves are there.', ms: 20000 });
       else if (n === 'nothing') showToast({ kind: 'bad', text: 'Your library file couldn’t be read', sub: 'The damaged file is kept in your library folder. You can restore a backup.', action: 'Restore', act: () => showSettings('library'), ms: 60000 });
+      else if (n === 'newer' || n === 'stuck') showToast({ kind: 'bad', text: n === 'newer' ? 'This library is from a newer Pandora' : 'Pandora couldn’t open your library safely', sub: n === 'newer' ? 'Update Pandora to change anything in it.' : 'You can look, but nothing you change is kept. Close Pandora and open it again.', ms: 15000 });
       else if (n) showToast({ kind: 'bad', text: n === 'full' ? 'Your disk is full' : 'Couldn’t write to your library', sub: n === 'full' ? 'Free up some space, and Pandora saves your changes again.' : 'Pandora keeps your changes and tries again with the next one.', ms: 12000 });
     };
     api.onLibraryNotice?.(library); api.libraryNotice?.().then(library).catch(() => {});

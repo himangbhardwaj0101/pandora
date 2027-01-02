@@ -100,19 +100,11 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted, onAd
   };
   const doDelete = async (c: string) => {
     const label = labelOf(c);
-    if (isProject(c)) {
-      close(); onDeleted(c);
-      const { moved, undo } = await api.deleteTree(c);
-      showToast({ kind: 'info', text: `Deleted “${label}”`, sub: moved ? `${moved === 1 ? '1 save' : `${moved} saves`} moved to Unsorted` : 'No saves were deleted', action: 'Undo', act: () => { if (undo) void api.restoreTree(undo); }, ms: 6000 });
-      return;
-    }
-    const ids = all.filter((i) => i.collections.includes(c)).map((i) => i.id);
-    const shownInPyxis = inPyxis(lib, c);
-    close();
-    onDeleted(c);
-    const { moved, undo } = await api.deleteCollection(c);
-    showToast({ kind: 'info', text: `Deleted “${label}”`, sub: moved ? `${moved === 1 ? '1 save' : `${moved} saves`} moved to Unsorted` : ids.length ? 'Its saves are still in your other collections' : 'It was empty', action: 'Undo',
-      act: () => { api.restoreCollection(c, ids, undo?.index ?? lib.collections.length, shownInPyxis, undo); }, ms: 6000 });
+    close(); onDeleted(c);
+    try {
+      const { saves, boards, did } = await api.collections.delete(c);
+      showToast({ kind: 'info', text: `Deleted “${label}”`, sub: [saves ? `${many(saves, 'save')} ${saves === 1 ? 'stays' : 'stay'} in your library` : '', boards ? `${many(boards, 'board')} went to the trash` : ''].filter(Boolean).join('. ') || 'It was empty', action: 'Undo', act: () => { if (did) void api.undo(did); }, ms: 6000 });
+    } catch (e) { showToast({ kind: 'bad', text: `Couldn't delete ${label}`, sub: errText(e) }); }
   };
 
   const [tpl, setTpl] = React.useState<'all' | Template | null>(null), projects = projectsIn(lib);
@@ -150,8 +142,8 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted, onAd
     dialogs: (
       <>
         <TemplatesDialog open={tpl} onOpen={setTpl} names={projects.names} added={projects.from} onAdd={async (spec) => {
-          const { name, made } = await api.addProject(spec); onAdded?.(name);
-          showToast({ kind: 'ok', text: `Added “${labelOf(name)}”`, sub: `${many(made.length - 1, 'collection')} inside`, action: 'Undo', act: () => { onDeleted(name); void api.deleteTree(name); }, ms: 7000 });
+          const { name, made, did } = await api.addProject(spec); onAdded?.(name);
+          showToast({ kind: 'ok', text: `Added “${labelOf(name)}”`, sub: `${many(made.length - 1, 'collection')} inside`, action: 'Undo', act: () => { onDeleted(name); if (did) void api.undo(did); }, ms: 7000 });
         }} />
         <Dialog open={!!ask && ask.mode !== 'delete'} onOpenChange={(o) => { if (!o) close(); }}>
           <DialogContent showCloseButton={false} className='pd-thin sm:max-w-[min(752px,calc(100%-2rem))]'>
