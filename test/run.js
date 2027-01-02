@@ -751,7 +751,7 @@ function mockFetch(routes) {
     assert.deepStrictEqual(N.toBlocks('hello\n```\nworld').map((x) => x.kind), ['text']);
   });
   await t('notes: ones written before mixed notes open as they did', () => {
-    const N = require('../lib/notes'); const k = (s, o) => N.toBlocks(s, o).map((x) => x.kind).join();
+    const N = require('../lib/notes'), { oldBlocks } = require('../lib/oldnotes'); const k = (s, o = {}) => oldBlocks(s, o.kind).map((x) => x.kind).join();
     assert.strictEqual(k('Pick up the frames on Thursday and ask about the matte finish.'), 'text');
     assert.strictEqual(k('https://transitions.dev/x'), 'link');
     assert.strictEqual(k('#2B1B3D, #5A2A6B\n#A13D7A'), 'colour');
@@ -793,7 +793,7 @@ function mockFetch(routes) {
     assert.strictEqual(N.noteTitle(`${pic}\n\n## Moodboard`), 'Moodboard'); assert.strictEqual(N.noteTitle(pic), 'Picture'); assert.strictEqual(N.copyText(pic), '');
     assert.deepStrictEqual(N.toBlocks('![x](https://a.com/b.png)').map((x) => x.kind), ['text'], 'only Pandora’s own pictures'); assert.deepStrictEqual(N.toBlocks('![x](images/notes/../../a.png)').map((x) => x.kind), ['text']);
     // words that only look like it stay as they are
-    for (const w of ['if a == b and c == d', 'a==b and c==d', '====', 'x ==\n== y', '##hash', '#### four']) { assert.strictEqual(M.bare(w), w); assert.strictEqual(N.copyText(w), w); assert.deepStrictEqual(N.toBlocks(w), [{ kind: 'text', text: w }]); }
+    for (const w of ['if a == b and c == d', 'a==b and c==d', '====', 'x ==\n== y', '##hash', '2 * 3 * 4', 'snake_case_name']) { assert.strictEqual(M.bare(w), w); assert.strictEqual(N.copyText(w), w); assert.deepStrictEqual(N.toBlocks(w), [{ kind: 'text', text: w }]); }
     assert.ok(N.isAutoTitle('## Type', '## Type\n\nx'), 'a title an older version made');
   });
   await t('notes: highlights follow the words while you type', () => {
@@ -841,19 +841,16 @@ function mockFetch(routes) {
     assert.strictEqual(M.cut(pink, 5, 9), '==with=={pink}'); assert.strictEqual(M.retype(pink, 'lead with a picture today'), '==lead with a picture=={pink} today'); assert.strictEqual(M.toggle(words, ...at, 'mark', 'red'), '==lead with the picture== today');
     let seed = 11; const any = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; }, text = 'ab (c) d-e, f=g {pink} j snake a**b [x](https://a.dev) ok', bare = M.bare(text);
     for (let k = 0; k < 3000; k++) { let raw = text; for (let n = 0; n < 5; n++) { const a = any(bare.length), kind = ['mark', 'mark', 'b', 'i', 'code'][any(5)]; raw = M.toggle(raw, a, a + 1 + any(20), kind, kind === 'mark' ? ['', 'pink', 'blue', undefined][any(4)] : undefined); } assert.strictEqual(M.bare(raw), bare, raw); }
-    const s = '## Big {large}\n\n## As before\n\n## Little {small}\n\n==a=={green}', b = N.toBlocks(s);
+    const s = '# Big\n\n## As before\n\n### Little\n\n==a=={green}', b = N.toBlocks(s);
     assert.deepStrictEqual(b.slice(0, 3), [{ kind: 'head', text: 'Big', size: 'large' }, { kind: 'head', text: 'As before' }, { kind: 'head', text: 'Little', size: 'small' }]);
     assert.strictEqual(N.toText(b), s); assert.strictEqual(N.copyText(s), 'Big\n\nAs before\n\nLittle\n\na'); assert.strictEqual(N.noteTitle(s), 'Big');
     const own = N.toText([{ kind: 'head', text: 'Sizes {large}' }]); assert.deepStrictEqual(N.toBlocks(own), [{ kind: 'head', text: 'Sizes {large}' }], 'words that look like a size stay words');
     assert.deepStrictEqual(N.toBlocks('one ==two=={pink}\n==three=={blue}').map((x) => x.kind), ['text'], 'braces at the end of a line are not code');
-    // the new signs are never read into what was written without them
-    for (const w of ['# one', '### three', '{pink} x', 'a == b=={pink}', '## {large}', 'x {large}']) assert.strictEqual(N.toText(N.toBlocks(w)), w);
-    assert.deepStrictEqual(N.toBlocks('# one\n### three').map((x) => x.kind), ['text']);
   });
-  await t('notes: bullets, numbers and quotes come back as written; dashes still make a list to tick', () => {
-    const N = require('../lib/notes'), s = 'Buy\n\n• a **b**\n• c\n\n1. x\n2. y\n\n> q\n>\n> r', b = N.toBlocks(s);
+  await t('notes: bullets, numbers and quotes come back as written', () => {
+    const N = require('../lib/notes'), s = 'Buy\n\n- a **b**\n- c\n\n1. x\n2. y\n\n> q\n>\n> r', b = N.toBlocks(s);
     assert.deepStrictEqual(b.map((x) => x.kind), ['text', 'dots', 'nums', 'quote']); assert.strictEqual(N.toText(b), s); assert.deepStrictEqual(N.kindsOf(b), { label: 'plain', has: ['plain'], done: 0, items: 0 });
-    assert.deepStrictEqual(N.toBlocks('- a\n- b').map((x) => x.kind), ['list']); assert.deepStrictEqual(N.toBlocks('5. a').map((x) => x.kind), ['text']); assert.deepStrictEqual(N.toBlocks(s, { kind: 'plain' }).map((x) => x.kind), ['text']);
+    assert.strictEqual(N.toText(N.toBlocks('5. a\n9. b\n\n- x\n  - y\n    - [ ] z')), '5. a\n6. b\n\n- x\n  - y\n\n    - [ ] z');
     { const Q = require('../lib/noteprefs'); assert.strictEqual(Q.tidyPrefs({ mark: '#FACC15', bar: true, tools: ['link'], off: ['i'] }).style, 'dial'); assert.strictEqual(Q.tidyPrefs({ style: 'bar' }).style, 'bar'); } // settings from before there was a dial get it, whoever picks the bar keeps it
     { const F = require('../lib/noteprefs').tidyPrefs; assert.deepStrictEqual(F({}).first, { under: 'u', list: 'dots', head: 'medium', block: 'quote' }); assert.deepStrictEqual(F({ first: { list: 'nums', head: 'huge', x: 1 } }).first, { under: 'u', list: 'nums', head: 'medium', block: 'quote' }); } // what a click in the dial does
     const P = require('../lib/noteprefs'); assert.deepStrictEqual(P.tidyPrefs({ mark: 'red', size: 'xl', bar: 0 }), P.tidyPrefs()); assert.strictEqual(P.tidyPrefs({ mark: '#facc15' }).mark, '#FACC15');
@@ -1016,6 +1013,7 @@ function mockFetch(routes) {
   });
 
   await require('./library')(t);
+  await require('./notes')(t);
 
   console.log(`\n${pass} passed${process.exitCode ? ', some failed' : ''}`);
 })();
