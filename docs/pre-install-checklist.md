@@ -30,7 +30,7 @@ Download the report artifacts and flick through, at the very least:
 ## 3. Back up the library
 
 - [ ] Settings › Backup & Trash › **Back up now**, or copy `Documents\Pandora` to `Downloads\Pandora-library-backup-<date>`.
-- [ ] Check the backup opens (the zip lists `pandora.json` and `images\`).
+- [ ] Check the backup opens (the zip lists `library.db` and `images\`).
 
 ## 4. Install
 

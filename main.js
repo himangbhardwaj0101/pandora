@@ -98,7 +98,7 @@ const trayIcon = () => { if (mac) return mac.menuBarIcon(); const own = path.joi
 // anyway, so there's no extra copy made here first.
 const forWidget = () => {
   const near = settings.helper === 'mneme' && mneme ? mneme.near(lib.data.items, settings.mnemeKeep, lib.info) : { items: [] }; // the Shelf shows its own saves
-  return { ...lib.outline(), ...near, trash: [], tags: lib.allTags() };
+  return { ...lib.outline(), ...near, deep: deep(), trash: [], tags: lib.allTags() };
 };
 function broadcast() {
   clearTimeout(broadcastTimer); broadcastTimer = null;
@@ -157,14 +157,16 @@ const midPath = (file) => path.join(app.getPath('userData'), 'board-pictures', `
 // library switch), and after that only the saves that changed plus the order
 // of ids: a comment on one save in 10,000 sends one save, not 13 MB.
 let sentLib = null;
+// Does a collection show what is in the smaller ones inside it? Always did before 1.5, so it stays on for who came from there.
+const deep = () => settings.showSmaller ?? !!lib.db.meta('movedFrom');
 function galleryUpdate() {
   const ch = lib.takeChanges();
-  if (sentLib !== lib || ch.all || ch.ids.size > 2000) { sentLib = lib; return { ...lib.data, ...lib.outline() }; }
+  if (sentLib !== lib || ch.all || ch.ids.size > 2000) { sentLib = lib; return { ...lib.data, ...lib.outline(), deep: deep() }; }
   const changed = [];
   const pick = (list) => { for (const i of list) if (ch.ids.has(i.id)) changed.push(i); };
   pick(lib.data.items); pick(lib.data.trash);
   const d = lib.data;
-  return { patch: { ...lib.outline(), items: d.items.map((i) => i.id), trash: d.trash.map((i) => i.id), changed } };
+  return { patch: { ...lib.outline(), deep: deep(), items: d.items.map((i) => i.id), trash: d.trash.map((i) => i.id), changed } };
 }
 let broadcastTimer = null;
 function broadcastSoon(ms = 400) { if (!broadcastTimer) broadcastTimer = setTimeout(() => { broadcastTimer = null; broadcast(); }, ms); }
@@ -871,7 +873,7 @@ function registerIpc() {
   ipcMain.handle('library:get', (e) => {
     if (widget && e.sender === widget.webContents) return forWidget();
     if (gallery && e.sender === gallery.webContents) { sentLib = lib; lib.takeChanges(); }
-    return { ...lib.data, ...lib.outline() };
+    return { ...lib.data, ...lib.outline(), deep: deep() };
   });
 
   // Told once, the first time the gallery opens after it happened.
@@ -1017,9 +1019,9 @@ function registerIpc() {
   ipcMain.handle('discard', (_e, token) => { dropTemp(pending.get(token)); pending.delete(token); });
   // ---- the library base (docs/library.md) ----
   const colls = {
-    list: () => lib.listCollections(), create: (name, parent, rule) => lib.createCollection(name, { parent, rule }),
+    list: () => lib.listCollections(), create: (name, parent, rule, more) => lib.createCollection(name, { parent, rule, hidden: !!(more && more.hidden), info: (more && more.info) || undefined }),
     update: (id, { name, colour, parentId, coverId, rule } = {}) => { lib.setCollectionInfo(id, { ...(name !== undefined ? { name } : {}), ...(colour !== undefined ? { color: colour } : {}), ...(parentId !== undefined ? { parent: parentId } : {}), ...(coverId !== undefined ? { cover: coverId && /^(k|u|b\d)/.test(coverId) && !lib._find(coverId) ? coverId : coverId && `k${coverId}` } : {}), ...(rule ? { rule } : {}) }); },
-    add: (id, ids) => lib.addToCollection(id, ids), move: (from, to, ids) => lib.moveSaves(from, to, ids), remove: (id, ids) => lib.removeFromCollection(id, ids), onBoards: (id, ids) => lib.onBoards(id, ids),
+    add: (id, ids) => lib.addToCollection(id, ids), move: (from, to, ids) => lib.moveSaves(from, to, ids, { inside: deep() }), remove: (id, ids, only) => lib.removeFromCollection(id, ids, { inside: !only && deep() }), onBoards: (id, ids, only) => lib.onBoards(id, ids, { inside: !only && deep() }), unsort: (ids) => lib.unsort(ids),
     reorder: (id, save, before) => lib.reorderSave(id, save, before || null), order: (id) => lib.orderOf(id),
     delete: (id) => lib.deleteCollection(id), restore: (ids, at) => lib.restoreCollections(ids, at), purge: (ids) => lib.purgeCollections(ids),
     setAccess: (id, a) => lib.setAccess(id, a), shareCount: (id) => lib.shareCount(id), setCurrent: (id) => lib.setCurrent(id || null), homesOf: (id) => lib.homesOf(id), opened: (id) => lib.openedCollection(id)
@@ -1039,6 +1041,7 @@ function registerIpc() {
   ipcMain.handle('items:tag', (_e, ids, change) => { const r = lib.tagItems(ids, change); broadcast(); return r; });
   ipcMain.handle('item:update', (_e, id, patch) => { const r = lib.updateItem(id, patch); broadcast(); return r; });
   ipcMain.handle('item:delete', (_e, id) => { lib.deleteItem(id); broadcast(); });
+  handle('item:deleteMany', (ids) => { const did = lib.deleteItems(ids); broadcast(); return did; });
   ipcMain.handle('trash:restore', (_e, ids) => { const n = lib.restoreItems(ids); broadcast(); return n; });
   ipcMain.handle('trash:purge', (_e, ids) => { const n = lib.purgeItems(ids); broadcast(); return n; });
 
@@ -1208,7 +1211,7 @@ function registerIpc() {
     keys: keys.keymap(settings), taken: Object.keys(taken).filter((k) => taken[k]), saveKeyNew: settings.saveKeyTold === false, helper: settings.helper, mnemeKeep: settings.mnemeKeep, alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: startup.get(), version: app.getVersion(), libraryMissing,
     maskQuiet: settings.maskQuiet || [], autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
-    trashDays: settings.trashDays, theme: settings.theme, mode: settings.mode, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false, notes: tidyPrefs(settings.notes),
+    showSmaller: deep(), dragAdds: !!settings.dragAdds, collectHours: settings.collectHours ?? 8, trashDays: settings.trashDays, theme: settings.theme, mode: settings.mode, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false, notes: tidyPrefs(settings.notes),
   });
   ipcMain.handle('settings:get', () => settingsSnap());
   ipcMain.handle('keys:set', (_e, changes) => { setKeys(Object(changes)); return settingsSnap(); });
@@ -1235,6 +1238,9 @@ function registerIpc() {
     else if (key === 'notes') { settings.notes = tidyPrefs(value); saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('notes:prefs', settings.notes); }
     // "Don't ask about phone numbers": the kinds Pandora no longer offers to mask.
     else if (key === 'maskQuiet') { settings.maskQuiet = (Array.isArray(value) ? value : []).filter((k) => PRIVATE[k]?.ask); saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mask:quiet', settings.maskQuiet); }
+    else if (key === 'showSmaller') { settings.showSmaller = !!value; saveSettings(); broadcast(); }
+    else if (key === 'dragAdds') { settings.dragAdds = !!value; saveSettings(); }
+    else if (key === 'collectHours') { const h = Number(value); if (![0, 1, 4, 8, 24].includes(h)) throw new Error('Pick 1, 4, 8 or 24 hours, or never'); settings.collectHours = h; saveSettings(); lib.collectHours = h; lib.checkCurrent(); broadcast(); }
     else if (key === 'autoUpdate') { settings.autoUpdate = !!value; saveSettings(); if (value) updates.check({ quiet: true }); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
     else if (key === 'setupDone') {
@@ -1556,7 +1562,7 @@ function adoptNames(l) { const to = l.db.meta('movedNames') || {}; if (mneme.cat
 // Opens a library and wires up what the app needs to hear from it.
 function openLibrary(root) {
   const l = new Library(root, app.getPath('userData'));
-  l.collectHours = settings.collectHours;
+  l.collectHours = settings.collectHours ?? 8;
   // What a source chip in a note says (lib/marks.js).
   noteNames((id) => { const i = (l._find(id) || l.data.trash.find((x) => x.id === id) || l.data.boards.find((x) => x.id === id)); return i && (i.masked ? maskText(i.title) : i.title); });
   // Every window hears what changed (docs/library.md), and the ones that keep a copy of the saves get them a moment later.

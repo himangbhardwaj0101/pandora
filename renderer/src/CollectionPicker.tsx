@@ -1,7 +1,7 @@
 // A save's collections: their marks, the pill, and the menu that changes them (PickMenu, shared with tags; shortcut M).
 // Used by Details, the chip on a card and the Shelf, so collections are changed the same way everywhere.
 import * as React from 'react';
-import { collDot, homeOf, infoOf, insideOf, labelOf, pathOf, UNSORTED } from './api';
+import { collDot, homeOf, infoOf, insideOf, labelOf, pathOf, takes, UNSORTED } from './api';
 import { keysNow, said, tip } from './keymap';
 import { PickFace, PickMenu, PickPill, PickPlus, pickLabel, tipList, type PickWords } from './PickMenu';
 
@@ -45,8 +45,8 @@ export function CollectionPicker({ applied, collections, count, bare = false, ..
   applied: string[]; collections: string[]; count: (name: string) => number;
   /** in the Shelf: no key */
   bare?: boolean;
-} & Pick<React.ComponentProps<typeof PickMenu>, 'open' | 'onOpenChange' | 'trigger' | 'onToggle' | 'onCreate' | 'align' | 'side' | 'label' | 'list'>) {
-  const names = React.useMemo(() => real(collections), [collections]);
+} & Pick<React.ComponentProps<typeof PickMenu>, 'open' | 'onOpenChange' | 'trigger' | 'onToggle' | 'onCreate' | 'align' | 'side' | 'label' | 'list' | 'spot' | 'mixed' | 'hint'>) {
+  const names = React.useMemo(() => real(collections).filter(takes), [collections]);
   return <PickMenu {...props} words={WORDS} art={collDot} say={labelOf} within={homeOf} tree={TREE} clean={clean} applied={real(applied)} names={names}
     count={count} keys={!bare && keysNow().collections ? said(keysNow().collections) : undefined} clear={bare ? 8 : 52} />;
 }

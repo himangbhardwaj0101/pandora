@@ -11,7 +11,9 @@
 
   { "id": "search", "in": "app", "name": "Search", "keys": "/" },
   { "id": "note", "in": "app", "name": "Write a note", "keys": "N" },
-  { "id": "collection", "in": "app", "name": "New collection", "keys": "" },
+  { "id": "collection", "in": "app", "name": "New collection", "keys": "Ctrl+Shift+N" },
+  { "id": "collect", "in": "app", "name": "Collect here", "note": "New saves go into the open collection, until you stop.", "keys": "Ctrl+Shift+K" },
+  { "id": "rename", "in": "app", "name": "Rename the open collection", "keys": "F2" },
   { "id": "sidebar", "in": "app", "name": "Hide or show the sidebar", "keys": "Ctrl+B" },
   { "id": "settings", "in": "app", "name": "Settings", "keys": "Ctrl+," },
   { "id": "list", "in": "app", "name": "Shortcut list", "keys": "?" },
@@ -26,10 +28,11 @@
   { "id": "choose", "in": "app", "group": "saves", "name": "Start or stop selecting", "keys": "" },
   { "id": "copy", "in": "app", "group": "saves", "name": "Copy", "note": "What is selected, or the save that is open.", "keys": "Ctrl+C" },
   { "id": "remove", "in": "app", "group": "saves", "name": "Delete", "note": "What is selected, or the save that is open. It goes to Trash.", "keys": "Delete" },
+  { "id": "takeOut", "in": "app", "group": "saves", "name": "Remove from this collection", "note": "It stays in your library.", "keys": "Shift+Delete" },
   { "id": "prev", "in": "save", "group": "saves", "name": "Previous save", "keys": "Left" },
   { "id": "next", "in": "save", "group": "saves", "name": "Next save", "keys": "Right" },
   { "id": "labels", "in": "save", "group": "saves", "name": "Change its labels", "keys": "L" },
-  { "id": "collections", "in": "save", "group": "saves", "name": "Change its collections", "keys": "M" },
+  { "id": "collections", "in": "app", "group": "saves", "name": "Move to a collection", "note": "What is selected, or the save that is open. Ctrl Enter adds it there as well.", "keys": "M" },
   { "id": "comment", "in": "save", "group": "saves", "name": "Comment on a part", "keys": "C" },
 
   { "id": "shelfLook", "in": "shelf", "for": ["mneme"], "name": "Preview a clip", "keys": "Space" },

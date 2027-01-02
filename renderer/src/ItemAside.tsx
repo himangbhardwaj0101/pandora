@@ -6,6 +6,8 @@ import { Eye } from './Reveal';
 import { ArrowUpIcon, CheckIcon, ChevronDownIcon, CopyIcon, EditIcon, LinkIcon, MoreIcon, PadlockIcon } from './icons';
 import { tip } from './keymap';
 import { CommentList, useComments, type Comments } from './Comments';
+import { InLine } from './CollectionBar';
+import { useMoves } from './Moves';
 import { CollectionPicker, CollPill, CollPlus } from './CollectionPicker';
 import { Orb, Shimmer } from './kit';
 import { clock, formatOf, sizeText } from './media';
@@ -119,6 +121,7 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
     v, s: (v.color && v.color === it.color ? 3 : 0) + (v.collections.some((c) => it.collections.includes(c)) ? 3 : 0) + (v.tone === it.tone ? 1 : 0) + (sourceOf(v) === sourceOf(it) ? 1 : 0),
   })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 6).map((x) => x.v);
 
+  const moves = useMoves({ all, showToast });
   const createAndAdd = async (name: string, up?: string) => { try { const n = await api.addCollection(name, true, up); await api.setInCollection(it.id, n, true); } catch (e) { showToast({ kind: 'bad', text: errText(e) }); } };
   const shape = !it.width || !it.height ? '—' : Math.abs(it.width / it.height - 1) < 0.08 ? 'Square' : it.width > it.height ? `Landscape · ${it.width} × ${it.height}` : `Portrait · ${it.width} × ${it.height}`;
 
@@ -215,10 +218,12 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
             <div ref={chipsRef} className='flex items-center gap-1.5'>
               <CollectionPicker open={pop} onOpenChange={setPop} applied={it.collections} collections={lib.collections}
                 count={(c) => collCount(all, c)}
-                onToggle={(c, on) => api.setInCollection(it.id, c, on)} onCreate={createAndAdd}
+                onToggle={(c, on) => moves.tick([it.id], c, on)} onCreate={createAndAdd}
                 trigger={<CollPill names={it.collections} />} />
               <CollPlus names={it.collections} open={pop} onOpenChange={setPop} />
             </div>
+            <InLine names={it.collections} />
+            {moves.dialog}
           </div>
 
         {(it.kind !== 'note' || it.comments.length > 0) && (

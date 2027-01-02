@@ -35,7 +35,7 @@ const SEEN = 30000; // Show hides again by itself after this
 type Way = { label: string; go: () => void };
 type Props = {
   card: Card | null; note: boolean; // note: writing, a new one without a card
-  open: boolean; top: number; lib: Library; fav: boolean;
+  open: boolean; top: number; lib: Library; tick: (ids: string[], c: string, on: boolean) => void; fav: boolean;
   source: () => Element | null; ready: () => boolean; onGone: () => void; onClose: () => void; onMenu: (open: boolean) => void;
   copyText: (text: string, done?: string) => void; copyPicture: (it: Item) => void; copyAll: (c: Card) => void;
   /** a window of the system is open in front (choosing a file), so losing focus doesn't shut the Shelf */ onAway: (on: boolean) => void;
@@ -134,7 +134,7 @@ export function ShelfPreview(p: Props) {
         <header className='flex h-9 flex-none items-center gap-2 pl-1'>
           <span className='flex min-w-0 flex-1 items-center gap-2'>{k && card && <><KindIcon className='size-4 flex-none text-[var(--kind)]' /><b className='flex-none font-semibold'>{k === 'text' ? 'Note' : KIND_LABEL[k]}</b><span className='truncate text-[13px] tabular-nums text-muted-foreground'>{k === 'sound' && !veiled ? '' : detailOf(card)}</span></>}</span>
           {it && <CollectionPicker bare open={menu === 'coll'} onOpenChange={setM('coll')} align='end' applied={it.collections.filter((c) => c !== UNSORTED)} collections={p.lib.collections} count={p.count}
-            onToggle={(c, on) => { void api.setInCollection(it.id, c, on); }} onCreate={async (name, up) => { await api.setInCollection(it.id, await api.addCollection(name, true, up), true); }}
+            onToggle={(c, on) => { p.tick([it.id], c, on); }} onCreate={async (name, up) => { await api.setInCollection(it.id, await api.addCollection(name, true, up), true); }}
             trigger={<Button variant='ghost' className={`${pill} max-w-52`} {...(own === UNSORTED ? { title: 'Add collection' } : collTip(it.collections))}><CollFace names={it.collections} none={<><CollDot name={UNSORTED} /><span className='truncate'>{UNSORTED}</span></>} /><ChevronDownIcon data-icon='inline-end' /></Button>} />}
           {card && <NamePill label='What to do with it'>
             {it?.kind === 'note' && <Act icon={<EditIcon />} word='Edit' aria-label='Edit' title='Change what it says' onClick={() => p.onEdit(true)} />}
