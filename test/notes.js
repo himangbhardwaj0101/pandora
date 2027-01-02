@@ -30,6 +30,10 @@ module.exports = async function run(t) {
       assert.deepStrictEqual(seen(N.toBlocks(md), M.read), seen(O.oldBlocks(old, kind), M.readOld), JSON.stringify({ old, kind, md }));
     }
   });
+  await t('numbers inside an item start at 1 again, and a list with items inside others keeps its order', () => {
+    const md = '3. a\n   1. x\n   2. y\n4. b\n   1. z'; assert.strictEqual(N.toText(N.toBlocks(md)), md);
+    const items = [{ t: 'a', done: true }, { t: 'x', done: false, in: 1 }]; assert.strictEqual(require('../lib/noteprefs').inOrder(items, 'bottom'), items);
+  });
   await t('1.4: what it writes is Markdown, and ordinary notes stay as they were to the letter', () => {
     for (const s of ['Just words, and a second line\nhere.', 'Redo\n\n- [x] Redraw\n- [ ] Export', '## Type ==scale==\n\n> q', '```js\nlet a;\n```', '#0E1214 #7735FF', 'https://a.dev/x_y_z', 'C:\\new folder']) assert.strictEqual(O.toMarkdown(s), s);
     assert.strictEqual(O.toMarkdown('Buy\n• milk\n• eggs'), 'Buy\n\n- milk\n- eggs'); assert.strictEqual(O.toMarkdown('- milk\n- eggs'), '- [ ] milk\n- [ ] eggs');

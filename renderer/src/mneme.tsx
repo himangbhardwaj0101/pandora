@@ -65,7 +65,7 @@ const openWidth = () => Math.min(SIZE.open[0], innerWidth - 16);
 /** It leaves as a file. */
 const isPic = (it: Item) => it.kind === 'image' && !!(it.image || it.media);
 /** What a save is when it leaves as text. A masked one leaves as it really is: copying it is on purpose. */
-const outText = (it: Item) => (it.kind === 'note' ? noteOut(it.text || '', it.noteKind) : it.kind === 'link' ? it.url || '' : '');
+const outText = (it: Item) => (it.kind === 'note' ? noteOut(it.text || '') : it.kind === 'link' ? it.url || '' : '');
 
 /** The view of now, and the last ones for as long as they fade. */
 function Views({ now }: { now: { key: string; w: number; h: number; node: React.ReactNode } | null }) {

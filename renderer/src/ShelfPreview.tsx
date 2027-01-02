@@ -1,6 +1,7 @@
 // A closer look at one clip, under the open Shelf. Every kind has its own: a picture as large as fits, a
 // colour in four ways of writing it, a list to tick, code in its colours, private lines behind Show, a note that mixes
 // these, and several clips kept together. It grows out of the clip and goes back into it (Lift).
+import { SaveLine } from './NoteSaves';
 import * as React from 'react';
 import { api, collArt, sourceOf, UNSORTED, type Item, type Library } from './api';
 import { Act, NamePill } from './NamePill';
@@ -15,7 +16,7 @@ import { ASK_FRAME, MaskAsk, useCommentAsk } from './MaskAsk';
 import { SoundWide, VideoPlayer } from './MediaPieces';
 import { Marked, Painted, SecretRow, Points, TickBox, Words } from './NoteCard';
 import { NotePicture } from './NoteParts';
-import { bare, blockText, colourRows, hideOf, plainWords, copyText, cssOf, inkOn, isFull, noteOf, parseColour, secretRows, toText, type Block } from './notes';
+import { bare, blockText, colourRows, hideOf, plainWords, copyText, cssOf, inkOn, isFull, noteOf, openSave, openSaveWith, parseColour, secretRows, toText, type Block } from './notes';
 import { QuickComment } from './QuickComment';
 import { askRevealWith } from './screens';
 import { describe, shown } from './secrets';
@@ -60,6 +61,7 @@ export function ShelfPreview(p: Props) {
   // Shown for half a minute at most, and never still shown in the next clip.
   React.useEffect(() => { if (!seen) return; const t = window.setTimeout(() => setSeen(false), SEEN); return () => window.clearTimeout(t); }, [seen]);
   React.useEffect(() => { askRevealWith((go) => setAsk(() => go)); return () => askRevealWith(null); }, []);
+  React.useEffect(() => { openSaveWith((id) => api.openGallery(id)); return () => openSaveWith(null); }, []);
 
   // A new note is ready to write in as soon as it can be seen.
   React.useEffect(() => {
@@ -105,7 +107,7 @@ export function ShelfPreview(p: Props) {
     else if (k === 'link') { say('Copy link', it.url || ''); say('Copy as Markdown', `[${it.title}](${it.url})`); if (it.image) ways.push({ label: 'Copy its picture', go: () => p.copyPicture(it) }); }
     else if (k === 'colour') { rows.forEach(([n, v]) => say(`Copy ${n}`, v)); if (cols.length > 1) say('Copy all of them', cols.join('\n')); }
     else {
-      const all = copyText(it.text || '', it.noteKind), list = noteOf(it).blocks.flatMap((b) => (b.kind === 'list' ? b.items : []));
+      const all = copyText(it.text || ''), list = noteOf(it).blocks.flatMap((b) => (b.kind === 'list' ? b.items : []));
       if (!all) ways.push({ label: 'Copy picture', go: () => p.copyPicture(it) });
       else say(k === 'code' ? 'Copy code' : k === 'list' ? 'Copy list' : 'Copy all of it', all);
       if (list.some((i) => i.done) && list.some((i) => !i.done)) say('Copy what is left', list.filter((i) => !i.done).map((i) => `- ${bare(i.t)}`).join('\n'));
@@ -204,11 +206,12 @@ function Blocks({ it, pick }: { it: Item; pick: (t: string) => void }) {
       {full.map((b, n) => (b.kind === 'text' ? <p key={n} className={`m-0 whitespace-pre-wrap [overflow-wrap:anywhere] ${lone && bare(b.text).length < 60 ? 'font-heading text-2xl font-semibold leading-8' : lone && bare(b.text).length < 260 ? 'text-base leading-[26px]' : ''}`}><Words text={b.text} live /></p>
         : b.kind === 'head' ? <b key={n} className={`-mb-1.5 font-heading font-semibold leading-6 [overflow-wrap:anywhere] ${b.size === 'large' ? 'text-[20px]' : b.size === 'small' ? 'text-[15px]' : 'text-[17px]'}`}><Marked text={b.text} /></b>
         : b.kind === 'image' ? <span key={n} className='block max-w-full' style={{ width: `min(100%, ${b.w || 480}px, ${Math.round((280 * (b.w || 4)) / (b.h || 3))}px)`, aspectRatio: `${b.w || 4} / ${b.h || 3}` }}><NotePicture pic={b} veiled={it.masked} className='size-full rounded-[14px]' /></span>
-        : b.kind === 'list' ? <ul key={n} className='m-0 flex list-none flex-col p-0'>{b.items.map((i, j) => <li key={j}><button type='button' role='checkbox' aria-checked={i.done} onClick={() => tick(b, j)} className='flex min-h-8 w-full items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><TickBox on={i.done} /><span className={`min-w-0 [overflow-wrap:anywhere] ${i.done ? 'text-muted-foreground line-through' : ''}`}><Marked text={i.t} /></span></button></li>)}</ul>
+        : b.kind === 'list' ? <ul key={n} className='m-0 flex list-none flex-col p-0'>{b.items.map((i, j) => <li key={j} style={i.in ? { marginLeft: i.in * 24 } : undefined}><button type='button' role='checkbox' aria-checked={i.done} onClick={() => tick(b, j)} className='flex min-h-8 w-full items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><TickBox on={i.done} /><span className={`min-w-0 [overflow-wrap:anywhere] ${i.done ? 'text-muted-foreground line-through' : ''}`}><Marked text={i.t} /></span></button></li>)}</ul>
         : b.kind === 'dots' || b.kind === 'nums' ? <Points key={n} b={b} className='gap-1.5' />
         : b.kind === 'quote' ? <p key={n} className='pd-quote m-0 whitespace-pre-wrap [overflow-wrap:anywhere]'><Words text={b.text} live /></p>
         : b.kind === 'code' ? <pre key={n} tabIndex={0} className={`pd-thin outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring m-0 overflow-x-auto font-mono text-xs leading-[19px] ${lone ? '' : 'rounded-xl bg-background px-3 py-2.5'}`}><span className='flex gap-4'><span aria-hidden className='flex-none select-none text-right text-muted-foreground/60'>{b.text.split('\n').map((_, i) => <span key={i} className='block'>{i + 1}</span>)}</span><span><Painted text={b.text} lang={b.lang} /></span></span></pre>
         : b.kind === 'colour' ? <span key={n} className='flex h-10 gap-1 overflow-hidden rounded-xl'>{b.cols.map((c, j) => { const v = parseColour(c)!; return <button key={j} type='button' title={`Copy ${c}`} onClick={() => pick(c)} className='flex min-w-0 flex-1 items-center rounded-[5px] px-2.5 font-mono text-[11px] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring' style={{ background: cssOf(v), color: inkOn(v) }}><span className='truncate'>{c}</span></button>; })}</span>
+        : b.kind === 'save' ? <button key={n} type='button' aria-label='Open this save in Pandora' onClick={() => openSave(b.id)} className='flex min-w-0 rounded-[14px] bg-background p-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'><SaveLine id={b.id} /></button>
         : b.kind === 'link' ? <span key={n}><Words text={blockText(b, true)} live /></span>
         : <span key={n} className='flex flex-col gap-2.5'>{b.lines.flatMap((l) => secretRows(l, hideOf(it))).map((r, j) => <SecretRow key={j} {...r} />)}</span>))}
     </div>

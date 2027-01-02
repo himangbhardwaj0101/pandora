@@ -6,15 +6,16 @@
 import { Eye, RevealText } from './Reveal';
 import * as React from 'react';
 import { api, type Item } from './api';
-import { CheckIcon, CodeIcon, ExternalIcon, ImageIcon, LinkIcon, NoteIcon, PadlockIcon, PaletteIcon, SelectIcon } from './icons';
+import { CheckIcon, CodeIcon, ExternalIcon, ImageIcon, LinkIcon, NoteIcon, PadlockIcon, PaletteIcon, SelectIcon, StackIcon } from './icons';
+import { SaveLine } from './NoteSaves';
 import { Dressed, letters, NotePicture } from './NoteParts';
 import { inOrder, notePrefs, useNotePrefs } from './noteprefs';
 import { PinMark } from './pins';
-import { ago, bare, bitsOf, blockText, cssOf, firstPieces, hideOf, colourRows, inkOn, softOn, isAutoTitle, isFull, isRows, KIND_NAME, langOf, linkOf, noteOf, paint, parseColour, plainWords, secretRows, toText, type Block, type NoteHas, type NoteSum, type Rgba } from './notes';
+import { ago, bare, bitsOf, blockText, cssOf, firstPieces, hideOf, colourRows, inkOn, softOn, isAutoTitle, isFull, isRows, KIND_NAME, langOf, linkOf, noteOf, numbers, paint, parseColour, plainWords, secretRows, toText, type Block, type ListItem, type NoteHas, type NoteSum, type Rgba } from './notes';
 import { askReveal } from './screens';
 import { shown } from './secrets';
 
-export const KIND_ICON: Record<NoteSum['label'], React.ElementType> = { plain: NoteIcon, mixed: NoteIcon, list: SelectIcon, code: CodeIcon, colour: PaletteIcon, link: LinkIcon, image: ImageIcon, masked: PadlockIcon };
+export const KIND_ICON: Record<NoteSum['label'], React.ElementType> = { plain: NoteIcon, mixed: NoteIcon, list: SelectIcon, code: CodeIcon, colour: PaletteIcon, link: LinkIcon, image: ImageIcon, save: StackIcon, masked: PadlockIcon };
 
 /** Words as they are dressed, and colour codes and links as chips. Links open only where `live`. */
 export function Words({ text, live = false }: { text: string; live?: boolean }) {
@@ -25,7 +26,8 @@ export const Marked = ({ text }: { text: string }) => <Dressed raw={text} />;
 /** The items of a bulleted or numbered list, without anything to tick. */
 export function Points({ b, max, clip = false, className = '' }: { b: Block; max?: number; clip?: boolean; className?: string }) {
   if (b.kind !== 'dots' && b.kind !== 'nums') return null;
-  return <span className={`flex flex-col ${className}`}>{b.items.slice(0, max).map((i, n) => <span key={n} className='flex min-w-0 gap-2'><span aria-hidden className='min-w-3 flex-none text-right tabular-nums text-muted-foreground'>{b.kind === 'dots' ? '•' : `${n + 1}.`}</span><span className={`min-w-0 ${clip ? 'truncate' : '[overflow-wrap:anywhere]'}`}><Marked text={i.t} /></span></span>)}</span>;
+  const no = numbers(b.items, b.kind === 'nums' ? b.from : 1);
+  return <span className={`flex flex-col ${className}`}>{b.items.slice(0, max).map((i, n) => <span key={n} className='flex min-w-0 gap-2' style={i.in ? { paddingLeft: i.in * 16 } : undefined}><span aria-hidden className='min-w-3 flex-none text-right tabular-nums text-muted-foreground'>{b.kind === 'dots' ? '•' : `${no[n]}.`}</span><span className={`min-w-0 ${clip ? 'truncate' : '[overflow-wrap:anywhere]'}`}><Marked text={i.t} /></span></span>)}</span>;
 }
 // data-o: where each bit starts in the words, data-n: how long a chip really is. The note page finds selected words by them.
 function Bits({ text, from, live, bold }: { text: string; from: number; live: boolean; bold: boolean }) {
@@ -81,7 +83,7 @@ export function TickBox({ on, className = '' }: { on: boolean; className?: strin
 const LINE = 20, ROW = 28;
 type Face = { b: Block; lines: number; h: number; more: number }; // more: list items or lines left out
 /** The items a list shows: all of them, or only what is left to do (Settings, Notes). */
-const listed = (b: Block & { items: { t: string; done: boolean }[] }) => (notePrefs().done === 'hide' && b.kind === 'list' && b.items.some((i) => !i.done) ? b.items.filter((i) => !i.done) : b.items);
+const listed = (b: Block & { items: ListItem[] }) => (notePrefs().done === 'hide' && b.kind === 'list' && b.items.some((i) => !i.done) ? b.items.filter((i) => !i.done) : b.items);
 const wrapped = (text: string, per: number) => text.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / per)), 0);
 /** Which pieces fit on a card this wide, and the card's exact height. */
 function layout(it: Item, w: number): { title: string; faces: Face[]; rest: number; height: number } {
@@ -102,6 +104,7 @@ function layout(it: Item, w: number): { title: string; faces: Face[]; rest: numb
     else if (b.kind === 'list') { const n = listed(b).length, max = mixed ? 3 : 6; lines = Math.min(n, max); more = n - lines; bh = lines * ROW + (more ? 18 : 0); }
     else if (b.kind === 'code') { const n = b.text.split('\n').length; lines = Math.min(n, mixed ? 3 : 9); more = n - lines; bh = lines * 19 + (mixed ? 20 : 0); }
     else if (b.kind === 'colour') bh = mixed ? 36 : 112;
+    else if (b.kind === 'save') bh = 36;
     else if (b.kind === 'link') { lines = Math.min(2, wrapped(b.text, per)); bh = lines * LINE + 12 + 32; }
     else { const rows = b.lines.flatMap((l) => secretRows(l, hideOf(it))); lines = Math.min(rows.length, mixed ? 1 : 3); more = rows.length - lines; bh = lines * 56 + (lines - 1) * 10; }
     faces.push({ b, lines, h: bh, more });
@@ -175,7 +178,7 @@ export function NoteFace({ it, width, live = false, className = '' }: { it: Item
           : b.kind === 'list' ? (
             <span key={k} className='-my-1 flex flex-none flex-col'>
               {listed(b).slice(0, lines).map((i, n) => (
-                <span key={n} className='flex h-7 min-w-0 items-center gap-2.5'>
+                <span key={n} className='flex h-7 min-w-0 items-center gap-2.5' style={i.in ? { paddingLeft: i.in * 18 } : undefined}>
                   {live ? (
                     <button type='button' role='checkbox' aria-checked={i.done} aria-label={bare(i.t) || `Item ${n + 1}`} onClick={(e) => { e.stopPropagation(); tick(b, b.items.indexOf(i)); }}
                       className='pointer-events-auto relative z-[2] -m-1 flex flex-none rounded-lg p-1 outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50'><TickBox on={i.done} /></button>
@@ -191,7 +194,8 @@ export function NoteFace({ it, width, live = false, className = '' }: { it: Item
             <span key={k} className='flex flex-none gap-1 overflow-hidden rounded-xl' style={{ height: h }}>
               {b.cols.slice(0, 6).map((c, n) => { const v = parseColour(c)!; return <span key={n} className='flex min-w-0 flex-1 items-end rounded-[5px] border border-foreground/10 px-2 py-1.5 font-mono text-[11px] leading-4' style={{ background: cssOf(v), color: inkOn(v) }}>{h > 40 && ((width || 260) - 32) / b.cols.length > 66 && <span className='truncate'>{c}</span>}</span>; })}
             </span>
-          ) : b.kind === 'link' ? (
+          ) : b.kind === 'save' ? <span key={k} className='flex h-9 flex-none'><SaveLine id={b.id} /></span>
+          : b.kind === 'link' ? (
             <span key={k} className='flex flex-none flex-col items-start gap-3'>
               <span className='line-clamp-2 text-muted-foreground [overflow-wrap:anywhere]'>{b.text.replace(/^https?:\/\/(www\.)?/, '')}</span>
               {live && <button type='button' onClick={(e) => { e.stopPropagation(); api.openExternal(linkOf(b.text)!); }} className='pointer-events-auto relative z-[2] flex h-8 items-center gap-1.5 rounded-full bg-foreground/10 pl-4 pr-3 font-medium outline-none hover:bg-foreground/15 focus-visible:ring-3 focus-visible:ring-ring/50'>Open<ExternalIcon className='size-3.5' /></button>}

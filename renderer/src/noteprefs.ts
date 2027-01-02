@@ -7,7 +7,7 @@ import P from '../../lib/noteprefs.js';
 /** A button of the formatting bar. */
 export type ToolId = 'b' | 'i' | 'u' | 's' | 'mark' | 'code' | 'link' | 'head' | 'dots' | 'nums' | 'quote' | 'block';
 export type First = { under: 'u' | 's'; list: 'dots' | 'nums' | 'list'; head: 'large' | 'medium' | 'small'; block: 'quote' | 'code' | 'block' };
-export type NotePrefs = { mark: string; bar: boolean; /** what shows by selected words */ style: 'bar' | 'dial'; /** only the letters that were picked are dressed, not the whole of their words */ exact: boolean; /** every button, in order */ tools: ToolId[]; /** the ones left out */ off: ToolId[]; size: 's' | 'm' | 'l'; font: 'sans' | 'serif' | 'mono'; done: 'bottom' | 'stay' | 'hide'; /** what a plain click on each part of the dial does */ first: First; spell: boolean };
+export type NotePrefs = { mark: string; bar: boolean; /** what shows by selected words */ style: 'bar' | 'dial'; /** only the letters that were picked are dressed, not the whole of their words */ exact: boolean; /** every button, in order */ tools: ToolId[]; /** the ones left out */ off: ToolId[]; size: 's' | 'm' | 'l'; font: 'sans' | 'serif' | 'mono'; done: 'bottom' | 'stay' | 'hide'; /** what a plain click on each part of the dial does */ first: First; spell: boolean; /** the line that says an AI app wrote a note */ writer: boolean; /** the saves a note points at, under it */ sources: boolean };
 const tidy: (p: unknown) => NotePrefs = P.tidyPrefs;
 export const TOOL_IDS: ToolId[] = P.TOOLS;
 export const shownTools: (p: NotePrefs) => ToolId[] = P.shownTools;

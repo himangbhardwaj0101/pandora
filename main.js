@@ -14,8 +14,8 @@ if (TEST_HOME) { app.setPath('documents', path.join(TEST_HOME, 'Documents')); ap
 if (TEST_HOME && process.env.PANDORA_TEST_NOW) require('./lib/test-clock').freezeClock(Date.parse(process.env.PANDORA_TEST_NOW));
 const { Library } = require('./lib/library');
 const { KINDS: PRIVATE, maskText, sureIn } = require('./lib/sensitive');
-const { names: noteNames } = require('./lib/marks');
-const { noteTitle, copyText, picturesIn } = require('./lib/notes');
+const { names: noteNames, nameOf } = require('./lib/marks');
+const { noteTitle, copyText, picturesIn, savesIn } = require('./lib/notes');
 const { toMarkdown } = require('./lib/oldnotes');
 const { tidyPrefs } = require('./lib/noteprefs');
 const { Mneme, KEEPS } = require('./lib/mneme');
@@ -98,7 +98,8 @@ const trayIcon = () => { if (mac) return mac.menuBarIcon(); const own = path.joi
 // anyway, so there's no extra copy made here first.
 const forWidget = () => {
   const near = settings.helper === 'mneme' && mneme ? mneme.near(lib.data.items, settings.mnemeKeep, lib.info) : { items: [] }; // the Shelf shows its own saves
-  return { ...lib.outline(), ...near, trash: [], tags: lib.allTags() };
+  const names = Object.fromEntries(near.items.flatMap((i) => (i.kind === 'note' ? savesIn(i.text) : [])).map((id) => [id, nameOf(id)])); // what the chips in those notes say
+  return { ...lib.outline(), ...near, names, trash: [], tags: lib.allTags() };
 };
 function broadcast() {
   clearTimeout(broadcastTimer); broadcastTimer = null;
