@@ -1,5 +1,6 @@
 // What stands on a clip's card on the open Shelf (Himang, 2026-12-23: "it looks too bare bones"). A picture is an
 // object on a stage lit in its own colours; every other kind has a look of its own. Only what the save already holds.
+import { SaveLine } from './NoteSaves';
 import * as React from 'react';
 import { SOURCE_META, sourceOf, type Item } from './api';
 import { CodeIcon, ImageIcon, LinkIcon, SelectIcon, NoteIcon, PadlockIcon, PaletteIcon, PlayIcon, SoundIcon, StackIcon, VideoIcon } from './icons';
@@ -65,6 +66,7 @@ function Words({ b, alone, veiled }: { b: Block; alone: boolean; veiled: boolean
     <span aria-hidden className='flex-none select-none text-right text-muted-foreground/60'>{b.text.split('\n').slice(0, alone ? 7 : 2).map((_, n) => <span key={n} className='block'>{n + 1}</span>)}</span>
     <span className='min-w-0 overflow-hidden whitespace-pre'><Painted text={b.text.split('\n').slice(0, alone ? 7 : 2).join('\n')} lang={b.lang} /></span></span>;
   if (b.kind === 'colour') return <span className='flex h-7 gap-1'>{b.cols.slice(0, 6).map((c, n) => <i key={n} className='flex-1 rounded-lg' style={{ background: cssOf(parseColour(c)!) }} />)}</span>;
+  if (b.kind === 'save') return <SaveLine id={b.id} />;
   if (b.kind === 'secret') return <span className='flex items-center gap-2 text-muted-foreground'><PadlockIcon className='size-3.5 flex-none' /><span className='font-mono tracking-[.2em]'>••••••••</span></span>;
   const t = blockText(b, true).replace(/^https?:\/\/(www\.)?/, '').trim(), [head, ...rest] = t.split('\n'), body = rest.join('\n').trim();
   // A few words stand large. A heading with lines under it reads as one. Anything longer is simply text, fading out at the end.

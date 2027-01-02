@@ -575,6 +575,12 @@ a.pd-bit-link:hover { background: color-mix(in oklch, var(--foreground) 15%, tra
 :is(.pd-under, [data-read]) .pd-b .pd-b-thick { -webkit-text-stroke: .03em currentColor; }
 .pd-code-word { padding: 0; border-radius: 4px; background: color-mix(in oklch, var(--foreground) 11%, transparent); box-shadow: 0 0 0 2px color-mix(in oklch, var(--foreground) 11%, transparent); font-family: var(--font-mono, ui-monospace, monospace); font-size: .92em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .pd-link-word { color: var(--highlight); text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--highlight) 45%, transparent); text-underline-offset: 3px; }
+/* A source chip: the title of a save in the words. Its plate is a shadow, so no letter moves. */
+.pd-save-word { color: var(--highlight); background: color-mix(in oklch, var(--highlight) 13%, transparent); box-shadow: 0 0 0 2px color-mix(in oklch, var(--highlight) 13%, transparent); border-radius: 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; text-decoration: none; }
+a.pd-save-word { cursor: pointer; }
+a.pd-save-word:hover { background: color-mix(in oklch, var(--highlight) 22%, transparent); }
+a.pd-save-word:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.pd-save-word[data-gone] { color: var(--muted-foreground); text-decoration: line-through; }
 .pd-hue-word { text-decoration: underline 3px var(--hue); text-underline-offset: 3px; text-decoration-skip-ink: none; }
 a.pd-link-word:hover { text-decoration-color: currentColor; }
 :is(u, s) > .pd-link-word, .pd-link-word :is(u, s) { text-decoration-color: currentColor; }

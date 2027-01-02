@@ -1,6 +1,7 @@
 // One clip on the Shelf. A click opens its preview (Himang, 2026-12-29: "it should open a preview not copy it"), Ctrl
 // click selects it, Copy and Ctrl 1 to 9 copy it, and it can be dragged into any app. What
 // is private in a masked save is only ever dots or a blur here.
+import { SaveLine } from './NoteSaves';
 import * as React from 'react';
 import { os } from './os';
 import { imgSrc, thumbSrc, type Item } from './api';
@@ -28,7 +29,7 @@ export function kindOf(c: Card): Kind {
   if (it.media) return it.media;
   if (it.kind !== 'note') return it.kind === 'image' ? 'picture' : 'link';
   const l = noteOf(it).sum.label;
-  return l === 'plain' ? 'text' : l === 'masked' ? 'private' : l === 'image' ? 'mixed' : l;
+  return l === 'plain' ? 'text' : l === 'masked' ? 'private' : l === 'image' || l === 'save' ? 'mixed' : l;
 }
 export const groupOf = (k: Kind): Group => (k === 'picture' ? 'Pictures' : k === 'video' ? 'Videos' : k === 'sound' ? 'Sounds' : k === 'link' ? 'Links' : k === 'colour' ? 'Colours' : k === 'set' ? 'Sets' : 'Text');
 export const KIND_LABEL: Record<Kind, string> = { picture: 'Picture', video: 'Video', sound: 'Sound', link: 'Link', colour: 'Colour', list: 'List', code: 'Code', text: 'Text', private: 'Private', mixed: 'Note', set: 'Kept together' };
@@ -53,6 +54,7 @@ function Lines({ b, alone, veiled }: { b: Block; alone: boolean; veiled: boolean
   if (b.kind === 'quote') return <span className={`pd-quote whitespace-pre-line [overflow-wrap:anywhere] ${alone ? 'line-clamp-6' : 'line-clamp-3'}`}><Marked text={b.text} /></span>;
   if (b.kind === 'code') return <span className='block overflow-hidden whitespace-pre font-mono text-[11px] leading-4'><Painted text={b.text.split('\n').slice(0, alone ? 6 : 2).join('\n')} lang={b.lang} /></span>;
   if (b.kind === 'colour') return <span className='flex h-6 gap-1 overflow-hidden rounded-lg'>{b.cols.slice(0, 6).map((c, n) => <i key={n} className='flex-1 rounded-[4px]' style={{ background: cssOf(parseColour(c)!) }} />)}</span>;
+  if (b.kind === 'save') return <SaveLine id={b.id} />;
   if (b.kind === 'secret') return <span className='flex items-center gap-2'><PadlockIcon className='size-3.5 flex-none' /><Dots /></span>;
   return <span className={`block whitespace-pre-line [overflow-wrap:anywhere] ${alone ? 'line-clamp-7' : 'line-clamp-3'}`}><Marked text={blockText(b, true).replace(/^https?:\/\/(www\.)?/, '')} /></span>;
 }

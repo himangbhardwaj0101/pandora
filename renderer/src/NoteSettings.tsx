@@ -151,6 +151,11 @@ export function NoteSettings({ row, group }: { row: (t: string, d: React.ReactNo
       {row('Finished items', 'What happens in a list when you tick something.', <Pick name='Finished items' k='done' of={[['bottom', 'To the bottom'], ['stay', 'Stay'], ['hide', 'Hide']]} />)}
       {row('Spell check', 'Underlines words that look misspelled. Right-click one to fix it.', <Switch id='st-spell' checked={p.spell} onCheckedChange={(spell) => setNotePrefs({ spell })} />, 'st-spell')}
     </>, 'Writing')}
+    {group(<>
+      {row('Ask before AI apps change my words', 'They may add to your notes and tick things off. Replacing what you wrote always shows you before and after first. This stays on.', <Switch id='st-ask' checked disabled />, 'st-ask')}
+      {row('Show who wrote a note', 'Under the title, when an AI app wrote it.', <Switch id='st-writer' checked={p.writer} onCheckedChange={(writer) => setNotePrefs({ writer })} />, 'st-writer')}
+      {row('Show the Sources strip', 'Every save a note points at, once each, under the note.', <Switch id='st-sources' checked={p.sources} onCheckedChange={(sources) => setNotePrefs({ sources })} />, 'st-sources')}
+    </>, 'AI apps and sources')}
     {group(OFFERED.map((k) => <React.Fragment key={k}>{row(`Offer to mask ${KINDS[k].many}`, ABOUT[k]!, <Switch id={`st-mask-${k}`} checked={!quiet.includes(k)} onCheckedChange={(on) => setQuiet(k, !on)} />, `st-mask-${k}`)}</React.Fragment>), 'Private things')}
   </>;
 }

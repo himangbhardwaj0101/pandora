@@ -4,7 +4,8 @@ import { os } from './os';
 import * as React from 'react';
 import { api } from './api';
 import { AddIcon, BoldIcon, CodeBlockIcon, CodeIcon, DeleteIcon, DotsIcon, ExternalIcon, HeadIcon, HighlightIcon, ImageIcon, ItalicIcon, LinkIcon, NumsIcon, PadlockIcon, QuoteIcon, StrikeIcon, UnderlineIcon, UnlinkIcon } from './icons';
-import { bare, bitsOf, cssOf, layers, linkAt, linkOf, retype, TINTS, toBare, toggleMark, type Bit, type BlockKind, type Mark, type Tint } from './notes';
+import { bare, bitsOf, canOpen, cssOf, cut, layers, nameOf, openSave, saveAt, linkAt, linkOf, retype, TINTS, toBare, toggleMark, type Bit, type BlockKind, type Mark, type Tint } from './notes';
+import { findSaves, SaveList } from './NoteSaves';
 import { shownTools, useNotePrefs, type ToolId } from './noteprefs';
 import { lettersOf, onFonts, placeBold } from './realBold';
 import { Button } from '@/components/ui/button';
@@ -28,7 +29,7 @@ export function Dressed({ raw, live = false, leaf = (t) => t }: { raw: string; l
     const words = (z: number) => { if (z > at) out.push(<React.Fragment key={at}>{leaf(text.slice(at, z), at, bare, bold)}</React.Fragment>); };
     for (let k = 0; k < own.length;) {
       const [a, b, kind, url] = own[k]; let j = k + 1; while (j < own.length && own[j][0] < b) j++;
-      words(a); out.push(<Dress key={`${a}${kind}`} kind={kind} url={live || kind === 'mark' ? url : undefined}>{draw(a, b, own.slice(k + 1, j), bare || kind === 'code' || kind === 'link', bold || kind === 'b')}</Dress>);
+      words(a); out.push(<Dress key={`${a}${kind}`} kind={kind} url={live || kind === 'mark' ? url : undefined}>{draw(a, b, own.slice(k + 1, j), bare || kind === 'code' || kind === 'link' || kind === 'save', bold || kind === 'b')}</Dress>);
       at = b; k = j;
     }
     words(to); return out;
@@ -42,6 +43,8 @@ function Dress({ kind, url, children }: { kind: Mark[2]; url?: string; children:
   if (kind === 'u') return <u>{children}</u>;
   if (kind === 's') return <s>{children}</s>;
   if (kind === 'code') return <code className='pd-code-word'>{children}</code>;
+  if (kind === 'save') return url && canOpen(url) ? <a href={`#${url}`} title='Open this save' className='pd-save-word' onClick={(e) => { e.preventDefault(); e.stopPropagation(); openSave(url); }}>{children}</a>
+    : <span className='pd-save-word' data-gone={url ? '' : undefined} title={url ? 'Not in Pandora any more, or in the trash' : undefined}>{children}</span>;
   return url ? <a href={url} title={url} className='pd-link-word' onClick={(e) => { e.preventDefault(); e.stopPropagation(); api.openExternal(url); }}>{children}</a> : <span className='pd-link-word'>{children}</span>;
 }
 
@@ -66,7 +69,10 @@ type Box = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'on
   raw: string; onRaw: (raw: string, words: string, pos: number) => void; wrap?: string;
 };
 /** The words are drawn, dressed, over a see-through text box of exactly the same shape (`wrap` never has padding: the drawing would miss it). So nothing here may move a letter: bold ones are placed one by one (realBold.ts). */
-export function MarkedBox({ raw, onRaw, className = '', wrap = '', onPaste, onClick, ...rest }: Box) {
+export function MarkedBox({ raw, onRaw, className = '', wrap = '', onPaste, onClick, onKeyDown, onBlur, ...rest }: Box) {
+  // [[ opens a list of saves; the one picked becomes a chip that shows its title.
+  const [find, setFind] = React.useState<{ at: number; word: string; n: number; x: number; y: number } | null>(null), hits = find ? findSaves(find.word) : [];
+  const putSave = (id: string) => { if (!find) return; at.current = find.at + nameOf(id).length; setFind(null); const next = `${cut(raw, 0, find.at)}[[${id}]]${cut(raw, find.at + 2 + find.word.length)}`; onRaw(next, bare(next), at.current); ref.current?.focus({ preventScroll: true }); };
   const text = bare(raw), { spell } = useNotePrefs();
   const ref = React.useRef<HTMLTextAreaElement>(null), at = React.useRef<number | null>(null), drawn = React.useRef<HTMLSpanElement>(null);
   useBold(drawn, raw);
@@ -75,7 +81,16 @@ export function MarkedBox({ raw, onRaw, className = '', wrap = '', onPaste, onCl
     <span className={`relative block min-w-0 ${wrap}`}>
       <span ref={drawn} aria-hidden data-words className={`pd-under ${className}`}><Inked raw={raw} />{'\n'}</span>
       <textarea ref={ref} data-marked rows={1} spellCheck={spell} value={text} className={`relative ${className}`} {...rest}
-        onClick={(e) => { const at = e.currentTarget.selectionStart, url = (e.ctrlKey || e.metaKey) && (linkAt(raw, at) || addressAt(text, at)); if (url) api.openExternal(url); onClick?.(e); }}
+        onClick={(e) => { const at = e.currentTarget.selectionStart, url = (e.ctrlKey || e.metaKey) && (linkAt(raw, at) || addressAt(text, at)); if (url) api.openExternal(url); else if (e.ctrlKey || e.metaKey) { const id = saveAt(raw, at); if (id && canOpen(id)) openSave(id); } onClick?.(e); }}
+        onBlur={(e) => { setFind(null); onBlur?.(e); }}
+        onKeyDown={(e) => {
+          if (find && hits.length && !e.nativeEvent.isComposing) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setFind({ ...find, n: (find.n + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length }); return; }
+            if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); putSave(hits[find.n].id); return; }
+          }
+          if (find && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setFind(null); return; }
+          onKeyDown?.(e);
+        }}
         onPaste={(e) => {
           // A link pasted over words goes behind them.
           const f = e.currentTarget, url = linkOf(e.clipboardData.getData('text/plain')), a = f.selectionStart, z = f.selectionEnd;
@@ -84,11 +99,25 @@ export function MarkedBox({ raw, onRaw, className = '', wrap = '', onPaste, onCl
         }}
         onChange={(e) => {
           const said = e.target.value, next = retype(raw, said), words = bare(next); let pos = e.target.selectionStart;
-          if (words !== said) { pos = Math.min(words.length, toBare(said, pos)); at.current = pos; } // **words** was typed out: the signs go, the bold stays
+          if (words !== said) { // what stands after the cursor stays after it; part of a chip takes all of it along
+            const tail = said.slice(pos); let same = 0; while (same < pos && words[same] === said[same]) same++;
+            pos = words.endsWith(tail) ? words.length - tail.length : raw.includes('[[') ? same : Math.min(words.length, toBare(said, pos)); at.current = pos;
+          } // **words** was typed out: the signs go, the bold stays
           onRaw(next, words, pos);
+          const pre = words.slice(0, pos), open = /\[\[([^[\]\n]{0,60})$/.exec(pre);
+          if (open && findSaves(open[1]).length) { const c = caretAt(e.target); setFind({ at: pos - open[0].length, word: open[1], n: 0, x: Math.max(0, Math.min(c.x, e.target.offsetWidth - 304)), y: c.y + 4 }); } else if (find) setFind(null);
         }} />
+      {find && hits.length > 0 && <SaveList saves={hits} n={Math.min(find.n, hits.length - 1)} onAt={(n) => setFind({ ...find, n })} onPick={putSave} style={{ left: find.x, top: find.y }} className='absolute z-[7]' />}
     </span>
   );
+}
+
+/** Where the caret sits in a text box, so a list can open under it. */
+export function caretAt(el: HTMLTextAreaElement, pos = el.selectionStart) {
+  const m = document.createElement('div'), c = getComputedStyle(el), end = document.createElement('span');
+  m.style.cssText = `position:absolute;visibility:hidden;left:0;top:0;white-space:pre-wrap;overflow-wrap:break-word;width:${el.offsetWidth}px;font:${c.font};line-height:${c.lineHeight};letter-spacing:${c.letterSpacing}`;
+  m.textContent = el.value.slice(0, pos); end.textContent = '|'; m.appendChild(end); el.parentElement!.appendChild(m);
+  const r = { x: end.offsetLeft, y: end.offsetTop + end.offsetHeight }; m.remove(); return r;
 }
 
 /** Where a spot in shown words is, counted in the note's own words (a link chip shows less than what is written). */
@@ -131,8 +160,8 @@ type Tool = { name: string; keys: string; Icon: React.ElementType; /** what it d
 export const TOOLS: Record<ToolId, Tool> = {
   b: { name: 'Bold', keys: 'Ctrl B', Icon: BoldIcon, dress: 'b' }, i: { name: 'Italic', keys: 'Ctrl I', Icon: ItalicIcon, dress: 'i' }, u: { name: 'Underline', keys: 'Ctrl U', Icon: UnderlineIcon, dress: 'u' }, s: { name: 'Strikethrough', keys: 'Ctrl Shift X', Icon: StrikeIcon, dress: 's' },
   mark: { name: 'Highlight', keys: 'Ctrl Shift H', Icon: HighlightIcon, dress: 'mark' }, code: { name: 'Code', keys: 'Ctrl E', Icon: CodeIcon, dress: 'code' }, link: { name: 'Link', keys: 'Ctrl K', Icon: LinkIcon, dress: 'link' },
-  head: { name: 'Subheading', keys: '', Icon: HeadIcon, shape: 'head' }, dots: { name: 'Bulleted list', keys: 'Ctrl Shift 8', Icon: DotsIcon, shape: 'dots' }, nums: { name: 'Numbered list', keys: 'Ctrl Shift 7', Icon: NumsIcon, shape: 'nums' },
-  quote: { name: 'Quote', keys: 'Ctrl Shift 9', Icon: QuoteIcon, shape: 'quote' }, block: { name: 'Code block', keys: '', Icon: CodeBlockIcon, shape: 'code' },
+  head: { name: 'Heading', keys: 'Ctrl Shift 2', Icon: HeadIcon, shape: 'head' }, dots: { name: 'Bulleted list', keys: 'Ctrl Shift 8', Icon: DotsIcon, shape: 'dots' }, nums: { name: 'Numbered list', keys: 'Ctrl Shift 7', Icon: NumsIcon, shape: 'nums' },
+  quote: { name: 'Quote', keys: 'Ctrl Shift 9', Icon: QuoteIcon, shape: 'quote' }, block: { name: 'Code block', keys: 'Ctrl Shift 6', Icon: CodeBlockIcon, shape: 'code' },
 };
 /** The bar's look, also worn by the one in Settings, Notes. */
 export const BAR = 'flex max-w-full flex-wrap items-center rounded-[21px] border border-foreground/10 bg-popover p-1 shadow-lg ring-1 ring-black/50';

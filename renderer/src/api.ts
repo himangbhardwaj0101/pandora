@@ -15,8 +15,8 @@ export type Item = {
   /** what looks private in it (set by main); masked: true = hidden behind dots, false = kept visible, absent = not asked */
   /** when it came in through the Shelf or Bubble, if it did */ via?: { shelf?: number; bubble?: number };
   /** its own tags; see tags.ts for the ones it gets from its collections */ tags?: string[];
-  sensitive?: SecretKind[]; masked?: boolean; /** ids of the private things left readable in a masked note */ bare?: string[]; /** all of its words are hidden */ whole?: boolean; /** when it was pinned to the top of its list */ pinned?: string; noteKind?: 'plain' | 'link' | 'colour' | 'list';
-  /** goes up with every change of the title or the words */ version?: number; /** the AI app that made it, and whose note it still is */ addedBy?: string; /** an AI app added it and nobody opened it yet */ unseen?: boolean; owner?: string;
+  sensitive?: SecretKind[]; masked?: boolean; /** ids of the private things left readable in a masked note */ bare?: string[]; /** all of its words are hidden */ whole?: boolean; /** when it was pinned to the top of its list */ pinned?: string;
+  /** goes up with every change of the title or the words */ version?: number; /** the AI app that made it, and whose note it still is */ addedBy?: string; /** an AI app added it and nobody opened it yet */ unseen?: boolean; owner?: string; /** what that app was called then */ writer?: string; /** when a note's words last changed */ editedAt?: string;
 };
 /** What's pinned on the Shelf, and the collections it shows as tags. */
 export type ShelfOwn = { fav: string[]; cats: string[]; /** saves kept together, also after the card left the Shelf */ sets: { id: string; parts: string[] }[] };
@@ -42,6 +42,7 @@ export type Change =
   | { type: 'board'; id: string; by: string }
   | { type: 'note'; id: string; version: number; by: string }
   | { type: 'current'; id: string | null; /** it went quiet for too long, or its collection was deleted */ why?: 'quiet' | 'deleted'; name?: string }
+  | { type: 'suggestions'; /** the note */ id: string }
   | { type: 'shelf' };
 export type CollRow = { id: string; parentId: string | null; name: string; colour: string | null; cover: string | null; access: Access; /** its own choice; null = follows the one above */ ownAccess: Access | null; rule: Rule | null; madeBy: string; /** saves straight in it, and the saves and boards in it or anywhere inside */ count: number; all: number; boards: number };
 export type Collections = {
@@ -79,7 +80,7 @@ export type GoneColl = { id: string; name: string; ids: string[]; at: string; co
 /** A board, as the lists know it. What is on it: window.pandora.boards. */
 export type BoardItem = { id: string; kind: 'board'; title: string; collections: string[]; createdAt: string };
 export type ProjectSpec = { name: string; project?: string; color?: string; /** in the first setup: the five Pandora starts with go */ fresh?: boolean; inside: { name: string; color?: string; inside: string[] }[] };
-export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; /** a collection shows what is in the smaller ones inside it */ deep?: boolean; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[];
+export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; /** a collection shows what is in the smaller ones inside it */ deep?: boolean; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[]; /** in the small windows: the titles of saves their notes point at */ names?: Record<string, string>;
   /** only the Shelf's window gets this: its stars, its collection buttons, and how many saves each has */ shelf?: { fav: string[]; cats: string[]; n: Record<string, number> } };
 // What main sends after the first full library: only the saves that changed,
 // plus every id in order (see galleryUpdate in main.js).
@@ -135,6 +136,18 @@ export type Ai = {
 export type AiAsk = { kind: 'connect' | 'saves' | 'download' | 'plain' | 'note'; app: string; title: string; sub?: string; button: string; /** the button when some are unticked: verb, how many, after */ verb?: string; after?: string; keep: string; bad?: boolean; /** ms until it closes */ left: number;
   items?: { id: string; title: string; thumb?: string | null; image?: string | null; kind?: string; colour?: string; sub?: string; address?: string }[]; lines?: string[]; before?: string; renamed?: { before: string; after: string } };
 
+/** What an AI app would like to change in a note. before and after: the note's words; fits false: what it was about is gone. */
+export type Suggestion = { id: string; by: string; name: string; at: number; says: string; before: string; after: string; title?: string; fits: boolean };
+export type NoteInfo = { id: string; markdown: string; title: string; version: number; /** the AI app that wrote it */ writer: string | null; edited: string | null; suggestions: Suggestion[] };
+export type Notes = {
+  get(id: string): Promise<NoteInfo | null>;
+  create(title: string, markdown: string, collectionId?: string | null): Promise<Item>;
+  /** version: the one the page started from. What an AI app changed since then waits as a suggestion. */
+  save(id: string, markdown: string, version?: number, title?: string): Promise<Item | null>;
+  suggestions(id: string): Promise<Suggestion[]>;
+  accept(suggestionId: string): Promise<number | null>; skip(suggestionId: string): Promise<void>;
+  typing(id: string, on: boolean): Promise<void>;
+};
 // ---------------- boards (lib/boards.js) ----------------
 /** What is on a board and where. A `save` is only pointed at: everything done to it here is in `extra`. */
 export type Placement = { id: string; board_id: string; type: 'save' | 'text' | 'arrow' | 'frame'; save_id: string | null; frame_id: string | null; x: number; y: number; w: number; h: number; layer: string; extra: PlaceExtra | null };
@@ -176,6 +189,7 @@ export type Boards = {
 type Api = {
   boards: Boards;
   ai: Ai; ask: { get(): Promise<AiAsk | null>; size(h: number): Promise<void>; /** gives how many ms there are again */ busy(): Promise<number>; /** null = no */ answer(ids: string[] | null): Promise<void> };
+  notes: Notes;
   collections: Collections;
   onChange(fn: (c: Change) => void): () => void;
   /** Gives back what was undone or done again, or null when there is nothing. */
@@ -207,10 +221,10 @@ type Api = {
   clipboardImage(): Promise<Uint8Array<ArrayBuffer> | null>;
   quickSaveImage(bytes: Uint8Array, ext: string, collection: string | null): Promise<Item>;
   quickSaveLink(text: string, collection: string | null): Promise<{ item: Item; warning: string | null }>;
-  quickSaveText(text: string, collection: string | null, title?: string, masked?: boolean): Promise<Item>;
+  quickSaveText(text: string, collection: string | null, title?: string, masked?: boolean, /** it is Markdown already */ md?: boolean): Promise<Item>;
   /** A picture for inside a note. Gives back its file's name. small: a little one for the cards. */
   addNotePicture(bytes: Uint8Array, ext: string, small: Uint8Array | null): Promise<string>;
-  updateItem(id: string, patch: { title?: string; url?: string; collections?: string[]; text?: string; masked?: boolean; bare?: string[]; pinned?: boolean | string; noteKind?: 'plain' | 'link' | 'colour' | 'list' | null }): Promise<Item>;
+  updateItem(id: string, patch: { title?: string; url?: string; collections?: string[]; text?: string; masked?: boolean; bare?: string[]; pinned?: boolean | string }): Promise<Item>;
   /** Tags on one or several saves. Gives back the tags each changed save had; `set` puts those back. */
   tagItems(ids: string[], change: { add?: string[]; remove?: string[]; set?: Record<string, string[]> }): Promise<Record<string, string[]>>;
   setInCollection(id: string, name: string, on: boolean): Promise<Item>;
@@ -350,6 +364,15 @@ let info: Record<string, CollInfo> = {};
 let infoKey = '{}';
 let infoRev = 0; // goes up when anything about a collection changes, for what is remembered per save
 let inside = new Map<string, string[]>(); // what sits in each, in the order the lists show it
+let known: Library | null = null, byId: Map<string, Item> | null = null;
+/** A save by its id, also one in the trash (that one has deletedAt). */
+export function saveOf(id: string): Item | undefined {
+  if (!byId) { byId = new Map(); for (const i of known?.trash || []) byId.set(i.id, i); for (const i of known?.items || []) byId.set(i.id, i); }
+  return byId.get(id);
+}
+/** A save that is here, or a board: what a chip in a note says. */
+export const titleAt = (id: string): string | undefined => known?.boards?.find((b) => b.id === id)?.title ?? known?.names?.[id];
+export const savesNow = () => known?.items || [];
 let deepOn = false, here: Current | null = null;
 /** Does a collection show what is in the smaller ones inside it? A project always does: collections are all it holds. */
 export const showsInside = (name: string) => deepOn || !!infoOf(name).project;
@@ -364,6 +387,7 @@ export const FROM_AI = 'smart-ai';
 export function accessOf(name: string): Access { let a: Access = 'not_shared'; for (const c of chainOf(name)) { if (a === 'private') break; a = infoOf(c).access || a; } return a; }
 
 export function takeLibrary(l: Library) {
+  known = l; byId = null;
   info = { ...READY_INFO, ...l.info }; deepOn = !!l.deep; here = l.current || null;
   const key = `${deepOn} ${here?.id} ` + JSON.stringify(info) + l.collections.join('\n');
   if (key !== infoKey) {

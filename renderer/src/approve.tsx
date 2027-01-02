@@ -6,6 +6,7 @@ import { api, type AiAsk } from './api';
 import { CheckIcon, LinkIcon, NoteIcon, SoundIcon, VideoIcon, ImageIcon, BoardIcon } from './icons';
 import { os } from './os';
 import { AppFace } from './AiSettings';
+import { Changes } from './NoteSaves';
 import { installTips } from './tips';
 import { Button } from '@/components/ui/button';
 import './styles.css';
@@ -20,36 +21,9 @@ function Face({ i }: { i: Item }) {
   return <span className='flex size-full items-center justify-center text-muted-foreground [&_svg]:size-4.5'>{ICONS[i.kind || ''] || <NoteIcon />}</span>;
 }
 
-// ---------- a note, before and after ----------
-type Line = { t: string; how: 'same' | 'gone' | 'new' | 'gap' };
-function compare(before: string, after: string): Line[] {
-  const a = before.split('\n'), b = after.split('\n'); let s = 0, e = 0;
-  while (s < a.length && s < b.length && a[s] === b[s]) s++;
-  while (e < a.length - s && e < b.length - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;
-  const x = a.slice(s, a.length - e), y = b.slice(s, b.length - e), mid: Line[] = [];
-  if (x.length * y.length > 250000) mid.push(...x.map((t) => ({ t, how: 'gone' as const })), ...y.map((t) => ({ t, how: 'new' as const })));
-  else {
-    const n = x.map(() => new Uint16Array(y.length + 1)); n.push(new Uint16Array(y.length + 1));
-    for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) n[i][j] = x[i] === y[j] ? n[i + 1][j + 1] + 1 : Math.max(n[i + 1][j], n[i][j + 1]);
-    let i = 0, j = 0;
-    while (i < x.length || j < y.length) {
-      if (i < x.length && j < y.length && x[i] === y[j]) { mid.push({ t: x[i], how: 'same' }); i++; j++; }
-      else if (i < x.length && (j >= y.length || n[i + 1][j] >= n[i][j + 1])) mid.push({ t: x[i++], how: 'gone' });
-      else mid.push({ t: y[j++], how: 'new' });
-    }
-  }
-  const all: Line[] = [...a.slice(0, s).map((t) => ({ t, how: 'same' as const })), ...mid, ...a.slice(a.length - e).map((t) => ({ t, how: 'same' as const }))];
-  const near = all.map((_, k) => all.slice(Math.max(0, k - 2), k + 3).some((l) => l.how !== 'same')), out: Line[] = []; // two lines around each change
-  all.forEach((l, k) => { if (near[k]) out.push(l); else if (out[out.length - 1]?.how !== 'gap') out.push({ t: '', how: 'gap' }); });
-  return out.filter((l) => l.t.trim() || l.how === 'gap');
-}
-const LOOK = { same: 'text-muted-foreground', gone: 'bg-destructive/12 text-foreground line-through decoration-destructive/70', new: 'bg-[color-mix(in_oklch,var(--chart-2,#22c55e)_16%,transparent)] text-foreground', gap: 'text-muted-foreground' };
-const SAID = { same: '', gone: 'Goes: ', new: 'New: ', gap: '' };
+/** A note, before and after: the same look as a suggestion inside a note. */
 function Change({ r }: { r: AiAsk }) {
-  const lines = React.useMemo(() => [...(r.renamed ? compare(r.renamed.before, r.renamed.after) : []), ...compare(r.before || '', r.after || '')], [r]);
-  return <ul aria-label='What changes' tabIndex={0} className='m-0 flex max-h-72 list-none flex-col gap-px overflow-y-auto rounded-xl border border-foreground/10 p-1.5 text-[13px] leading-5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
-    {lines.map((l, k) => <li key={k} className={`rounded-md px-2 py-0.5 [overflow-wrap:anywhere] ${LOOK[l.how]}`}>{SAID[l.how] && <span className='sr-only'>{SAID[l.how]}</span>}{l.how === 'gap' ? '…' : l.t}</li>)}
-  </ul>;
+  return <div className='flex flex-col gap-2'>{r.renamed && <Changes before={r.renamed.before} after={r.renamed.after} />}{r.before !== r.after && <Changes before={r.before || ''} after={r.after || ''} />}</div>;
 }
 
 function Ask({ r }: { r: AiAsk }) {

@@ -4,22 +4,25 @@
 import N from '../../lib/notes.js';
 // @ts-expect-error the same, for bold, highlights and links
 import M from '../../lib/marks.js';
-import type { Item } from './api';
+import { saveOf, titleAt, type Item } from './api';
+import { shown } from './secrets';
 
-export type ListItem = { t: string; done: boolean };
+/** in: how far it sits inside the items above it */
+export type ListItem = { t: string; done: boolean; in?: number };
 export type Block =
   | { kind: 'text'; text: string } | { kind: 'link'; text: string } | { kind: 'code'; text: string; lang: string }
-  | { kind: 'list'; items: ListItem[] } | { kind: 'dots'; items: ListItem[] } | { kind: 'nums'; items: ListItem[] } | { kind: 'quote'; text: string } | { kind: 'colour'; cols: string[] } | { kind: 'secret'; lines: string[] }
-  | { kind: 'head'; text: string; /** none: medium */ size?: 'large' | 'small' } | { kind: 'image'; file: string; alt: string; w: number; h: number };
+  | { kind: 'list'; items: ListItem[] } | { kind: 'dots'; items: ListItem[] } | { kind: 'nums'; items: ListItem[]; /** the first number, when it isn't 1 */ from?: number } | { kind: 'quote'; text: string } | { kind: 'colour'; cols: string[] } | { kind: 'secret'; lines: string[] }
+  | { kind: 'head'; text: string; /** none: medium */ size?: 'large' | 'small' } | { kind: 'image'; file: string; alt: string; w: number; h: number }
+  | { kind: 'save'; id: string };
 export type BlockKind = Block['kind'];
-export type NoteHas = 'plain' | 'list' | 'code' | 'colour' | 'link' | 'image' | 'masked';
+export type NoteHas = 'plain' | 'list' | 'code' | 'colour' | 'link' | 'image' | 'save' | 'masked';
 export type NoteSum = { label: NoteHas | 'mixed'; has: NoteHas[]; done: number; items: number };
 export type Rgba = [number, number, number, number];
 
 /** What a masked note hides: true = what looks private, `bare` = except these, `whole` = all of it. */
 export type Hide = { bare?: string[]; whole?: boolean };
 export const hideOf = (it: Pick<Item, 'masked' | 'bare' | 'whole'> | null | undefined): false | Hide => !!it?.masked && { bare: it.bare, whole: it.whole };
-export const toBlocks: (text: string, o?: { kind?: string | null; hide?: boolean | Hide }) => Block[] = N.toBlocks;
+export const toBlocks: (text: string, o?: { hide?: boolean | Hide }) => Block[] = N.toBlocks;
 export const toText: (blocks: Block[]) => string = N.toText;
 export const blockText: (b: Block, alone?: boolean) => string = N.blockText;
 export const isFull: (b: Block) => boolean = N.isFull;
@@ -30,7 +33,7 @@ export const lineColours: (s: string) => string[] | null = N.lineColours;
 export const isRows = (kind: string): kind is 'list' | 'dots' | 'nums' => N.isRows(kind);
 // Text, items, quotes and subheadings carry their dressing (bold, a highlight, a link…) as signs. `bare` is what a person
 // reads; positions are in those words.
-export type Dress = 'mark' | 'b' | 'i' | 'u' | 's' | 'code' | 'link';
+export type Dress = 'mark' | 'b' | 'i' | 'u' | 's' | 'code' | 'link' | 'save';
 export type Mark = [start: number, end: number, kind: Dress, /** a link's address, or a highlight's own colour */ url?: string];
 export type Tint = 'yellow' | 'orange' | 'pink' | 'green' | 'blue';
 /** The colours a highlight can have, apart from the one in Settings, Notes. */
@@ -58,7 +61,7 @@ export const LANGS: [string, string][] = N.LANGS;
 const cache = new WeakMap<Item, { blocks: Block[]; sum: NoteSum }>();
 export function noteOf(it: Item) {
   let n = cache.get(it);
-  if (!n) { const blocks = toBlocks(it.text || '', { kind: it.noteKind, hide: hideOf(it) }); n = { blocks, sum: kindsOf(blocks) }; cache.set(it, n); }
+  if (!n) { const blocks = toBlocks(it.text || '', { hide: hideOf(it) }); n = { blocks, sum: kindsOf(blocks) }; cache.set(it, n); }
   return n;
 }
 
@@ -68,7 +71,7 @@ export function firstPieces(full: Block[], n: number): Block[] {
   return pic && n > 1 && !first.some((b) => b.kind === 'image') ? [...first.slice(0, n - 1), pic] : first;
 }
 
-export const KIND_NAME: Record<NoteSum['label'], string> = { plain: 'Note', list: 'List', code: 'Code', colour: 'Colour', link: 'Link', image: 'Picture', masked: 'Masked', mixed: 'Note' };
+export const KIND_NAME: Record<NoteSum['label'], string> = { plain: 'Note', list: 'List', code: 'Code', colour: 'Colour', link: 'Link', image: 'Picture', save: 'Save', masked: 'Masked', mixed: 'Note' };
 
 /** How long ago, on a card. */
 export function ago(at: number) {
@@ -152,4 +155,25 @@ export function bitsOf(text: string): Bit[] {
   return out;
 }
 /** The words a note leaves with when it's copied (the same as main's "Copy"). */
-export const copyText: (text: string, kind?: string | null) => string = N.copyText;
+export const copyText: (text: string) => string = N.copyText;
+
+// ---------- saves in a note ----------
+M.names((id: string) => { const i = saveOf(id); return i ? shown(i, i.title) : titleAt(id); });
+/** What a source chip says: the save's title as it is now. */
+export const nameOf: (id: string) => string = M.nameOf;
+/** The saves a note shows or cites, each once. */
+export const savesIn: (text: string) => string[] = N.savesIn;
+let opener: ((id: string) => void) | null = null;
+/** Each window says how it opens a save that a note points at. */
+export function openSaveWith(f: ((id: string) => void) | null) { opener = f; }
+export const openSave = (id: string) => opener?.(id);
+/** Can it be opened? Not one in the trash, or gone. */
+export const canOpen = (id: string) => { const i = saveOf(id); return i ? !i.deletedAt : titleAt(id) !== undefined; };
+/** The chip at a place in the words, or null. */
+export const saveAt = (raw: string, at: number): string | null => layers(raw).marks.find((m) => m[2] === 'save' && at >= m[0] && at <= m[1])?.[3] || null;
+/** What an item of a numbered list is called, with the ones inside others counted by themselves. */
+export function numbers(items: ListItem[], from = 1): number[] {
+  const at: number[] = [];
+  return items.map((i) => { const d = i.in || 0; at.length = d + 1; return (at[d] = (at[d] ?? (d ? 0 : from - 1)) + 1); });
+}
+

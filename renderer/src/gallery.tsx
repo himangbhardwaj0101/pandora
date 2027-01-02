@@ -18,7 +18,7 @@ import {
 } from './icons';
 import { helperIs, helperNow, pageOf, useHelper } from './helper';
 import { actionOf, hits, said, tip, useKeys } from './keymap';
-import { api, applyLibraryUpdate, canHold, chainOf, collDot, currentColl, FROM_AI, showsInside, takes, COLOR_SWATCHES, errText, fileExt, homeOf, infoOf, insideOf, isIn, labelOf, pathOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type AiEvent, type Clip, type ShelfOwn, type Duplicate, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
+import { api, applyLibraryUpdate, canHold, chainOf, collDot, currentColl, FROM_AI, showsInside, takes, COLOR_SWATCHES, errText, fileExt, homeOf, infoOf, insideOf, isIn, labelOf, pathOf, relTime, saveOf, sourceOf, takeLibrary, thumbSrc, UNSORTED, type AiEvent, type Clip, type ShelfOwn, type Duplicate, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
 import { saidUndone } from './AiSettings';
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
@@ -34,7 +34,7 @@ import {
 import { DropSave, tagOf, type DropRun } from './DropSave';
 import { collCount, memberOf, searchable, textIn, Thumb, type Toast } from './pieces';
 import { NoteFace, noteHeight, taller, noteWords, KIND_ICON } from './NoteCard';
-import { noteOf } from './notes';
+import { noteOf, openSaveWith } from './notes';
 import { NotePage } from './NotePage';
 import { PinButton } from './PinButton';
 import { IconName, IconRow, Name } from './IconName';
@@ -226,6 +226,7 @@ function Gallery() {
       else if (n) showToast({ kind: 'bad', text: n === 'full' ? 'Your disk is full' : 'Couldn’t write to your library', sub: n === 'full' ? 'Free up some space, and Pandora saves your changes again.' : 'Pandora keeps your changes and tries again with the next one.', ms: 12000 });
     };
     api.onLibraryNotice?.(library); api.libraryNotice?.().then(library).catch(() => {});
+    openSaveWith((id) => { const i = saveOf(id); if (!i) { if (have.current?.boards?.some((b) => b.id === id)) { setNoteNew(false); setOpenId(null); setBoardAt(id); } return; } if (i.deletedAt) return; const at = openNow.current; viaNote.current = at && at !== id && saveOf(at)?.kind === 'note' ? { note: at, save: id } : null; setNoteNew(false); setSettingsAt(null); setOpenId(id); });
     api.onFocusItem((id) => { if (id.startsWith('settings')) { showSettings((id.split(':')[1] as SettingsPage) || 'widget'); return; } arrive.current = id === 'note:new' ? { note: true } : { id }; setView('gallery'); if (id === 'note:new') { setOpenId(null); setNoteNew(true); return; } setNoteNew(false); setSettingsAt(null); setOpenId(id); });
     api.getSettings?.().then((st) => {
       setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); helperIs(st.helper); setTrashDays(st.trashDays || 30); setDragAdds(st.dragAdds); tourDone.current = !!st.tourDone;
@@ -276,9 +277,12 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     });
     toastTimers.current[id] = window.setTimeout(() => dismiss(id), ms);
   };
+  const viaNote = React.useRef<{ note: string; save: string } | null>(null), openNow = React.useRef(openId); openNow.current = openId; // a save opened from a note
   // Overlays play their exit animation before they go away.
   const closePage = () => {
-    const id = openId; setOpenId(null); setNoteNew(false);
+    const id = openId, note = viaNote.current?.save === id ? viaNote.current?.note : null; viaNote.current = null;
+    if (note) { setOpenId(note); return; } // back to the note it was opened from
+    setOpenId(null); setNoteNew(false);
     // back to the card it was opened from, for the keyboard
     if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-save="${id}"]`)?.focus({ preventScroll: true }));
   };
@@ -1244,7 +1248,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
       ) : paged && !(boardNow && !openItem && !noteNew) && (
         <div key={openItem?.id && openItem.kind === 'note' ? openItem.id : noteNew ? 'new' : 'save'} className='pd-page pd-section-in absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
           {openItem && openItem.kind !== 'note' ? (
-            <SavePage it={openItem} lib={lib} all={all} from={heading === 'All saves' ? 'Gallery' : view === 'collections' ? 'Collections' : view === 'trash' ? 'Trash' : heading}
+            <SavePage it={openItem} lib={lib} all={all} from={viaNote.current?.save === openItem.id ? shown(saveOf(viaNote.current.note)!, saveOf(viaNote.current.note)!.title) : heading === 'All saves' ? 'Gallery' : view === 'collections' ? 'Collections' : view === 'trash' ? 'Trash' : heading}
               pos={openIdx >= 0 ? `${openIdx + 1} of ${visible.length}` : ''}
               onBack={closePage} onStep={(d) => { if (openIdx >= 0) setOpenId(visible[(openIdx + d + visible.length) % visible.length].id); }}
               onOpen={setOpenId} onDelete={() => deleteItem(openItem)} onCopy={() => copyOne(openItem.id)} showToast={showToast} />

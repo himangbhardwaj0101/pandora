@@ -90,6 +90,10 @@ Who may see a note is checked before these are called (`lib/access.js`).
 Windows: `window.pandora.notes.*` (type `Notes` in `renderer/src/api.ts`). `{ type: 'suggestions', id }` is sent when what waits
 for a note changes.
 
+On the page (`renderer/src/NotePage.tsx`, `NoteSaves.tsx`): a window calls `openSaveWith(fn)` once to say how it opens a save a
+note points at. `<Changes before after />` draws before and after for any two versions of a note. A change made elsewhere
+appears in the open note when nothing typed there waits to be saved. Link previews are only fetched when asked for.
+
 ## Differences from the written docs
 
 - The live database is in the app's settings folder as the docs say, with a finished copy in the library folder (see above).
