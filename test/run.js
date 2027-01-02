@@ -1016,6 +1016,7 @@ function mockFetch(routes) {
   });
 
   await require('./library')(t);
+  await require('./ai')(t);
 
   console.log(`\n${pass} passed${process.exitCode ? ', some failed' : ''}`);
 })();

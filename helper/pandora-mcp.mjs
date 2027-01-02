@@ -7,10 +7,9 @@ import { link } from './link.mjs';
 
 const CLIENT = 'io.modelcontextprotocol/clientInfo';
 // Who started us is in the first message, before anything is offered.
-class Opening extends StdioServerTransport {
-  set onmessage(fn) { this.then_ = fn && ((m, ...more) => { const p = m && m.params, who = p && (p.clientInfo || (p._meta && p._meta[CLIENT])); if (who && who.name) link.meet(String(who.name)); return fn(m, ...more); }); }
-  get onmessage() { return this.then_; }
-}
+const transport = new StdioServerTransport(undefined, undefined, { maxBufferSize: 20 * 1024 * 1024 });
+let heard;
+Object.defineProperty(transport, 'onmessage', { get: () => heard, set(fn) { heard = fn && ((m, ...more) => { const p = m && m.params, who = p && (p.clientInfo || (p._meta && p._meta[CLIENT])); if (who && who.name) link.meet(String(who.name)); return fn(m, ...more); }); } });
 
 const toResult = (r) => (r.ok
   ? { content: [{ type: 'text', text: JSON.stringify(r.data) }, ...(r.pictures || []).map((data) => ({ type: 'image', data, mimeType: 'image/jpeg' }))] }
@@ -31,5 +30,5 @@ serveStdio(() => {
       (a) => ({ messages: [{ role: 'user', content: { type: 'text', text: p.text.replace(/\{(\w+)\}/g, (_, n) => (a && a[n]) || '') } }] }));
   }
   return server;
-}, { transport: new Opening(undefined, undefined, { maxBufferSize: 20 * 1024 * 1024 }), onerror: (e) => console.error(e.message) });
+}, { transport, onerror: (e) => console.error(e.message) });
 process.stdin.on('end', () => process.exit(0)); process.stdin.on('close', () => process.exit(0));
