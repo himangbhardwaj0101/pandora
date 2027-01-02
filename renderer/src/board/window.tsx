@@ -50,7 +50,7 @@ function Sheet({ d, job }: { d: BoardData; job: ExportJob }) {
     return (frames.length ? frames.map((f) => one(f)) : [one(job.frame ? d.placements.find((r) => r.id === job.frame) : null, job.ids)]).filter((p): p is Page => !!p);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
-    (window as unknown as { pdTile: (x: number, y: number) => Promise<void> }).pdTile = async (x, y) => { flushSync(() => setAt([x, y])); await ready(); await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))); };
+    (window as unknown as { pdTile: (x: number, y: number) => Promise<void> }).pdTile = async (x, y) => { flushSync(() => setAt([x, y])); await ready(); };
     void ready().then(() => api.boards.drawn(pages.length ? { w: Math.ceil(pages[0].area.w), h: Math.ceil(pages[0].area.h) } : { w: 0, h: 0 }));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!job.pages) return pages[0] ? <div className='fixed inset-0 overflow-hidden bg-background'><div className='absolute' style={{ left: -at[0], top: -at[1] }}><Still d={d} rows={pages[0].rows} area={pages[0].area} zoom={3} /></div></div> : null;

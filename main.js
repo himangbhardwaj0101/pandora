@@ -1416,7 +1416,7 @@ app.whenReady().then(() => {
     const name = decodeURIComponent(u.pathname.replace(/^\//, ''));
     if (u.host === 'pending') { const p = pending.get(name.replace(/\.\w+$/, '')); return p && p.file ? media.serve(p.file, req.headers.get('range')) : new Response(null, { status: 404 }); }
     if (u.host === 'img' && media.mediaOf(name)) return media.serve(lib.imagePath(name), req.headers.get('range'));
-    if (u.host === 'mid') { const at = midPath(name); if (!fs.existsSync(at)) return new Response(null, { status: 404 }); return net.fetch(pathToFileURL(at).toString()); }
+    if (u.host === 'mid') { const at = midPath(name); if (!fs.existsSync(at)) return new Response(null, { status: 204 }); return net.fetch(pathToFileURL(at).toString()); }
     const small = u.host === 'notethumb' && lib.notePath(name, true);
     const file = small ? (fs.existsSync(small) ? small : lib.notePath(name)) : u.host === 'note' ? lib.notePath(name) : u.host === 'thumb' ? lib.thumbPath(name) : u.host === 'cover' ? lib.coverPath(name) : lib.imagePath(name);
     // CORS so Kyma (distortion-waves) can picture saves: it fetches images to draw the pill.

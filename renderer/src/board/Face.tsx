@@ -75,9 +75,9 @@ function Link({ it, w, zoom }: Props & { it: Save }) {
 }
 /** "#3366CC" the way this one is written here. */
 export const codeOf = (c: string, as: PlaceExtra['code']): string => { const v = parseColour(c); return !v ? c : as === 'RGB' || as === 'HSL' ? colourRows(v).find(([n]) => n === as)?.[1] || c : colourRows(v).find(([n]) => n === 'HEX')?.[1] || c.toUpperCase(); };
-function Colour({ row, it }: Props & { it: Save }) {
+function Colour({ row, it, w }: Props & { it: Save }) {
   const l = coloursIn(it).map((c) => [c, parseColour(c)] as [string, Rgba | null]).filter((x): x is [string, Rgba] => !!x[1]);
-  return <span className={`${shell} flex ring-1 ring-foreground/10 ring-inset`}>{l.map(([c, v], k) => <span key={k} className='flex min-w-0 flex-1 items-end p-2.5 text-xs font-medium leading-4' style={{ background: cssOf(v), color: inkOn(v) }}><span className='pd-board-small min-w-0 [overflow-wrap:anywhere]'>{codeOf(c, row.extra?.code)}</span></span>)}</span>;
+  return <span className={`${shell} flex ring-1 ring-foreground/10 ring-inset`}>{l.map(([c, v], k) => <span key={k} className={`flex min-w-0 flex-1 items-end font-medium leading-4 ${w / l.length < 84 ? 'px-1.5 py-2 text-[10px]' : 'p-2.5 text-xs'}`} style={{ background: cssOf(v), color: inkOn(v) }}><span className='pd-board-small min-w-0 [overflow-wrap:anywhere]'>{codeOf(c, row.extra?.code)}</span></span>)}</span>;
 }
 
 export const Face = React.memo(function Face(p: Props) {

@@ -51,7 +51,7 @@ export function toNodes(d: BoardData, picked: Set<string>, had: Map<string, BNod
     return {
       id: r.id, type: r.type, data, position: { x: r.x - (f?.x || 0), y: r.y - (f?.y || 0) }, parentId: f?.id,
       // A text is as big as its words, so it is measured instead.
-      ...(r.type === 'text' ? { measured: was?.measured } : { width: b.w, height: b.h, measured: { width: b.w, height: b.h } }),
+      ...(r.type === 'text' ? { measured: was?.measured ?? { width: r.w, height: r.h } } : { width: b.w, height: b.h, measured: { width: b.w, height: b.h } }),
       zIndex: r.type === 'frame' ? 0 : 1 + (rank.get(r.id) || 0), selected: picked.has(r.id), connectable: false,
       ariaLabel: `${whatOf(r, it)}, ${nameOf(r, it)}${f ? `, in ${nameOf(f, null)}` : ''}`,
     };

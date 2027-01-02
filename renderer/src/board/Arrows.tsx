@@ -36,7 +36,7 @@ export function Arrows({ rows, at, picked = null, editing = null, faded, name, o
     </svg>
     {rows.map((r) => {
       const x = r.extra!, a = at.get(x.from!), b = at.get(x.to!), open = editing === r.id; if (!a || !b || (!x.words && !open)) return null;
-      const l = lineOf(a, b, !!x.curve), box = 'absolute max-w-60 -translate-1/2 rounded-full border border-foreground/10 bg-background px-3 py-1 text-center text-sm font-medium';
+      const l = lineOf(a, b, !!x.curve), box = 'absolute w-max max-w-60 -translate-1/2 rounded-full border border-foreground/10 bg-background px-3 py-1 text-center text-sm font-medium';
       return open ? <input key={r.id} autoFocus defaultValue={x.words || ''} maxLength={120} aria-label='Words on the arrow' className={`${box} nodrag nopan pointer-events-auto w-48 outline-none ring-3 ring-ring/50`} style={{ left: l.x, top: l.y, zIndex: 100002 }}
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = x.words || ''; e.currentTarget.blur(); } }} onBlur={(e) => onWords!(r.id, e.target.value.trim())} />
         : <span key={r.id} onClick={() => onPick?.(r.id)} onDoubleClick={() => onEdit?.(r.id)} className={`${box} pd-board-small [overflow-wrap:anywhere] ${live ? 'pointer-events-auto cursor-pointer' : ''}`} style={{ left: l.x, top: l.y, zIndex: 100001, opacity: faded?.(r) ? 0.15 : 1 }}>{x.words}</span>;

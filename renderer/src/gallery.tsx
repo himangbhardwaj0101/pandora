@@ -1144,7 +1144,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
         <div key={`board ${boardAt}`} data-away={away || undefined} className={`pd-page pd-section-in absolute inset-0 flex flex-col overflow-hidden rounded-[20px] ${away ? 'pointer-events-none opacity-0' : ''}`}>
           <React.Suspense fallback={null}>
             <Board id={boardAt!} asleep={away} toast={showToast} onOpen={setOpenId} onGone={() => setBoardAt(null)} onCollection={() => { setBoardAt(null); goPage('collections'); }}
-              headClass={`drag flex h-14 flex-none items-center gap-3 ${MAC ? 'pr-6' : 'pr-[136px]'}`}
+              headClass={`drag flex h-14 flex-none items-center gap-3 pl-[calc(24px+var(--pd-bleed))] ${MAC ? 'pr-6' : 'pr-[136px]'}`}
               crumbs={(name) => <Crumbs icon={<FolderIcon />} page={f.coll ? labelOf(f.coll) : 'Collections'} onPage={() => setBoardAt(null)} here={name} />} />
           </React.Suspense>
         </div>); })()}

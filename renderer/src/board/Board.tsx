@@ -2,7 +2,7 @@
 // board draws that; here is only what the hand does. The rules (B1 to B17) are in docs/board.md.
 import * as React from 'react';
 import { flushSync } from 'react-dom';
-import { Background, BackgroundVariant, MiniMap, NodeToolbar, Position, ReactFlow, ReactFlowProvider, SelectionMode, ViewportPortal, useReactFlow, useViewportStore, type NodeChangeset } from '@xyflow/react';
+import { Background, BackgroundVariant, MiniMap, ReactFlow, ReactFlowProvider, SelectionMode, ViewportPortal, useReactFlow, useViewportStore, type NodeChangeset } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { announce } from '../announce';
 import { api, errText, labelOf, type BoardData, type Item, type PinState, type PlaceExtra, type PlacePatch } from '../api';
@@ -50,7 +50,7 @@ function Canvas({ id, pinned = false, asleep = false, crumbs, headClass = '', on
 
   // ---------- what main says ----------
   // While something is held, news waits; and an answer that was asked for before our last change is asked for again.
-  const held = React.useRef(false), late = React.useRef(false), turn = React.useRef(0), want = React.useRef<string[] | null>(null), asking = React.useRef(false);
+  const then = React.useRef<(() => void) | null>(null), held = React.useRef(false), late = React.useRef(false), turn = React.useRef(0), want = React.useRef<string[] | null>(null), asking = React.useRef(false);
   const load = React.useCallback(async () => {
     if (held.current || asking.current) { late.current = true; return; }
     asking.current = true; late.current = false; const t = turn.current; let b: BoardData | null = null;
@@ -59,6 +59,7 @@ function Canvas({ id, pinned = false, asleep = false, crumbs, headClass = '', on
     if (t !== turn.current || held.current || late.current) { late.current = true; if (!held.current) void load(); return; }
     setGone(false);
     const next = settle(now.current.d, b), pick = want.current; want.current = null;
+    const after = then.current; then.current = null; if (after) requestAnimationFrame(() => requestAnimationFrame(after));
     setD(next); setNodes((l) => toNodes(next, new Set(pick || l.filter((n) => n.selected).map((n) => n.id)), new Map(l.map((n) => [n.id, n]))));
     if (now.current.arrow && !next.placements.some((r) => r.id === now.current.arrow)) setArrow(null);
   }, [id]);
@@ -86,7 +87,7 @@ function Canvas({ id, pinned = false, asleep = false, crumbs, headClass = '', on
   }, [d, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const looked = React.useRef(0);
   const keepView = () => { if (pinned) return; window.clearTimeout(looked.current); looked.current = window.setTimeout(() => void api.boards.view(id, flow.getViewport()), WAIT); };
-  const fit = (ids?: string[]) => void flow.fitView({ padding: 0.12, maxZoom: ids ? 2 : 1, duration: calm() ? 0 : 240, ...(ids ? { nodes: ids.map((x) => ({ id: x })) } : {}) });
+  const fit = (ids?: string[], most = 1) => void flow.fitView({ padding: '64px', maxZoom: most, duration: calm() ? 0 : 240, ...(ids ? { nodes: ids.map((x) => ({ id: x })) } : {}) });
   const centre = () => { const r = root.current!.getBoundingClientRect(); return flow.screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, { snapToGrid: false }); };
   const lost = useViewportStore((s) => { if (!at.size || !s.width) return false; const [x, y, z] = s.transform, seen = { x: -x / z, y: -y / z, w: s.width / z, h: s.height / z }; for (const b of at.values()) if (overlaps(b, seen)) return false; return true; });
 
@@ -141,7 +142,7 @@ function Canvas({ id, pinned = false, asleep = false, crumbs, headClass = '', on
   // ---------- doing things ----------
   const takeOff = (ids: string[]) => { if (ids.length) void change(() => api.boards.takeOff(id, ids)).then(() => announce(ids.length === 1 ? 'Taken off the board' : `${ids.length} taken off the board`)); };
   const undo = async (again = false) => { first(); const ok = await change(() => (again ? api.boards.redo(id) : api.boards.undo(id))); announce(ok ? (again ? 'Done again' : 'Undone') : 'Nothing to undo'); };
-  const tidy = (o: { by?: 'order' | 'colour'; ids?: string[]; frame?: string } = {}) => { first(); const sizes = Object.fromEntries([...boxesOf(now.current.nodes)].map(([k, b]) => [k, [b.w, b.h] as [number, number]])); void change(() => api.boards.tidy(id, { ...o, sizes })).then((ok) => { if (ok) { announce('Tidied'); if (!o.ids && !o.frame) window.setTimeout(() => fit(), 60); } }); };
+  const tidy = (o: { by?: 'order' | 'colour'; ids?: string[]; frame?: string } = {}) => { first(); const sizes = Object.fromEntries([...boxesOf(now.current.nodes)].map(([k, b]) => [k, [b.w, b.h] as [number, number]])); void change(() => api.boards.tidy(id, { ...o, sizes })).then((ok) => { if (ok) { announce('Tidied'); if (!o.ids && !o.frame) then.current = () => fit(); } }); };
   /** Saves onto the board, side by side around a point. */
   const put = async (its: Item[], p = centre(), by: 'point' | 'room' = 'point') => {
     if (!its.length) return;
@@ -220,7 +221,7 @@ function Canvas({ id, pinned = false, asleep = false, crumbs, headClass = '', on
     if (asleep || presenting || cropping || !d) return;
     const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), code = e.code, go = (fn: () => void) => { e.preventDefault(); e.stopPropagation(); fn(); };
     if (inFront()) return;
-    if (c && !e.altKey && !e.shiftKey && k === 'f') return go(() => { setFind((v) => v ?? ''); requestAnimationFrame(() => root.current?.querySelector<HTMLInputElement>('[data-find-board]')?.select()); });
+    if (c && !e.altKey && !e.shiftKey && k === 'f') return go(() => { const i = root.current?.querySelector<HTMLInputElement>('[data-find-board]'); if (i) i.select(); else flushSync(() => setFind('')); });
     if (typing()) return;
     const on = document.activeElement?.closest<HTMLElement>('.react-flow__node')?.dataset.id, far_ = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (c && e.altKey && code === 'KeyT') return go(() => tidy(picked.length > 1 ? { ids: picked.map((n) => n.id) } : {}));
@@ -232,7 +233,7 @@ function Canvas({ id, pinned = false, asleep = false, crumbs, headClass = '', on
       return;
     }
     if (c) return;
-    if (e.shiftKey && code === 'Digit1') return go(() => fit()); if (e.shiftKey && code === 'Digit2') return go(() => { if (picked.length) fit(picked.map((n) => n.id)); });
+    if (e.shiftKey && code === 'Digit1') return go(() => fit()); if (e.shiftKey && code === 'Digit2') return go(() => { if (picked.length) fit(picked.map((n) => n.id), 2); });
     if (far_ && picked.length && !(document.activeElement as HTMLElement)?.closest('[role=toolbar],[role=slider]')) {
       const s = e.shiftKey ? 10 : 1;
       // With Alt the lower right corner moves instead. Pictures and videos keep their shape.
@@ -312,7 +313,7 @@ function Canvas({ id, pinned = false, asleep = false, crumbs, headClass = '', on
           <Button variant={panel === 'left' ? 'secondary' : 'outline'} aria-pressed={panel === 'left'} onClick={() => setPanel(panel === 'left' ? null : 'left')} className={`${top} ml-1`}><StackIcon data-icon='inline-start' /><span className='max-[1100px]:sr-only'>Unplaced</span>{d?.unplaced ? <span className='tabular-nums text-muted-foreground'>{d.unplaced}</span> : null}</Button>
         </div>
       </header>}
-      <div className={`flex min-h-0 flex-1 ${pinned ? '' : 'border-t border-divider'}`}>
+      <div className={`flex min-h-0 flex-1 ${pinned ? '' : 'pd-page-body border-t border-divider'}`}>
         <div ref={root} data-far={far || undefined} data-finding={finding || undefined} data-tool={tool} className='pd-board relative min-w-0 flex-1'
           onDragOver={(e) => { if (![...e.dataTransfer.types].some((t) => [DRAG, 'Files', 'text/uri-list', 'text/plain'].includes(t))) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
           onDrop={(e) => { e.preventDefault(); setOver(false); const p = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }), ours = e.dataTransfer.getData(DRAG); if (ours) { const ids = JSON.parse(ours) as string[]; void api.boards.unplaced(id).then((l) => put(l.filter((i) => ids.includes(i.id)), p)); return; } const files = [...e.dataTransfer.files]; void bring(files, files.length ? '' : e.dataTransfer.getData('text/uri-list').split('\n')[0] || e.dataTransfer.getData('text/plain'), p); }}
@@ -332,8 +333,8 @@ function Canvas({ id, pinned = false, asleep = false, crumbs, headClass = '', on
                 {draft && (tool === 'frame' ? <span className='absolute rounded-2xl border-2 border-dashed border-[color:var(--heat-2)]' style={{ left: Math.min(draft.a.x, draft.b.x), top: Math.min(draft.a.y, draft.b.y), width: Math.abs(draft.b.x - draft.a.x), height: Math.abs(draft.b.y - draft.a.y) }} />
                   : <svg className='absolute left-0 top-0 overflow-visible' width='1' height='1' style={{ zIndex: 100003 }}>{draft.over && ((b) => <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} rx={16} fill='none' stroke='var(--heat-2)' strokeWidth={3} />)(at.get(draft.over)!)}<line x1={draft.a.x} y1={draft.a.y} x2={draft.b.x} y2={draft.b.y} stroke='var(--heat-2)' strokeWidth={2.5} strokeDasharray='2 7' strokeLinecap='round' /></svg>)}
               </ViewportPortal>
-              {picked.length > 0 && !editing && !draft && guides.length === 0 && tool === 'select' && <NodeToolbar nodeId={picked.map((n) => n.id)} isVisible position={Position.Top} offset={picked.some((n) => n.type === 'frame') ? 40 : 14}><ItemBar rows={rows} its={its} acts={bar} /></NodeToolbar>}
-              {arrowRow && arrowMid && !editing && <ArrowSpot p={arrowMid}><ArrowBar row={arrowRow} set={(x) => bar.set(arrowRow.id, x)} onWords={() => setEditing(arrowRow.id)} onOff={() => takeOff([arrowRow.id])} /></ArrowSpot>}
+              {picked.length > 0 && !editing && !draft && guides.length === 0 && tool === 'select' && <Spot box={around(picked.map((n) => at.get(n.id)!))} gap={picked.some((n) => n.type === 'frame') ? 40 : 14}><ItemBar rows={rows} its={its} acts={bar} /></Spot>}
+              {arrowRow && arrowMid && !editing && <Spot box={{ ...arrowMid, w: 0, h: 0 }} gap={26}><ArrowBar row={arrowRow} set={(x) => bar.set(arrowRow.id, x)} onWords={() => setEditing(arrowRow.id)} onOff={() => takeOff([arrowRow.id])} /></Spot>}
             </ReactFlow>
           </EditingContext.Provider></ActsContext.Provider>
 
@@ -363,8 +364,14 @@ function Canvas({ id, pinned = false, asleep = false, crumbs, headClass = '', on
 }
 
 const Guideline = ({ g }: { g: Guide }) => { const z = useViewportStore((s) => s.transform[2]), t = 1 / z; return <span className='pointer-events-none absolute bg-[var(--heat-2)]' style={{ zIndex: 100004, ...(g.x !== undefined ? { left: g.x - t / 2, top: g.from, width: t, height: g.to - g.from } : { top: g.y! - t / 2, left: g.from, height: t, width: g.to - g.from }) }} />; };
-/** The arrow's buttons, over its middle and as large as all others. */
-const ArrowSpot = ({ p, children }: { p: { x: number; y: number }; children: React.ReactNode }) => { const [x, y, z] = useViewportStore((s) => s.transform); return <div className='absolute z-[8] -translate-x-1/2 -translate-y-full' style={{ left: p.x * z + x, top: p.y * z + y - 26 }}>{children}</div>; };
+/** Buttons for what is selected: above it, below it when there is no room, and always in sight. They stay the same size. */
+function Spot({ box, gap, children }: { box: Box; gap: number; children: React.ReactNode }) {
+  const [x, y, z] = useViewportStore((s) => s.transform), W = useViewportStore((s) => s.width), H = useViewportStore((s) => s.height), ref = React.useRef<HTMLDivElement>(null), [size, setSize] = React.useState({ w: 0, h: 42 });
+  React.useLayoutEffect(() => { const e = ref.current!; if (e.offsetWidth !== size.w || e.offsetHeight !== size.h) setSize({ w: e.offsetWidth, h: e.offsetHeight }); });
+  const top = box.y * z + y, low = (box.y + box.h) * z + y, up = top - gap - size.h, down = low + 14, floor = H - size.h - 72; // the tools are below that
+  const away = low < 0 || top > H || (box.x + box.w) * z + x < 0 || box.x * z + x > W;
+  return <div ref={ref} className='nopan absolute left-0 top-0 z-[8] w-max' style={{ visibility: size.w && !away ? undefined : 'hidden', transform: `translate(${Math.round(Math.max(12, Math.min(W - size.w - 12, (box.x + box.w / 2) * z + x - size.w / 2)))}px, ${Math.round(up >= 8 ? Math.min(up, floor) : down <= floor ? down : 8)}px)` }}>{children}</div>;
+}
 function ZoomBar({ fit, small }: { fit: () => void; small: boolean }) {
   const flow = useReactFlow(), z = useViewportStore((s) => Math.round(s.transform[2] * 100)), o = { duration: calm() ? 0 : 160 };
   return <div role='toolbar' aria-label='Zoom' className={`${BAR} absolute bottom-4 left-4 z-[7] ${small ? 'opacity-0 transition-opacity focus-within:opacity-100 group-hover/pin:opacity-100' : ''}`}><Tool title='Zoom out' disabled={z <= 5} onClick={() => void flow.zoomOut(o)}><MinusIcon /></Tool><button type='button' title='Back to 100%' aria-label={`${z}%. Back to 100%`} onClick={() => void flow.zoomTo(1, o)} className='h-8 w-12 rounded-full text-center text-xs tabular-nums outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50'>{z}%</button><Tool title='Zoom in' disabled={z >= 400} onClick={() => void flow.zoomIn(o)}><AddIcon /></Tool><Tool title='Fit everything (Shift 1)' onClick={fit}><FitIcon /></Tool></div>;
@@ -373,7 +380,7 @@ function BoardName({ name, onName }: { name: string; onName: (n: string) => void
   const [on, setOn] = React.useState(false), over = React.useRef(false);
   const done = (t: string) => { if (over.current) return; over.current = true; setOn(false); if (t.trim() && t.trim() !== name) onName(t.trim()); };
   return on ? <input autoFocus defaultValue={name} maxLength={80} aria-label='Name of the board' onFocus={(e) => e.target.select()} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') done(e.currentTarget.value); if (e.key === 'Escape') done(name); }} onBlur={(e) => done(e.target.value)} className='no-drag h-8 w-56 min-w-0 rounded-full border border-foreground/10 bg-transparent px-3 text-sm font-medium outline-none ring-3 ring-ring/50' />
-    : <button type='button' title='Rename' onClick={() => { over.current = false; setOn(true); }} className='no-drag -mx-2 h-8 min-w-0 truncate rounded-full px-2 text-sm font-medium outline-none hover:bg-foreground/8 focus-visible:ring-3 focus-visible:ring-ring/50'>{name}</button>;
+    : <button type='button' title='Rename' onClick={() => { over.current = false; setOn(true); }} className='no-drag h-8 min-w-0 truncate rounded-full px-1.5 text-sm font-medium outline-none hover:bg-foreground/8 focus-visible:ring-3 focus-visible:ring-ring/50'>{name}</button>;
 }
 export function PinMenu({ pin, onPin, compact = false }: { pin: PinState; onPin: (m: PinState['mode'], visible?: number) => void; compact?: boolean }) {
   const on = pin.mode !== 'off', choice = ([['off', 'Not pinned', 'Only here in Pandora'], ['top', 'On top', 'Stays in front of other apps'], ['through', 'Click-through', 'Clicks go to the app underneath']] as const).filter(([m]) => !compact || m !== 'off');

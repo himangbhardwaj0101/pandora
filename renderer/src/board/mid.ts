@@ -13,7 +13,7 @@ function midOf(file: string): Promise<string> {
   let p = made.get(file); if (p) return p;
   const url = `pandora://mid/${encodeURIComponent(file)}`;
   p = (async () => {
-    if ((await fetch(url).catch(() => null))?.ok) return url;
+    if ((await fetch(url).catch(() => null))?.status === 200) return url; // 204: not made yet
     await turn();
     try {
       const whole = await (await fetch(`pandora://img/${encodeURIComponent(file)}`)).blob(), pic = await createImageBitmap(whole, { resizeWidth: MID, resizeQuality: 'high' });
