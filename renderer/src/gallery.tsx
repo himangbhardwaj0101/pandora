@@ -209,6 +209,7 @@ function Gallery() {
     const library = (n: LibraryNotice) => {
       if (n === 'backup') showToast({ kind: 'ok', text: 'Your damaged library file is back', sub: 'Restored from its last good copy. Check that your newest saves are there.', ms: 20000 });
       else if (n === 'nothing') showToast({ kind: 'bad', text: 'Your library file couldn’t be read', sub: 'The damaged file is kept in your library folder. You can restore a backup.', action: 'Restore', act: () => showSettings('library'), ms: 60000 });
+      else if (n === 'newer' || n === 'stuck') showToast({ kind: 'bad', text: n === 'newer' ? 'This library is from a newer Pandora' : 'Pandora couldn’t open your library safely', sub: n === 'newer' ? 'Update Pandora to change anything in it.' : 'You can look, but nothing you change is kept. Close Pandora and open it again.', ms: 15000 });
       else if (n) showToast({ kind: 'bad', text: n === 'full' ? 'Your disk is full' : 'Couldn’t write to your library', sub: n === 'full' ? 'Free up some space, and Pandora saves your changes again.' : 'Pandora keeps your changes and tries again with the next one.', ms: 12000 });
     };
     api.onLibraryNotice?.(library); api.libraryNotice?.().then(library).catch(() => {});
@@ -775,7 +776,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
   // One tag and nothing else is a place, like a collection: its name is the title.
   const inTag = view === 'gallery' && f.tags.length === 1 && !f.coll && !f.note && !box && (f.browse === 'all' || onNotes) ? f.tags[0] : null;
   const inColl = view === 'gallery' && !onNotes && !box && f.coll && f.coll !== UNSORTED ? f.coll : null;
-  const boards = useBoards(inColl), onBoards = !!inColl && collTab === 'boards';
+  const boards = useBoards(inColl && !infoOf(inColl).rule ? inColl : null) /* one that fills itself can't have any */, onBoards = !!boards && collTab === 'boards';
   React.useEffect(() => { setBoardAt(null); }, [view, f]);
   React.useEffect(() => { setCollTab('saves'); }, [f.coll]);
   const chips: { label: string; kind?: string; hex?: string; clear: () => void }[] = [];
@@ -951,7 +952,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
         </>}
 
         <div className='flex flex-none flex-col gap-2 px-3 pb-3'>
-          {!settingsAt && <AddCard into={intoColl} busy={drop && drop.phase !== 'done' ? { done: drop.done, total: drop.total } : saving ? { done: 0, total: 1 } : null} news={addNews} onClose={() => setAddNews(null)} onPaste={pasteCopied} onLink={quickLink} />}
+          {!settingsAt && <AddCard into={intoColl && labelOf(intoColl)} busy={drop && drop.phase !== 'done' ? { done: drop.done, total: drop.total } : saving ? { done: 0, total: 1 } : null} news={addNews} onClose={() => setAddNews(null)} onPaste={pasteCopied} onLink={quickLink} />}
 
           <div data-tour='widget' className='flex items-center gap-1.5 pl-2 pr-1 text-xs text-muted-foreground'>
             <span className='flex-1'>{keyInfo.helper === 'mneme' ? 'Shelf' : keyInfo.helper === 'none' ? 'Save from any app' : 'Bubble'}</span>{quickKeys && <Kbd>{said(quickKeys)}</Kbd>}

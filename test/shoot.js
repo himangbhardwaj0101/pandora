@@ -106,7 +106,7 @@ app.whenReady().then(async () => {
     await click(gallery, 'Pricing table snippet'); await wait(1000);
     await shot(gallery, '20-details-text.png');
     await run(gallery, `document.querySelectorAll('button[aria-label="Close"]').forEach((b) => b.click()), 1`); await wait(300);
-    log('lib ' + JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, 'pandora.json'), 'utf8')).items.map((i) => [i.title.slice(0, 12), !!i.thumb, i.text === null ? null : i.text.length])));
+    log('lib ' + JSON.stringify((await run(gallery, 'window.pandora.getLibrary()')).items.map((i) => [i.title.slice(0, 12), !!i.thumb, i.text === null ? null : i.text.length])));
     log('sort ' + await click(gallery, 'Recent')); await wait(300);
     await shot(gallery, '11-gallery-sort.png');
     await click(gallery, 'Title'); await wait(300);

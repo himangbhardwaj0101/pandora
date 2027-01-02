@@ -14,20 +14,71 @@ export type Item = {
   /** when it came in through the Shelf or Bubble, if it did */ via?: { shelf?: number; bubble?: number };
   /** its own tags; see tags.ts for the ones it gets from its collections */ tags?: string[];
   sensitive?: SecretKind[]; masked?: boolean; /** ids of the private things left readable in a masked note */ bare?: string[]; /** all of its words are hidden */ whole?: boolean; /** when it was pinned to the top of its list */ pinned?: string; noteKind?: 'plain' | 'link' | 'colour' | 'list';
+  /** goes up with every change of the title or the words */ version?: number; /** the AI app that made it, and whose note it still is */ addedBy?: string; owner?: string;
 };
 /** What's pinned on the Shelf, and the collections it shows as tags. */
 export type ShelfOwn = { fav: string[]; cats: string[]; /** saves kept together, also after the card left the Shelf */ sets: { id: string; parts: string[] }[] };
 export type SecretKind = 'password' | 'pin' | 'otp' | 'backup' | 'answer' | 'key' | 'private' | 'hook' | 'licence' | 'seed' | 'card' | 'cvv' | 'bank' | 'aadhaar' | 'pan' | 'ssn' | 'passport' | 'driving' | 'phone' | 'upi' | 'dob' | 'address';
+// ---------------- shared by collections, the board, notes and AI apps (docs/library.md) ----------------
+/** What is inside a collection for an AI app. On its own collection an empty one follows the one above it. */
+export type Access = 'not_shared' | 'shared' | 'private';
+/** A collection that fills itself. */
+export type Rule = { match: 'all' | 'any'; rules: RuleLine[] };
+export type RuleLine =
+  | { field: 'kind' | 'label' | 'collection'; is: string } | { field: 'kind' | 'label' | 'collection'; is_not: string }
+  | { field: 'words'; contain: string } | { field: 'colour'; near: string } | { field: 'added_by'; is: string }
+  | { field: 'saved'; within_days: number } | { field: 'saved'; before: string } | { field: 'saved'; after: string };
+/** The collection new saves go into, and until when (null = until it is switched off). */
+export type Current = { id: string; until: string | null };
+/** One thing in Ctrl Z's list. undo() without an id takes the newest. */
+export type Did = { id: number; label: string };
+/** What main tells every window, through api.onChange. `by` is 'user' or an AI app's key. */
+export type Change =
+  | { type: 'pointers'; collectionId: string; saveIds: string[]; by: string }
+  | { type: 'collections'; ids: string[]; by: string }
+  | { type: 'saves'; ids: string[]; by: string }
+  | { type: 'board'; id: string; by: string }
+  | { type: 'note'; id: string; version: number; by: string }
+  | { type: 'current'; id: string | null; /** it went quiet for too long, or its collection was deleted */ why?: 'quiet' | 'deleted'; name?: string }
+  | { type: 'shelf' };
+export type CollRow = { id: string; parentId: string | null; name: string; colour: string | null; cover: string | null; access: Access; /** its own choice; null = follows the one above */ ownAccess: Access | null; rule: Rule | null; madeBy: string; /** saves straight in it, and the saves and boards in it or anywhere inside */ count: number; all: number; boards: number };
+export type Collections = {
+  list(): Promise<CollRow[]>;
+  /** Gives back its id. */
+  create(name: string, parentId?: string | null, rule?: Rule | null): Promise<string>;
+  update(id: string, patch: { name?: string; colour?: string | null; parentId?: string | null; coverId?: string | null; rule?: Rule }): Promise<void>;
+  /** The saves that weren't in it yet. */
+  add(id: string, saveIds: string[]): Promise<string[]>;
+  move(from: string, to: string, saveIds: string[]): Promise<void>;
+  /** Takes them off this collection's boards too. onBoards says how many boards that is. */
+  remove(id: string, saveIds: string[]): Promise<void>;
+  onBoards(id: string, saveIds: string[]): Promise<number>;
+  /** beforeId null = to the end. */
+  reorder(id: string, saveId: string, beforeId: string | null): Promise<void>;
+  /** The saves of one collection in its own order. */
+  order(id: string): Promise<string[]>;
+  delete(id: string): Promise<{ ids: string[]; at: string; saves: number; boards: number; /** for undo() */ did: number | null }>;
+  restore(ids: string[], at?: string): Promise<void>;
+  purge(ids: string[]): Promise<void>;
+  setAccess(id: string, access: Access | null): Promise<void>;
+  shareCount(id: string): Promise<{ seen: number; hidden: number; private: number; elsewhere: number }>;
+  setCurrent(id: string | null): Promise<Current | null>;
+  homesOf(saveId: string): Promise<{ id: string; path: string }[]>;
+  opened(id: string): Promise<void>;
+};
 export type Trashed = Item & { deletedAt: string };
-export type CollInfo = { /** what people see, when it isn't the key */ name?: string; /** the template it was made from */ project?: string; parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
+export type CollInfo = { name?: string; /** the template it was made from */ project?: string; parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string;
+  /** its own choice about AI apps; accessOf says what counts */ access?: Access; rule?: Rule; /** the AI app that made it */ madeBy?: string; /** … and nobody opened it yet */ fresh?: boolean };
+/** A collection in the trash, with what went along with it. */
+export type GoneColl = { id: string; name: string; ids: string[]; at: string; color?: string; saves: number; boards: number };
+/** A board, as the lists know it. What is on it: window.pandora.boards. */
+export type BoardItem = { id: string; kind: 'board'; title: string; collections: string[]; createdAt: string };
 export type ProjectSpec = { name: string; project?: string; color?: string; /** in the first setup: the five Pandora starts with go */ fresh?: boolean; inside: { name: string; color?: string; inside: string[] }[] };
-export type TreeUndo = { order: string[]; info: Record<string, CollInfo>; hidden: string[]; saves: Record<string, string[]> };
-export type CollUndo = { index: number; info: CollInfo; kids: string[] };
-export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[];
+export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[];
   /** only the Shelf's window gets this: its stars, its collection buttons, and how many saves each has */ shelf?: { fav: string[]; cats: string[]; n: Record<string, number> } };
 // What main sends after the first full library: only the saves that changed,
 // plus every id in order (see galleryUpdate in main.js).
-export type LibraryPatch = { patch: { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; lastCollection: string; items: string[]; trash: string[]; changed: (Item | Trashed)[] } };
+export type LibraryPatch = { patch: { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; items: string[]; trash: string[]; changed: (Item | Trashed)[] } };
 
 // Applies a patch to the library the window has. Saves that didn't change keep
 // the same object, so everything cached per save stays valid. Returns null if
@@ -43,11 +94,11 @@ export function applyLibraryUpdate(old: Library | null, m: Library | LibraryPatc
   const items: Item[] = [], trash: Trashed[] = [];
   for (const id of p.items) { const i = by.get(id); if (!i) return null; items.push(i as Item); }
   for (const id of p.trash) { const i = by.get(id); if (!i) return null; trash.push(i as Trashed); }
-  return { ...old, info: p.info, collections: p.collections, widgetHidden: p.widgetHidden, lastCollection: p.lastCollection, items, trash };
+  return { ...old, info: p.info, collections: p.collections, widgetHidden: p.widgetHidden, lastCollection: p.lastCollection, boards: p.boards, goneCollections: p.goneCollections, current: p.current, items, trash };
 }
 
 /** backup / nothing: a damaged library file, and what Pandora could bring back; full / error: a change couldn't be written. */
-export type LibraryNotice = 'backup' | 'nothing' | 'full' | 'error' | null;
+export type LibraryNotice = 'backup' | 'nothing' | 'full' | 'error' | /** made by a newer Pandora */ 'newer' | /** couldn't be opened safely: shown, and nothing can be changed */ 'stuck' | null;
 export type Duplicate = { id: string; title: string; collections: string[]; createdAt: string };
 export type Pending = {
   token: string; kind: 'link' | 'image' | 'note'; url?: string; text?: string; sensitive?: SecretKind[]; site?: string; title?: string; width?: number; height?: number;
@@ -79,7 +130,7 @@ export type BoardPeek = BoardSum & { peek: { type: Placement['type']; x: number;
 export type BoardData = { board: BoardSum & { view: { x: number; y: number; zoom: number } | null; trashed: boolean }; placements: Placement[]; /** null = no longer in the library */ saves: Record<string, (Item & { deletedAt?: string }) | null>; unplaced: number; undo: number; redo: number };
 export type PinMode = 'off' | 'top' | 'through';
 export type PinState = { mode: PinMode; visible: number };
-export type BoardChange = { type: 'board'; id: string } | { type: 'saves' } | ({ type: 'pin'; id: string } & PinState);
+export type BoardChange = { type: 'board'; id: string } | { type: 'saves'; ids: string[] } | ({ type: 'pin'; id: string } & PinState);
 export type ExportJob = { id: string; ids: string[] | null; frame: string | null; pages: boolean };
 export type Boards = {
   /** Without a collection: all of them. */
@@ -92,7 +143,7 @@ export type Boards = {
   takeOff(id: string, ids: string[]): Promise<boolean>;
   addText(id: string, p: PlacePatch): Promise<string>; addFrame(id: string, p: PlacePatch): Promise<string>; addArrow(id: string, from: string, to: string, extra?: PlaceExtra): Promise<string | undefined>;
   tidy(id: string, o?: { by?: 'order' | 'colour'; ids?: string[]; frame?: string; sizes?: Record<string, [number, number]> }): Promise<boolean>;
-  undo(id: string): Promise<boolean>; redo(id: string): Promise<boolean>; unplaced(id: string): Promise<Item[]>; where(saveIds: string[], collection: string): Promise<{ id: string; name: string }[]>;
+  undo(id: string): Promise<boolean>; redo(id: string): Promise<boolean>; unplaced(id: string): Promise<Item[]>;
   pin(id: string, mode: PinMode, visible?: number): Promise<PinState>; pinned(id: string): Promise<PinState>; /** every board that lets clicks through, back to normal */ unlock(): Promise<number>; locked(): Promise<number>;
   /** null: cancelled. scale: what it became, less than asked for when the board is too large for one picture. */
   export(id: string, o: { as: 'copy' | 'png' | 'pdf'; scale?: number; ids?: string[] | null; frame?: string | null }): Promise<{ path?: string; scale: number } | null>;
@@ -103,6 +154,10 @@ export type Boards = {
 
 type Api = {
   boards: Boards;
+  collections: Collections;
+  onChange(fn: (c: Change) => void): () => void;
+  /** Gives back what was undone or done again, or null when there is nothing. */
+  undo(id?: number): Promise<Did | null>; redo(): Promise<Did | null>; /** the newest thing that can be undone */ lastDid(): Promise<Did | null>;
   getLibrary(): Promise<Library>;
   onLibrary(fn: (l: Library | LibraryPatch) => void): void;
   onFocusItem(fn: (id: string) => void): void;
@@ -147,16 +202,10 @@ type Api = {
   openExternal(url: string): Promise<void>;
   /** Gives back its key. parent: the key of what it goes in. */
   addCollection(name: string, inWidget?: boolean, parent?: string): Promise<string>;
-  addProject(spec: ProjectSpec): Promise<{ name: string; made: string[] }>;
-  /** It and everything inside it; the saves stay. */
-  deleteTree(name: string): Promise<{ moved: number; undo?: TreeUndo }>;
-  restoreTree(undo: TreeUndo): Promise<void>;
-  /** Gives back its key, which follows the name. */
+  addProject(spec: ProjectSpec): Promise<{ name: string; made: string[]; /** for undo() */ did: number | null }>;
   renameCollection(from: string, to: string): Promise<string>;
-  deleteCollection(name: string): Promise<{ moved: number; undo?: CollUndo }>;
   setCollectionInfo(name: string, patch: { [K in keyof CollInfo]: CollInfo[K] | null } | { pinned: string | boolean }): Promise<CollInfo | null>;
   addCover(bytes: Uint8Array, ext: string): Promise<string>;
-  restoreCollection(name: string, ids: string[], index: number, inWidget: boolean, undo?: CollUndo): Promise<void>;
   setCollectionInWidget(name: string, show: boolean): Promise<void>;
   hideWidget(): void;
   showWidget(): void;
@@ -289,12 +338,11 @@ export function takeLibrary(l: Library) {
 export const collectionsRev = () => infoRev;
 export const infoOf = (name: string): CollInfo => info[name] || {};
 
-// A collection is known by one key everywhere (item.collections, api calls); what people read is its label. The two differ
-// when the same name is used in two places. Anything on the screen goes through labelOf or pathOf.
+// A collection is known by its id everywhere (item.collections, api calls). Anything on the screen goes through labelOf or pathOf.
 export const labelOf = (name: string) => infoOf(name).name || name;
 export const insideOf = (name: string): string[] => inside.get(name) || [];
 /** From the project down to it. */
-export function chainOf(name: string): string[] { const out = [name]; for (let up = infoOf(name).parent; up && out.length < 4; up = infoOf(up).parent) out.unshift(up); return out; }
+export function chainOf(name: string): string[] { const out = [name]; for (let up = infoOf(name).parent; up && out.length < 5; up = infoOf(up).parent) out.unshift(up); return out; }
 /** "UI/UX Design - Components - Buttons" */
 export const pathOf = (name: string) => chainOf(name).map(labelOf).join(' - ');
 /** The same, without its own name. */
@@ -303,7 +351,7 @@ export const depthOf = (name: string) => chainOf(name).length - 1;
 /** Itself, or somewhere inside it. */
 export const isIn = (name: string, top: string) => name === top || chainOf(name).includes(top);
 /** Can something be made inside it? */
-export const canHold = (name: string) => { const c = chainOf(name); return c.length === 1 || (c.length === 2 && !!infoOf(c[0]).project); };
+export const canHold = (name: string) => chainOf(name).length < 5 && !infoOf(name).rule;
 
 export const HUES: [string, string][] = [['Slate', '#8a8fa8'], ['Sand', '#c2a37a'], ['Sage', '#7fa892'], ['Violet', '#9a86c9'], ['Clay', '#b98a8a'], ['Sky', '#7f9fc4'], ['Moss', '#9aa37a'], ['Rose', '#c48aa6']];
 // A collection's colour. Without one picked, its name decides, so it stays the same. A sub-collection wears its parent's;

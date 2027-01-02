@@ -66,7 +66,7 @@ function Canvas({ id, pinned = false, asleep = false, crumbs, headClass = '', on
   const release = () => { held.current = false; if (late.current) void load(); };
   React.useEffect(() => {
     let t = 0; void load(); void api.boards.pinned(id).then(setPin);
-    const off = api.boards.onChange((c) => { if (c.type === 'pin') { if (c.id === id) setPin({ mode: c.mode, visible: c.visible }); } else if (c.type === 'saves') { window.clearTimeout(t); t = window.setTimeout(() => void load(), 120); } else if (c.id === id) void load(); });
+    const off = api.boards.onChange((c) => { if (c.type === 'pin') { if (c.id === id) setPin({ mode: c.mode, visible: c.visible }); } else if (c.type === 'saves') { if (c.ids.every((x) => x === id)) return; window.clearTimeout(t); t = window.setTimeout(() => void load(), 120); } else if (c.id === id) void load(); });
     return () => { off(); window.clearTimeout(t); stopAll(); stopSound(); };
   }, [id, load]);
   /** One change, one undo step. `pick`: what is selected once it is there (the new things, when left out and something was added). */

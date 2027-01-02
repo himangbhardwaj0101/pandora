@@ -50,7 +50,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
   const state = () => shelf.evaluate(() => document.documentElement.dataset.shelf);
   // The open Shelf's "…" menu, with the real mouse. Gives back where the choice was.
   const more = async (name) => { await click(await place(shelf.getByRole('button', { name: 'More', exact: true }))); await wait(500); const at = await place(shelf.getByRole('menuitem', { name: new RegExp(`^${name}`) })); await click(at); return at; };
-  const saves = () => { const f = path.join(home, 'Documents', 'Pandora', 'pandora.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).items : []; };
+  const saves = () => require('./saves')(home);
   const clip = (x) => app.evaluate(({ clipboard }, v) => (v === undefined ? clipboard.readText() : clipboard.writeText(v)), x);
   const box = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /mneme\.html/.test(w.webContents.getURL())).getBounds());
   const place = async (l) => { const b = await box(), r = await l.boundingBox(); return [Math.round((b.x + r.x + r.width / 2) * SCALE), Math.round((b.y + r.y + r.height / 2) * SCALE)]; };

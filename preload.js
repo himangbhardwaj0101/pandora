@@ -8,6 +8,13 @@ contextBridge.exposeInMainWorld('pandora', {
   onWidgetOpen: (fn) => ipcRenderer.on('widget:open', () => fn()),
   onWidgetBlur: (fn) => ipcRenderer.on('widget:blur', () => fn()),
 
+  // ---- the library base (docs/library.md): collections, undo, and what changed ----
+  collections: Object.fromEntries(['list', 'create', 'update', 'add', 'move', 'remove', 'onBoards', 'reorder', 'order', 'delete', 'restore', 'purge', 'setAccess', 'shareCount', 'setCurrent', 'homesOf', 'opened'].map((k) => [k, (...a) => ipcRenderer.invoke(`collections:${k}`, ...a)])),
+  onChange: (fn) => { const h = (_e, c) => fn(c); ipcRenderer.on('library:change', h); return () => ipcRenderer.removeListener('library:change', h); },
+  undo: (id) => ipcRenderer.invoke('library:undo', id),
+  redo: () => ipcRenderer.invoke('library:redo'),
+  lastDid: () => ipcRenderer.invoke('library:lastDid'),
+
   pasteLink: (text) => ipcRenderer.invoke('paste:link', text),
   pasteImage: (bytes, ext, name) => ipcRenderer.invoke('paste:image', bytes, ext, name),
   pasteClipboard: () => ipcRenderer.invoke('paste:clipboard'),
@@ -44,11 +51,7 @@ contextBridge.exposeInMainWorld('pandora', {
 
   addCollection: (name, inWidget, parent) => ipcRenderer.invoke('collection:add', name, inWidget, parent),
   addProject: (spec) => ipcRenderer.invoke('project:add', spec),
-  deleteTree: (name) => ipcRenderer.invoke('collection:deleteTree', name),
-  restoreTree: (undo) => ipcRenderer.invoke('collection:restoreTree', undo),
   renameCollection: (from, to) => ipcRenderer.invoke('collection:rename', from, to),
-  deleteCollection: (name) => ipcRenderer.invoke('collection:delete', name),
-  restoreCollection: (name, ids, index, inWidget, undo) => ipcRenderer.invoke('collection:restore', name, ids, index, inWidget, undo),
   setCollectionInfo: (name, patch) => ipcRenderer.invoke('collection:info', name, patch),
   addCover: (bytes, ext) => ipcRenderer.invoke('collection:cover', bytes, ext),
   setCollectionInWidget: (name, show) => ipcRenderer.invoke('collection:widget', name, show),
@@ -105,10 +108,14 @@ contextBridge.exposeInMainWorld('pandora', {
   },
 
   boards: {
-    ...Object.fromEntries(['list', 'get', 'create', 'rename', 'trash', 'view', 'place', 'takeOff', 'addText', 'addFrame', 'addArrow', 'tidy', 'undo', 'redo', 'unplaced', 'where', 'pin', 'pinned', 'unlock', 'locked', 'export', 'refresh', 'job'].map((m) => [m, (...a) => ipcRenderer.invoke(`boards:${m}`, ...a)])),
-    drawn: (size) => ipcRenderer.send('boards:drawn', size),
+    ...Object.fromEntries(['list', 'get', 'create', 'rename', 'trash', 'view', 'place', 'takeOff', 'addText', 'addFrame', 'addArrow', 'tidy', 'undo', 'redo', 'unplaced', 'pin', 'pinned', 'unlock', 'locked', 'export', 'refresh', 'job'].map((m) => [m, (...a) => ipcRenderer.invoke(`boards:${m}`, ...a)])),
+    drawn: (size) => { void ipcRenderer.invoke('boards:drawn', size); },
     keepMid: (file, bytes) => ipcRenderer.invoke('boards:mid', file, bytes),
-    onChange: (fn) => { const h = (_e, c) => fn(c); ipcRenderer.on('board:changed', h); return () => ipcRenderer.removeListener('board:changed', h); },
+// What matters to a board, out of everything the library tells, and its pin.
+    onChange: (fn) => {
+      const pin = (_e, c) => fn(c), lib = (_e, c) => { if (c.type === 'board') fn({ type: 'board', id: c.id }); else if (c.type === 'saves') fn({ type: 'saves', ids: c.ids }); else if (c.type === 'pointers') fn({ type: 'saves', ids: c.saveIds }); else if (c.type === 'collections') fn({ type: 'saves', ids: c.ids }); };
+      ipcRenderer.on('board:changed', pin); ipcRenderer.on('library:change', lib); return () => { ipcRenderer.removeListener('board:changed', pin); ipcRenderer.removeListener('library:change', lib); };
+    },
     onLocked: (fn) => { const h = (_e, n) => fn(n); ipcRenderer.on('board:locked', h); return () => ipcRenderer.removeListener('board:locked', h); },
   },
 
