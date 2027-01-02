@@ -1065,3 +1065,24 @@ html[data-mode='light'] { --pd-guide: oklch(0.72 0.03 var(--pd-t-h)); }
 .pd-batch-grid { display: grid; gap: 6px; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
 .pd-batch-grid[data-n='2'] { grid-template-rows: minmax(0, 1fr); }
 .pd-batch-grid[data-n='3'] > :first-child { grid-row: span 2; }
+
+/* Boards (renderer/src/board). React Flow's own sheet comes with the board; these are Pandora's colours for it. */
+.pd-board { --xy-background-color: transparent; --xy-background-pattern-color: color-mix(in oklch, var(--foreground), transparent 86%); --xy-minimap-background-color: var(--popover); --xy-minimap-mask-background-color: color-mix(in oklch, var(--background), transparent 35%); --xy-selection-background-color: color-mix(in oklch, var(--heat-2), transparent 90%); --xy-selection-border: 1px solid var(--heat-2); --xy-attribution-background-color: transparent; }
+.pd-board .react-flow__attribution { padding: 2px 8px; font-size: 10px; } .pd-board .react-flow__attribution a { color: var(--muted-foreground); }
+.pd-board .react-flow__minimap { overflow: hidden; margin: 12px 12px 26px; border: 1px solid color-mix(in oklch, var(--foreground), transparent 90%); border-radius: 16px; }
+.pd-board .react-flow__node { outline: none; cursor: default; } .pd-board .react-flow__node.dragging { cursor: grabbing; }
+.pd-board .react-flow__node:focus-visible:not(.react-flow__node-frame.selected) { outline: 3px solid color-mix(in oklch, var(--ring), transparent 30%); outline-offset: 3px; border-radius: 14px; }
+.pd-board .react-flow__node.selected:not(.react-flow__node-frame) { outline: 2px solid var(--heat-2); outline-offset: 2px; border-radius: 14px; }
+.pd-board .react-flow__nodesselection-rect { border-radius: 16px; border: 1px dashed var(--heat-2); background: transparent; }
+.pd-board-edge.react-flow__resize-control.line { border-color: transparent; }
+.pd-board-corner.react-flow__resize-control.handle { width: 11px; height: 11px; border-radius: 999px; border: 2px solid var(--heat-2); background: var(--background); }
+.pd-board-frame { border: 1px solid color-mix(in oklch, var(--foreground), transparent 86%); background: color-mix(in oklch, var(--foreground), transparent 97%); } .pd-board-frame[data-on] { border-color: var(--heat-2); box-shadow: 0 0 0 1px var(--heat-2); }
+.pd-board-dots { background-image: radial-gradient(color-mix(in oklch, var(--foreground), transparent 72%) 2px, transparent 2.5px); background-size: 14px 14px; }
+.pd-board-arrow:focus-visible path:last-of-type { stroke: var(--heat-2); }
+/* Far away only pictures and the titles of frames are left to read. */
+.pd-board[data-far] .pd-board-small, .pd-board[data-far] [data-card='note'] > * > *, .pd-board[data-far] [data-card='sound'] .pd-pilled-time { visibility: hidden; }
+/* Find: everything that doesn't match steps back. */
+.pd-board[data-finding] .react-flow__node:not(.pd-found):not(.react-flow__node-frame) { opacity: .15; } .pd-board .react-flow__node { transition: opacity 150ms; }
+.pd-board .react-flow__node.pd-found-now { outline: 3px solid var(--heat-2); outline-offset: 3px; border-radius: 14px; }
+.pd-board-sound .pd-pilled { width: 100%; height: 100%; box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground), transparent 86%); }
+@media (prefers-reduced-motion: reduce) { .pd-board .react-flow__node { transition: none; } }

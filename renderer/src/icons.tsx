@@ -11,6 +11,7 @@ import {
   HistoryIcon as History, Tag01Icon as Tag, StarIcon as Star, NoteAddIcon as NoteAdd, ScanTextIcon as ScanText, PipetteIcon as Pipette, Alert02Icon as Alert,
   PauseIcon as PauseI, MinusSignIcon, MinusSignCircleIcon, Video01Icon, MusicNote03Icon, VolumeHighIcon, VolumeOffIcon, FullScreenIcon as FullI, HeadingIcon as Head, HighlighterIcon,
   TextBoldIcon, TextItalicIcon, TextUnderlineIcon, TextStrikethroughIcon, LeftToRightListBulletIcon, LeftToRightListNumberIcon, LeftToRightBlockQuoteIcon, CodeSquareIcon, Unlink01Icon,
+  Cursor02Icon, ArtboardToolIcon, TextFontIcon, CropIcon, FlipHorizontalIcon, TransparencyIcon, MagicWand01Icon, Redo02Icon as Redo, Presentation01Icon, RepeatIcon as Repeat, Camera01Icon, GroupItemsIcon as GroupI, UngroupItemsIcon, LayerBringToFrontIcon, LayerSendToBackIcon, ListViewIcon, FitToScreenIcon, ArrowMoveUpRightIcon, Route01Icon,
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -141,3 +142,25 @@ export const PullCordIcon = make([
   part('M9 7C5.68629 7 3 9.68629 3 13L15 13C15 9.68629 12.3137 7 9 7Z', '0'), part('M6 13C6 14.6569 7.34315 16 9 16C10.6569 16 12 14.6569 12 13', '1'),
   part('M2 13H16', '2'), part('M9 7V2', '3'), part('M20 2V17', '4'), part('M20 17A2 2 0 1 1 20 21A2 2 0 1 1 20 17', '5'),
 ] as unknown as typeof Add01Icon);
+
+// boards
+export const PointerIcon = make(Cursor02Icon);
+export const FrameToolIcon = make(ArtboardToolIcon);
+export const TextToolIcon = make(TextFontIcon);
+export const ArrowToolIcon = make(ArrowMoveUpRightIcon);
+export const CropToolIcon = make(CropIcon);
+export const FlipIcon = make(FlipHorizontalIcon);
+export const FadeIcon = make(TransparencyIcon);
+export const TidyIcon = make(MagicWand01Icon);
+export const RedoIcon = make(Redo);
+export const PresentIcon = make(Presentation01Icon);
+export const LoopIcon = make(Repeat);
+export const StillIcon = make(Camera01Icon);
+export const GroupIcon = make(GroupI);
+export const UngroupIcon = make(UngroupItemsIcon);
+export const FrontIcon = make(LayerBringToFrontIcon);
+export const ToBackIcon = make(LayerSendToBackIcon);
+export const OutlineIcon = make(ListViewIcon);
+export const FitIcon = make(FitToScreenIcon);
+export const CurveIcon = make(Route01Icon);
+export const BoardIcon = make(PaintBoardIcon);

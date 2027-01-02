@@ -52,14 +52,15 @@ import { Shimmer } from './kit';
 // tag: tags for what was just saved
 // mask: what was just saved holds something private
 // menu: right-click on the resting star
-type Step = 'idle' | 'mini' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dropping' | 'dupe' | 'empty' | 'undone' | 'move' | 'tag' | 'mask' | 'menu';
+// unlock: a board lets clicks through, so Bubble rests as the way back to it
+type Step = 'idle' | 'mini' | 'open' | 'drag' | 'fetching' | 'preview' | 'failed' | 'saved' | 'savefail' | 'quick' | 'dropping' | 'dupe' | 'empty' | 'undone' | 'move' | 'tag' | 'mask' | 'menu' | 'unlock';
 
 const SIZES: Record<Step, [number, number]> = {
   idle: [56, 56], mini: [22, 56], open: [360, 326], drag: [360, 326], fetching: [360, 326], preview: [360, 326], failed: [360, 326], saved: [392, 56], savefail: [392, 56],
-  quick: [392, 56], dropping: [392, 56], dupe: [392, 56], empty: [392, 56], undone: [392, 56], move: [360, 300], tag: [360, 300], mask: [ASK_W, 184], menu: [264, 318],
+  quick: [392, 56], dropping: [392, 56], dupe: [392, 56], empty: [392, 56], undone: [392, 56], move: [360, 300], tag: [360, 300], mask: [ASK_W, 184], menu: [264, 318], unlock: [252, 56],
 };
 
-const PILLS: Step[] = ['saved', 'savefail', 'quick', 'dropping', 'dupe', 'empty', 'undone'];
+const PILLS: Step[] = ['saved', 'savefail', 'quick', 'dropping', 'dupe', 'empty', 'undone', 'unlock'];
 const CARD: Step[] = ['open', 'drag', 'fetching', 'preview', 'failed'];
 const radiusOf = (s: Step) => (s === 'mini' ? 11 : s === 'idle' || PILLS.includes(s) ? 28 : 24);
 // Which shape is on screen. Steps that share a key keep the same content
@@ -103,6 +104,7 @@ function Widget() {
   const lockedRef = React.useRef(locked); lockedRef.current = locked;
   // Where the widget rests: the star, or a slim tab when minimized.
   const restRef = React.useRef<'idle' | 'mini'>('idle');
+  const boardsRef = React.useRef(false); // some board lets clicks through
   // Off in Settings: no star in the corner; the card still opens with the shortcut and goes away after.
   const cornerRef = React.useRef(true);
   const finish = (next: 'saved' | 'savefail', then?: () => void) => { setStep(next); then?.(); };
@@ -134,11 +136,13 @@ function Widget() {
       setLocked(!!st.widgetLocked); cornerRef.current = st.helper !== 'none' && st.widgetCorner !== false;
       if (st.widgetMini) { restRef.current = 'mini'; if (stepRef.current === 'idle') setStep('mini'); }
     }).catch(() => {});
+    const onBoards = (n: number) => { boardsRef.current = n > 0; if (n > 0 && ['idle', 'mini'].includes(stepRef.current)) setStep('unlock'); else if (!n && stepRef.current === 'unlock') setStep(restRef.current); };
+    void api.boards.locked().then(onBoards, () => {}); api.boards.onLocked(onBoards); // for as long as this window lives
     api.onCorner((on) => { cornerRef.current = on; });
     // Settings in the gallery can switch the lock while the star is up.
     const onFocus = () => api.getSettings().then((st) => { setLocked(!!st.widgetLocked); cornerRef.current = st.helper !== 'none' && st.widgetCorner !== false; }).catch(() => {});
     window.addEventListener('focus', onFocus);
-    api.onWidgetOpen(() => { if (['idle', 'mini', 'saved', 'savefail', 'dupe', 'empty'].includes(stepRef.current)) setStep('open'); });
+    api.onWidgetOpen(() => { if (['idle', 'mini', 'unlock', 'saved', 'savefail', 'dupe', 'empty'].includes(stepRef.current)) setStep('open'); });
     api.onWidgetQuick(() => { setNoCopy(false); quickRef.current(); });
     api.onWidgetCopied((ok) => { if (!ok && ['idle', 'mini', 'saved', 'dupe', 'empty', 'undone'].includes(stepRef.current)) { setNoCopy(true); setStep('empty'); window.setTimeout(() => { if (stepRef.current === 'empty') resetRef.current(); setNoCopy(false); }, 2600); } });
     api.onWidgetBlur(() => { if (['open', 'move', 'tag', 'empty', 'menu'].includes(stepRef.current)) { setMenu(false); resetRef.current(); } });
@@ -192,7 +196,7 @@ function Widget() {
     viaPaste.current = false;
     window.clearTimeout(timer.current);
     discard(); setPending(null); setMenu(false); setTagging(false); setTags([]); setNaming(false); setSourceLink(''); setLinkText(''); setClipEmpty(false);
-    const rest = restRef.current;
+    const rest = boardsRef.current ? 'unlock' : restRef.current;
     if (stepRef.current === rest) return;
     setLeaving(false); setStep(rest);
   };
@@ -619,6 +623,13 @@ function Widget() {
       <span className='pd-heat-spinner flex size-10 flex-none items-center justify-center rounded-full bg-muted'><HeatLogo size={24} busy /></span>
       <span className='min-w-0 flex-1 truncate text-sm font-medium'>{quickNote.endsWith('…') ? <Shimmer className='text-muted-foreground'>{quickNote}</Shimmer> : quickNote}</span>
     </>);
+  }
+
+  if (step === 'unlock') {
+    return <div data-pd-pill='status' data-tone='border-border' className='flex h-14 w-[min(252px,100vw)]'>
+      <button type='button' onClick={() => void api.boards.unlock()} onDragOver={(e) => e.preventDefault()} onDrop={dropOnStar} title={`Ctrl Alt U does the same`} className='flex min-w-0 flex-1 items-center gap-2.5 rounded-full pl-2 pr-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
+        <span className='flex size-10 flex-none items-center justify-center rounded-full bg-secondary'><PadlockIcon className='size-4.5' /></span><span className='truncate text-sm font-medium'>Click to unlock the board</span>
+      </button></div>;
   }
 
   if (step === 'empty') {
