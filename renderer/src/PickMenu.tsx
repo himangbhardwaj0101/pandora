@@ -107,7 +107,7 @@ const savesOf = (n: number) => (n === 0 ? 'No saves yet' : n === 1 ? '1 save' : 
 const NONE: string[] = [];
 let lastOpened: string[] = [];
 
-export function PickMenu({ open, onOpenChange, trigger, spot, words, art, say = same, applied, mixed = NONE, names, within = nowhere, tree, clean = tidy, count, onToggle, onCreate, align = 'start', side = 'bottom', label: asks, list, keys, clear = 8 }: {
+export function PickMenu({ open, onOpenChange, trigger, spot, words, art, say = same, applied, mixed = NONE, names, within = nowhere, tree, clean = tidy, count, onToggle, onCreate, align = 'start', side = 'bottom', label: asks, list, keys, hint, clear = 8 }: {
   open: boolean; onOpenChange: (v: boolean) => void;
   /** the element that opens the menu. Without one, `spot` says where it hangs */
   trigger?: React.ReactElement; spot?: Box | null;
@@ -122,7 +122,8 @@ export function PickMenu({ open, onOpenChange, trigger, spot, words, art, say = 
   clean?: (typed: string) => string;
   /** how many saves have it */
   count: (name: string) => number;
-  onToggle: (name: string, on: boolean) => void;
+  onToggle: (name: string, on: boolean, /** ticked in its box, or with Ctrl Enter */ stay: boolean) => void;
+  /** a line at the foot, where Enter and Ctrl Enter do different things */ hint?: string;
   /** inside: what it goes in, when the menu offers that */
   onCreate: (name: string, inside?: string) => Promise<void> | void;
   align?: 'start' | 'center' | 'end'; side?: 'top' | 'bottom';
@@ -211,7 +212,7 @@ export function PickMenu({ open, onOpenChange, trigger, spot, words, art, say = 
       return;
     }
     if (needle && on.has(name) && say(name).toLowerCase() === needle) { if (stay) setQ(''); else onOpenChange(false); return; } // typed in full and there already
-    onToggle(name, !on.has(name));
+    onToggle(name, !on.has(name), stay);
     if (!stay) onOpenChange(false);
   };
   const latest = React.useRef(pick); latest.current = pick;
@@ -281,6 +282,7 @@ export function PickMenu({ open, onOpenChange, trigger, spot, words, art, say = 
           {makes.map((to, k) => <Row key={` new${to || ''}`} id={id} k={rows.length + k} name={typed} label={typed} state='off' hot={at === rows.length + k} art={art} sub='' make={to ? `in ${say(to)}` : words.one} onHot={setActive} onPick={onPick} />)}
           {total === 0 && <div className='px-2.5 py-2 text-sm text-muted-foreground'>No {words.many} yet. Type a name to make one.</div>}
         </div>
+        {hint && <p className='m-0 flex-none border-t border-divider px-3.5 py-2 text-xs text-muted-foreground'>{hint}</p>}
         {hovered && card && (
           <div aria-hidden className={`pointer-events-none absolute rounded-2xl border border-foreground/10 bg-popover p-3 text-sm shadow-lg ring-1 ring-black/50 ${card.left ? 'right-[calc(100%+8px)]' : 'left-[calc(100%+8px)]'}`} style={{ top: card.top, maxWidth: card.wide, width: kids.length || card.named ? card.wide : 'max-content' }}>
             {card.named && <><div className='flex min-w-0 items-center gap-2.5'><Dot name={hovered} art={art} /><span className='line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere]'>{say(hovered)}</span></div>{rule}</>}

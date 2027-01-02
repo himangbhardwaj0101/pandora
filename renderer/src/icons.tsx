@@ -1,7 +1,7 @@
 // Hugeicons (the preset's icon library), wrapped so each icon is one component.
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
-  Add01Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUpRight01Icon, Tick02Icon, Cancel01Icon,
+  FunnelIcon as Funnel, AiMagicIcon as AiMagic, Add01Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUpRight01Icon, Tick02Icon, Cancel01Icon,
   Delete02Icon, Download04Icon, FilterHorizontalIcon, LinkSquare02Icon, Copy01Icon, Folder01Icon, GridViewIcon,
   Link01Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, SentIcon, Upload04Icon, PaintBoardIcon,
   ContrastIcon, DashboardSquare01Icon, Image01Icon, Loading03Icon, RefreshIcon, Scissor01Icon, Download01Icon, PinIcon, ViewOffSlashIcon, Logout03Icon, TextIcon, ChartIncreaseIcon, Globe02Icon, Layers01Icon, Settings02Icon, PowerIcon, LockIcon, Share01Icon, ArrowShrink02Icon,
@@ -128,6 +128,8 @@ export const BubbleIcon = make(BubblesIcon);
 // the Shelf's own buttons
 export const HistoryIcon = make(History);
 export const TagIcon = make(Tag);
+export const FunnelIcon = make(Funnel);
+export const AiIcon = make(AiMagic);
 export const MinusIcon = make(MinusSignIcon);
 export const StarIcon = make(Star);
 export const NewNoteIcon = make(NoteAdd);

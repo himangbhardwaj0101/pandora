@@ -10,12 +10,16 @@ import { createRoot } from 'react-dom/client';
 import { warmUp } from './warm';
 import { kymaRing } from './kyma';
 import { AddCard, type AddNews } from './AddCard';
+import { BoardsTab } from './BoardsTab';
+import { boardsIn, collectInto, CollectionLine, CollectionParts, CollectionSwitches, CollMarks, CollSign, moveHint, RenameField, whenCollShown, type Part as CollPart } from './CollectionBar';
+import { didNow, GapLine, gapAt, undoIt, useMoves, type Gap } from './Moves';
+import { collTreeKeys } from './collTree';
 import {
   KeyboardIcon, PinIcon, ShelfIcon, BubbleIcon, StarIcon, TimerIcon, AddIcon, ChevronDownIcon, ArrowUpRightIcon, CheckIcon, CloseIcon, DeleteIcon, FiltersIcon, CopyIcon, FolderIcon, GridIcon, LinkIcon, SearchIcon, UploadIcon, PaletteIcon, ThemeIcon, AppsIcon, ImageIcon, SettingsIcon, TextInIcon, TrendIcon, GlobeIcon, StackIcon, NoteIcon, PadlockIcon, OpenTicksIcon,
 } from './icons';
 import { helperIs, helperNow, pageOf, useHelper } from './helper';
 import { actionOf, hits, said, tip, useKeys } from './keymap';
-import { api, applyLibraryUpdate, canHold, chainOf, collDot, COLOR_SWATCHES, errText, fileExt, homeOf, infoOf, insideOf, isIn, labelOf, pathOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type ShelfOwn, type Duplicate, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
+import { api, applyLibraryUpdate, canHold, chainOf, collDot, currentColl, FROM_AI, showsInside, takes, COLOR_SWATCHES, errText, fileExt, homeOf, infoOf, insideOf, isIn, labelOf, pathOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type ShelfOwn, type Duplicate, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
 import { Face } from './ShelfClip';
@@ -73,7 +77,8 @@ type Browse = 'all' | 'images' | 'videos' | 'sounds' | 'links' | 'notes' | 'rece
 const WEEK = 7 * 86400e3;
 const isBrowse = (i: Item, b: Browse) => b === 'all' || (b === 'recent' ? Date.now() - Date.parse(i.createdAt) < WEEK : b === 'shelf' || b === 'bubble' ? !!i.via?.[b] : b === 'images' ? i.kind === 'image' && !i.media : b === 'videos' ? i.media === 'video' : b === 'sounds' ? i.media === 'sound' : b === 'notes' ? i.kind === 'note' : i.kind === 'link');
 type Sort = 'recent' | 'oldest' | 'az' | 'colour';
-const BROWSE_NAME: Record<Browse, string> = { all: 'All saves', images: 'Screenshots', videos: 'Videos', sounds: 'Sounds', links: 'Links', notes: 'Notes', recent: 'Recently saved', shelf: 'Shelf', bubble: 'Bubble' };
+type CollSort = Sort | 'own'; // a collection also has an order of its own, and starts with it
+const BROWSE_NAME: Record<Browse, string> = { all: 'All saves', images: 'Screenshots', videos: 'Videos', sounds: 'Sounds', links: 'Links', notes: 'Notes', recent: 'Saved this week', shelf: 'Shelf', bubble: 'Bubble' };
 const DAY = 86400e3;
 // On the Notes page only: what a note is, or (Open ticks) lists with something left to do.
 type NoteKind = 'plain' | 'list' | 'open' | 'image' | 'colour' | 'link' | 'code' | 'masked';
@@ -87,7 +92,7 @@ const isNoteKind = (i: Item, k: NoteKind) => {
   return k === 'open' ? sum.items > sum.done : k === 'masked' ? !!i.masked : sum.has.includes(k);
 };
 type Filters = { browse: Browse; note: NoteKind | null; coll: string | null; bg: 'any' | 'light' | 'dark'; color: string | null; source: string | null; /** saves that have all of these */ tags: string[];
-  /** the Shelf's page: only what's pinned there */ fav: boolean; /** the Shelf's and Bubble's pages: how far back, in days; 0 = all of it */ days: number };
+  /** the Shelf's page: only what's pinned there */ fav: boolean; /** an open collection: only its boards, or its notes */ part?: CollPart; /** the Shelf's and Bubble's pages: how far back, in days; 0 = all of it */ days: number };
 type LiveToast = Toast & { id: number; ms: number };
 let toastSeq = 0;
 
@@ -133,6 +138,7 @@ function Gallery() {
   const [f, setF] = React.useState<Filters>(NO_FILTERS);
   const [q, setQ] = React.useState('');
   const [sort, setSort] = React.useState<Sort>('recent');
+  const [inSort, setInSort] = React.useState<CollSort>('own');
   const [sortOpen, setSortOpen] = React.useState(false);
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [fGroup, setFGroup] = React.useState<FilterGroup>('source');
@@ -143,14 +149,22 @@ function Gallery() {
   const [settingsAt, setSettingsAt] = React.useState<SettingsPage | null>(null); // the Settings page, when it's open
   const side = useSidebar(panelRef, !!settingsAt);
   const [openId, setOpenId] = React.useState<string | null>(null);
-  const [hidden, setHidden] = React.useState<string[]>([]); // deleted, waiting out the undo window
   const [saving, setSaving] = React.useState(0);
   const [fresh, setFresh] = React.useState<string[]>([]);
   const [dragId, setDragId] = React.useState<string | null>(null);
   const [dropTarget, setDropTarget] = React.useState<string | null>(null);
+  const [dropAdds, setDropAdds] = React.useState(false); // Ctrl is down: it goes there as well, instead of moving
+  const [gap, setGap] = React.useState<Gap | null>(null); // where it would land in a collection's own order
+  const [renaming, setRenaming] = React.useState<string | null>(null), [titling, setTitling] = React.useState(false); // a name being typed over, in the sidebar or as the title
+  const [mover, setMover] = React.useState<{ ids: string[]; at: DOMRect; from: string | null } | null>(null); // the M menu for saves in the grid
+  const [dragAdds, setDragAdds] = React.useState(false);
   // main collections folded shut in the sidebar
   const [twigs, setTwigs] = React.useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('pd-twigs') || '{}'); } catch { return {}; } });
   React.useEffect(() => { try { localStorage.setItem('pd-twigs', JSON.stringify(twigs)); } catch { /* ignore */ } }, [twigs]);
+  // Before 1.5 they were remembered by name.
+  React.useEffect(() => {
+    if (loaded) setTwigs((t) => (Object.keys(t).every((k) => lib.collections.includes(k)) ? t : Object.fromEntries(Object.entries(t).flatMap(([k, v]) => { const c = lib.collections.includes(k) ? k : lib.collections.find((x) => labelOf(x) === k); return c ? [[c, v]] : []; }))));
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   // a card dropped on a collection flies into the row, then the row bumps
   const dragFrom = React.useRef<{ rect: DOMRect; src: string | null } | null>(null);
   const [fly, setFly] = React.useState<{ key: number; from: DOMRect; to: DOMRect; src: string | null; name: string } | null>(null);
@@ -192,7 +206,6 @@ function Gallery() {
   const [searchLeaving, setSearchLeaving] = React.useState(false);
   const toastTimers = React.useRef<Record<number, number>>({});
   const searchRef = React.useRef<HTMLButtonElement>(null);
-  const deleteTimers = React.useRef<Record<string, number>>({});
 
   const have = React.useRef<Library | null>(null);
   const pasteNow = React.useRef<() => void>(() => {});
@@ -211,7 +224,7 @@ function Gallery() {
     api.onLibraryNotice?.(library); api.libraryNotice?.().then(library).catch(() => {});
     api.onFocusItem((id) => { if (id.startsWith('settings')) { showSettings((id.split(':')[1] as SettingsPage) || 'widget'); return; } arrive.current = id === 'note:new' ? { note: true } : { id }; setView('gallery'); if (id === 'note:new') { setOpenId(null); setNoteNew(true); return; } setNoteNew(false); setSettingsAt(null); setOpenId(id); });
     api.getSettings?.().then((st) => {
-      setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); helperIs(st.helper); setTrashDays(st.trashDays || 30); tourDone.current = !!st.tourDone;
+      setMissing(st.libraryMissing); setSetup(st.setupDone === false); setKeyInfo(st); helperIs(st.helper); setTrashDays(st.trashDays || 30); setDragAdds(st.dragAdds); tourDone.current = !!st.tourDone;
 const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
       if (st.taken.length) showToast({ kind: 'bad', text: `${said(st.keys[st.taken[0]])} is taken by another app`, sub: `Pick other keys for “${actionOf(st.taken[0], st.helper).name}”.`, action: 'Pick another', act: () => showSettings('shortcuts'), ms: 10000 });
       else if (st.saveKeyNew && st.setupDone && !st.libraryMissing) {
@@ -330,7 +343,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     return () => { window.removeEventListener('mouseup', onMouse); window.removeEventListener('wheel', onWheel); };
   }, []);
 
-  const all = React.useMemo(() => lib.items.filter((i) => !hidden.includes(i.id)), [lib.items, hidden]);
+  const all = lib.items;
   React.useEffect(() => { stopSound((id) => all.some((i) => i.id === id && !i.masked)); dropFilm((id) => all.some((i) => i.id === id && (!i.masked || id === openId))); }, [all]); // deleted or masked while it played
   // Leaving a save, or a page, while its sound or video plays: it plays on in a small player (Himang, 2026-12-29).
   const lastPlayed = useLast(), [mini, setMini] = React.useState<string | null>(null);
@@ -361,7 +374,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
   const matches = (i: Item, ...skip: (keyof Filters | 'q' | undefined)[]) =>
     (skip.includes('browse') || (box ? inBox(i, box) : isBrowse(i, f.browse))) &&
     (skip.includes('note') || !f.note || f.browse !== 'notes' || isNoteKind(i, f.note)) &&
-    (skip.includes('coll') || !f.coll || memberOf(i, f.coll)) &&
+    (skip.includes('coll') || !f.coll || memberOf(i, f.coll)) && (f.part !== 'notes' || skip.includes('coll') || i.kind === 'note') &&
     (skip.includes('bg') || f.bg === 'any' || i.tone === f.bg) &&
     (skip.includes('color') || !f.color || i.color === f.color) &&
     (skip.includes('tags') || f.tags.every((t) => tagsOf(i).includes(t))) &&
@@ -370,10 +383,38 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
 
   const inBatch = box === 'shelf' && batch ? shelf.sets.find((s) => s.id === batch) : undefined;
   const filtered = all.filter((i) => matches(i) && (!inBatch || inBatch.parts.includes(i.id)));
-  const visible = box ? [...filtered].sort((a, b) => (b.via?.[box] || Date.parse(b.createdAt)) - (a.via?.[box] || Date.parse(a.createdAt))) : pinnedFirst(sort === 'oldest' ? [...filtered].reverse()
-    : sort === 'az' ? [...filtered].sort((a, b) => (a.title || '').localeCompare(b.title || ''))
-    : sort === 'colour' && f.browse !== 'notes' ? [...filtered].sort((a, b) => CORDER.indexOf(a.color || '') - CORDER.indexOf(b.color || ''))
+  // An open collection has its own order; sorting only changes what you see. What sits in the smaller ones inside it follows after.
+  const ownColl = view === 'gallery' && !box && f.browse !== 'notes' && f.coll && f.coll !== UNSORTED && takes(f.coll) ? f.coll : null;
+  const [own, setOwn] = React.useState<{ name: string; ids: string[] } | null>(null);
+  React.useEffect(() => {
+    if (!ownColl) return;
+    let gone = false; const read = () => api.collections.order(ownColl).then((ids) => { if (!gone) setOwn({ name: ownColl, ids }); }).catch(() => {});
+    void read(); const off = api.onChange((c) => { if (c.type === 'pointers' || c.type === 'collections' || c.type === 'saves') void read(); });
+    return () => { gone = true; off(); };
+  }, [ownColl]);
+  const place = React.useMemo(() => new Map((own && own.name === ownColl ? own.ids : []).map((id, k) => [id, k])), [own, ownColl]);
+  const order: CollSort = ownColl ? inSort : sort;
+  const at = (i: Item) => place.get(i.id) ?? (i.collections.includes(ownColl!) ? -1 : Infinity); // one that just came in is at the front
+  const visible = box ? [...filtered].sort((a, b) => (b.via?.[box] || Date.parse(b.createdAt)) - (a.via?.[box] || Date.parse(a.createdAt))) : pinnedFirst(order === 'own' ? [...filtered].sort((a, b) => { const x = at(a), y = at(b); return x === y ? 0 : x - y; })
+    : order === 'oldest' ? [...filtered].reverse()
+    : order === 'az' ? [...filtered].sort((a, b) => (a.title || '').localeCompare(b.title || ''))
+    : order === 'colour' && f.browse !== 'notes' ? [...filtered].sort((a, b) => CORDER.indexOf(a.color || '') - CORDER.indexOf(b.color || ''))
     : filtered);
+  const canOrder = !!ownColl && order === 'own';
+  /** Puts saves before another one in the collection's order; null = at the end. */
+  const reorder = (ids: string[], before: string | null, said = true) => {
+    if (!ownColl || !own) return;
+    const its = own.ids.filter((id) => ids.includes(id)); // in the order they stand in
+    if (!its.length) { const it = all.find((i) => i.id === ids[0]), home = it?.collections.find((c) => isIn(c, ownColl)); showToast({ kind: 'info', text: home ? `It sits in ${labelOf(home)}` : 'It can’t be moved here', sub: home ? 'Open that one to change its place there.' : undefined }); return; }
+    const rest = own.ids.filter((id) => !its.includes(id)), k = before ? rest.indexOf(before) : rest.length; if (k < 0) return;
+    const next = [...rest.slice(0, k), ...its, ...rest.slice(k)];
+    if (next.every((id, n) => id === own.ids[n])) return;
+    setOwn({ name: ownColl, ids: next });
+    api.collections.reorder(ownColl, its, before).catch((e) => showToast({ kind: 'bad', text: 'Couldn’t change the order', sub: errText(e) }));
+    if (said) announce(`Now ${k + 1} of ${next.length} in ${labelOf(ownColl)}`);
+  };
+  /** The one after it in the collection's own order, past the ones being moved. */
+  const afterIt = (id: string, moving: string[]) => own?.ids.slice(own.ids.indexOf(id) + 1).find((x) => !moving.includes(x)) ?? null;
 
   // On the Shelf's page, saves that were kept together are one card, where the newest of them would be.
   const tiles = React.useMemo((): (Item & { batch?: Item[] })[] => {
@@ -388,12 +429,10 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
   const openItem = openId ? (visible[openIdx] || all.find((i) => i.id === openId) || null) : null;
 
   // ---------- actions ----------
+  // Gone at once, and one step for Ctrl Z, which puts it back in every collection where it was.
   const deleteItem = (it: Item) => {
-    setHidden((h) => [...h, it.id]);
     if (openId === it.id) setOpenId(null);
-    deleteTimers.current[it.id] = window.setTimeout(() => { api.deleteItem(it.id); delete deleteTimers.current[it.id]; }, 5200);
-    showToast({ kind: 'info', text: `Deleted “${shown(it, it.title) || 'Untitled'}”`, sub: `Moved to Trash. It stays there for ${trashDays} days.`, action: 'Undo',
-      act: () => { window.clearTimeout(deleteTimers.current[it.id]); delete deleteTimers.current[it.id]; setHidden((h) => h.filter((x) => x !== it.id)); } });
+    void api.deleteItems([it.id]).then((did) => showToast({ kind: 'info', text: `Deleted “${shown(it, it.title) || 'Untitled'}”`, sub: `Moved to Trash. It stays there for ${trashDays} days.`, action: 'Undo', act: () => undoIt(did) }), (e) => showToast({ kind: 'bad', text: 'Couldn’t delete that', sub: errText(e) }));
   };
   // Several at once: pictures go as files and words as text, so each app takes the kind it knows.
   const copySaves = async (ids: string[]) => {
@@ -405,15 +444,12 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
   };
   const deleteMany = (ids: string[]) => {
     if (ids.length === 1) { const it = all.find((i) => i.id === ids[0]); if (it) deleteItem(it); setSelected([]); return; }
-    setHidden((h) => [...h, ...ids]); setSelected([]);
-    const key = ids.join(',');
-    deleteTimers.current[key] = window.setTimeout(() => { ids.forEach((id) => api.deleteItem(id)); delete deleteTimers.current[key]; }, 5200);
-    showToast({ kind: 'info', text: `Deleted ${ids.length} saves`, sub: `Moved to Trash. It stays there for ${trashDays} days.`, action: 'Undo',
-      act: () => { window.clearTimeout(deleteTimers.current[key]); delete deleteTimers.current[key]; setHidden((h) => h.filter((x) => !ids.includes(x))); } });
+    setSelected([]);
+    void api.deleteItems(ids).then((did) => showToast({ kind: 'info', text: `Deleted ${ids.length} saves`, sub: `Moved to Trash. It stays there for ${trashDays} days.`, action: 'Undo', act: () => undoIt(did) }), (e) => showToast({ kind: 'bad', text: 'Couldn’t delete those', sub: errText(e) }));
   };
   // Undo a save straight from its toast: it goes to Trash and can be put back.
   const undoSave = (ids: string[]) => {
-    ids.forEach((id) => api.deleteItem(id));
+    void api.deleteItems(ids);
     showToast({ kind: 'info', text: ids.length > 1 ? `Took ${ids.length} out of the box` : 'Took it out of the box', sub: `It’s in Trash for ${trashDays} days.`, action: 'Put back', act: () => { api.restoreFromTrash(ids); } });
   };
   const toggleSel = (id: string, range: boolean) => {
@@ -442,21 +478,24 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
   const offShelf = async (it: Item) => { await api.mneme.drop(it.id); showToast({ kind: 'ok', text: 'Off your Shelf', sub: 'It’s still in Pandora.', action: 'Undo', act: () => { api.mneme.add(it.id); } }); };
   const copyOne = async (id: string) => { const r = await api.copyItem(id); showToast({ kind: 'ok', text: r === 'image' ? 'Image copied' : r === 'file' ? `${all.find((i) => i.id === id)?.media === 'sound' ? 'Sound' : 'Video'} copied` : r === 'link' ? 'Link copied' : r === 'text' ? 'Text copied' : 'Nothing to copy', sub: r === 'image' ? 'Paste it into Figma, Slack or anywhere' : r === 'file' ? 'Paste it into a folder or a chat' : undefined, ms: 2600 }); };
 
-  // If the window closes, finish any deletes that were waiting for Undo.
-  React.useEffect(() => {
-    const flush = () => Object.keys(deleteTimers.current).forEach((key) => key.split(',').forEach((id) => api.deleteItem(id)));
-    window.addEventListener('beforeunload', flush);
-    return () => window.removeEventListener('beforeunload', flush);
-  }, []);
-
-  const addToColl = async (id: string, name: string) => {
-    if (name === UNSORTED) { await api.updateItem(id, { collections: [] }); return; }
-    await api.setInCollection(id, name, true);
-    const it = lib.items.find((i) => i.id === id);
-    showToast({ kind: 'ok', text: `Added to ${labelOf(name)}`, sub: it && shown(it, it.title), action: 'Undo', act: () => { api.setInCollection(id, name, false); } });
+  const moves = useMoves({ all, showToast });
+  /** What a key or a menu works on: what is selected, else the card with the focus. */
+  const held = () => { if (selected.length) return selected; const id = (document.activeElement as HTMLElement | null)?.dataset?.save; return id ? [id] : []; };
+  const askMove = (ids: string[], at: DOMRect, from: string | null = ownColl) => { if (ids.length) setMover({ ids, at, from }); };
+  const moved = React.useMemo(() => { // what the M menu ticks: in all of them, and in only some
+    const its = mover ? all.filter((i) => mover.ids.includes(i.id)) : [], any = [...new Set(its.flatMap((i) => i.collections))];
+    return { on: any.filter((c) => its.every((i) => i.collections.includes(c))), some: any.filter((c) => !its.every((i) => i.collections.includes(c))) };
+  }, [mover, all]);
+  const undoLast = async (back: boolean) => {
+    const did = await (back ? api.redo() : api.undo()).catch(() => null);
+    showToast(did ? { kind: 'info', text: `${back ? 'Done again' : 'Undone'}: ${did.label}`, action: back ? 'Undo' : 'Redo', act: () => { void (back ? api.undo() : api.redo()); }, ms: 4000 } : { kind: 'info', text: back ? 'Nothing to do again' : 'Nothing to undo', ms: 2000 });
   };
+  // Collecting stopped by itself: say why.
+  const sayStopped = React.useRef((_: { why?: string; name?: string | null }) => {});
+  sayStopped.current = ({ why, name }) => { if (why === 'quiet') void api.getSettings().then((s) => showToast({ kind: 'info', text: `Stopped collecting into ${name} after ${s.collectHours} quiet ${s.collectHours === 1 ? 'hour' : 'hours'}.`, ms: 9000 })); else if (why === 'deleted') showToast({ kind: 'info', text: `Stopped collecting into ${name}`, sub: 'It’s in the trash.', ms: 6000 }); };
+  React.useEffect(() => api.onChange((c) => { if (c.type === 'current' && c.why) sayStopped.current(c); }), []);
 
-  const intoColl = f.coll && f.coll !== UNSORTED ? f.coll : null;
+  const intoColl = f.coll && f.coll !== UNSORTED && takes(f.coll) ? f.coll : null;
   // A save that turns out to hold something private (a password in a note, a key read from a screenshot) gets a popover
   // beside its card. Saves already in the box when the window opened don't, and what came in through the Shelf or
   // Bubble was asked about there.
@@ -480,13 +519,17 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
   const sideNow = React.useRef(side.open); sideNow.current = side.open && !settingsAt;
   const saySave = (news: Omit<AddNews, 'n'>, toast: Toast) => { if (sideNow.current) setAddNews({ ...news, n: ++addSaid.current }); else showToast(toast); };
   const whenSaved = (d: Duplicate) => [new Date(d.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), d.collections[0] && `in ${labelOf(d.collections[0])}`].filter(Boolean).join(', ');
+  /** Where it went, with Change and Undo for six seconds. */
+  const saidSaved = (item: Item, title: string, sub?: string) => {
+    const home = item.collections[0] || UNSORTED, change = (at: DOMRect) => askMove([item.id], at, item.collections[0] || null), undo = () => undoSave([item.id]);
+    saySave({ kind: 'added', title: `${title} to ${labelOf(home)}`, sub, undo, change }, { kind: 'ok', text: `${title} to ${labelOf(home)}`, sub, action: 'Undo', act: undo, also: { name: 'Change', act: change }, ms: 6000 });
+  };
   const quickLink = async (text: string) => {
     setSaving((n) => n + 1);
     try {
       const { item, warning } = await api.quickSaveLink(text, intoColl);
       markFresh(item.id);
-      saySave({ kind: 'added', title: 'Saved', sub: warning || `In ${labelOf(item.collections[0] || UNSORTED)}`, undo: () => undoSave([item.id]) },
-        { kind: 'ok', text: `Saved to ${labelOf(item.collections[0] || UNSORTED)}`, sub: warning || 'Colours are picked out automatically', action: 'Undo', act: () => undoSave([item.id]) });
+      saidSaved(item, 'Saved', warning || undefined);
     } catch (e) {
       saySave({ kind: 'fail', title: 'Couldn’t save', sub: errText(e), again: () => { quickLink(text); } }, { kind: 'bad', text: 'Couldn\'t save that link', sub: errText(e), action: 'Retry', act: () => { quickLink(text); } });
     } finally { setSaving((n) => n - 1); }
@@ -497,8 +540,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     try {
       const item = await api.quickSaveText(text, intoColl, title, masked);
       markFresh(item.id);
-      saySave({ kind: 'added', title: 'Note saved', sub: item.masked ? 'Masked until you show it' : `In ${labelOf(item.collections[0] || UNSORTED)}`, undo: () => undoSave([item.id]) },
-        { kind: 'ok', text: `Note saved to ${labelOf(item.collections[0] || UNSORTED)}`, sub: item.masked ? 'Masked: it stays hidden until you show it' : undefined, action: 'Undo', act: () => undoSave([item.id]) });
+      saidSaved(item, 'Note saved', item.masked ? 'Masked: it stays hidden until you show it' : undefined);
     } catch (e) {
       saySave({ kind: 'fail', title: 'Couldn’t save', sub: errText(e), again: () => { quickNote(text, title, masked); } }, { kind: 'bad', text: 'Couldn\'t save that note', sub: errText(e) });
     } finally { setSaving((n) => n - 1); }
@@ -525,7 +567,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     try {
       const item = await saveFile(file, target);
       markFresh(item.id);
-      saySave({ kind: 'added', title: 'Saved', sub: `In ${labelOf(item.collections[0] || UNSORTED)}`, undo: () => undoSave([item.id]) }, { kind: 'ok', text: `Saved to ${labelOf(item.collections[0] || UNSORTED)}`, action: 'Undo', act: () => undoSave([item.id]) });
+      saidSaved(item, 'Saved');
     } catch (e) {
       saySave({ kind: 'fail', title: 'Couldn’t save', sub: errText(e), again: () => { quickFile(file, target, again); } }, { kind: 'bad', text: 'Couldn\'t save that file', sub: errText(e) });
     } finally { setSaving((n) => n - 1); }
@@ -533,7 +575,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
 
   // ---------- global keys, paste and drop ----------
   React.useEffect(() => {
-    const typing = () => { const el = document.activeElement as HTMLElement | null; return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'); };
+    const typing = () => { const el = document.activeElement as HTMLElement | null; return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable); };
     const onKey = (e: KeyboardEvent) => {
       if (setup) return; // first-run setup has the keyboard
       const paged = !!openId || noteNew;
@@ -549,14 +591,30 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
       if (stage) {
         const to = (['goGallery', 'goNotes', 'goCollections', 'goQuick'] as const).find(does);
         if (to) { const quick = helperNow(); go(() => { setOpenId(null); setNoteNew(false); setSettingsAt(null); if (to !== 'goQuick') goPage(to === 'goGallery' ? 'gallery' : to === 'goNotes' ? 'notes' : 'collections'); else if (quick !== 'none') goPage(quick === 'mneme' ? 'shelf' : 'bubble'); }); return; }
-        if (does('collection')) { go(() => colls.make()); return; }
+        if (does('collection')) { go(() => colls.make(f.coll && view === 'gallery' && canHold(f.coll) && infoOf(f.coll).project ? f.coll : undefined)); return; }
+        if (does('collect')) { go(() => { const now = currentColl(); if (ownColl) void collectInto(now === ownColl ? null : ownColl, showToast); else if (now) void collectInto(null, showToast); else showToast({ kind: 'info', text: 'Open a collection first', sub: 'Then every new save goes into it.' }); }); return; }
+        // A note has its own steps back while it is open.
+        const k = e.key.toLowerCase(), z = (MAC ? e.metaKey : e.ctrlKey) && !e.altKey && !e.defaultPrevented && !typing() && !noteNew && openItem?.kind !== 'note';
+        if (z && (k === 'z' || (k === 'y' && !e.shiftKey && !MAC))) { go(() => { void undoLast(k === 'y' || e.shiftKey); }); return; }
       }
       if (e.key === 'Escape' && settingsAt && !searchOpen && !keysOpen && !document.querySelector('[role=menu],[role=dialog],[role=listbox]')) { e.preventDefault(); setSettingsAt(null); return; }
       if (busy || typing()) return;
       if (does('all') && view === 'gallery' && visible.length) { go(() => setSelected(visible.map((i) => i.id))); return; }
       if (does('choose') && view === 'gallery') { go(() => { if (choosing || selected.length) { setSelected([]); setChoosing(false); } else setChoosing(true); }); return; }
       if (does('copy') && selected.length && !String(getSelection())) { go(() => copySaves(selected)); return; }
-      if (does('remove') && selected.length) { go(() => deleteMany(selected)); return; }
+      const ids = view === 'gallery' ? held() : [], on = document.activeElement as HTMLElement | null;
+      if (does('remove') && ids.length) { go(() => deleteMany(ids)); return; }
+      if (does('takeOut') && ids.length && ownColl) { go(() => { void moves.takeOut(ids, ownColl); setSelected([]); }); return; }
+      if (does('rename') && ownColl && !ids.length) { go(() => setTitling(true)); return; }
+      if (does('collections') && ids.length) { go(() => { const card = document.querySelector(`[data-save="${ids[0]}"]`)?.closest('article')?.getBoundingClientRect(); askMove(ids, card && card.bottom > 60 && card.top < innerHeight - 60 ? new DOMRect(card.x, card.y, card.width, 44) : new DOMRect(innerWidth / 2 - 144, 120, 288, 0)); }); return; }
+      if (e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey && e.key.startsWith('Arrow') && canOrder && on?.dataset.save && own) {
+        go(() => { // Left and Up = one place to the front, Right and Down = one to the back
+          const id = on.dataset.save!, list = visible.filter((i) => place.has(i.id)).map((i) => i.id), mv = ids.includes(id) ? ids : [id], back = e.key === 'ArrowLeft' || e.key === 'ArrowUp';
+          const rest = list.filter((x) => !mv.includes(x)), first = list.findIndex((x) => mv.includes(x)), k = first + (back ? -1 : 1); if (k < 0 || (!back && first >= rest.length)) return;
+          reorder(mv, k < rest.length ? rest[k] : afterIt(rest[rest.length - 1], mv));
+          requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-save="${id}"]`)?.focus());
+        }); return;
+      }
       if (e.key === 'Escape') { if (ctx) setCtx(null); else if (side.narrow && side.open) side.setOpen(false); else if (selected.length || choosing) { setSelected([]); setChoosing(false); } else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); else if (batch && !openId) closeBatch(); }
     };
     const onPaste = (e: ClipboardEvent) => {
@@ -589,7 +647,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     if (imgs.length === 1 && !others.length) {
       const dup = await dupeOf(imgs[0]).catch(() => null);
       // Already in the box: the drop pill lands red (Kyma), with View.
-      if (dup) { const key = startDrop(imgs, target); landDrop(key, 'Already saved', `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${dup.collections[0]}` : ''}`, [dup.id], true); return; }
+      if (dup) { const key = startDrop(imgs, target); landDrop(key, 'Already saved', `Saved ${relTime(dup.createdAt)}${dup.collections[0] ? ` in ${labelOf(dup.collections[0])}` : ''}`, [dup.id], true); return; }
       checked = true;
     }
     const key = startDrop(imgs, target);
@@ -616,7 +674,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
       clearDrop(); showToast({ kind: 'info', text: 'Cancelled', sub: 'Nothing was saved', ms: 2600 }); return;
     }
     const parts = [dupes && `${dupes} already saved, skipped`, failed && (imgs.length === 1 ? why : `${failed} couldn't be read`), others.length && `skipped ${others.length} other ${others.length === 1 ? 'file' : 'files'}`].filter(Boolean);
-    if (saved) landDrop(key, saved > 1 ? `${saved} in the box` : 'In the box', [labelOf(to || UNSORTED), ...parts].join(' · '), ids);
+    if (saved) landDrop(key, `${saved > 1 ? `${saved} saved` : 'Saved'} to ${labelOf(to || UNSORTED)}`, parts.join(' · '), ids);
     else if (dupes && !failed) landDrop(key, `All ${dupes} were already saved`, parts.slice(1).join(' · ') || 'Nothing new went in', [], true);
     else { clearDrop(); showToast({ kind: dupes ? 'info' : 'bad', text: dupes ? `All ${dupes} were already saved` : 'Nothing was saved', sub: parts.join(' · ') || undefined }); }
   };
@@ -662,7 +720,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     try {
       const { item, warning } = await api.quickSaveLink(url, target);
       markFresh(item.id);
-      landDrop(key, 'In the box', [labelOf(item.collections[0] || UNSORTED), warning].filter(Boolean).join(' · '), [item.id]);
+      landDrop(key, `Saved to ${labelOf(item.collections[0] || UNSORTED)}`, warning || '', [item.id]);
     } catch (e) {
       clearDrop();
       showToast({ kind: 'bad', text: 'Couldn\'t save that link', sub: errText(e), action: 'Retry', act: () => { dropLink(url, into); } });
@@ -723,10 +781,10 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     menu: (it, e) => { e.preventDefault(); let x = e.clientX, y = e.clientY; if (!x && !y) { const r = e.currentTarget.getBoundingClientRect(); x = r.left + 16; y = r.top + 48; } setCtx({ id: it.id, x, y }); },
     copy: (it) => { copyOne(it.id); },
     pin: (it, to) => { if (box === 'shelf') pinOnShelf([it.id], to); else pinSaves([it], to, showToast); },
-    toggleColl: (it, name, on) => { api.setInCollection(it.id, name, on); },
+    toggleColl: (it, name, on) => { moves.tick([it.id], name, on); },
     count: countColl,
-    dragStart: (it, e) => { e.dataTransfer.setData('text/plain', it.title); e.dataTransfer.effectAllowed = 'copy'; dragFrom.current = { rect: e.currentTarget.getBoundingClientRect(), src: thumbSrc(it) }; setDragId(it.id); },
-    dragEnd: () => { setDragId(null); setDropTarget(null); },
+    dragStart: (it, e) => { e.dataTransfer.setData('text/plain', it.title); e.dataTransfer.effectAllowed = 'copyMove'; setDropAdds(false); dragFrom.current = { rect: e.currentTarget.getBoundingClientRect(), src: thumbSrc(it) }; setDragId(it.id); },
+    dragEnd: () => { setDragId(null); setDropTarget(null); setGap(null); },
   };
   const cardNow = React.useRef(cardDo); cardNow.current = cardDo;
   const [cardOn] = React.useState<CardActions>(() => ({
@@ -734,10 +792,12 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     toggleColl: (it, name, on) => cardNow.current.toggleColl(it, name, on), count: (name) => cardNow.current.count(name),
     dragStart: (it, e) => cardNow.current.dragStart(it, e), dragEnd: () => cardNow.current.dragEnd(),
   }));
+  React.useEffect(() => { if (f.coll && infoOf(f.coll).fresh) void api.collections.opened(f.coll); setTitling(false); setGap(null); }, [f.coll]);
   const count = (fn: (i: Item) => boolean, skip: keyof Filters) => all.filter((i) => matches(i, skip) && fn(i)).length;
   const allNotes = React.useMemo(() => all.filter((i) => i.kind === 'note'), [all]);
   const collN = (c: string) => collCount(onNotes ? allNotes : all, c);
-  const collRows = [...lib.collections, UNSORTED].filter((c) => !collFind?.trim() || labelOf(c).toLowerCase().includes(collFind.trim().toLowerCase()));
+  const collRows = [...lib.collections, UNSORTED, ...(f.coll === FROM_AI || collN(FROM_AI) ? [FROM_AI] : [])].filter((c) => !collFind?.trim() || labelOf(c).toLowerCase().includes(collFind.trim().toLowerCase()));
+  const stop = f.coll && view === 'gallery' && collRows.includes(f.coll) ? f.coll : collRows[0]; // where Tab enters the list; arrows go on from there
   // Inside a project the list starts folded, since a template brings many; elsewhere it starts open.
   const shutAt = (c: string) => twigs[c] ?? !!infoOf(chainOf(c)[0]).project;
   const onNotes = view === 'gallery' && f.browse === 'notes';
@@ -747,7 +807,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
   const libRows: SideItem[] = onNotes
     ? [{ id: 'notes', label: 'All notes', icon: <GridIcon />, n: all.filter((i) => isBrowse(i, 'notes')).length }, ...NOTE_KINDS.map(([k, label, Icon]) => ({ id: k, label, icon: <Icon />, n: count((i) => isNoteKind(i, k), 'note') }))]
     : [{ id: 'all', label: 'Everything', icon: <GridIcon />, n: libN('all') }, { id: 'images', label: 'Screenshots', icon: <ImageIcon />, n: libN('images') }, ...(all.some((i) => i.media === 'video') ? [{ id: 'videos', label: 'Videos', icon: <VideoIcon />, n: libN('videos') }] : []), ...(all.some((i) => i.media === 'sound') ? [{ id: 'sounds', label: 'Sounds', icon: <SoundIcon />, n: libN('sounds') }] : []), { id: 'links', label: 'Links', icon: <LinkIcon />, n: libN('links') },
-      { id: 'trash', label: 'Trash', icon: <DeleteIcon />, n: trash.length }, { id: 'recent', label: 'Recently saved', icon: <TimerIcon />, n: libN('recent'), off: true }];
+      { id: 'trash', label: 'Trash', icon: <DeleteIcon />, n: trash.length + (lib.goneCollections?.length || 0) }, { id: 'recent', label: 'Saved this week', icon: <TimerIcon />, n: libN('recent'), off: true }];
   const tags = tagList(onNotes ? allNotes : all, lib.collections), tagged = tags.list.filter((t) => tags.n.get(t) || f.tags.includes(t)); // one only an empty collection has would find nothing
   const tagRows = tagFind?.trim() ? tagged.filter((t) => t.toLowerCase().includes(tagFind.trim().toLowerCase())) : tagged;
   const secRows: SideItem[] = [{ id: 'colls', label: 'Collections', icon: <FolderIcon />, n: lib.collections.length }, { id: 'tags', label: 'Labels', icon: <TagIcon />, n: tagged.length }, ...(onNotes ? [] : [
@@ -759,15 +819,21 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     else { setF({ ...f, browse: id as Browse, coll: id === 'all' || box ? null : f.coll, tags: id === 'all' ? [] : f.tags }); setView('gallery'); }
     if (side.narrow) side.setOpen(false);
   };
+  const dragIds = dragId ? (selected.includes(dragId) ? selected : [dragId]) : [];
+  /** Dragged from an open collection it moves, from anywhere else it is added; Ctrl adds it as well (Settings can turn that round). */
+  const goesFrom = (adds: boolean) => (ownColl && !adds ? ownColl : null);
+  const wants = (e: { ctrlKey: boolean; metaKey: boolean }) => (MAC ? e.metaKey : e.ctrlKey) !== dragAdds;
   const openColl = (name: string) => { setF({ ...NO_FILTERS, coll: name }); setView('gallery'); };
   const colls = useCollections({ lib, all, showToast,
     onRenamed: (from, to) => setF((p) => (p.coll === from ? { ...p, coll: to } : p)),
     onAdded: (name) => setTwigs((t) => ({ ...t, [name]: false })),
-    onDeleted: (name) => { if (!f.coll || (f.coll !== name && !(infoOf(name).project && isIn(f.coll, name)))) return; const up = infoOf(name).parent; setF({ ...f, coll: up ?? null }); if (!up && !onNotes && !box) setView('collections'); } });
+    onDeleted: (name) => { if (!f.coll || !isIn(f.coll, name)) return; const up = infoOf(name).parent; setF({ ...f, coll: up ?? null }); if (!up && !onNotes && !box) setView('collections'); } });
   // A tag shows everything that has it, wherever you were (on Notes: every note). Pressed again, or with Ctrl, it joins or leaves the others.
   const openTag = (t: string, more = false) => { const on = f.tags.includes(t); setF({ ...NO_FILTERS, browse: onNotes ? 'notes' : 'all', days: f.days, tags: more || (on && f.tags.length > 1) ? (on ? f.tags.filter((x) => x !== t) : [...f.tags, t]) : on && view === 'gallery' ? [] : [t] }); setQ(''); setView('gallery'); };
   const tagShown = React.useRef(openTag); tagShown.current = (t) => { setOpenId(null); setNoteNew(false); setF({ ...NO_FILTERS, browse: onNotes ? 'notes' : 'all', days: f.days, tags: [t] }); setQ(''); setView('gallery'); };
   React.useEffect(() => whenTagShown((t) => tagShown.current(t)), []);
+  const collShown = React.useRef(openColl); collShown.current = (c) => { setOpenId(null); setNoteNew(false); setQ(''); openColl(c); };
+  React.useEffect(() => whenCollShown((c) => collShown.current(c)), []);
   // One tag and nothing else is a place, like a collection: its name is the title.
   const inTag = view === 'gallery' && f.tags.length === 1 && !f.coll && !f.note && !box && (f.browse === 'all' || onNotes) ? f.tags[0] : null;
   const inColl = view === 'gallery' && !onNotes && !box && f.coll && f.coll !== UNSORTED ? f.coll : null;
@@ -788,11 +854,12 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
   pasteNow.current = pasteCopied; // Alt V while this window is in front
   const paged = !!openItem || noteNew || !!settingsAt; pageNow.current = paged;
   const firstRun = loaded && lib.items.length === 0 && saving === 0 && !onNotes;
-  const emptyColl = !onNotes && !!f.coll && !all.some((i) => memberOf(i, f.coll!)) && saving === 0;
+  const newLead = (onNotes || (f.part === 'notes' && !!intoColl)) && !chips.length && !inTag; // the card that makes a note
+  const emptyColl = !onNotes && !!f.coll && !f.part && !all.some((i) => memberOf(i, f.coll!)) && saving === 0;
   const kindName = NOTE_KINDS.find(([k]) => k === f.note);
   const emptyBox = !!box && !firstRun && !emptyColl && !visible.length && !chips.length && saving === 0;
   const tagRow = tagged.length > 0;
-  const noMatch = loaded && !firstRun && !emptyColl && !emptyBox && !(onNotes && !chips.length && !inTag) && visible.length === 0 && saving === 0;
+  const noMatch = loaded && !firstRun && !emptyColl && !emptyBox && !newLead && f.part !== 'boards' && visible.length === 0 && saving === 0;
 
   const heading = inTag ?? (onNotes ? [kindName?.[1], f.coll && labelOf(f.coll)].filter(Boolean).join(' in ') || 'Notes' : box ? BROWSE_NAME[box] : f.coll ? labelOf(f.coll) : BROWSE_NAME[f.browse]);
 
@@ -859,6 +926,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
             <Button variant='ghost' size='icon-xs' className='[&_svg]:size-3.5' aria-label='New collection' title='New collection' onClick={() => colls.make()}><AddIcon /></Button>
           </span>}>
           {collFind !== null && <FindField what='collections' value={collFind} none={!collRows.length} set={setCollFind} />}
+          <div role='tree' aria-label='Collections' className='flex flex-col gap-0.5' onKeyDown={(e) => collTreeKeys(e, { shutAt, fold: (c, to) => setTwigs((t) => ({ ...t, [c]: to })), rename: (c) => { if (hits(e.nativeEvent, 'rename') && lib.collections.includes(c)) { setRenaming(c); return true; } return false; }, remove: (c) => { if (hits(e.nativeEvent, 'remove') && lib.collections.includes(c)) { colls.remove(c); return true; } return false; } })}>
           {collRows.map((name, at) => {
             const tgt = dropTarget === name;
             const on = view === 'gallery' && !box && f.coll === name;
@@ -868,35 +936,36 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
             if (!finding && ups.some(shutAt) && !(on || (f.coll && view === 'gallery' && isIn(f.coll, name)))) return null; // the open one always shows, with what it sits in
             const gap = !finding && !ups.length && at > 0 && !infoOf(name).project && !!infoOf(chainOf(collRows[at - 1])[0]).project; // after the projects
             return (
-              <div key={name} className={`pd-crow group/row relative flex-none ${gap ? 'mt-3' : ''}`} onContextMenu={(e) => { if (name === UNSORTED) return; e.preventDefault(); setRowMenu({ name, x: e.clientX, y: e.clientY, open: true }); }}>
-              <button
-                type='button' {...(kids && shut ? { ...tipList(insideOf(name), collDot, labelOf, 8), 'data-tip-side': 'right' } : { title: pathOf(name) })} aria-current={on ? 'page' : undefined}
-                onClick={() => { setF(box ? { ...NO_FILTERS, coll: name } : { ...f, note: null, coll: f.coll === name ? null : name }); setView('gallery'); side.narrow && side.setOpen(false); }}
-                onDragOver={(e) => { if (!dragId && !e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('text/uri-list')) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; if (dropTarget !== name) setDropTarget(name); }}
+              <div key={name} role='none' className={`pd-crow group/row relative flex-none ${gap ? 'mt-3' : ''}`} onContextMenu={(e) => { if (!lib.collections.includes(name)) return; e.preventDefault(); setRowMenu({ name, x: e.clientX, y: e.clientY, open: true }); }}>
+              {renaming === name ? <div style={{ paddingLeft: 8 + ups.length * 18 }}><RenameField name={name} className='h-8 w-full rounded-xl px-2 text-sm' showToast={showToast} onDone={(back) => { setRenaming(null); if (back) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-row-coll="${CSS.escape(name)}"]`)?.focus()); }} /></div> : <button
+                type='button' role='treeitem' data-row-coll={name} aria-level={finding ? 1 : ups.length + 1} aria-expanded={kids ? !shut : undefined} aria-selected={on} tabIndex={name === stop ? 0 : -1} onDoubleClick={() => { if (lib.collections.includes(name)) setRenaming(name); }} {...(kids && shut ? { ...tipList(insideOf(name), collDot, labelOf, 8), 'data-tip-side': 'right' } : { title: pathOf(name) })} aria-current={on ? 'page' : undefined}
+                onClick={() => { setF(box ? { ...NO_FILTERS, coll: name } : { ...f, note: null, coll: name, part: f.coll === name ? f.part : undefined }); setView('gallery'); side.narrow && side.setOpen(false); }}
+                onDragOver={(e) => { if (!dragId && !e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('text/uri-list')) return; e.preventDefault(); e.stopPropagation(); if (!takes(name)) { e.dataTransfer.dropEffect = 'none'; setDropTarget(null); return; } const adds = wants(e); e.dataTransfer.dropEffect = dragId && goesFrom(adds) ? 'move' : 'copy'; if (dropAdds !== adds) setDropAdds(adds); if (dropTarget !== name) setDropTarget(name); }}
                 onDragLeave={() => { if (dropTarget === name) setDropTarget(null); }}
                 onDrop={(e) => {
-                  e.preventDefault(); e.stopPropagation(); const id = dragId; setDragId(null); setDropTarget(null); setFileOver(null);
+                  e.preventDefault(); e.stopPropagation(); const id = dragId, ids = dragIds, from = goesFrom(wants(e)); setDragId(null); setDropTarget(null); setFileOver(null);
                   // files from the computer go straight into this collection
                   if (!id) { setLanded(name); window.setTimeout(() => setLanded(null), 600); takeDrop(e.dataTransfer, name); return; }
                   if (dragFrom.current && !matchMedia('(prefers-reduced-motion: reduce)').matches) setFly({ key: Date.now(), from: dragFrom.current.rect, to: e.currentTarget.getBoundingClientRect(), src: dragFrom.current.src, name });
                   else { setLanded(name); window.setTimeout(() => setLanded(null), 600); }
                   dragFrom.current = null;
-                  addToColl(id, name);
+                  void moves.put(ids, name, from); setSelected([]);
                 }}
                 className={`flex h-8 w-full items-center gap-2.5 rounded-xl pr-2 text-sm outline-none transition-[background-color,color,transform,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${landed === name ? 'pd-land' : ''} ${tgt ? 'pd-row-lit scale-[1.03] bg-primary/20 font-medium ring-2 ring-sidebar-primary' : on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`} style={{ paddingLeft: finding ? 8 : 8 + ups.length * 18 }}
               >
-                <CollTile name={name} />
-                <span className={`flex min-w-0 flex-1 items-center gap-1.5 text-left ${kids ? 'pr-5' : ''}`}>{finding ? <CollName name={name} /> : <span className='truncate'>{label}</span>}{infoOf(name).pinned && <PinMark className='size-3!' />}</span>
-                {tgt ? <Badge className='pd-pop-in'>+ Add</Badge>
+                <CollSign name={name} />
+                <span className={`flex min-w-0 flex-1 items-center gap-1.5 text-left ${kids ? 'pr-5' : ''}`}>{finding ? <CollName name={name} /> : <span className='truncate'>{label}</span>}{infoOf(name).pinned && <PinMark className='size-3!' />}<CollMarks name={name} /></span>
+                {tgt ? <Badge className='pd-pop-in'>{dragId && goesFrom(dropAdds) && name !== ownColl ? 'Move' : name === UNSORTED && dragId ? 'Move' : '+ Add'}</Badge>
                   : <Tally n={collN(name)} className={!canHold(name) || name === UNSORTED ? '' : 'transition-opacity group-has-focus-visible/row:opacity-0 group-hover/row:opacity-0'} />}
-              </button>
-              {kids && !tgt && <Button variant='ghost' size='icon-xs' className='absolute right-7 top-1 text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-muted' aria-label={shut ? `Show what’s in ${label}` : `Hide what’s in ${label}`} title={shut ? 'Show what’s inside' : 'Hide what’s inside'} aria-expanded={!shut}
+              </button>}
+              {kids && !tgt && renaming !== name && <Button variant='ghost' size='icon-xs' aria-hidden tabIndex={-1} className='absolute right-7 top-1 text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-muted' aria-label={shut ? `Show what’s in ${label}` : `Hide what’s in ${label}`} title={shut ? 'Show what’s inside' : 'Hide what’s inside'} aria-expanded={!shut}
                 onClick={() => setTwigs({ ...twigs, [name]: !shut })}><ChevronDownIcon className={`transition-transform ${shut ? '-rotate-90' : ''}`} /></Button>}
-              {canHold(name) && name !== UNSORTED && !tgt && <Button variant='ghost' size='icon-xs' className='absolute right-1 top-1 text-muted-foreground opacity-0 focus-visible:opacity-100 group-has-focus-visible/row:opacity-100 group-hover/row:opacity-100' aria-label={`New ${infoOf(name).project ? 'collection' : 'sub-collection'} in ${label}`} title={infoOf(name).project ? 'New collection in it' : 'New sub-collection'}
+              {canHold(name) && name !== UNSORTED && !tgt && renaming !== name && <Button variant='ghost' size='icon-xs' aria-hidden tabIndex={-1} className='absolute right-1 top-1 text-muted-foreground opacity-0 focus-visible:opacity-100 group-has-focus-visible/row:opacity-100 group-hover/row:opacity-100' aria-label={`New ${infoOf(name).project ? 'collection' : 'sub-collection'} in ${label}`} title={infoOf(name).project ? 'New collection in it' : 'New sub-collection'}
                 onClick={() => colls.make(name)}><AddIcon /></Button>}
               </div>
             );
           })}
+          </div>
         </Section>
         ) : r.id === 'bg' ? (
         <Section key='bg' id='bg' title='Background' collapsed={collapsed} setCollapsed={setCollapsed}>
@@ -943,7 +1012,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
         </>}
 
         <div className='flex flex-none flex-col gap-2 px-3 pb-3'>
-          {!settingsAt && <AddCard into={intoColl} busy={drop && drop.phase !== 'done' ? { done: drop.done, total: drop.total } : saving ? { done: 0, total: 1 } : null} news={addNews} onClose={() => setAddNews(null)} onPaste={pasteCopied} onLink={quickLink} />}
+          {!settingsAt && <AddCard into={intoColl || currentColl() ? labelOf((intoColl || currentColl())!) : null} busy={drop && drop.phase !== 'done' ? { done: drop.done, total: drop.total } : saving ? { done: 0, total: 1 } : null} news={addNews} onClose={() => setAddNews(null)} onPaste={pasteCopied} onLink={quickLink} />}
 
           <div data-tour='widget' className='flex items-center gap-1.5 pl-2 pr-1 text-xs text-muted-foreground'>
             <span className='flex-1'>{keyInfo.helper === 'mneme' ? 'Shelf' : keyInfo.helper === 'none' ? 'Save from any app' : 'Bubble'}</span>{quickKeys && <Kbd>{said(quickKeys)}</Kbd>}
@@ -975,7 +1044,8 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
           </InputGroupAddon>
         </InputGroup>
       </header>
-      <main ref={list} onScroll={(e) => { nav.current.cur.top = e.currentTarget.scrollTop; }} className='pd-thin flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden pb-10 pr-3.5 pt-5 [scrollbar-gutter:stable] [&>*]:shrink-0'>
+      <main ref={list} onDragOver={(e) => { if (!dragId || !canOrder) return; const g = gapAt(e, dragIds); if (g || (e.target as Element).closest('article')) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } if (g?.id !== gap?.id || g?.after !== gap?.after || g?.y !== gap?.y) setGap(g); }}
+        onDrop={(e) => { if (!dragId || !canOrder) return; e.preventDefault(); e.stopPropagation(); const g = gap, ids = dragIds; setDragId(null); setGap(null); if (g) reorder(ids, g.after ? afterIt(g.id, ids) : place.has(g.id) ? g.id : null); }} onScroll={(e) => { nav.current.cur.top = e.currentTarget.scrollTop; }} className='pd-thin flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden pb-10 pr-3.5 pt-5 [scrollbar-gutter:stable] [&>*]:shrink-0'>
         <AnimatePresence initial={false}>
           {update && update.version && (update.phase === 'available' || update.phase === 'ready') && updateLater !== `${update.phase} ${update.version}` && !settingsAt && (
             <UpdateBanner key='update' u={update} onSee={() => showSettings('updates')} onRestart={() => api.restartToUpdate()} onLater={() => setUpdateLater(`${update.phase} ${update.version}`)} />
@@ -985,7 +1055,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
         {missing ? (
           <LibraryMissing path={missing} onResolved={() => { setMissing(null); api.getLibrary().then((l) => { have.current = l; setLib(takeLibrary(l)); }); }} />
         ) : view === 'trash' ? (
-          <TrashView items={trash} days={trashDays} onDays={(d) => { setTrashDays(d); api.setSetting('trashDays', d).catch(() => {}); }} showToast={showToast} />
+          <TrashView items={trash} colls={lib.goneCollections} days={trashDays} onDays={(d) => { setTrashDays(d); api.setSetting('trashDays', d).catch(() => {}); }} showToast={showToast} />
         ) : view === 'collections' ? (
           <CollectionsPage lib={lib} all={all} colls={colls} onOpen={openColl} />
         ) : (
@@ -993,14 +1063,16 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
             {inColl && <CollectionCover name={inColl} all={all} />}
             <div className='flex min-h-9 items-center gap-2'>
               <div data-fold='move' className='mr-auto flex min-w-0 items-baseline gap-3'>
-                <h1 className='m-0 truncate text-xl font-semibold tracking-tight'>{heading}</h1>
+                {titling && ownColl ? <h1 className='m-0'><RenameField name={ownColl} className='h-9 w-72 max-w-full rounded-xl px-2 text-xl font-semibold tracking-tight' showToast={showToast} onDone={() => setTitling(false)} /></h1>
+                  : <h1 title={ownColl ? tip('Double-click to rename', 'rename') : undefined} onDoubleClick={() => { if (ownColl) setTitling(true); }} className='m-0 truncate text-xl font-semibold tracking-tight'>{heading}</h1>}
                 {!firstRun && (
                   <span className='flex-none text-sm text-muted-foreground'>
                     <Roll n={visible.length} /> {chips.length ? `of ${here} ${onNotes ? 'notes' : 'saves'} match` : `${onNotes ? 'note' : 'save'}${visible.length === 1 ? '' : 's'}`}
                   </span>
                 )}
               </div>
-              {inColl && <CollectionTools name={inColl} lib={lib} colls={colls} />}
+              {inColl && <CollectionSwitches name={inColl} all={all} showToast={showToast} />}
+              {inColl && lib.collections.includes(inColl) && <CollectionTools name={inColl} lib={lib} colls={colls} />}
               {!firstRun && (
                 <>
                   <Button variant={filtersOpen ? 'default' : 'outline'} size={extraCount ? 'lg' : 'icon-lg'} onClick={() => { setFiltersOpen(!filtersOpen); setSortOpen(false); }} aria-label={extraCount ? `Filters, ${extraCount} on` : 'Filters'} title='Filters' aria-expanded={filtersOpen} className={`rounded-full ${extraCount ? 'pr-2.5' : ''}`}>
@@ -1010,14 +1082,14 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
                   {box && <Button variant={choosing ? 'default' : 'outline'} size='lg' className='rounded-full' aria-pressed={choosing} disabled={!visible.length && !choosing} title='Pick several, then copy, label or pin them together' onClick={() => { setChoosing(!choosing); setSelected([]); }}>{choosing ? 'Done' : 'Select'}</Button>}
                   {!box && <DropdownMenu open={sortOpen} onOpenChange={(o) => { setSortOpen(o); if (o) setFiltersOpen(false); }}>
                     <DropdownMenuTrigger render={<Button variant='outline' size='lg' className='rounded-full' />}>
-                      {{ recent: 'Recent', oldest: 'Oldest', az: 'Title', colour: 'Colour' }[onNotes && sort === 'colour' ? 'recent' : sort]}
+                      {{ own: 'Your order', recent: 'Recent', oldest: 'Oldest', az: 'Title', colour: 'Colour' }[onNotes && order === 'colour' ? 'recent' : order]}
                       <ChevronDownIcon data-icon='inline-end' className={`text-muted-foreground transition-transform ${sortOpen ? 'rotate-180' : ''}`} />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align='end' className='w-56'>
                       <DropdownMenuGroup>
                         <DropdownMenuLabel>Sort by</DropdownMenuLabel>
-                        <DropdownMenuRadioGroup value={onNotes && sort === 'colour' ? 'recent' : sort} onValueChange={(v) => setSort(v as Sort)}>
-                          {([['recent', 'Recent', 'newest first'], ['oldest', 'Oldest', 'first saved'], ['az', 'Title', 'A–Z'], ['colour', 'Colour', 'grouped']] as [Sort, string, string][]).filter(([k]) => k !== 'colour' || !onNotes).map(([k, label, hint]) => (
+                        <DropdownMenuRadioGroup value={onNotes && order === 'colour' ? 'recent' : order} onValueChange={(v) => { if (ownColl) setInSort(v as CollSort); else setSort(v as Sort); }}>
+                          {([...(ownColl ? [['own', 'Your order', 'drag to change']] : []), ['recent', 'Recent', 'newest first'], ['oldest', 'Oldest', 'first saved'], ['az', 'Title', 'A–Z'], ['colour', 'Colour', 'grouped']] as [CollSort, string, string][]).filter(([k]) => k !== 'colour' || !onNotes).map(([k, label, hint]) => (
                             <DropdownMenuRadioItem key={k} value={k}>
                               <span className='flex-1'>{label}</span><span className='text-xs text-muted-foreground'>{hint}</span>
                             </DropdownMenuRadioItem>
@@ -1029,6 +1101,9 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
                 </>
               )}
             </div>
+            {inColl && <CollectionLine name={inColl} />}
+            {inColl && !firstRun && <CollectionParts name={inColl} part={f.part || 'saves'} onPart={(p) => setF({ ...f, part: p === 'saves' ? undefined : p })} n={{ saves: countColl(inColl), boards: boardsIn(lib, inColl, showsInside(inColl)).length, notes: all.filter((i) => i.kind === 'note' && memberOf(i, inColl)).length }}
+              hasInside={insideOf(inColl).length > 0} deep={showsInside(inColl)} onDeep={(on) => { api.setSetting('showSmaller', on).catch((e) => showToast({ kind: 'bad', text: 'Couldn’t change that', sub: errText(e) })); }} />}
             {box && !firstRun && <BoxBar box={box} f={f} setF={setF} shelf={shelf} lib={lib} all={all} pinned={all.filter((i) => favs.has(i.id)).length} />}
 
             {!firstRun && (
@@ -1060,11 +1135,11 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
               </>
             )}
 
-            {inColl && <SubCollections name={inColl} lib={lib} all={all} colls={colls} onOpen={openColl} />}
+            {inColl && !f.part && <SubCollections name={inColl} lib={lib} all={all} colls={colls} onOpen={openColl} />}
 
-            {(visible.length > 0 || saving > 0 || (onNotes && !chips.length && !inTag)) && (
+            {f.part === 'boards' && inColl && BoardsTab ? <BoardsTab collection={inColl} boards={boardsIn(lib, inColl, showsInside(inColl))} lib={lib} showToast={showToast} /> : (visible.length > 0 || saving > 0 || newLead) && (
               <Masonry cols={side.cols} left={side.left} openLeft={side.narrow ? 0 : STRIP_W + side.width}
-                lead={[...(onNotes && !chips.length && !inTag ? [{ h: 150, node: (
+                lead={[...(newLead ? [{ h: 150, node: (
                   <button key='new' type='button' data-grid-cell onClick={() => setNoteNew(true)} className='flex size-full flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-foreground/20 text-sm outline-none transition-colors hover:border-foreground/35 hover:bg-foreground/[.04] focus-visible:ring-3 focus-visible:ring-ring/50'>
                     <span className='mb-1.5 flex size-10 items-center justify-center rounded-full bg-foreground/10'><AddIcon className='size-4' /></span>
                     <span className='font-medium'>New note</span><span className='text-muted-foreground'>or press N</span>
@@ -1095,8 +1170,8 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
               <Empty data-fold='mid' className='pd-rise border border-border py-20'>
                 <EmptyHeader>
                   <EmptyMedia><CollTile name={f.coll!} className='size-12 [&>span]:size-7' /></EmptyMedia>
-                  <EmptyTitle>Nothing in {labelOf(f.coll!)} yet</EmptyTitle>
-                  <EmptyDescription>{examplesIn(f.coll!) && <span className='mb-1 block text-foreground/80'>{examplesIn(f.coll!)}</span>}Drag saves onto it in the sidebar, or press <Kbd>Ctrl V</Kbd> while it's open to save straight in.</EmptyDescription>
+                  <EmptyTitle>Nothing here yet</EmptyTitle>
+                  <EmptyDescription>{examplesIn(f.coll!) && <span className='mb-1 block text-foreground/80'>{examplesIn(f.coll!)}</span>}{ownColl ? 'Drag saves in, or press Collect here.' : f.coll === UNSORTED ? 'Saves that are in no collection show up here.' : 'A save shows up here as soon as it fits the rule.'}</EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent><Button variant='outline' size='lg' onClick={clearAll}>Browse all saves</Button></EmptyContent>
               </Empty>
@@ -1132,7 +1207,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
           <header className={`drag flex h-14 flex-none items-center gap-3 ${MAC ? 'pr-6' : 'pr-[136px]'}`}>
             <Crumbs icon={<SettingsIcon />} page='Settings' onPage={() => { setSpot(null); setSettingsAt('widget'); }} here={SETTINGS_PAGES.find((p) => p.id === settingsAt)!.name} />
           </header>
-          <SettingsView page={settingsAt} spot={spot} onPage={(p) => { setSpot(null); setSettingsAt(p); }} showToast={showToast} onTour={() => { setSettingsAt(null); setView('gallery'); side.setOpen(true, true); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setKeyInfo(st); }} />
+          <SettingsView page={settingsAt} spot={spot} onPage={(p) => { setSpot(null); setSettingsAt(p); }} showToast={showToast} onTour={() => { setSettingsAt(null); setView('gallery'); side.setOpen(true, true); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setDragAdds(st.dragAdds); setKeyInfo(st); }} />
         </div>
       ) : paged && (
         <div key={openItem?.id && openItem.kind === 'note' ? openItem.id : noteNew ? 'new' : 'save'} className='pd-page pd-section-in absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
@@ -1182,12 +1257,12 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
       <AnimatePresence>
         {ctx && (() => { const its = batchOf(ctx.id), on = !!its?.every((i) => favs.has(i.id)); return its ? (
           <CardMenu key={ctx.id + ctx.x} it={its[0]} many={its} x={ctx.x} y={ctx.y} collections={lib.collections} onClose={() => setCtx(null)}
-            onOpen={() => openBatch(ctx.id)} onCopy={() => copySaves(its.map((i) => i.id))} onToggleColl={(n, to) => its.forEach((i) => api.setInCollection(i.id, n, to))} onDownload={() => {}}
+            onOpen={() => openBatch(ctx.id)} onCopy={() => copySaves(its.map((i) => i.id))} onToggleColl={(n, to) => moves.tick(its.map((i) => i.id), n, to)} onDownload={() => {}}
             onTags={() => askTags(its.map((i) => i.id), new DOMRect(ctx.x, ctx.y, 0, 0))} onSelect={() => toggleBatch(its)} onPin={() => {}} shelf={{ on, pin: () => pinBatch(ctx.id, its, !on) }} onDelete={() => deleteMany(its.map((i) => i.id))} />
         ) : null; })()}
         {ctx && !batchOf(ctx.id) && (() => { const it = all.find((i) => i.id === ctx.id); return it ? (
           <CardMenu key={ctx.id + ctx.x} it={it} x={ctx.x} y={ctx.y} collections={lib.collections} onClose={() => setCtx(null)}
-            onOpen={() => setOpenId(it.id)} onCopy={() => copyOne(it.id)} onToggleColl={(n, on) => api.setInCollection(it.id, n, on)}
+            onOpen={() => setOpenId(it.id)} onCopy={() => copyOne(it.id)} onToggleColl={(n, on) => moves.tick([it.id], n, on)} from={ownColl ? labelOf(ownColl) : undefined} onTakeOut={() => { if (ownColl) void moves.takeOut([it.id], ownColl); }}
             onDownload={async () => { if (await api.downloadItem(it.id)) showToast({ kind: 'ok', text: 'Downloaded', ms: 2200, icon: 'download' }); }}
             onTags={() => askTags([it.id], new DOMRect(ctx.x, ctx.y, 0, 0))} onSelect={() => toggleSel(it.id, false)} onPin={() => pinSaves([it], !it.pinned, showToast)} shelf={box === 'shelf' ? { on: favs.has(it.id), pin: () => pinOnShelf([it.id], !favs.has(it.id)), off: it.via?.shelf ? () => offShelf(it) : undefined } : undefined} onDelete={() => deleteItem(it)} />
         ) : null; })()}
@@ -1207,7 +1282,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
             allPinned={selected.every((id) => (box === 'shelf' ? favs.has(id) : all.find((i) => i.id === id)?.pinned))}
             onPin={() => { if (box === 'shelf') { pinOnShelf(selected, !selected.every((id) => favs.has(id))); setSelected([]); return; } const its = selected.map((id) => all.find((i) => i.id === id)).filter((i): i is Item => !!i); pinSaves(its, its.some((i) => !i.pinned), showToast); setSelected([]); }}
             onAll={() => setSelected(visible.map((i) => i.id))} onClear={() => { setSelected([]); setChoosing(false); }}
-            onMove={async (c) => { for (const id of selected) { if (c === UNSORTED) await api.updateItem(id, { collections: [] }); else await api.setInCollection(id, c, true); } showToast({ kind: 'ok', text: `Added ${selected.length} to ${labelOf(c)}`, ms: 3000 }); setSelected([]); }}
+            from={ownColl} onMove={(c) => { void moves.put(selected, c, ownColl); setSelected([]); }}
             onCopy={() => copySaves(selected)}
             onDownload={async () => { const n = await api.downloadItems(selected); if (n) showToast({ kind: 'ok', text: `Downloaded ${n} ${n === 1 ? 'file' : 'files'}`, ms: 3000, icon: 'download' }); }}
             onDelete={() => deleteMany(selected)} />
@@ -1223,6 +1298,12 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
         <DropdownMenuContent className='w-56' anchor={rowMenu ? { getBoundingClientRect: () => new DOMRect(rowMenu.x, rowMenu.y, 0, 0) } : undefined}>{rowMenu && lib.collections.includes(rowMenu.name) && colls.menu(rowMenu.name)}</DropdownMenuContent>
       </DropdownMenu>
       {colls.dialogs}
+      {moves.dialog}
+      <GapLine gap={dragId ? gap : null} />
+      <CollectionPicker open={!!mover} onOpenChange={(o) => { if (!o) { const id = mover?.ids[0]; setMover(null); requestAnimationFrame(() => { if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>(`[data-save="${id}"]`)?.focus({ preventScroll: true }); }); } }} spot={mover?.at} applied={moved.on} mixed={moved.some} collections={lib.collections} count={countColl}
+        label={mover?.from ? 'Move to' : 'Add to'} hint={mover?.from ? moveHint() : undefined}
+        onToggle={(n, on, stay) => { if (!mover) return; if (stay || !on) moves.tick(mover.ids, n, on); else { void moves.put(mover.ids, n, mover.from); setSelected([]); } }}
+        onCreate={async (n, up) => { if (!mover) return; const { ids, from } = mover, c = await api.addCollection(n, true, up); void moves.put(ids, c, from); setSelected([]); }} />
       <CustomizeSidebar open={customOpen} onOpenChange={setCustomOpen} scope={onNotes ? 'notes' : 'gallery'} groups={[{ title: onNotes ? 'Notes' : 'Library', items: libRows }, { title: 'Sections', items: secRows }]} prefs={sidePrefs.prefs} onSave={sidePrefs.save} />
       <TagAsk lib={lib} all={all} showToast={showToast} onOpen={(on) => { if (!on && drop) { window.clearTimeout(dropTimer.current); dropTimer.current = window.setTimeout(clearDrop, 2400); } }} />
       <UnmaskAsk showToast={showToast} />
@@ -1249,6 +1330,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
             <DropSave key={drop.key} asLi run={drop}
               onCancel={() => { cancelUpload.current = true; }}
               onUndo={() => { const ids = dropIds.current; clearDrop(); undoSave(ids); }}
+              onChange={(at) => { window.clearTimeout(dropTimer.current); dropTimer.current = window.setTimeout(clearDrop, 2400); askMove(dropIds.current, at, all.find((i) => i.id === dropIds.current[0])?.collections[0] || null); }}
               onTag={(at) => { window.clearTimeout(dropTimer.current); askTags(dropIds.current, at, 'top'); }}
               onView={drop.done === 1 ? () => { const id = dropIds.current[0]; clearDrop(); if (id) setOpenId(id); } : undefined} />
           )}
@@ -1923,6 +2005,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
         <span className='line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere]'>{t.text}</span>
         {t.sub && <span className='line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]'>{t.sub}</span>}
       </span>
+      {t.also && <Button variant='ghost' size='sm' className='rounded-full' onClick={(e) => { t.also!.act(e.currentTarget.getBoundingClientRect()); onClose(); }}>{t.also.name}</Button>}
       {t.action && <Button variant='secondary' size='sm' className='rounded-full' onClick={t.act}>{t.action}</Button>}
       <Button variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground' onClick={onClose} aria-label='Dismiss'><CloseIcon /></Button>
     </motion.li>

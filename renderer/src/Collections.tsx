@@ -3,9 +3,10 @@
 import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { shown } from './secrets';
-import { api, canHold, chainOf, collArt, collDot, errText, fileExt, homeOf, HUES, imgSrc, infoOf, isIn, labelOf, pathOf, thumbSrc, UNSORTED, type Item, type Library } from './api';
+import { api, canHold, chainOf, currentColl, insideOf, takes, type Rule, collArt, collDot, errText, fileExt, homeOf, HUES, imgSrc, infoOf, isIn, labelOf, pathOf, thumbSrc, UNSORTED, type Item, type Library } from './api';
 import { CollSubs } from './CollMenus';
-import { AddIcon, CheckIcon, PinIcon, UnpinIcon, CloseIcon, DeleteIcon, EditIcon, FolderIcon, FolderOpenIcon2, MoreIcon, SearchIcon, UploadIcon, ZipIcon } from './icons';
+import { boardsIn, CollectionLine, collectInto, newRule, ready, RuleEditor, ruleText } from './CollectionBar';
+import { AddIcon, DropIcon, PinIcon, UnpinIcon, CloseIcon, DeleteIcon, EditIcon, FolderIcon, FolderOpenIcon2, MoreIcon, SearchIcon, UploadIcon, ZipIcon } from './icons';
 import { ColourPick } from './ColourPick';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { PinMark, pinCollection } from './pins';
@@ -17,7 +18,8 @@ import { examplesFor, type Template } from './templateList';
 import { glow } from './tint';
 import { COVERS } from './covers';
 import { Mark } from './Mark';
-import { collCount, memberOf, type Toast } from './pieces';
+import { collCount, fits, memberOf, type Toast } from './pieces';
+import { didNow, undoIt } from './Moves';
 import { RemovableTag, Tag, Tags } from './tag';
 import { cleanTag, cleanTags, COLL_TAGS, tagList } from './tags';
 import { Badge } from '@/components/ui/badge';
@@ -103,7 +105,7 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted, onAd
     close(); onDeleted(c);
     try {
       const { saves, boards, did } = await api.collections.delete(c);
-      showToast({ kind: 'info', text: `Deleted “${label}”`, sub: [saves ? `${many(saves, 'save')} ${saves === 1 ? 'stays' : 'stay'} in your library` : '', boards ? `${many(boards, 'board')} went to the trash` : ''].filter(Boolean).join('. ') || 'It was empty', action: 'Undo', act: () => { if (did) void api.undo(did); }, ms: 6000 });
+      showToast({ kind: 'info', text: `Deleted “${label}”`, sub: [saves ? `${many(saves, 'save')} ${saves === 1 ? 'stays' : 'stay'} in your library` : '', boards ? `${many(boards, 'board')} went with it` : ''].filter(Boolean).join('. ') || 'It was empty', action: 'Undo', act: () => { if (did) void api.undo(did); }, ms: 6000 });
     } catch (e) { showToast({ kind: 'bad', text: `Couldn't delete ${label}`, sub: errText(e) }); }
   };
 
@@ -111,14 +113,15 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted, onAd
   const bubble = useHelper() === 'pyxis'; // its list of collections matters only then
   const menu = (name: string) => {
     const { parent } = infoOf(name);
-    const kids = kidsOf(lib, name).length, top = isProject(name), what = top ? 'project' : 'collection';
+    const top = isProject(name), what = top ? 'project' : 'collection';
     const images = all.some((i) => memberOf(i, name) && i.image);
-    // One that holds others only fits straight in a project.
-    const mains = top ? [] : lib.collections.filter((c) => c !== parent && !isIn(c, name) && (kids ? isProject(c) : canHold(c)));
+    const high = (c: string): number => 1 + Math.max(0, ...insideOf(c).map(high)), tall = high(name); // at most five levels, with what it holds
+    const mains = top ? [] : lib.collections.filter((c) => c !== parent && !isIn(c, name) && canHold(c) && chainOf(c).length + tall <= 5);
     return (
       <>
         <DropdownMenuItem onClick={() => pinCollection(name, !infoOf(name).pinned, showToast)}>{infoOf(name).pinned ? <UnpinIcon /> : <PinIcon />}{infoOf(name).pinned ? 'Unpin' : 'Pin to the top'}</DropdownMenuItem>
         <DropdownMenuItem onClick={() => open({ mode: 'edit', name })}><EditIcon />Edit {what}</DropdownMenuItem>
+        {takes(name) && <DropdownMenuItem onClick={() => collectInto(currentColl() === name ? null : name, showToast)}><DropIcon />{currentColl() === name ? 'Stop collecting here' : 'Collect here'}</DropdownMenuItem>}
         {canHold(name) && <DropdownMenuItem onClick={() => open({ mode: 'new', parent: name })}><AddIcon />{top ? 'New collection in it' : 'New sub-collection'}</DropdownMenuItem>}
         {!top && (mains.length > 0 || parent) && (
           <DropdownMenuSub>
@@ -132,7 +135,7 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted, onAd
         {bubble && <DropdownMenuItem onClick={() => api.setCollectionInWidget(name, !inPyxis(lib, name))}><Mark size={16} />{inPyxis(lib, name) ? 'Remove from Bubble' : 'Show in Bubble'}</DropdownMenuItem>}
         <DropdownMenuItem disabled={!images} onClick={() => exportAs(name, 'folder')}><FolderOpenIcon2 />Export as folder…</DropdownMenuItem>
         <DropdownMenuItem disabled={!images} onClick={() => exportAs(name, 'zip')}><ZipIcon />Export as .zip…</DropdownMenuItem>
-        <DropdownMenuItem variant='destructive' onClick={() => open({ mode: 'delete', name })}><DeleteIcon />Delete {what}…</DropdownMenuItem>
+        <DropdownMenuItem variant='destructive' onClick={() => open({ mode: 'delete', name })}><DeleteIcon />Move to trash…</DropdownMenuItem>
       </>
     );
   };
@@ -164,32 +167,23 @@ export function useCollections({ lib, all, showToast, onRenamed, onDeleted, onAd
 }
 
 function DeleteAsk({ name, lib, all, onNo, onYes }: { name: string; lib: Library; all: Item[]; onNo: () => void; onYes: () => void }) {
-  const bubble = useHelper() === 'pyxis';
   // Counted once: while the window closes the collection is already gone.
-  const [n, only, kids, pyxis, src, pics, label, top, up, all3] = React.useMemo(() => {
-    const top = isProject(name), parent = infoOf(name).parent, inside = all.filter((i) => (top ? memberOf(i, name) : i.collections.includes(name)));
-    return [inside.length, inside.filter((i) => i.collections.every((c) => (top ? isIn(c, name) : c === name))).length, kidsOf(lib, name).map(labelOf), inPyxis(lib, name), coverSrc(infoOf(name).cover, all), inside.filter(picture), labelOf(name), top, parent && labelOf(parent), lib.collections.filter((c) => c !== name && isIn(c, name)).length] as const;
+  const [n, boards, inner, src, pics, label, smart] = React.useMemo(() => {
+    const smart = !!infoOf(name).rule, inside = smart ? [] : all.filter((i) => memberOf(i, name, true));
+    return [inside.length, smart ? 0 : boardsIn(lib, name, true).length, lib.collections.filter((c) => c !== name && isIn(c, name)).length, coverSrc(infoOf(name).cover, all), inside.filter(picture), labelOf(name), smart] as const;
   }, [name]); // eslint-disable-line react-hooks/exhaustive-deps
-  const Line = ({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) => <div className='flex gap-2.5'>{icon ?? <CheckIcon className='mt-0.5 size-4 flex-none text-success' />}<span>{children}</span></div>;
   return (
     <>
-      <DialogHeader className='flex-row items-center gap-3 pr-0'>
+      <DialogHeader className='flex-row items-start gap-3 pr-0'>
         <span aria-hidden className='relative size-12 flex-none overflow-hidden rounded-2xl border border-foreground/10 bg-muted'><Face small src={src} pics={pics} /></span>
         <div className='flex min-w-0 flex-col gap-1.5'>
-          <DialogTitle className='text-xl font-semibold [overflow-wrap:anywhere]'>Delete “{label}”?</DialogTitle>
-          <DialogDescription>{n === 0 ? (top ? 'Empty project' : 'Empty collection') : `${saves(n)} inside`}</DialogDescription>
+          <DialogTitle className='text-xl font-semibold [overflow-wrap:anywhere]'>Delete {label}?</DialogTitle>
+          <DialogDescription>{[smart ? 'It fills itself, so every save stays where it is.' : n ? `${many(n, 'save')} ${n === 1 ? 'stays' : 'stay'} in your library.` : 'It has no saves.', inner && `${inner === 1 ? 'The collection' : `The ${inner} collections`} inside ${inner === 1 ? 'goes' : 'go'} with it.`, boards && `${many(boards, 'board')} ${boards === 1 ? 'goes' : 'go'} to the trash.`].filter(Boolean).join(' ')}</DialogDescription>
         </div>
       </DialogHeader>
-      <div className='flex flex-col gap-2.5 rounded-2xl bg-muted/60 px-4 py-3.5 text-sm leading-5'>
-        <Line>{n === 0 ? 'Nothing to move: it has no saves.' : only ? `${saves(only)} that ${only === 1 ? 'is' : 'are'} only here ${only === 1 ? 'moves' : 'move'} to Unsorted.` : 'Its saves are all in other collections too, so nothing moves.'}</Line>
-        <Line>No images are deleted.</Line>
-        {top ? all3 > 0 && <Line>{all3 === 1 ? 'The collection' : `The ${all3} collections`} inside it {all3 === 1 ? 'goes' : 'go'} too. You can undo it right after.</Line>
-          : kids.length > 0 && <Line>{kids.length === 1 ? <>“{kids[0]}” {up ? `moves up to ${up}` : 'becomes a main collection'}.</> : `Its ${kids.length} sub-collections ${up ? `move up to ${up}` : 'become main collections'}.`}</Line>}
-        {pyxis && bubble && <Line icon={<span className='mt-0.5 flex-none text-highlight'><Mark size={16} /></span>}>It’s removed from Bubble’s list.</Line>}
-      </div>
       <DialogFooter>
-        <Button variant='outline' size='lg' onClick={onNo}>Cancel</Button>
-        <Button size='lg' className='bg-destructive text-background hover:bg-destructive/85' onClick={onYes}>Delete {top ? 'project' : 'collection'}</Button>
+        <Button variant='outline' size='lg' onClick={onNo}>Keep it</Button>
+        <Button size='lg' className='min-w-0 bg-destructive text-background hover:bg-destructive/85' onClick={onYes}><span className='truncate'>Delete {label}</span></Button>
       </DialogFooter>
     </>
   );
@@ -221,6 +215,8 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
   const mine = !HUES.some(([, h]) => h.toLowerCase() === color.toLowerCase()); // not one of the eight
   const bubble = useHelper() === 'pyxis';
   const [pyxis, setPyxis] = React.useState(edit ? inPyxis(lib, edit) : true);
+  const [rule, setRule] = React.useState<Rule | null>(now.rule ?? null); // it fills itself
+  const found = React.useMemo(() => { const r = rule && ready(rule); return r ? all.filter(fits(r)).length : 0; }, [rule, all]);
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => () => { if (file) URL.revokeObjectURL(file.url); }, [file]);
 
@@ -242,20 +238,18 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
 
   const submit = async () => {
     const n = name.trim(); if (!n || busy) return;
-    // The same name is fine in another place, never twice in one.
-    if (lib.collections.some((c) => c !== edit && (infoOf(c).parent || '') === (parent || '') && labelOf(c).toLowerCase() === n.toLowerCase())) { setErr(up ? `There is already a “${n}” in ${up}.` : `You already have a collection called “${n}”.`); return; }
+const rules = rule && ready(rule); if (rule && !rules) { setErr('Fill in at least one rule first.'); return; }
     setBusy(true);
     try {
       const all8 = cleanTags([...tags, tag], COLL_TAGS);
       const kept = cover === 'file' && file ? await api.addCover(file.bytes, file.ext) : cover;
-      let key = edit ?? '';
-      if (edit) {
-        if (n !== labelOf(edit)) { key = await api.renameCollection(edit, n); onRenamed(edit, key); }
-        if (pyxis !== inPyxis(lib, edit)) await api.setCollectionInWidget(key, pyxis);
-      } else key = await api.addCollection(n, pyxis, parent);
-      await api.setCollectionInfo(key, { tags: all8, cover: kept, ...(parent && !inProject ? {} : (inProject ? repaint : color !== collArt(key) || infoOf(edit ?? key).color) ? { color } : {}) });
+      // One step for Ctrl Z, whatever was changed. A name that is taken there gets a number (main sees to that).
+      const paints = parent && !inProject ? false : inProject ? repaint : !edit || color !== collArt(edit) || !!infoOf(edit).color;
+      if (edit) { await api.setCollectionInfo(edit, { ...(n !== labelOf(edit) ? { name: n } : {}), hidden: !pyxis, tags: all8, cover: kept, ...(paints ? { color } : {}), ...(rules ? { rule: rules } : {}) }); onRenamed(edit, edit); }
+      else await api.collections.create(n, parent ?? null, rules, { hidden: !pyxis, info: { tags: all8, cover: kept, ...(paints ? { color } : {}) } });
       onClose();
-      showToast({ kind: 'ok', text: edit ? `Saved “${n}”` : up ? `Made “${n}” in ${up}` : `Made “${n}”`, ms: 2600 });
+      const did = await didNow();
+      showToast({ kind: 'ok', text: edit ? `Saved “${n}”` : up ? `Made “${n}” in ${up}` : `Made “${n}”`, action: 'Undo', act: () => undoIt(did), ms: 4000 });
     } catch (e) { setErr(errText(e)); setBusy(false); }
   };
 
@@ -281,7 +275,7 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
         <div className='flex min-w-0 flex-col gap-5'>
           <div className='flex flex-col gap-2'>
             <label htmlFor='c-name' className={label}>Name</label>
-            <Input id='c-name' autoFocus value={name} maxLength={40} onChange={(e) => { setName(e.target.value); setErr(''); }} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }} placeholder={sub ? 'Hero sections' : 'Dashboards I love'} aria-invalid={!!err} className='h-10' />
+            <Input id='c-name' autoFocus value={name} maxLength={60} onChange={(e) => { setName(e.target.value); setErr(''); }} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }} placeholder={sub ? 'Hero sections' : 'Dashboards I love'} aria-invalid={!!err} className='h-10' />
             {err && <span role='alert' className='text-sm text-destructive'>{err}</span>}
           </div>
 
@@ -343,7 +337,16 @@ function CollectionForm({ lib, all, edit, parent, onClose, onRenamed, showToast 
             </div>
           )}
 
-          {bubble && <div className='flex items-center gap-4'>
+          {!top && (!edit || now.rule) && <div className='flex flex-col gap-3'>
+            <div className='flex items-center gap-4'>
+              <label htmlFor='c-rule' className='flex flex-1 flex-col gap-0.5'><span className={label}>Fills itself</span><span className='text-sm leading-5 text-muted-foreground'>{rule ? 'Every save that fits is in it, by itself.' : 'By a rule, instead of by hand.'}</span></label>
+              {!edit && <Switch id='c-rule' checked={!!rule} onCheckedChange={(on) => { setErr(''); setRule(on ? newRule() : null); }} />}
+            </div>
+            {rule && <><RuleEditor rule={rule} onRule={(r) => { setRule(r); setErr(''); }} lib={lib} labels={tagList(all, lib.collections).list} />
+              <p role='status' className='m-0 text-sm leading-5 text-muted-foreground'>{ready(rule) ? `${saves(found) === 'No saves yet' ? 'No saves fit' : `${saves(found)} ${found === 1 ? 'fits' : 'fit'}`} now: ${ruleText(ready(rule)!)}.` : 'Fill in the rule to see what fits.'}</p></>}
+          </div>}
+
+          {bubble && !rule && <div className='flex items-center gap-4'>
             <label htmlFor='c-pyxis' className='flex flex-1 flex-col gap-0.5'><span className={label}>Show in Bubble</span><span className='text-sm leading-5 text-muted-foreground'>So you can save straight into it.</span></label>
             <Switch id='c-pyxis' checked={pyxis} onCheckedChange={setPyxis} />
           </div>}

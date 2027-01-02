@@ -15,11 +15,12 @@ import {
   PullCordIcon,
 } from './icons';
 import { shown } from './secrets';
-import { api, depthOf, errText, labelOf, pathOf, relTime, UNSORTED, type Item, type Settings, type ShortcutKey } from './api';
+import { api, depthOf, errText, labelOf, pathOf, takes, relTime, UNSORTED, type Item, type Settings, type ShortcutKey } from './api';
 import { CollTile } from './CollectionPicker';
 import { HeatLogo } from './HeatLogo';
 import { KeyBand } from './GreekKey';
 import { TimerPicker } from './trash';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { UpdatePanel } from './updates';
 import { WhatsNew } from './whatsNew';
 import { HelperCards } from './HelperClip';
@@ -70,7 +71,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
   const { mode, light } = useMode();
   const [lite, setLite] = React.useState(getLite());
   React.useEffect(() => { const on = (e: Event) => setTheme((e as CustomEvent).detail); window.addEventListener('pd-theme', on); return () => window.removeEventListener('pd-theme', on); }, []);
-  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'helper' | 'mnemeKeep' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate', v: boolean | string | number) => {
+  const set = async (key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'helper' | 'mnemeKeep' | 'autoBackup' | 'trashDays' | 'widgetLocked' | 'widgetCorner' | 'autoUpdate' | 'dragAdds' | 'collectHours' | 'showSmaller', v: boolean | string | number) => {
     try { setS(await api.setSetting(key, v)); return true; }
     catch (e) { showToast({ kind: 'bad', text: 'Couldn’t change that', sub: errText(e) }); return false; }
   };
@@ -97,6 +98,22 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
 
   const body = (s: Settings): React.ReactNode => {
     switch (page) {
+      case 'collections': { const h = (n: number) => (n ? `${n} ${n === 1 ? 'hour' : 'hours'}` : 'Never'); return <>
+        {group(<>
+          {row('Dragging between collections', `Hold ${said('Ctrl')} while you drag to do the other one.`,
+            <ToggleGroup aria-label='Dragging between collections' value={[s.dragAdds ? 'add' : 'move']} onValueChange={(v: string[]) => { if (v[0]) set('dragAdds', v[0] === 'add'); }} spacing={0} pill='rounded-full bg-background shadow-sm' className='flex-none rounded-full bg-muted p-0.5'>
+              {([['move', 'Move'], ['add', 'Add']] as const).map(([k, t]) => <ToggleGroupItem key={k} value={k} size='sm' className='rounded-full! px-3.5 aria-pressed:shadow-none'>{t}</ToggleGroupItem>)}
+            </ToggleGroup>)}
+          {row('Stop collecting after', 'When nothing was saved for this long, Collect here switches itself off.',
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant='outline' className='rounded-full' aria-label={`Stop collecting after: ${h(s.collectHours)}`} />}>{h(s.collectHours)}<ChevronDownIcon data-icon='inline-end' /></DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-44'><DropdownMenuGroup>
+                {[1, 4, 8, 24, 0].map((n) => <DropdownMenuCheckboxItem key={n} checked={n === s.collectHours} onCheckedChange={() => { set('collectHours', n); }}>{h(n)}</DropdownMenuCheckboxItem>)}
+              </DropdownMenuGroup></DropdownMenuContent>
+            </DropdownMenu>)}
+          {row('Show smaller collections’ saves', 'A collection also shows what is in the ones inside it. Projects always do.', <Switch id='st-deep' checked={s.showSmaller} onCheckedChange={(v) => set('showSmaller', v)} />, 'st-deep')}
+        </>)}
+      </>; }
       case 'library': return <>
         {group(<>
           <div data-setting='Library folder' className='flex items-center gap-4 px-4 py-4'>
@@ -120,7 +137,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
             </button>
           ))}
         </div>}
-        <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Plain files: <span className='text-foreground'>pandora.json</span> and an <span className='text-foreground'>images</span> folder. {os('Put it in OneDrive to sync it.')}</p>
+        <p className='m-0 px-4 text-sm leading-5 text-muted-foreground'>Your pictures are plain files in an <span className='text-foreground'>images</span> folder, next to a copy of the library itself, <span className='text-foreground'>library.db</span>. {os('Put it in OneDrive to keep it there too.')}</p>
       </>;
       case 'backup': return <>
         {group(<>
@@ -329,7 +346,7 @@ export function LibraryMissing({ path, onResolved }: { path: string; onResolved:
       <ol className='pd-fit-grid m-0 w-full max-w-[720px] list-none p-0 text-left [--pd-col:190px] [--pd-cols:3]'>
         {[
           [os('Check the Recycle Bin'), 'Restore the Pandora folder if it’s there.'],
-          ['Moved it yourself?', 'Click Find the folder and pick the one with pandora.json inside.'],
+          ['Moved it yourself?', 'Click Find the folder and pick the one with library.db or pandora.json inside.'],
           ['Starting over?', 'A new, empty library is made. The old one isn’t touched.'],
         ].map(([t, d], k) => (
           <li key={t} className='flex flex-col gap-1.5 rounded-2xl bg-card p-4 border border-foreground/10'>
@@ -472,11 +489,12 @@ export function Tour({ step, keys: k, onStep, onDone }: { step: number; keys: Sh
 }
 
 // ---------------- right-click menu on a card ----------------
-export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onToggleColl, onDownload, onTags, onSelect, onPin, shelf, many, onDelete }: {
+export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onToggleColl, onDownload, onTags, onSelect, onPin, shelf, many, from, onTakeOut, onDelete }: {
   it: Item; x: number; y: number; collections: string[]; onClose: () => void; onOpen: () => void; onCopy: () => void;
   onToggleColl: (name: string, on: boolean) => void; onDownload: () => void; onTags?: () => void; onSelect: () => void; onPin: () => void; onDelete: () => void;
   /** on the Shelf's page: pinning there, and taking it off the Shelf */ shelf?: { on: boolean; pin: () => void; off?: () => void; /** on the floating Shelf, where Enter copies and Del only takes it off */ here?: boolean };
   /** a card of several: what applies to all of them */ many?: Item[];
+  /** the open collection, by its name, and out of it */ from?: string; onTakeOut?: () => void;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const its = many || [it], set = its.length > 1, masked = its.every((i) => i.masked);
@@ -535,7 +553,7 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
         <button type='button' role='menuitem' aria-haspopup='menu' aria-expanded={sub} className={item} onClick={(e) => { window.clearTimeout(grace.current); setSub(e.detail ? true : !sub); /* the mouse has opened it by pointing at it, so its click mustn't shut it */ }} onKeyDown={(e) => { if (e.key === 'ArrowRight') { setSub(true); window.setTimeout(() => (ref.current?.querySelector('[role="menuitemcheckbox"]') as HTMLElement | null)?.focus(), 0); } }}>
           <FolderIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Move to</span><ChevronRightIcon className='size-4 text-muted-foreground' />
         </button>
-        {sub && <CollFlyouts host={subRef} names={collections} art={(c) => <CollTile name={c} />} on={(c) => its.every((i) => i.collections.includes(c))} onToggle={onToggleColl}
+        {sub && <CollFlyouts host={subRef} names={collections.filter(takes)} art={(c) => <CollTile name={c} />} on={(c) => its.every((i) => i.collections.includes(c))} onToggle={onToggleColl}
           onOut={() => { setSub(false); subRef.current?.querySelector<HTMLElement>('[aria-haspopup]')?.focus(); }} />}
       </div>
       {onTags && <button type='button' role='menuitem' className={item} onClick={act(onTags)}><TagIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Labels…</span></button>}
@@ -544,15 +562,16 @@ export function CardMenu({ it, x, y, collections, onClose, onOpen, onCopy, onTog
       <button type='button' role='menuitem' className={item} onClick={act(() => { if (masked) askUnmask(its.map((i) => i.id)); else for (const i of its) void api.updateItem(i.id, { masked: true }); })}>{masked ? <ShowIcon className='size-4 text-muted-foreground' /> : <MaskIcon className='size-4 text-muted-foreground' />}<span className='flex-1 text-left'>{masked ? 'Stop masking' : 'Mask'}</span></button>
       <button type='button' role='menuitem' className={item} onClick={act(onSelect)}><SelectIcon className='size-4 text-muted-foreground' /><span className='flex-1 text-left'>Select</span><Kbd>Ctrl Click</Kbd></button>
       <Separator className='-mx-1 my-1 data-horizontal:w-auto' />
-      <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={act(onDelete)}><DeleteIcon className='size-4' /><span className='flex-1 text-left'>Delete</span>{!shelf?.here && key('remove')}</button>
+      {from && onTakeOut && <button type='button' role='menuitem' className={item} onClick={act(onTakeOut)}><CloseIcon className='size-4 text-muted-foreground' /><span className='min-w-0 flex-1 truncate text-left'>Remove from {from}</span>{key('takeOut')}</button>}
+      <button type='button' role='menuitem' className={`${item} text-destructive hover:bg-destructive/15 focus-visible:bg-destructive/15`} onClick={act(onDelete)}><DeleteIcon className='size-4' /><span className='flex-1 text-left'>Move to trash</span>{!shelf?.here && key('remove')}</button>
     </motion.div>
   );
 }
 
 // ---------------- several selected ----------------
 // In the middle of the whole window, like dialogs and toasts; the width keeps it off the icon strip.
-export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onCopy, onDownload, onDelete, onAll, onClear, allPinned, onPin, onTag, onShelf }: {
-  count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onCopy: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void; allPinned: boolean; onPin: () => void; /** opens the tags beside the button */ onTag: (at: DOMRect) => void; /** on the Shelf's page pins are the Shelf's */ onShelf?: boolean;
+export function SelectionBar({ count, total, collections, allMasked, onMove, onMask, onCopy, onDownload, onDelete, onAll, onClear, allPinned, onPin, onTag, onShelf, from }: {
+  /** they come out of this collection */ from?: string | null; count: number; total: number; collections: string[]; allMasked: boolean; onMove: (name: string) => void; onMask: () => void; onCopy: () => void; onDownload: () => void; onDelete: () => void; onAll: () => void; onClear: () => void; allPinned: boolean; onPin: () => void; /** opens the tags beside the button */ onTag: (at: DOMRect) => void; /** on the Shelf's page pins are the Shelf's */ onShelf?: boolean;
 }) {
   return (
     <motion.div role='toolbar' aria-label={`${count} selected`}
@@ -566,8 +585,8 @@ export function SelectionBar({ count, total, collections, allMasked, onMove, onM
         <DropdownMenuTrigger render={<Button variant='secondary' className='rounded-full max-[1060px]:px-2.5!' title='Move to' />}><FolderIcon data-icon='inline-start' /><span className='max-[1060px]:sr-only'>Move to</span></DropdownMenuTrigger>
         <DropdownMenuContent align='center' side='top' className='w-52'>
           <DropdownMenuGroup>
-            <DropdownMenuLabel>Add {count} to</DropdownMenuLabel>
-            <CollSubs names={[...collections.filter((c) => !depthOf(c)), UNSORTED]} art={(c) => <CollTile name={c} />} onPick={onMove} />
+            <DropdownMenuLabel>{from ? 'Move' : 'Add'} {count} to</DropdownMenuLabel>
+            <CollSubs names={[...collections.filter((c) => !depthOf(c)), UNSORTED]} can={takes} art={(c) => <CollTile name={c} />} onPick={onMove} />
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

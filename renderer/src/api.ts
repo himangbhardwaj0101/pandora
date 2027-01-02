@@ -1,5 +1,7 @@
 import type { NotePrefs } from './noteprefs';
 import { glow, stepped } from './tint';
+// @ts-expect-error plain CommonJS file, bundled by Vite (see commonjsOptions in vite.config.mts)
+import R from '../../lib/rules.js';
 
 /** box: the part of the picture it is about, as [left, top, width, height] out of 1 */
 export type Comment = { text: string; at: string; box?: [number, number, number, number] };
@@ -45,16 +47,19 @@ export type CollRow = { id: string; parentId: string | null; name: string; colou
 export type Collections = {
   list(): Promise<CollRow[]>;
   /** Gives back its id. */
-  create(name: string, parentId?: string | null, rule?: Rule | null): Promise<string>;
+  create(name: string, parentId?: string | null, rule?: Rule | null, more?: { /** not in Bubble's list */ hidden?: boolean; info?: { tags?: string[]; cover?: string | null; color?: string } }): Promise<string>;
   update(id: string, patch: { name?: string; colour?: string | null; parentId?: string | null; coverId?: string | null; rule?: Rule }): Promise<void>;
   /** The saves that weren't in it yet. */
   add(id: string, saveIds: string[]): Promise<string[]>;
   move(from: string, to: string, saveIds: string[]): Promise<void>;
   /** Takes them off this collection's boards too. onBoards says how many boards that is. */
-  remove(id: string, saveIds: string[]): Promise<void>;
-  onBoards(id: string, saveIds: string[]): Promise<number>;
+  /** only = not out of the smaller ones inside it, which otherwise goes by what it shows. */
+  remove(id: string, saveIds: string[], only?: boolean): Promise<void>;
+  onBoards(id: string, saveIds: string[], only?: boolean): Promise<number>;
+  /** Out of every collection. */
+  unsort(saveIds: string[]): Promise<void>;
   /** beforeId null = to the end. */
-  reorder(id: string, saveId: string, beforeId: string | null): Promise<void>;
+  reorder(id: string, saveId: string | string[], beforeId: string | null): Promise<void>;
   /** The saves of one collection in its own order. */
   order(id: string): Promise<string[]>;
   delete(id: string): Promise<{ ids: string[]; at: string; saves: number; boards: number; /** for undo() */ did: number | null }>;
@@ -74,11 +79,11 @@ export type GoneColl = { id: string; name: string; ids: string[]; at: string; co
 /** A board, as the lists know it. What is on it: window.pandora.boards. */
 export type BoardItem = { id: string; kind: 'board'; title: string; collections: string[]; createdAt: string };
 export type ProjectSpec = { name: string; project?: string; color?: string; /** in the first setup: the five Pandora starts with go */ fresh?: boolean; inside: { name: string; color?: string; inside: string[] }[] };
-export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[];
+export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; /** a collection shows what is in the smaller ones inside it */ deep?: boolean; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[];
   /** only the Shelf's window gets this: its stars, its collection buttons, and how many saves each has */ shelf?: { fav: string[]; cats: string[]; n: Record<string, number> } };
 // What main sends after the first full library: only the saves that changed,
 // plus every id in order (see galleryUpdate in main.js).
-export type LibraryPatch = { patch: { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; items: string[]; trash: string[]; changed: (Item | Trashed)[] } };
+export type LibraryPatch = { patch: { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; /** a collection shows what is in the smaller ones inside it */ deep?: boolean; items: string[]; trash: string[]; changed: (Item | Trashed)[] } };
 
 // Applies a patch to the library the window has. Saves that didn't change keep
 // the same object, so everything cached per save stays valid. Returns null if
@@ -94,7 +99,7 @@ export function applyLibraryUpdate(old: Library | null, m: Library | LibraryPatc
   const items: Item[] = [], trash: Trashed[] = [];
   for (const id of p.items) { const i = by.get(id); if (!i) return null; items.push(i as Item); }
   for (const id of p.trash) { const i = by.get(id); if (!i) return null; trash.push(i as Trashed); }
-  return { ...old, info: p.info, collections: p.collections, widgetHidden: p.widgetHidden, lastCollection: p.lastCollection, boards: p.boards, goneCollections: p.goneCollections, current: p.current, items, trash };
+  return { ...old, info: p.info, collections: p.collections, widgetHidden: p.widgetHidden, lastCollection: p.lastCollection, boards: p.boards, goneCollections: p.goneCollections, current: p.current, deep: p.deep, items, trash };
 }
 
 /** backup / nothing: a damaged library file, and what Pandora could bring back; full / error: a change couldn't be written. */
@@ -157,6 +162,8 @@ type Api = {
   updateComment(id: string, at: string, patch: { text?: string; box?: Comment['box'] }): Promise<Item | null>;
   deleteComment(id: string, at: string): Promise<Item | null>;
   deleteItem(id: string): Promise<void>;
+  /** In one step. Gives back what undo() needs. */
+  deleteItems(ids: string[]): Promise<number | null>;
   copyItem(id: string): Promise<'image' | 'link' | 'text' | 'file' | null>;
   downloadItem(id: string): Promise<boolean>;
   revealItem(id: string): Promise<void>;
@@ -165,7 +172,7 @@ type Api = {
   addCollection(name: string, inWidget?: boolean, parent?: string): Promise<string>;
   addProject(spec: ProjectSpec): Promise<{ name: string; made: string[]; /** for undo() */ did: number | null }>;
   renameCollection(from: string, to: string): Promise<string>;
-  setCollectionInfo(name: string, patch: { [K in keyof CollInfo]: CollInfo[K] | null } | { pinned: string | boolean }): Promise<CollInfo | null>;
+  setCollectionInfo(name: string, patch: { [K in keyof CollInfo]: CollInfo[K] | null } & { hidden?: boolean } | { pinned: string | boolean }): Promise<CollInfo | null>;
   addCover(bytes: Uint8Array, ext: string): Promise<string>;
   setCollectionInWidget(name: string, show: boolean): Promise<void>;
   hideWidget(): void;
@@ -186,7 +193,7 @@ type Api = {
   askKeys(id: string, acc: string): Promise<{ wrong?: string; warn?: string; clash?: { id: string; name: string; /** the keys it would get in a swap, '' for none */ gets: string } }>;
   setKeys(changes: Record<string, string>): Promise<Settings>; listenKeys(on: boolean): void;
   getGraphics?(): Promise<{ hardware: boolean; webgl: string; compositing: string } | null>;
-  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'saveKeyTold' | 'helper' | 'mnemeKeep' | 'autoBackup' | 'trashDays' | 'theme' | 'mode' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone' | 'notes' | 'maskQuiet', value: boolean | string | number | NotePrefs | SecretKind[]): Promise<Settings>;
+  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'saveKeyTold' | 'helper' | 'mnemeKeep' | 'showSmaller' | 'dragAdds' | 'collectHours' | 'autoBackup' | 'trashDays' | 'theme' | 'mode' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone' | 'notes' | 'maskQuiet', value: boolean | string | number | NotePrefs | SecretKind[]): Promise<Settings>;
   restoreFromTrash(ids: string[]): Promise<number>;
   deleteForever(ids: string[]): Promise<number>;
   win(action: 'min' | 'toggle-max' | 'close'): void;
@@ -240,7 +247,7 @@ export type Peek = { sig: string; kind: 'image' | 'link' | 'text'; text: string;
 /** What rests on the screen: Bubble, Shelf, or nothing. */
 export type Helper = 'pyxis' | 'mneme' | 'none';
 export type Settings = { libraryPath: string; maskQuiet?: SecretKind[]; shortcut: string; canCopy: boolean; copyShortcut: string; saveShortcut: string; mnemeShortcut: string; /** every action's keys, by its id (keymap.ts) */ keys: Record<string, string>; taken: string[]; saveKeyNew: boolean; helper: Helper; mnemeKeep: number; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
-  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; mode?: 'light' | 'dark' | 'system'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean; /** how someone likes to write (noteprefs.ts) */ notes?: NotePrefs };
+  showSmaller: boolean; dragAdds: boolean; /** 0 = never */ collectHours: number; trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; mode?: 'light' | 'dark' | 'system'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean; /** how someone likes to write (noteprefs.ts) */ notes?: NotePrefs };
 
 declare global { interface Window { pandora: Api } }
 export const api = window.pandora;
@@ -287,9 +294,22 @@ let info: Record<string, CollInfo> = {};
 let infoKey = '{}';
 let infoRev = 0; // goes up when anything about a collection changes, for what is remembered per save
 let inside = new Map<string, string[]>(); // what sits in each, in the order the lists show it
+let deepOn = false, here: Current | null = null;
+/** Does a collection show what is in the smaller ones inside it? A project always does: collections are all it holds. */
+export const showsInside = (name: string) => deepOn || !!infoOf(name).project;
+/** The collection new saves go into (Collect here). */
+export const currentColl = () => here?.id ?? null;
+/** Can a save be put in it by hand? Not in one that fills itself. */
+export const takes = (name: string) => !infoOf(name).rule;
+const READY_INFO: Record<string, CollInfo> = Object.fromEntries((R.READY as { id: string; name: string; rule: Rule }[]).map((r) => [r.id, { name: r.name, rule: r.rule }]));
+/** The ready-made one with everything AI apps added. */
+export const FROM_AI = 'smart-ai';
+/** What an AI app may do with it: its own choice, or the one above it. Private above always wins. */
+export function accessOf(name: string): Access { let a: Access = 'not_shared'; for (const c of chainOf(name)) { if (a === 'private') break; a = infoOf(c).access || a; } return a; }
+
 export function takeLibrary(l: Library) {
-  info = l.info || {};
-  const key = JSON.stringify(info) + l.collections.join('\n');
+  info = { ...READY_INFO, ...l.info }; deepOn = !!l.deep; here = l.current || null;
+  const key = `${deepOn} ${here?.id} ` + JSON.stringify(info) + l.collections.join('\n');
   if (key !== infoKey) {
     infoKey = key; infoRev++; inside = new Map();
     for (const c of l.collections) { const up = info[c]?.parent; if (up) inside.set(up, [...(inside.get(up) || []), c]); }

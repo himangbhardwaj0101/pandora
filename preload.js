@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('pandora', {
   onWidgetBlur: (fn) => ipcRenderer.on('widget:blur', () => fn()),
 
   // ---- the library base (docs/library.md): collections, undo, and what changed ----
-  collections: Object.fromEntries(['list', 'create', 'update', 'add', 'move', 'remove', 'onBoards', 'reorder', 'order', 'delete', 'restore', 'purge', 'setAccess', 'shareCount', 'setCurrent', 'homesOf', 'opened'].map((k) => [k, (...a) => ipcRenderer.invoke(`collections:${k}`, ...a)])),
+  collections: Object.fromEntries(['list', 'create', 'update', 'add', 'move', 'remove', 'unsort', 'onBoards', 'reorder', 'order', 'delete', 'restore', 'purge', 'setAccess', 'shareCount', 'setCurrent', 'homesOf', 'opened'].map((k) => [k, (...a) => ipcRenderer.invoke(`collections:${k}`, ...a)])),
   onChange: (fn) => { const h = (_e, c) => fn(c); ipcRenderer.on('library:change', h); return () => ipcRenderer.removeListener('library:change', h); },
   undo: (id) => ipcRenderer.invoke('library:undo', id),
   redo: () => ipcRenderer.invoke('library:redo'),
@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('pandora', {
   addComment: (id, text, box, at) => ipcRenderer.invoke('item:comment', id, text, box, at),
   updateComment: (id, at, patch) => ipcRenderer.invoke('item:comment-edit', id, at, patch),
   deleteComment: (id, at) => ipcRenderer.invoke('item:comment-delete', id, at),
+  deleteItems: (ids) => ipcRenderer.invoke('item:deleteMany', ids),
   deleteItem: (id) => ipcRenderer.invoke('item:delete', id),
   copyItem: (id) => ipcRenderer.invoke('item:copy', id),
   downloadItem: (id) => ipcRenderer.invoke('item:download', id),

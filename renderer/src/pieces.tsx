@@ -1,6 +1,8 @@
 // Small pieces the gallery, the page a save opens on, and the note page share.
 import * as React from 'react';
-import { chainOf, collectionsRev, imgSrc, isIn, labelOf, thumbSrc, UNSORTED, type Item } from './api';
+// @ts-expect-error plain CommonJS file, bundled by Vite
+import RULES from '../../lib/rules.js';
+import { chainOf, collectionsRev, imgSrc, infoOf, isIn, labelOf, showsInside, thumbSrc, UNSORTED, type Item, type Rule } from './api';
 import { ImageIcon, LinkIcon, PadlockIcon, ShowIcon } from './icons';
 import { BareVideo, SoundFace } from './MediaPieces';
 import { NoteFace } from './NoteCard';
@@ -10,7 +12,7 @@ import { tagsOf } from './tags';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
-export type Toast = { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number; icon?: 'download' | 'lock' | 'keys' | 'pin' };
+export type Toast = { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; /** a second button in front of it */ also?: { name: string; act: (at: DOMRect) => void }; ms?: number; icon?: 'download' | 'lock' | 'keys' | 'pin' };
 export function copyText(text: string) {
   try { navigator.clipboard.writeText(text); return; } catch { /* fall back */ }
   const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
@@ -20,8 +22,18 @@ export function isLight(hex: string) {
   const n = parseInt(hex.slice(1), 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 150;
 }
-/** In it, or in something inside it. */
-export function memberOf(i: Item, coll: string) { return coll === UNSORTED ? i.collections.length === 0 : i.collections.some((c) => isIn(c, coll)); }
+/** Is it in there? */
+/** For one that fills itself: what its rule says. deep: with the smaller ones inside it (without it, as the switch says). */
+export function memberOf(i: Item, coll: string, deep = showsInside(coll)) {
+  if (coll === UNSORTED) return i.collections.length === 0;
+  const { rule } = infoOf(coll); if (rule) return fits(rule)(i);
+  return deep ? i.collections.some((c) => isIn(c, coll)) : i.collections.includes(coll);
+}
+const tests = new WeakMap<Rule, { rev: number; at: number; test: (i: Item) => boolean }>();
+export function fits(rule: Rule) {
+  const had = tests.get(rule), rev = collectionsRev(); if (had && had.rev === rev && Date.now() - had.at < 60000) return had.test;
+  const test = RULES.ruleTest(rule, { isIn, tagsOf }) as (i: Item) => boolean; tests.set(rule, { rev, at: Date.now(), test }); return test;
+}
 
 // How many saves are in each collection, counted once per list of saves (the sidebar, search and
 // the collections page all ask, on every render).
@@ -33,10 +45,12 @@ export function collCount(all: Item[], coll: string) {
     m = new Map();
     for (const i of all) {
       if (!i.collections.length) m.set(UNSORTED, (m.get(UNSORTED) || 0) + 1);
-      for (const c of new Set(i.collections.flatMap(chainOf))) m.set(c, (m.get(c) || 0) + 1);
+      for (const c of new Set([...i.collections, ...i.collections.flatMap(chainOf).filter(showsInside)])) m.set(c, (m.get(c) || 0) + 1);
     }
     countCache.set(all, { rev, m });
   }
+  const { rule } = infoOf(coll);
+  if (rule && !m.has(coll)) m.set(coll, all.filter(fits(rule)).length);
   return m.get(coll) || 0;
 }
 

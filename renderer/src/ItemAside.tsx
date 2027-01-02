@@ -6,6 +6,7 @@ import { Eye } from './Reveal';
 import { ArrowUpIcon, CheckIcon, ChevronDownIcon, CopyIcon, EditIcon, LinkIcon, MoreIcon, PadlockIcon } from './icons';
 import { tip } from './keymap';
 import { CommentList, useComments, type Comments } from './Comments';
+import { InLine } from './CollectionBar';
 import { CollectionPicker, CollPill, CollPlus } from './CollectionPicker';
 import { Orb, Shimmer } from './kit';
 import { clock, formatOf, sizeText } from './media';
@@ -219,6 +220,7 @@ export function ItemAside({ it, lib, all, narrow, reveal = false, onReveal, word
                 trigger={<CollPill names={it.collections} />} />
               <CollPlus names={it.collections} open={pop} onOpenChange={setPop} />
             </div>
+            <InLine names={it.collections} />
           </div>
 
         {(it.kind !== 'note' || it.comments.length > 0) && (
