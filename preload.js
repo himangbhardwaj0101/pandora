@@ -8,6 +8,13 @@ contextBridge.exposeInMainWorld('pandora', {
   onWidgetOpen: (fn) => ipcRenderer.on('widget:open', () => fn()),
   onWidgetBlur: (fn) => ipcRenderer.on('widget:blur', () => fn()),
 
+  // ---- the library base (docs/library.md): collections, undo, and what changed ----
+  collections: Object.fromEntries(['list', 'create', 'update', 'add', 'move', 'remove', 'onBoards', 'reorder', 'order', 'delete', 'restore', 'purge', 'setAccess', 'shareCount', 'setCurrent', 'homesOf', 'opened'].map((k) => [k, (...a) => ipcRenderer.invoke(`collections:${k}`, ...a)])),
+  onChange: (fn) => { const h = (_e, c) => fn(c); ipcRenderer.on('library:change', h); return () => ipcRenderer.removeListener('library:change', h); },
+  undo: (id) => ipcRenderer.invoke('library:undo', id),
+  redo: () => ipcRenderer.invoke('library:redo'),
+  lastDid: () => ipcRenderer.invoke('library:lastDid'),
+
   pasteLink: (text) => ipcRenderer.invoke('paste:link', text),
   pasteImage: (bytes, ext, name) => ipcRenderer.invoke('paste:image', bytes, ext, name),
   pasteClipboard: () => ipcRenderer.invoke('paste:clipboard'),

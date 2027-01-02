@@ -18,6 +18,53 @@ export type Item = {
 /** What's pinned on the Shelf, and the collections it shows as tags. */
 export type ShelfOwn = { fav: string[]; cats: string[]; /** saves kept together, also after the card left the Shelf */ sets: { id: string; parts: string[] }[] };
 export type SecretKind = 'password' | 'pin' | 'otp' | 'backup' | 'answer' | 'key' | 'private' | 'hook' | 'licence' | 'seed' | 'card' | 'cvv' | 'bank' | 'aadhaar' | 'pan' | 'ssn' | 'passport' | 'driving' | 'phone' | 'upi' | 'dob' | 'address';
+// ---------------- shared by collections, the board, notes and AI apps (docs/library.md) ----------------
+/** What is inside a collection for an AI app. On its own collection an empty one follows the one above it. */
+export type Access = 'not_shared' | 'shared' | 'private';
+/** A collection that fills itself. */
+export type Rule = { match: 'all' | 'any'; rules: RuleLine[] };
+export type RuleLine =
+  | { field: 'kind' | 'label' | 'collection'; is: string } | { field: 'kind' | 'label' | 'collection'; is_not: string }
+  | { field: 'words'; contain: string } | { field: 'colour'; near: string } | { field: 'added_by'; is: string }
+  | { field: 'saved'; within_days: number } | { field: 'saved'; before: string } | { field: 'saved'; after: string };
+/** The collection new saves go into, and until when (null = until it is switched off). */
+export type Current = { id: string; until: string | null };
+/** One thing in Ctrl Z's list. undo() without an id takes the newest. */
+export type Did = { id: number; label: string };
+/** What main tells every window, through api.onChange. `by` is 'user' or an AI app's key. */
+export type Change =
+  | { type: 'pointers'; collectionId: string; saveIds: string[]; by: string }
+  | { type: 'collections'; ids: string[]; by: string }
+  | { type: 'saves'; ids: string[]; by: string }
+  | { type: 'board'; id: string; by: string }
+  | { type: 'note'; id: string; version: number; by: string }
+  | { type: 'current'; id: string | null; /** it went quiet for too long, or its collection was deleted */ why?: 'quiet' | 'deleted'; name?: string }
+  | { type: 'shelf' };
+export type CollRow = { id: string; parentId: string | null; name: string; colour: string | null; cover: string | null; access: Access; /** its own choice; null = follows the one above */ ownAccess: Access | null; rule: Rule | null; madeBy: string; /** saves straight in it, and the saves and boards in it or anywhere inside */ count: number; all: number; boards: number };
+export type Collections = {
+  list(): Promise<CollRow[]>;
+  /** Gives back its id. */
+  create(name: string, parentId?: string | null, rule?: Rule | null): Promise<string>;
+  update(id: string, patch: { name?: string; colour?: string | null; parentId?: string | null; coverId?: string | null; rule?: Rule }): Promise<void>;
+  /** The saves that weren't in it yet. */
+  add(id: string, saveIds: string[]): Promise<string[]>;
+  move(from: string, to: string, saveIds: string[]): Promise<void>;
+  /** Takes them off this collection's boards too. onBoards says how many boards that is. */
+  remove(id: string, saveIds: string[]): Promise<void>;
+  onBoards(id: string, saveIds: string[]): Promise<number>;
+  /** beforeId null = to the end. */
+  reorder(id: string, saveId: string, beforeId: string | null): Promise<void>;
+  /** The saves of one collection in its own order. */
+  order(id: string): Promise<string[]>;
+  delete(id: string): Promise<{ ids: string[]; at: string; saves: number; boards: number }>;
+  restore(ids: string[], at?: string): Promise<void>;
+  purge(ids: string[]): Promise<void>;
+  setAccess(id: string, access: Access | null): Promise<void>;
+  shareCount(id: string): Promise<{ seen: number; hidden: number; private: number; elsewhere: number }>;
+  setCurrent(id: string | null): Promise<Current | null>;
+  homesOf(saveId: string): Promise<{ id: string; path: string }[]>;
+  opened(id: string): Promise<void>;
+};
 export type Trashed = Item & { deletedAt: string };
 export type CollInfo = { /** what people see, when it isn't the key */ name?: string; /** the template it was made from */ project?: string; parent?: string; tags?: string[]; cover?: string; color?: string; pinned?: string };
 export type ProjectSpec = { name: string; project?: string; color?: string; /** in the first setup: the five Pandora starts with go */ fresh?: boolean; inside: { name: string; color?: string; inside: string[] }[] };
@@ -64,6 +111,10 @@ export type UpdateState = {
 };
 
 type Api = {
+  collections: Collections;
+  onChange(fn: (c: Change) => void): () => void;
+  /** Gives back what was undone or done again, or null when there is nothing. */
+  undo(id?: number): Promise<Did | null>; redo(): Promise<Did | null>; /** the newest thing that can be undone */ lastDid(): Promise<Did | null>;
   getLibrary(): Promise<Library>;
   onLibrary(fn: (l: Library | LibraryPatch) => void): void;
   onFocusItem(fn: (id: string) => void): void;

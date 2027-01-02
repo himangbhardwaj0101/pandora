@@ -25,6 +25,7 @@
     "@tesseract.js-data/eng": "^1.0.0",
     "distortion-waves": "0.1.0",
     "electron-updater": "^6.8.11",
+    "fractional-indexing": "^4.0.0",
     "koffi": "^3.5.1",
     "metal-fx": "2.0.11",
     "motion": "^12.43.0",
