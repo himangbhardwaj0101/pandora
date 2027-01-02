@@ -99,7 +99,7 @@ const trayIcon = () => { if (mac) return mac.menuBarIcon(); const own = path.joi
 const forWidget = () => {
   const near = settings.helper === 'mneme' && mneme ? mneme.near(lib.data.items, settings.mnemeKeep, lib.info) : { items: [] }; // the Shelf shows its own saves
   const names = Object.fromEntries(near.items.flatMap((i) => (i.kind === 'note' ? savesIn(i.text) : [])).map((id) => [id, nameOf(id)])); // what the chips in those notes say
-  return { ...lib.outline(), ...near, names, trash: [], tags: lib.allTags() };
+  return { ...lib.outline(), ...near, names, deep: deep(), trash: [], tags: lib.allTags() };
 };
 function broadcast() {
   clearTimeout(broadcastTimer); broadcastTimer = null;
@@ -107,18 +107,44 @@ function broadcast() {
   if (widget && !widget.isDestroyed()) widget.webContents.send('library:changed', forWidget());
   if (gallery && !gallery.isDestroyed()) gallery.webContents.send('library:changed', galleryUpdate());
 }
+// ---------- boards (lib/boards.js) ----------
+let boards = null, boardWins = null;
+const toBoards = (channel, data) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, data); };
+function startBoards() {
+  boards = new (require('./lib/boards').Boards)(() => lib);
+  boardWins = require('./lib/boardwin').createBoardWindows({
+    handle, boards: () => boards, say: toBoards, keys: () => { bindKeys(); refreshTray(); },
+    page: (win, query) => win.loadFile(path.join(__dirname, 'dist-renderer', 'board.html'), { query }),
+    owner: () => (gallery && !gallery.isDestroyed() ? gallery : undefined),
+    look: () => ({ backgroundColor: lightNow() ? '#FAFAFC' : '#0F0F0F', icon: appIcon() }),
+  });
+  // A link's picture and title again. The old picture only goes once there is a new one; a title someone wrote stays.
+  handle('boards:refresh', async (id) => {
+    const it = lib._find(id), l = lib; if (!it || it.kind !== 'link' || !it.url) throw new Error('This isn’t a link');
+    const r = await resolveLink(it.url, net.fetch.bind(net)); if (l !== lib || !lib._find(id)) return;
+    const s = r.image ? nativeImage.createFromBuffer(r.image.buffer) : null;
+    if (!s || s.isEmpty()) throw new Error('That page has no picture to show');
+    lib.newLook(id, { title: r.title, buffer: r.image.buffer, ext: r.image.ext, width: s.getSize().width, height: s.getSize().height, small: smallOf(s), ...analyzeImage(s) });
+    queueText(id); broadcast();
+  });
+  // A copy of each picture, 1024 wide, made by the window that first needs it: a board of large pictures doesn't hold them all whole.
+  handle('boards:mid', (file, bytes) => { const at = midPath(file); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, Buffer.from(bytes)); });
+}
+const midPath = (file) => path.join(app.getPath('userData'), 'board-pictures', `${path.basename(file)}.webp`);
 // The gallery is sent the whole library once (when it asks, or after a
 // library switch), and after that only the saves that changed plus the order
 // of ids: a comment on one save in 10,000 sends one save, not 13 MB.
 let sentLib = null;
+// Does a collection show what is in the smaller ones inside it? Always did before 1.5, so it stays on for who came from there.
+const deep = () => settings.showSmaller ?? !!lib.db.meta('movedFrom');
 function galleryUpdate() {
   const ch = lib.takeChanges();
-  if (sentLib !== lib || ch.all || ch.ids.size > 2000) { sentLib = lib; return { ...lib.data, ...lib.outline() }; }
+  if (sentLib !== lib || ch.all || ch.ids.size > 2000) { sentLib = lib; return { ...lib.data, ...lib.outline(), deep: deep() }; }
   const changed = [];
   const pick = (list) => { for (const i of list) if (ch.ids.has(i.id)) changed.push(i); };
   pick(lib.data.items); pick(lib.data.trash);
   const d = lib.data;
-  return { patch: { ...lib.outline(), items: d.items.map((i) => i.id), trash: d.trash.map((i) => i.id), changed } };
+  return { patch: { ...lib.outline(), deep: deep(), items: d.items.map((i) => i.id), trash: d.trash.map((i) => i.id), changed } };
 }
 let broadcastTimer = null;
 function broadcastSoon(ms = 400) { if (!broadcastTimer) broadcastTimer = setTimeout(() => { broadcastTimer = null; broadcast(); }, ms); }
@@ -500,6 +526,8 @@ const taken = {}; // held by another app
 let keysOff = false; // Settings is listening for new ones, so they must reach the page
 function bindKeys() {
   globalShortcut.unregisterAll();
+  // While a board lets clicks through, these keys always get you out of it.
+  if (boardWins && boardWins.locked().length) { try { globalShortcut.register('CommandOrControl+Alt+U', () => boardWins.unlock()); } catch {} }
   if (keysOff) return;
   const map = keys.keymap(settings);
   for (const k of Object.keys(RUN)) taken[k] = false;
@@ -556,6 +584,7 @@ function refreshTray() {
     settings.helper === 'mneme' ? { label: 'Open Shelf', ...(settings.mnemeShortcut ? { accelerator: settings.mnemeShortcut } : {}), click: toggleMneme }
       : settings.helper === 'none' ? null : { label: widget && widget.isVisible() ? 'Hide Bubble' : 'Show Bubble', ...(settings.shortcut ? { accelerator: settings.shortcut } : {}), click: toggleWidget },
     { label: 'Save what I copied', ...(settings.saveShortcut ? { accelerator: settings.saveShortcut } : {}), click: saveCopied },
+    boardWins && boardWins.locked().length ? { label: 'Unlock the board', accelerator: 'CommandOrControl+Alt+U', click: () => boardWins.unlock() } : null,
     { type: 'separator' },
     settings.helper !== 'pyxis' ? null : { label: 'Keep Bubble on top' /* the Shelf always is */, type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
     { label: mac ? 'Open at login' : 'Start with Windows', type: 'checkbox', checked: login, click: (m) => { startup.set(m.checked); refreshTray(); } },
@@ -621,16 +650,15 @@ function trimThumb(file) { // one made before that
   } catch (e) { console.error('thumbnail not trimmed', e && e.message); }
 }
 
+function smallOf(whole) { const img = middle(whole); return (img.getSize().width > 520 ? img.resize({ width: 520, quality: 'good' }) : img).toJPEG(82); }
 function makeThumb(it) {
   if (!it || !it.image) return;
   if (tooBig(lib.imagePath(it.image))) return;
   try {
     const whole = nativeImage.createFromPath(lib.imagePath(it.image));
     if (whole.isEmpty()) return;
-    const img = middle(whole), { width } = img.getSize();
-    const small = width > 520 ? img.resize({ width: 520, quality: 'good' }) : img;
     const file = it.id + '.jpg';
-    fs.writeFileSync(lib.thumbPath(file), small.toJPEG(82));
+    fs.writeFileSync(lib.thumbPath(file), smallOf(whole));
     lib.setMeta(it.id, { thumb: file });
   } catch (e) { console.error('thumbnail failed', it.id, e && e.message); }
 }
@@ -813,17 +841,17 @@ async function copiedPictures() {
 const dragDir = () => { const d = path.join(app.getPath('temp'), 'Pandora drag'); fs.mkdirSync(d, { recursive: true }); return d; };
 
 // ---------- IPC ----------
-// For the newer calls: only Pandora's own pages may ask.
+// For the newer calls: only Pandora's own pages may ask. `this` in fn is the event.
 const OURS = pathToFileURL(path.join(__dirname, 'dist-renderer')).toString();
 function handle(channel, fn) {
-  ipcMain.handle(channel, (e, ...args) => { if (!e.senderFrame || !e.senderFrame.url.startsWith(`${OURS}/`)) throw new Error('Blocked sender'); return fn(...args); });
+  ipcMain.handle(channel, (e, ...args) => { if (!e.senderFrame || !e.senderFrame.url.startsWith(`${OURS}/`)) throw new Error('Blocked sender'); return fn.apply(e, args); });
 }
 
 function registerIpc() {
   ipcMain.handle('library:get', (e) => {
     if (widget && e.sender === widget.webContents) return forWidget();
     if (gallery && e.sender === gallery.webContents) { sentLib = lib; lib.takeChanges(); }
-    return { ...lib.data, ...lib.outline() };
+    return { ...lib.data, ...lib.outline(), deep: deep() };
   });
 
   // Told once, the first time the gallery opens after it happened.
@@ -969,9 +997,9 @@ function registerIpc() {
   ipcMain.handle('discard', (_e, token) => { dropTemp(pending.get(token)); pending.delete(token); });
   // ---- the library base (docs/library.md) ----
   const colls = {
-    list: () => lib.listCollections(), create: (name, parent, rule) => lib.createCollection(name, { parent, rule }),
+    list: () => lib.listCollections(), create: (name, parent, rule, more) => lib.createCollection(name, { parent, rule, hidden: !!(more && more.hidden), info: (more && more.info) || undefined }),
     update: (id, { name, colour, parentId, coverId, rule } = {}) => { lib.setCollectionInfo(id, { ...(name !== undefined ? { name } : {}), ...(colour !== undefined ? { color: colour } : {}), ...(parentId !== undefined ? { parent: parentId } : {}), ...(coverId !== undefined ? { cover: coverId && /^(k|u|b\d)/.test(coverId) && !lib._find(coverId) ? coverId : coverId && `k${coverId}` } : {}), ...(rule ? { rule } : {}) }); },
-    add: (id, ids) => lib.addToCollection(id, ids), move: (from, to, ids) => lib.moveSaves(from, to, ids), remove: (id, ids) => lib.removeFromCollection(id, ids), onBoards: (id, ids) => lib.onBoards(id, ids),
+    add: (id, ids) => lib.addToCollection(id, ids), move: (from, to, ids) => lib.moveSaves(from, to, ids, { inside: deep() }), remove: (id, ids, only) => lib.removeFromCollection(id, ids, { inside: !only && deep() }), onBoards: (id, ids, only) => lib.onBoards(id, ids, { inside: !only && deep() }), unsort: (ids) => lib.unsort(ids),
     reorder: (id, save, before) => lib.reorderSave(id, save, before || null), order: (id) => lib.orderOf(id),
     delete: (id) => lib.deleteCollection(id), restore: (ids, at) => lib.restoreCollections(ids, at), purge: (ids) => lib.purgeCollections(ids),
     setAccess: (id, a) => lib.setAccess(id, a), shareCount: (id) => lib.shareCount(id), setCurrent: (id) => lib.setCurrent(id || null), homesOf: (id) => lib.homesOf(id), opened: (id) => lib.openedCollection(id)
@@ -991,6 +1019,7 @@ function registerIpc() {
   ipcMain.handle('items:tag', (_e, ids, change) => { const r = lib.tagItems(ids, change); broadcast(); return r; });
   ipcMain.handle('item:update', (_e, id, patch) => { const r = lib.updateItem(id, patch); broadcast(); return r; });
   ipcMain.handle('item:delete', (_e, id) => { lib.deleteItem(id); broadcast(); });
+  handle('item:deleteMany', (ids) => { const did = lib.deleteItems(ids); broadcast(); return did; });
   ipcMain.handle('trash:restore', (_e, ids) => { const n = lib.restoreItems(ids); broadcast(); return n; });
   ipcMain.handle('trash:purge', (_e, ids) => { const n = lib.purgeItems(ids); broadcast(); return n; });
 
@@ -1160,7 +1189,7 @@ function registerIpc() {
     keys: keys.keymap(settings), taken: Object.keys(taken).filter((k) => taken[k]), saveKeyNew: settings.saveKeyTold === false, helper: settings.helper, mnemeKeep: settings.mnemeKeep, alwaysOnTop: settings.alwaysOnTop,
     openAtLogin: startup.get(), version: app.getVersion(), libraryMissing,
     maskQuiet: settings.maskQuiet || [], autoBackup: !!settings.autoBackup, lastBackup: settings.lastBackup, backupDir: backupDir(),
-    trashDays: settings.trashDays, theme: settings.theme, mode: settings.mode, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false, notes: tidyPrefs(settings.notes),
+    showSmaller: deep(), dragAdds: !!settings.dragAdds, collectHours: settings.collectHours ?? 8, trashDays: settings.trashDays, theme: settings.theme, mode: settings.mode, highContrast: !!settings.highContrast, lite: !!settings.lite, tourDone: !!settings.tourDone, widgetLocked: !!settings.widgetLocked, widgetMini: !!settings.widgetMini, widgetCorner: settings.widgetCorner !== false, setupDone: !!settings.setupDone, autoUpdate: settings.autoUpdate !== false, notes: tidyPrefs(settings.notes),
   });
   ipcMain.handle('settings:get', () => settingsSnap());
   ipcMain.handle('keys:set', (_e, changes) => { setKeys(Object(changes)); return settingsSnap(); });
@@ -1187,6 +1216,9 @@ function registerIpc() {
     else if (key === 'notes') { settings.notes = tidyPrefs(value); saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('notes:prefs', settings.notes); }
     // "Don't ask about phone numbers": the kinds Pandora no longer offers to mask.
     else if (key === 'maskQuiet') { settings.maskQuiet = (Array.isArray(value) ? value : []).filter((k) => PRIVATE[k]?.ask); saveSettings(); for (const w of [widget, gallery]) if (w && !w.isDestroyed()) w.webContents.send('mask:quiet', settings.maskQuiet); }
+    else if (key === 'showSmaller') { settings.showSmaller = !!value; saveSettings(); broadcast(); }
+    else if (key === 'dragAdds') { settings.dragAdds = !!value; saveSettings(); }
+    else if (key === 'collectHours') { const h = Number(value); if (![0, 1, 4, 8, 24].includes(h)) throw new Error('Pick 1, 4, 8 or 24 hours, or never'); settings.collectHours = h; saveSettings(); lib.collectHours = h; lib.checkCurrent(); broadcast(); }
     else if (key === 'autoUpdate') { settings.autoUpdate = !!value; saveSettings(); if (value) updates.check({ quiet: true }); }
     else if (key === 'tourDone') { settings.tourDone = !!value; saveSettings(); }
     else if (key === 'setupDone') {
@@ -1405,6 +1437,7 @@ app.whenReady().then(() => {
     const name = decodeURIComponent(u.pathname.replace(/^\//, ''));
     if (u.host === 'pending') { const p = pending.get(name.replace(/\.\w+$/, '')); return p && p.file ? media.serve(p.file, req.headers.get('range')) : new Response(null, { status: 404 }); }
     if (u.host === 'img' && media.mediaOf(name)) return media.serve(lib.imagePath(name), req.headers.get('range'));
+    if (u.host === 'mid') { const at = midPath(name); if (!fs.existsSync(at)) return new Response(null, { status: 204 }); return net.fetch(pathToFileURL(at).toString()); }
     const small = u.host === 'notethumb' && lib.notePath(name, true);
     const file = small ? (fs.existsSync(small) ? small : lib.notePath(name)) : u.host === 'note' ? lib.notePath(name) : u.host === 'thumb' ? lib.thumbPath(name) : u.host === 'cover' ? lib.coverPath(name) : lib.imagePath(name);
     // CORS so Kyma (distortion-waves) can picture saves: it fetches images to draw the pill.
@@ -1436,7 +1469,7 @@ app.whenReady().then(() => {
   mneme = new Mneme(path.join(app.getPath('userData'), 'mneme.json')); adoptNames(lib);
   // Saves didn't remember how they came in before 1.4: what the Shelf still keeps is where its page starts from.
   for (const c of mneme.clips) lib.came((c.parts || [c.id]).filter((id) => { const i = lib.data.items.find((x) => x.id === id); return i && !(i.via && i.via.shelf); }), 'shelf', c.at);
-  registerIpc();
+  registerIpc(); startBoards();
   if (mac) for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => setTimeout(placeShelf, 300));
   if (mac) mac.menu({ openGallery, updates: checkForUpdatesFromTray });
   if (settings.helper !== 'none') createWidget();
@@ -1507,7 +1540,7 @@ function adoptNames(l) { const to = l.db.meta('movedNames') || {}; if (mneme.cat
 // Opens a library and wires up what the app needs to hear from it.
 function openLibrary(root) {
   const l = new Library(root, app.getPath('userData'));
-  l.collectHours = settings.collectHours;
+  l.collectHours = settings.collectHours ?? 8;
   // What a source chip in a note says (lib/marks.js).
   noteNames((id) => { const i = (l._find(id) || l.data.trash.find((x) => x.id === id) || l.data.boards.find((x) => x.id === id)); return i && (i.masked ? maskText(i.title) : i.title); });
   // Every window hears what changed (docs/library.md), and the ones that keep a copy of the saves get them a moment later.

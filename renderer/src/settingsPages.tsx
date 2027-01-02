@@ -3,12 +3,12 @@
 import * as React from 'react';
 import { os } from './os';
 import type { Helper } from './api';
-import { BackupIcon, ChevronLeftIcon, CloseIcon, DeleteIcon, FolderIcon, InfoIcon, KeyboardIcon, PaletteIcon, PlayIcon, PowerOnIcon, RestartIcon, SearchIcon, ShelfIcon, BubbleIcon, ClipboardIcon, NoteIcon, ThemeIcon } from './icons';
+import { BackupIcon, ChevronLeftIcon, CloseIcon, DeleteIcon, FolderIcon, InfoIcon, KeyboardIcon, PaletteIcon, PlayIcon, PowerOnIcon, RestartIcon, SearchIcon, ShelfIcon, BubbleIcon, ClipboardIcon, NoteIcon, StackIcon, ThemeIcon } from './icons';
 import { useHelper } from './helper';
 import { actionsFor } from './keymap';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 
-export type SettingsPage = 'widget' | 'shortcuts' | 'notes' | 'library' | 'backup' | 'trash' | 'look' | 'effects' | 'windows' | 'updates' | 'tour' | 'about';
+export type SettingsPage = 'widget' | 'shortcuts' | 'notes' | 'collections' | 'library' | 'backup' | 'trash' | 'look' | 'effects' | 'windows' | 'updates' | 'tour' | 'about';
 type Page = { id: SettingsPage; name: string; sub: string; icon: React.ReactNode };
 // The picture of the one you chose.
 function QuickIcon() { const h = useHelper(); return h === 'mneme' ? <ShelfIcon /> : h === 'pyxis' ? <BubbleIcon /> : <ClipboardIcon />; }
@@ -21,6 +21,7 @@ const GROUPS: [string, Page[]][] = [
     { id: 'notes', name: 'Notes', sub: 'How your notes look, and how they feel to write.', icon: <NoteIcon /> },
   ]],
   ['Library', [
+    { id: 'collections', name: 'Collections', sub: 'What dragging does, and how long Collect here lasts.', icon: <StackIcon /> },
     { id: 'library', name: 'Folder', sub: os('Where the box lives on this PC.'), icon: <FolderIcon /> },
     { id: 'backup', name: 'Backup', sub: 'Keep a spare box, just in case.', icon: <BackupIcon /> },
     { id: 'trash', name: 'Trash', sub: 'How long deleted saves wait.', icon: <DeleteIcon /> },
@@ -45,6 +46,7 @@ const SETTINGS: Setting[] = [
   ['widget', 'Show Bubble in the corner', 'hide', 'pyxis'], ['widget', 'Keep on top', 'always above', 'pyxis'], ['widget', 'Lock Bubble in place', 'drag move', 'pyxis'], ['widget', 'Lost Bubble?', 'reset position', 'pyxis'],
   ['notes', 'Highlight colour', 'marker color yellow'], ['notes', 'Show it for selected words', 'formatting bar dial toolbar show hide selected words'], ['notes', 'Style', 'formatting bar dial radial round ring wheel'], ['notes', 'Buttons in the bar', 'formatting bar bold italic underline customize reorder hide reset toolbar'], ['notes', 'Text size', 'font bigger smaller large'], ['notes', 'Writing font', 'serif sans mono typeface'], ['notes', 'Finished items', 'done ticked list hide bottom checklist'], ['notes', 'Spell check', 'spelling typo dictionary'],
   ['notes', 'Offer to mask phone numbers', 'private hide mask ask popover'], ['notes', 'Offer to mask UPI IDs', 'private hide mask ask payment'], ['notes', 'Offer to mask dates of birth', 'private hide mask ask birthday'], ['notes', 'Offer to mask addresses', 'private hide mask ask home'],
+  ['collections', 'Dragging between collections', 'move add copy'], ['collections', 'Stop collecting after', 'collect here hours quiet current never'], ['collections', 'Show smaller collections’ saves', 'sub-collections inside nested'],
   ['library', 'Library folder', 'move change onedrive sync location'],
   ['backup', 'Backup', 'restore zip export'], ['backup', 'Back up every week', 'automatic'],
   ['trash', 'Empty Trash automatically', 'delete days'],

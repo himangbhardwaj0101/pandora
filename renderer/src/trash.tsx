@@ -4,13 +4,14 @@ import * as React from 'react';
 import { os } from './os';
 import { KeyBand } from './GreekKey';
 import { AnimatePresence, motion } from 'motion/react';
-import { api, errText, thumbSrc, type Trashed } from './api';
+import { api, errText, thumbSrc, type GoneColl, type Trashed } from './api';
+import { didNow, undoIt } from './Moves';
 import { shown } from './secrets';
 import { plainWords } from './notes';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { CheckIcon, ChevronDownIcon, CloseIcon, DeleteIcon, RestoreIcon, TimerIcon, DeleteForeverIcon } from './icons';
+import { BoardIcon, CheckIcon, ChevronDownIcon, CloseIcon, DeleteIcon, RestoreIcon, TimerIcon, DeleteForeverIcon } from './icons';
 import { HeatEmpty } from './HeatIcons';
 import { spring, quick, pop } from './motion';
 import { Kyma } from './kyma';
@@ -62,10 +63,10 @@ function TrashCard({ t, order, days, selected, selecting, onSelect, onRestore, o
   return (
     <motion.article data-fold='card' layout layoutDependency={order} exit={{ opacity: 0, scale: 0.94, transition: quick }} transition={spring}
       className={`group relative aspect-[4/3] overflow-hidden rounded-2xl bg-card border ${selected ? 'pd-heat-ring border-transparent' : 'border-foreground/10'}`}>
-      <button type='button' data-grid-cell onClick={onSelect} aria-pressed={selected} aria-label={`Select ${shown(t, t.title) || 'save'}${src || t.kind === 'note' ? '' : `, ${t.site || 'Link'}`}`} className='absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50'>
+      <button type='button' data-grid-cell onClick={onSelect} aria-pressed={selected} aria-label={`Select ${shown(t, t.title) || 'save'}${src || t.kind === 'note' ? '' : `, ${(t.kind as string) === 'board' ? 'Board' : t.site || 'Link'}`}`} className='absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50'>
         {t.kind === 'note' ? <div className='flex size-full flex-col gap-1.5 overflow-hidden p-4 pt-12 text-left opacity-70 transition-opacity group-hover:opacity-100'><span className='line-clamp-5 whitespace-pre-wrap text-sm leading-5 text-foreground/85 [overflow-wrap:anywhere]'>{shown(t, plainWords(t.text || '')) || shown(t, t.title)}</span></div>
           : src ? <img src={src} alt='' loading='lazy' decoding='async' className={`size-full object-cover opacity-55 grayscale-[35%] transition-[opacity,filter] duration-300 group-hover:opacity-80 group-hover:grayscale-0 ${t.masked ? 'scale-110 blur-2xl' : ''}`} />
-          : <div className='flex size-full items-center justify-center bg-primary/10 text-sm text-muted-foreground'>{t.site || 'Link'}</div>}
+          : <div className='flex size-full items-center justify-center bg-primary/10 text-sm text-muted-foreground'>{(t.kind as string) === 'board' ? <span className='flex max-w-[85%] flex-col items-center gap-2 pt-6 text-center'><BoardIcon className='size-5' /><span className='line-clamp-2'>{t.title}</span></span> : t.site || 'Link'}</div>}
       </button>
       <span className={`pointer-events-none absolute left-2.5 top-2.5 flex h-7 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium ${soon ? 'bg-destructive/85 not-dark:bg-destructive/95 text-background' : 'bg-background/92 text-foreground'}`}>
         <TimerIcon className='size-3.5' />{ms < DAY - HOUR / 2 ? `Deletes in ${inTime(ms)}` : `${inTime(ms)} left`}
@@ -82,7 +83,30 @@ function TrashCard({ t, order, days, selected, selecting, onSelect, onRestore, o
 }
 
 type ToastFn = (t: { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number }) => void;
-export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]; days: number; onDays: (d: number) => void; showToast: ToastFn }) {
+/** A deleted collection: it comes back with the smaller ones in it, its boards and its order. */
+function GoneRow({ c, days, showToast }: { c: GoneColl; days: number; showToast: ToastFn }) {
+  const [sure, setSure] = React.useState(false), left = Math.max(0, Date.parse(c.at) + days * DAY - Date.now()), n = (k: number, w: string) => k && `${k} ${w}${k === 1 ? '' : 's'}`;
+  const back = async () => { try { await api.collections.restore([c.id]); const did = await didNow(); showToast({ kind: 'ok', text: `Restored ${c.name}`, sub: 'With its saves, its order and its boards.', action: 'Undo', act: () => undoIt(did), ms: 5000 }); } catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t restore', sub: errText(e) }); } };
+  const gone = async () => { setSure(false); try { await api.collections.purge([c.id]); showToast({ kind: 'ok', text: `Deleted ${c.name} forever`, ms: 3000 }); } catch (e) { showToast({ kind: 'bad', text: 'Couldn\'t delete', sub: errText(e) }); } };
+  return (
+    <div className='flex min-h-16 items-center gap-3 rounded-2xl border border-foreground/10 bg-card py-2.5 pl-4 pr-2.5'>
+      <span aria-hidden className='size-3 flex-none rounded-full' style={{ background: c.color || 'var(--muted-foreground)' }} />
+      <span className='flex min-w-0 flex-1 flex-col'><span title={c.name} className='truncate text-sm font-medium'>{c.name}</span>
+        <span className='truncate text-xs text-muted-foreground'>{[n(c.ids.length - 1, 'collection') && `${n(c.ids.length - 1, 'collection')} in it`, n(c.saves, 'save'), n(c.boards, 'board'), `${inTime(left)} left`].filter(Boolean).join(' · ')}</span></span>
+      <Button className='h-9 flex-none rounded-full' aria-label={`Restore ${c.name}`} onClick={back}><RestoreIcon data-icon='inline-start' />Restore</Button>
+      <Button variant='ghost' size='icon' className='size-9 flex-none rounded-full text-destructive' aria-label={`Delete ${c.name} forever`} title='Delete forever' onClick={() => setSure(true)}><DeleteForeverIcon /></Button>
+      <Dialog open={sure} onOpenChange={setSure}>
+        <DialogContent showCloseButton={false} role='alertdialog' className='sm:max-w-[420px]'>
+          <DialogHeader><DialogTitle className='text-xl font-semibold [overflow-wrap:anywhere]'>Delete {c.name} forever?</DialogTitle>
+            <DialogDescription>{c.boards ? 'Its boards go too. ' : ''}Your saves stay in your library. This can’t be undone.</DialogDescription></DialogHeader>
+          <DialogFooter><Button variant='outline' size='lg' onClick={() => setSure(false)}>Cancel</Button><Button size='lg' className='bg-destructive text-background hover:bg-destructive/85' onClick={gone}>Delete forever</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export function TrashView({ items, colls = [], days, onDays, showToast }: { items: Trashed[]; /** deleted collections, each with what went with it */ colls?: GoneColl[]; days: number; onDays: (d: number) => void; showToast: ToastFn }) {
   const [gone, setGone] = React.useState<string[]>([]); // hidden at once while main catches up
   const list = items.filter((t) => !gone.includes(t.id));
   // A big Trash (a tenth of a 10,000-save library) is drawn a page at a time: more cards are added as you scroll near the end.
@@ -142,7 +166,7 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
           <motion.div key='head' initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0, transition: spring }} exit={{ opacity: 0, y: 6, transition: quick }} className='flex flex-wrap items-center gap-3'>
             <div data-fold='move' className='mr-auto flex min-w-0 items-baseline gap-3'>
               <h1 className='m-0 text-xl font-semibold tracking-tight'>Trash</h1>
-              <span className='text-sm text-muted-foreground'>{list.length ? `${list.length} ${list.length === 1 ? 'save' : 'saves'}` : 'Nothing here'}</span>
+              <span className='text-sm text-muted-foreground'>{[list.length && plural(list.length), colls.length && `${colls.length} ${colls.length === 1 ? 'collection' : 'collections'}`].filter(Boolean).join(' and ') || 'Nothing here'}</span>
             </div>
             <Button variant='outline' className='h-9 rounded-full' disabled={!list.length} onClick={() => setSelectMode(true)}><CheckIcon data-icon='inline-start' />Select</Button>
             <TimerPicker days={days} onPick={pick} open={timerOpen} onOpenChange={setTimerOpen} />
@@ -159,6 +183,12 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
         </div>
       )}
 
+      {colls.length > 0 && !selecting && (
+        <section aria-label='Deleted collections' className='grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))]'>
+          {colls.map((c) => <GoneRow key={`${c.id} ${c.at}`} c={c} days={days} showToast={showToast} />)}
+        </section>
+      )}
+
       {list.length ? (
         <motion.div layout layoutDependency={order} className='grid gap-4 [grid-template-columns:repeat(var(--pd-grid),minmax(0,1fr))]'>
           <AnimatePresence initial={false}>
@@ -171,7 +201,7 @@ export function TrashView({ items, days, onDays, showToast }: { items: Trashed[]
         </motion.div>
       ) : null}
       {list.length > limit && <div ref={more} aria-hidden className='h-px flex-none' />}
-      {list.length ? null : (
+      {list.length || colls.length ? null : (
         (() => {
           const inner = (<>
             <div ref={iconRef}><HeatEmpty size={64} /></div>

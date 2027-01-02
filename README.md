@@ -54,7 +54,7 @@ You need macOS 13 or newer. Take the Apple silicon file if About This Mac says *
 
 ## Where your saves live
 
-In your Documents folder, in `Pandora`. `pandora.json` holds your collections and saves, and `images` holds every picture as a normal file, so they're yours to back up, sync or simply look at, with or without Pandora. There is no account. Pandora goes online to fetch the page or picture behind a link you save, and to look for updates, which you can switch off.
+In your Documents folder, in `Pandora`. `library.db` holds your collections and saves, and `images` holds every picture as a normal file, so they're yours to back up, sync or simply look at, with or without Pandora. There is no account. Pandora goes online to fetch the page or picture behind a link you save, and to look for updates, which you can switch off.
 
 ## Build it yourself
 

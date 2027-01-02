@@ -1,5 +1,7 @@
 import type { NotePrefs } from './noteprefs';
 import { glow, stepped } from './tint';
+// @ts-expect-error plain CommonJS file, bundled by Vite (see commonjsOptions in vite.config.mts)
+import R from '../../lib/rules.js';
 
 /** box: the part of the picture it is about, as [left, top, width, height] out of 1 */
 export type Comment = { text: string; at: string; box?: [number, number, number, number] };
@@ -46,16 +48,19 @@ export type CollRow = { id: string; parentId: string | null; name: string; colou
 export type Collections = {
   list(): Promise<CollRow[]>;
   /** Gives back its id. */
-  create(name: string, parentId?: string | null, rule?: Rule | null): Promise<string>;
+  create(name: string, parentId?: string | null, rule?: Rule | null, more?: { /** not in Bubble's list */ hidden?: boolean; info?: { tags?: string[]; cover?: string | null; color?: string } }): Promise<string>;
   update(id: string, patch: { name?: string; colour?: string | null; parentId?: string | null; coverId?: string | null; rule?: Rule }): Promise<void>;
   /** The saves that weren't in it yet. */
   add(id: string, saveIds: string[]): Promise<string[]>;
   move(from: string, to: string, saveIds: string[]): Promise<void>;
   /** Takes them off this collection's boards too. onBoards says how many boards that is. */
-  remove(id: string, saveIds: string[]): Promise<void>;
-  onBoards(id: string, saveIds: string[]): Promise<number>;
+  /** only = not out of the smaller ones inside it, which otherwise goes by what it shows. */
+  remove(id: string, saveIds: string[], only?: boolean): Promise<void>;
+  onBoards(id: string, saveIds: string[], only?: boolean): Promise<number>;
+  /** Out of every collection. */
+  unsort(saveIds: string[]): Promise<void>;
   /** beforeId null = to the end. */
-  reorder(id: string, saveId: string, beforeId: string | null): Promise<void>;
+  reorder(id: string, saveId: string | string[], beforeId: string | null): Promise<void>;
   /** The saves of one collection in its own order. */
   order(id: string): Promise<string[]>;
   delete(id: string): Promise<{ ids: string[]; at: string; saves: number; boards: number; /** for undo() */ did: number | null }>;
@@ -75,11 +80,11 @@ export type GoneColl = { id: string; name: string; ids: string[]; at: string; co
 /** A board, as the lists know it. What is on it: window.pandora.boards. */
 export type BoardItem = { id: string; kind: 'board'; title: string; collections: string[]; createdAt: string };
 export type ProjectSpec = { name: string; project?: string; color?: string; /** in the first setup: the five Pandora starts with go */ fresh?: boolean; inside: { name: string; color?: string; inside: string[] }[] };
-export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[]; /** in the small windows: the titles of saves their notes point at */ names?: Record<string, string>;
+export type Library = { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; items: Item[]; trash?: Trashed[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; /** a collection shows what is in the smaller ones inside it */ deep?: boolean; /** only Bubble's window gets this: every tag there is, the most used first */ tags?: string[]; /** in the small windows: the titles of saves their notes point at */ names?: Record<string, string>;
   /** only the Shelf's window gets this: its stars, its collection buttons, and how many saves each has */ shelf?: { fav: string[]; cats: string[]; n: Record<string, number> } };
 // What main sends after the first full library: only the saves that changed,
 // plus every id in order (see galleryUpdate in main.js).
-export type LibraryPatch = { patch: { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; items: string[]; trash: string[]; changed: (Item | Trashed)[] } };
+export type LibraryPatch = { patch: { info?: Record<string, CollInfo>; collections: string[]; widgetHidden: string[]; lastCollection: string; boards?: BoardItem[]; goneCollections?: GoneColl[]; current?: Current | null; /** a collection shows what is in the smaller ones inside it */ deep?: boolean; items: string[]; trash: string[]; changed: (Item | Trashed)[] } };
 
 // Applies a patch to the library the window has. Saves that didn't change keep
 // the same object, so everything cached per save stays valid. Returns null if
@@ -95,7 +100,7 @@ export function applyLibraryUpdate(old: Library | null, m: Library | LibraryPatc
   const items: Item[] = [], trash: Trashed[] = [];
   for (const id of p.items) { const i = by.get(id); if (!i) return null; items.push(i as Item); }
   for (const id of p.trash) { const i = by.get(id); if (!i) return null; trash.push(i as Trashed); }
-  return { ...old, info: p.info, collections: p.collections, widgetHidden: p.widgetHidden, lastCollection: p.lastCollection, boards: p.boards, goneCollections: p.goneCollections, current: p.current, items, trash };
+  return { ...old, info: p.info, collections: p.collections, widgetHidden: p.widgetHidden, lastCollection: p.lastCollection, boards: p.boards, goneCollections: p.goneCollections, current: p.current, deep: p.deep, items, trash };
 }
 
 /** backup / nothing: a damaged library file, and what Pandora could bring back; full / error: a change couldn't be written. */
@@ -127,7 +132,46 @@ export type Notes = {
   accept(suggestionId: string): Promise<number | null>; skip(suggestionId: string): Promise<void>;
   typing(id: string, on: boolean): Promise<void>;
 };
+// ---------------- boards (lib/boards.js) ----------------
+/** What is on a board and where. A `save` is only pointed at: everything done to it here is in `extra`. */
+export type Placement = { id: string; board_id: string; type: 'save' | 'text' | 'arrow' | 'frame'; save_id: string | null; frame_id: string | null; x: number; y: number; w: number; h: number; layer: string; extra: PlaceExtra | null };
+export type PlaceExtra = {
+  /** the part that shows, as [left, top, width, height] out of 1 */ crop?: [number, number, number, number]; flip?: boolean; grey?: boolean; /** how much of it shows, 0.1 to 1 */ fade?: number;
+  /** a long screenshot, whole */ all?: boolean; mute?: boolean; /** from and to, in seconds */ loop?: [number, number] | true; /** how a colour is written */ code?: 'HEX' | 'RGB' | 'HSL'; /** only a note's title */ folded?: boolean; /** a note somebody made taller or shorter */ tall?: boolean;
+  /** of a text, and beside an arrow */ words?: string; size?: 's' | 'm' | 'l' | 'xl'; colour?: string; /** a frame's */ name?: string; /** moves together with the others that have it */ group?: string;
+  from?: string; to?: string; curve?: boolean; ends?: 'none' | 'one' | 'both';
+};
+export type PlacePatch = { id?: string; /** its name inside this call */ ref?: string; type?: Placement['type']; save_id?: string; frame_id?: string | null; x?: number; y?: number; w?: number; h?: number; layer?: 'front' | 'back'; extra?: { [K in keyof PlaceExtra]: PlaceExtra[K] | null } };
+export type BoardCard = 'picture' | 'video' | 'sound' | 'link' | 'colour' | 'note';
+export type BoardSum = { id: string; name: string; collection: string; createdAt: string; changedAt: string; /** saves on it */ count: number };
+export type BoardPeek = BoardSum & { peek: { type: Placement['type']; x: number; y: number; w: number; h: number; card: BoardCard | null; thumb: string | null }[] };
+export type BoardData = { board: BoardSum & { view: { x: number; y: number; zoom: number } | null; trashed: boolean }; placements: Placement[]; /** null = no longer in the library */ saves: Record<string, (Item & { deletedAt?: string }) | null>; unplaced: number; undo: number; redo: number };
+export type PinMode = 'off' | 'top' | 'through';
+export type PinState = { mode: PinMode; visible: number };
+export type BoardChange = { type: 'board'; id: string } | { type: 'saves'; ids: string[] } | ({ type: 'pin'; id: string } & PinState);
+export type ExportJob = { id: string; ids: string[] | null; frame: string | null; pages: boolean };
+export type Boards = {
+  /** Without a collection: all of them. */
+  list(collection?: string): Promise<BoardPeek[]>;
+  get(id: string): Promise<BoardData | null>;
+  create(collection: string, o?: { name?: string; /** the newest 300 saves, tidied */ fill?: boolean }): Promise<BoardSum>;
+  rename(id: string, name: string): Promise<BoardSum>; trash(id: string, on?: boolean): Promise<void>; view(id: string, v: { x: number; y: number; zoom: number }): Promise<void>;
+  /** Changes what is there and adds what isn't, as one undo step. joined: saves that came into the collection with it. */
+  place(id: string, list: PlacePatch[]): Promise<{ ids: string[]; joined: string[] }>;
+  takeOff(id: string, ids: string[]): Promise<boolean>;
+  addText(id: string, p: PlacePatch): Promise<string>; addFrame(id: string, p: PlacePatch): Promise<string>; addArrow(id: string, from: string, to: string, extra?: PlaceExtra): Promise<string | undefined>;
+  tidy(id: string, o?: { by?: 'order' | 'colour'; ids?: string[]; frame?: string; sizes?: Record<string, [number, number]> }): Promise<boolean>;
+  undo(id: string): Promise<boolean>; redo(id: string): Promise<boolean>; unplaced(id: string): Promise<Item[]>;
+  pin(id: string, mode: PinMode, visible?: number): Promise<PinState>; pinned(id: string): Promise<PinState>; /** every board that lets clicks through, back to normal */ unlock(): Promise<number>; locked(): Promise<number>;
+  /** null: cancelled. scale: what it became, less than asked for when the board is too large for one picture. */
+  export(id: string, o: { as: 'copy' | 'png' | 'pdf'; scale?: number; ids?: string[] | null; frame?: string | null }): Promise<{ path?: string; scale: number } | null>;
+  /** Gets a link's picture and title again. */ refresh(saveId: string): Promise<void>;
+  job(): Promise<ExportJob | null>; drawn(size: { w: number; h: number }): void; keepMid(file: string, bytes: Uint8Array): Promise<void>;
+  onChange(fn: (c: BoardChange) => void): () => void; onLocked(fn: (n: number) => void): () => void;
+};
+
 type Api = {
+  boards: Boards;
   notes: Notes;
   collections: Collections;
   onChange(fn: (c: Change) => void): () => void;
@@ -171,6 +215,8 @@ type Api = {
   updateComment(id: string, at: string, patch: { text?: string; box?: Comment['box'] }): Promise<Item | null>;
   deleteComment(id: string, at: string): Promise<Item | null>;
   deleteItem(id: string): Promise<void>;
+  /** In one step. Gives back what undo() needs. */
+  deleteItems(ids: string[]): Promise<number | null>;
   copyItem(id: string): Promise<'image' | 'link' | 'text' | 'file' | null>;
   downloadItem(id: string): Promise<boolean>;
   revealItem(id: string): Promise<void>;
@@ -179,7 +225,7 @@ type Api = {
   addCollection(name: string, inWidget?: boolean, parent?: string): Promise<string>;
   addProject(spec: ProjectSpec): Promise<{ name: string; made: string[]; /** for undo() */ did: number | null }>;
   renameCollection(from: string, to: string): Promise<string>;
-  setCollectionInfo(name: string, patch: { [K in keyof CollInfo]: CollInfo[K] | null } | { pinned: string | boolean }): Promise<CollInfo | null>;
+  setCollectionInfo(name: string, patch: { [K in keyof CollInfo]: CollInfo[K] | null } & { hidden?: boolean } | { pinned: string | boolean }): Promise<CollInfo | null>;
   addCover(bytes: Uint8Array, ext: string): Promise<string>;
   setCollectionInWidget(name: string, show: boolean): Promise<void>;
   hideWidget(): void;
@@ -200,7 +246,7 @@ type Api = {
   askKeys(id: string, acc: string): Promise<{ wrong?: string; warn?: string; clash?: { id: string; name: string; /** the keys it would get in a swap, '' for none */ gets: string } }>;
   setKeys(changes: Record<string, string>): Promise<Settings>; listenKeys(on: boolean): void;
   getGraphics?(): Promise<{ hardware: boolean; webgl: string; compositing: string } | null>;
-  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'saveKeyTold' | 'helper' | 'mnemeKeep' | 'autoBackup' | 'trashDays' | 'theme' | 'mode' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone' | 'notes' | 'maskQuiet', value: boolean | string | number | NotePrefs | SecretKind[]): Promise<Settings>;
+  setSetting(key: 'alwaysOnTop' | 'openAtLogin' | ShortcutKey | 'saveKeyTold' | 'helper' | 'mnemeKeep' | 'showSmaller' | 'dragAdds' | 'collectHours' | 'autoBackup' | 'trashDays' | 'theme' | 'mode' | 'highContrast' | 'lite' | 'tourDone' | 'widgetLocked' | 'widgetMini' | 'widgetCorner' | 'autoUpdate' | 'setupDone' | 'notes' | 'maskQuiet', value: boolean | string | number | NotePrefs | SecretKind[]): Promise<Settings>;
   restoreFromTrash(ids: string[]): Promise<number>;
   deleteForever(ids: string[]): Promise<number>;
   win(action: 'min' | 'toggle-max' | 'close'): void;
@@ -254,7 +300,7 @@ export type Peek = { sig: string; kind: 'image' | 'link' | 'text'; text: string;
 /** What rests on the screen: Bubble, Shelf, or nothing. */
 export type Helper = 'pyxis' | 'mneme' | 'none';
 export type Settings = { libraryPath: string; maskQuiet?: SecretKind[]; shortcut: string; canCopy: boolean; copyShortcut: string; saveShortcut: string; mnemeShortcut: string; /** every action's keys, by its id (keymap.ts) */ keys: Record<string, string>; taken: string[]; saveKeyNew: boolean; helper: Helper; mnemeKeep: number; alwaysOnTop: boolean; openAtLogin: boolean; version: string; libraryMissing: string | null; autoBackup: boolean; lastBackup: string | null; backupDir: string;
-  trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; mode?: 'light' | 'dark' | 'system'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean; /** how someone likes to write (noteprefs.ts) */ notes?: NotePrefs };
+  showSmaller: boolean; dragAdds: boolean; /** 0 = never */ collectHours: number; trashDays: number; theme: 'default' | 'magma' | 'jade' | 'pink'; mode?: 'light' | 'dark' | 'system'; highContrast?: boolean; lite?: boolean; tourDone: boolean; widgetLocked: boolean; widgetMini: boolean; widgetCorner: boolean; setupDone: boolean; autoUpdate: boolean; /** how someone likes to write (noteprefs.ts) */ notes?: NotePrefs };
 
 declare global { interface Window { pandora: Api } }
 export const api = window.pandora;
@@ -310,10 +356,23 @@ export function saveOf(id: string): Item | undefined {
 /** A save that is here, or a board: what a chip in a note says. */
 export const titleAt = (id: string): string | undefined => known?.boards?.find((b) => b.id === id)?.title ?? known?.names?.[id];
 export const savesNow = () => known?.items || [];
+let deepOn = false, here: Current | null = null;
+/** Does a collection show what is in the smaller ones inside it? A project always does: collections are all it holds. */
+export const showsInside = (name: string) => deepOn || !!infoOf(name).project;
+/** The collection new saves go into (Collect here). */
+export const currentColl = () => here?.id ?? null;
+/** Can a save be put in it by hand? Not in one that fills itself. */
+export const takes = (name: string) => !infoOf(name).rule;
+const READY_INFO: Record<string, CollInfo> = Object.fromEntries((R.READY as { id: string; name: string; rule: Rule }[]).map((r) => [r.id, { name: r.name, rule: r.rule }]));
+/** The ready-made one with everything AI apps added. */
+export const FROM_AI = 'smart-ai';
+/** What an AI app may do with it: its own choice, or the one above it. Private above always wins. */
+export function accessOf(name: string): Access { let a: Access = 'not_shared'; for (const c of chainOf(name)) { if (a === 'private') break; a = infoOf(c).access || a; } return a; }
+
 export function takeLibrary(l: Library) {
   known = l; byId = null;
-  info = l.info || {};
-  const key = JSON.stringify(info) + l.collections.join('\n');
+  info = { ...READY_INFO, ...l.info }; deepOn = !!l.deep; here = l.current || null;
+  const key = `${deepOn} ${here?.id} ` + JSON.stringify(info) + l.collections.join('\n');
   if (key !== infoKey) {
     infoKey = key; infoRev++; inside = new Map();
     for (const c of l.collections) { const up = info[c]?.parent; if (up) inside.set(up, [...(inside.get(up) || []), c]); }

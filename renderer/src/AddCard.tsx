@@ -10,7 +10,7 @@ import { Glow, noMotion, still, type GlowSize } from './glow';
 import { announce } from './announce';
 import { kymaOn } from './kyma';
 
-export type AddNews = { n: number; kind: 'added' | 'dupe' | 'fail'; title: string; sub?: string; undo?: () => void; view?: () => void; again?: () => void; /** something else already waved for it */ calm?: boolean };
+export type AddNews = { n: number; kind: 'added' | 'dupe' | 'fail'; title: string; sub?: string; undo?: () => void; /** another collection */ change?: (at: DOMRect) => void; view?: () => void; again?: () => void; /** something else already waved for it */ calm?: boolean };
 const MID: GlowSize = { w: 216, h: 100, u: 1.25, H: 84 };
 const SIGN = { up: UploadIcon, idle: UploadIcon, added: CheckIcon, dupe: DuplicateIcon, fail: AlertIcon };
 const pill = 'flex-1 rounded-full bg-background text-foreground hover:bg-secondary hover:text-foreground';
@@ -51,7 +51,7 @@ export function AddCard({ into, busy, news, onClose, onPaste, onLink }: Props) {
     if (!news) return;
     announce([news.title, news.sub].filter(Boolean).join('. '), news.kind === 'fail');
     if (news.kind === 'fail' || hov) return;
-    const t = window.setTimeout(onClose, 5200);
+    const t = window.setTimeout(onClose, 6000);
     return () => window.clearTimeout(t);
   }, [news?.n, hov]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -87,6 +87,7 @@ export function AddCard({ into, busy, news, onClose, onPaste, onLink }: Props) {
             <span data-kyma-still='' className='flex h-8 items-center gap-1.5 rounded-full bg-background px-3 text-sm text-muted-foreground'><LinkIcon className='size-3.5' />Paste a link</span></>)}
           {n && state !== 'idle' && state !== 'up' && view(n.kind, <>{n.kind === 'fail' ? <div className={row}>{top(n.kind, n.title, n.sub)}</div> : <button type='button' title='Save what you copied' onClick={act(go)} className={press}>{top(n.kind, n.title, n.sub)}</button>}
             <div className='flex h-8 gap-1.5'>
+              {n.change && <Button variant='ghost' className={pill} onClick={(e) => { n.change!(e.currentTarget.getBoundingClientRect()); onClose(); }}>Change</Button>}
               {n.undo && <Button variant='ghost' className={pill} onClick={act(n.undo)}><UndoIcon data-icon='inline-start' />Undo</Button>}
               {n.view && <Button variant='ghost' className={pill} onClick={act(n.view)}>View it<ArrowUpRightIcon data-icon='inline-end' /></Button>}
               {n.kind === 'dupe' && n.again && <Button variant='ghost' className={pill} onClick={act(n.again)}>Save again</Button>}

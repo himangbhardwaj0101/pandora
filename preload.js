@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('pandora', {
   onWidgetBlur: (fn) => ipcRenderer.on('widget:blur', () => fn()),
 
   // ---- the library base (docs/library.md): collections, undo, and what changed ----
-  collections: Object.fromEntries(['list', 'create', 'update', 'add', 'move', 'remove', 'onBoards', 'reorder', 'order', 'delete', 'restore', 'purge', 'setAccess', 'shareCount', 'setCurrent', 'homesOf', 'opened'].map((k) => [k, (...a) => ipcRenderer.invoke(`collections:${k}`, ...a)])),
+  collections: Object.fromEntries(['list', 'create', 'update', 'add', 'move', 'remove', 'unsort', 'onBoards', 'reorder', 'order', 'delete', 'restore', 'purge', 'setAccess', 'shareCount', 'setCurrent', 'homesOf', 'opened'].map((k) => [k, (...a) => ipcRenderer.invoke(`collections:${k}`, ...a)])),
   notes: Object.fromEntries(['get', 'create', 'save', 'suggestions', 'accept', 'skip', 'typing'].map((k) => [k, (...a) => ipcRenderer.invoke(`notes:${k}`, ...a)])),
   onChange: (fn) => { const h = (_e, c) => fn(c); ipcRenderer.on('library:change', h); return () => ipcRenderer.removeListener('library:change', h); },
   undo: (id) => ipcRenderer.invoke('library:undo', id),
@@ -44,6 +44,7 @@ contextBridge.exposeInMainWorld('pandora', {
   addComment: (id, text, box, at) => ipcRenderer.invoke('item:comment', id, text, box, at),
   updateComment: (id, at, patch) => ipcRenderer.invoke('item:comment-edit', id, at, patch),
   deleteComment: (id, at) => ipcRenderer.invoke('item:comment-delete', id, at),
+  deleteItems: (ids) => ipcRenderer.invoke('item:deleteMany', ids),
   deleteItem: (id) => ipcRenderer.invoke('item:delete', id),
   copyItem: (id) => ipcRenderer.invoke('item:copy', id),
   downloadItem: (id) => ipcRenderer.invoke('item:download', id),
@@ -106,6 +107,18 @@ contextBridge.exposeInMainWorld('pandora', {
     onChange: (fn) => ipcRenderer.on('mneme:changed', (_e, l, own) => fn(l, own)),
     onToggle: (fn) => ipcRenderer.on('mneme:toggle', () => fn()),
     onDo: (fn) => ipcRenderer.on('mneme:do', (_e, what) => fn(what)),
+  },
+
+  boards: {
+    ...Object.fromEntries(['list', 'get', 'create', 'rename', 'trash', 'view', 'place', 'takeOff', 'addText', 'addFrame', 'addArrow', 'tidy', 'undo', 'redo', 'unplaced', 'pin', 'pinned', 'unlock', 'locked', 'export', 'refresh', 'job'].map((m) => [m, (...a) => ipcRenderer.invoke(`boards:${m}`, ...a)])),
+    drawn: (size) => { void ipcRenderer.invoke('boards:drawn', size); },
+    keepMid: (file, bytes) => ipcRenderer.invoke('boards:mid', file, bytes),
+// What matters to a board, out of everything the library tells, and its pin.
+    onChange: (fn) => {
+      const pin = (_e, c) => fn(c), lib = (_e, c) => { if (c.type === 'board') fn({ type: 'board', id: c.id }); else if (c.type === 'saves') fn({ type: 'saves', ids: c.ids }); else if (c.type === 'pointers') fn({ type: 'saves', ids: c.saveIds }); else if (c.type === 'collections') fn({ type: 'saves', ids: c.ids }); };
+      ipcRenderer.on('board:changed', pin); ipcRenderer.on('library:change', lib); return () => { ipcRenderer.removeListener('board:changed', pin); ipcRenderer.removeListener('library:change', lib); };
+    },
+    onLocked: (fn) => { const h = (_e, n) => fn(n); ipcRenderer.on('board:locked', h); return () => ipcRenderer.removeListener('board:locked', h); },
   },
 
   getSettings: () => ipcRenderer.invoke('settings:get'),
