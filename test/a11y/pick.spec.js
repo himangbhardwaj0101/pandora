@@ -8,7 +8,7 @@ test.describe('pick', () => {
   test.beforeAll(async () => { c = await launch({ scale: 1, name: 'a11y-pick', fixture: { helper: 'mneme' } }); g = await c.openGallery(); });
   test.afterAll(async () => { await c?.close(); });
   const wait = (ms = 450) => g.waitForTimeout(ms);
-  const has = (one = id) => g.evaluate(async (one) => { const i = (await window.pandora.getLibrary()).items.find((x) => x.id === one); return { c: i.collections, t: i.tags || [] }; }, one);
+  const has = (one = id) => g.evaluate(async (one) => { const l = await window.pandora.getLibrary(), i = l.items.find((x) => x.id === one); return { c: i.collections.map((k) => (l.info[k] || {}).name || k), t: i.tags || [] }; }, one);
   /** Point, press, let go, as a hand does it. */
   const press = async (loc, dx = 0.5) => { await loc.scrollIntoViewIfNeeded(); const b = await loc.boundingBox(); await g.mouse.move(b.x + b.width * dx, b.y + b.height / 2, { steps: 4 }); await g.waitForTimeout(120); await g.mouse.down(); await g.waitForTimeout(60); await g.mouse.up(); await wait(); };
   const menu = () => g.locator('[role=listbox][aria-multiselectable]');
@@ -39,7 +39,7 @@ test.describe('pick', () => {
     await g.locator(`main [data-save="${id}"]`).hover(); await wait(); await press(card().locator('[data-picker]'));
     let [r, name] = await row(); await press(r); expect((await has()).c).toContain(name);
     await g.mouse.move(5, 5); await g.locator(`main [data-save="${id}"]`).click({ button: 'right' }); await wait();
-    await g.getByRole('menuitem', { name: 'Move to' }).hover(); await wait(); const off = g.locator('[role=menuitemcheckbox][aria-checked=false]').first(); const before = (await has()).c.length;
+    await g.getByRole('menuitem', { name: 'Move to', exact: true }).hover(); await wait(); const off = g.locator('[role=menuitemcheckbox][aria-checked=false]').first(); const before = (await has()).c.length;
     await press(off); expect((await has()).c.length).toBe(before + 1); await g.keyboard.press('Escape'); await wait();
     await g.locator(`main [data-save="${id}"]`).click({ button: 'right' }); await wait(); await press(g.getByRole('menuitem', { name: /label/i }).first());
     [r, name] = await row(); await press(r); expect((await has()).t).toContain(name);
@@ -58,7 +58,7 @@ test.describe('pick', () => {
     expect(await g.locator('main [data-save]').count()).toBe(1); expect(all).toBeGreaterThan(1);
     await strip(g, 'Collections'); await press(g.getByRole('button', { name: /^New collection/ }).first()); await g.keyboard.type('Picked by hand');
     const hint = g.getByRole('group', { name: 'Labels you already use' }).getByRole('button').first(), said = await hint.innerText(); await press(hint); await press(g.getByRole('button', { name: 'Create', exact: true })); await wait(700);
-    expect(await g.evaluate(async () => JSON.stringify((await window.pandora.getLibrary()).collections.concat(await window.pandora.collectionInfo?.() ?? [])))).toContain('Picked by hand');
+    expect(await g.evaluate(async () => JSON.stringify((await window.pandora.getLibrary()).info))).toContain('Picked by hand');
     await g.locator('main').getByText('Picked by hand').first().waitFor(); await g.locator('main').getByText(said, { exact: true }).last().waitFor();
   });
 

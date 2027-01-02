@@ -123,7 +123,7 @@ let trail = async () => ''; // what the Shelf went through and what the other ap
     const c = await place(shelf.locator('[data-clip]').first()); setPos(...c); nudge(); await wait(200); button(false, true); await wait(60); button(true, true); await wait(700);
     const m = await shelf.locator('[role=menu]').boundingBox(), v = await shelf.evaluate(() => [innerWidth, innerHeight]);
     assert.ok(m && m.x >= 0 && m.y >= 0 && m.x + m.width <= v[0] && m.y + m.height <= v[1], JSON.stringify([m, v])); assert.strictEqual(await state(), 'open');
-    const n = saves().length; await click(await place(shelf.getByRole('menuitem', { name: 'Delete' }))); await until('Trash', () => saves().length === n - 3); // the newest is the card of three
+    const n = saves().length; await click(await place(shelf.getByRole('menuitem', { name: 'Move to trash' }))); await until('Trash', () => saves().length === n - 3); // the newest is the card of three
     assert.strictEqual(await state(), 'open');
     await click(await place(shelf.getByRole('button', { name: 'Undo' }))); await until('back', () => saves().length === n); await click([320, 432]); await wait(700);
   });

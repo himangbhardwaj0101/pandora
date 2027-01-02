@@ -22,7 +22,7 @@ test.describe('submenus', () => {
   const glide = async (loc, steps = 12) => { const b = await loc.boundingBox(); await g.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps }); await wait(); return b; };
   const press = async (loc) => { await glide(loc); await g.mouse.down(); await g.waitForTimeout(60); await g.mouse.up(); await wait(); };
   const inside = async () => expect(await g.evaluate(() => [...document.querySelectorAll('[role=menu]')].filter((m) => m.offsetWidth).map((m) => m.getBoundingClientRect()).filter((r) => r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1).length)).toBe(0);
-  const open = async (x) => { await g.locator(`main [data-save="${id}"]`).scrollIntoViewIfNeeded(); const b = await g.locator(`main [data-save="${id}"]`).boundingBox(); await g.mouse.click(b.x + b.width * x, b.y + 60, { button: 'right' }); await wait(); await glide(g.getByRole('menuitem', { name: 'Move to' })); };
+  const open = async (x) => { await g.locator(`main [data-save="${id}"]`).scrollIntoViewIfNeeded(); await wait(); /* a scroll shuts a menu */ const b = await g.locator(`main [data-save="${id}"]`).boundingBox(); await g.mouse.click(b.x + b.width * x, b.y + 60, { button: 'right' }); await wait(); await glide(g.getByRole('menuitem', { name: 'Move to', exact: true })); };
   const shot = async (name) => { if (process.env.PD_SHOT) await g.screenshot({ path: `${process.env.PD_SHOT}-${name}.png` }); };
 
   for (const [w, h] of [[1000, 740], [640, 560]]) test(`on a save, ${w} wide`, async () => {
@@ -43,7 +43,7 @@ test.describe('submenus', () => {
 
   test('with the arrow keys', async () => {
     await c.resize(g, { width: 1000, height: 740 }); await wait(700);
-    const b = await g.locator(`main [data-save="${id}"]`).boundingBox(); await g.mouse.click(b.x + 40, b.y + 60, { button: 'right' }); await wait(); await g.mouse.move(2, 2);
+    await g.locator(`main [data-save="${id}"]`).scrollIntoViewIfNeeded(); await wait(); const b = await g.locator(`main [data-save="${id}"]`).boundingBox(); await g.mouse.click(b.x + 40, b.y + 60, { button: 'right' }); await wait(); await g.mouse.move(2, 2);
     const k = async (x) => { await g.keyboard.press(x); await g.waitForTimeout(250); }, now = () => g.evaluate(() => document.activeElement.dataset.coll || document.activeElement.textContent);
     for (let n = 0; n < 12 && (await now()) !== 'Move to'; n++) await k('ArrowDown');
     await k('ArrowRight'); for (let n = 0; n < 40 && (await now()) !== key.kit; n++) await k('ArrowDown'); expect(await now()).toBe(key.kit);
@@ -55,7 +55,7 @@ test.describe('submenus', () => {
     const go = async (path) => {
       const ids = await g.evaluate(() => [...document.querySelectorAll('main [data-save]')].slice(1, 3).map((e) => e.dataset.save));
       for (const x of ids) await g.locator(`main [data-save="${x}"]`).click({ modifiers: ['Control'], position: { x: 30, y: 40 } }); await wait(700);
-      await g.getByRole('toolbar', { name: '2 selected' }).getByRole('button', { name: 'Move to' }).click(); await wait(); await expect(at(key.screens)).toHaveCount(0);
+      await g.getByRole('toolbar', { name: '2 selected' }).getByRole('button', { name: 'Move to', exact: true }).click(); await wait(); await expect(at(key.screens)).toHaveCount(0);
       for (const p of path.slice(0, -1)) await glide(at(p)); await inside(); await shot(`several-${path.length}`); await press(at(path.at(-1))); await wait(600);
       for (const x of ids) expect(await has(x)).toContain(path.at(-1)); await expect(g.locator('[role=menu]')).toHaveCount(0);
     };
@@ -65,14 +65,14 @@ test.describe('submenus', () => {
   test('moving a collection', async () => {
     const own = await g.evaluate(async () => { const n = await window.pandora.addCollection('Moved about', true); return n; }), up = () => g.evaluate(async (n) => ((await window.pandora.getLibrary()).info[n] || {}).parent || null, own);
     await strip(g, 'Collections'); await wait(900);
-    const go = async (path) => { await g.getByRole('button', { name: /^More.*Moved about/ }).first().click(); await wait(); await glide(g.getByRole('menuitem', { name: 'Move to' })); for (const p of path.slice(0, -1)) await glide(at(p)); await inside(); await shot(`coll-${path.length}`); await press(at(path.at(-1))); await wait(500); await expect(g.locator('[role=menu]')).toHaveCount(0); };
+    const go = async (path) => { await g.getByRole('button', { name: /^More.*Moved about/ }).first().click(); await wait(); await glide(g.getByRole('menuitem', { name: 'Move to', exact: true })); for (const p of path.slice(0, -1)) await glide(at(p)); await inside(); await shot(`coll-${path.length}`); await press(at(path.at(-1))); await wait(500); await expect(g.locator('[role=menu]')).toHaveCount(0); };
     await go([key.kit]); expect(await up()).toBe(key.kit);
   });
 
   test('on the floating Shelf', async () => {
     const w = await c.page('mneme'); await shelfOpen(w, c); await w.waitForTimeout(900);
     const row = (name) => w.locator(`[role=menu] [data-coll="${name}"]`), to = async (loc) => { const b = await loc.boundingBox(); await w.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 }); await w.waitForTimeout(450); };
-    await w.locator('[data-clip]').first().click({ button: 'right' }); await w.waitForTimeout(450); await to(w.getByRole('menuitem', { name: 'Move to' }));
+    await w.locator('[data-clip]').first().click({ button: 'right' }); await w.waitForTimeout(450); await to(w.getByRole('menuitem', { name: 'Move to', exact: true }));
     await expect(row(key.kit)).toHaveCount(1); await expect(row(key.screens)).toHaveCount(0); await to(row(key.kit)); await to(row(key.screens)); await expect(row(key.settings)).toHaveCount(1);
     if (process.env.PD_SHOT) await w.screenshot({ path: `${process.env.PD_SHOT}-shelf.png` });
     expect(await w.evaluate(() => [...document.querySelectorAll('[role=menu]')].map((m) => m.getBoundingClientRect()).filter((r) => r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1).length)).toBe(0);

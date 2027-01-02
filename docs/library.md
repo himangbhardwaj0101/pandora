@@ -68,6 +68,10 @@ but are in `lib.data.boards`, never in `items`.
 ## Calls from windows
 
 `window.pandora.collections.*` (type `Collections` in `renderer/src/api.ts`), `undo(id?)`, `redo()`, `lastDid()`.
+New since the first version: `create(name, parent, rule, { hidden, info })`; `remove(id, saveIds, only)` and `onBoards(id, saveIds, only)`
+(`only` = not out of the smaller ones inside); `unsort(saveIds)` takes saves out of every collection; `reorder` takes several saves.
+In the Gallery, move or take out saves through `useMoves` (`renderer/src/Moves.tsx`): it asks first when a board would lose them.
+The Gallery owns Ctrl Z, Ctrl Shift Z and Ctrl Y outside text fields; a board or an open note keeps its own.
 Kept for the other parts: `window.pandora.boards.*`, `window.pandora.notes.*`, `window.pandora.ai.*`.
 In `main.js`, `handle(channel, fn)` checks who is asking.
 

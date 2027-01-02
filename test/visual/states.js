@@ -45,7 +45,7 @@ const openSections = (p) => p.evaluate(() => document.querySelectorAll('nav[aria
 // In a narrow window the sidebar starts closed, over the page.
 const barOn = async (p) => { await p.evaluate(() => window.pandora.setSetting('notes', { style: 'bar' })); await settle(p, 300); };
 const showSide = async (p) => { const b = p.getByRole('button', { name: 'Show sidebar', exact: true }); if (await b.count()) { await b.click(); await settle(p, 600); } };
-const sidebar = async (p, label) => { await showSide(p); await openSections(p); await settle(p, 500); await p.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: label }).first().click(); await settle(p, 900); };
+const sidebar = async (p, label) => { await showSide(p); await openSections(p); await settle(p, 500); await p.getByRole('navigation', { name: 'Library' }).locator('button').and(p.getByRole('button', { name: label }).or(p.getByRole('treeitem', { name: label }))).first().click(); await settle(p, 900); };
 // a page on the icon strip: Gallery, Notes, Collections
 const strip = async (p, label) => { await p.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: label, exact: true }).click(); await settle(p, 900); };
 const PAGES = { notes: 'Notes', library: 'Folder', backup: 'Backup', trash: 'Trash', widget: 'Quick save', shortcuts: 'Shortcuts', look: 'Theme', effects: 'Contrast & effects', windows: 'Start-up', updates: 'Updates', tour: 'Tour & setup', about: 'About' };
@@ -64,7 +64,7 @@ const GALLERY = [
   { name: 'gallery-scrolled-end', sizes: 'all', go: async (p) => { await p.evaluate(() => { const s = [...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)); const m = s.sort((a, b) => b.clientWidth - a.clientWidth)[0] || document.scrollingElement; m.scrollTop = m.scrollHeight; window.scrollTo(0, document.body.scrollHeight); }); await settle(p, 1200); } },
   { name: 'card-hover', sizes: 'all', go: async (p) => { await bring(p, 'Full landing page, scrolled to the very bottom'); await article(p, 'Full landing page, scrolled to the very bottom').hover({ position: { x: 60, y: 60 } }); await settle(p, 500); }, keepMouse: true },
   { name: 'card-menu', sizes: 'all', go: async (p) => { await rightClick(p, 'Saved everywhere'); } },
-  { name: 'card-menu-move', sizes: 'half', keepMouse: true, go: async (p) => { await rightClick(p, 'Saved everywhere'); const to = p.getByRole('menuitem', { name: 'Move to' }); await to.hover(); await settle(p, 300); await to.click(); await settle(p); await p.getByRole('menu', { name: 'Collections' }).waitFor({ timeout: 1000 }); } },
+  { name: 'card-menu-move', sizes: 'half', keepMouse: true, go: async (p) => { await rightClick(p, 'Saved everywhere'); const to = p.getByRole('menuitem', { name: 'Move to', exact: true }); await to.hover(); await settle(p, 300); await to.click(); await settle(p); await p.getByRole('menu', { name: 'Collections' }).waitFor({ timeout: 1000 }); } },
   { name: 'sort-menu', sizes: 'half', go: async (p) => { await clickBtn(p, 'Recent'); } },
   { name: 'filters', sizes: 'all', go: async (p) => { await clickBtn(p, 'Filters', true); } },
   { name: 'filters-colour', sizes: 'half', go: async (p) => { await clickBtn(p, 'Filters', true); await clickBtn(p, 'By colour'); } },
