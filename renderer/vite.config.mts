@@ -19,6 +19,6 @@ export default defineConfig({
     assetsInlineLimit: (file) => (file.endsWith('.woff2') ? true : undefined),
     // lib/sensitive.js, lib/phrase.js, lib/notes.js, lib/marks.js, lib/noteprefs.js, lib/tidy.js and lib/tags.js are shared with main (CommonJS); let Rollup turn them into modules.
     commonjsOptions: { include: [/node_modules/, /lib[\\/](?:sensitive|phrase|notes|noteprefs|marks|tags|tidy)\.js$/] },
-    rollupOptions: { input: { widget: path.resolve(__dirname, 'widget.html'), mneme: path.resolve(__dirname, 'mneme.html'), grab: path.resolve(__dirname, 'grab.html'), gallery: path.resolve(__dirname, 'gallery.html'), preview: path.resolve(__dirname, 'preview.html'), board: path.resolve(__dirname, 'board.html'), startup: path.resolve(__dirname, 'startup.html'), splash: path.resolve(__dirname, 'splash.html') } }
+    rollupOptions: { input: { widget: path.resolve(__dirname, 'widget.html'), mneme: path.resolve(__dirname, 'mneme.html'), grab: path.resolve(__dirname, 'grab.html'), gallery: path.resolve(__dirname, 'gallery.html'), preview: path.resolve(__dirname, 'preview.html'), board: path.resolve(__dirname, 'board.html'), approve: path.resolve(__dirname, 'approve.html'), startup: path.resolve(__dirname, 'startup.html'), splash: path.resolve(__dirname, 'splash.html') } }
   }
 });

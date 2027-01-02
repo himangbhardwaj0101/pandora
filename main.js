@@ -127,6 +127,29 @@ function startBoards() {
   // A copy of each picture, 1024 wide, made by the window that first needs it: a board of large pictures doesn't hold them all whole.
   handle('boards:mid', (file, bytes) => { const at = midPath(file); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, Buffer.from(bytes)); });
 }
+// ---------- AI apps (lib/ai) ----------
+let ai = null, askWin = null;
+function startAi() {
+  askWin = require('./lib/ai/askwin').createAskWindow({ handle, page: (win) => win.loadFile(path.join(__dirname, 'dist-renderer', 'approve.html')), look: () => ({ backgroundColor: lightNow() ? '#FAFAFC' : '#0F0F0F', icon: appIcon() }) });
+  const own = process.env.PORTABLE_EXECUTABLE_FILE;
+  ai = require('./lib/ai').createAi({
+    dir: path.join(app.getPath('userData'), 'ai'), helper: path.join(__dirname, 'dist-ai', 'pandora-mcp.mjs'), version: app.getVersion(), icon: path.join(__dirname, 'assets', 'icon.png'),
+    exe: own || process.execPath, args: app.isPackaged ? [] : [__dirname], asNode: process.execPath, portable: !!own,
+    lib: () => lib, settings: () => settings, save: saveSettings, trashDays: () => settings.trashDays, ask: (r, signal) => askWin.ask(r, signal),
+    tell: (e) => { toBoards('ai:event', e); if (e.type === 'did') broadcastSoon(60); },
+    picture: (it, side) => {
+      const file = lib.imagePath(it.image); if (tooBig(file)) return null;
+      const img = nativeImage.createFromPath(file); if (img.isEmpty()) return null;
+      const { width, height } = img.getSize(), long = Math.max(width, height);
+      return (long > side ? img.resize(width >= height ? { width: side, quality: 'good' } : { height: side, quality: 'good' }) : img).toJPEG(82).toString('base64');
+    },
+    open: (buffer) => { const img = nativeImage.createFromBuffer(buffer); return img.isEmpty() ? null : { ...img.getSize(), ...analyzeImage(img) }; },
+    download: (url) => require('./lib/fetcher').downloadImage(net.fetch.bind(net), url), saved: afterSave,
+    downloads: () => app.getPath('downloads'), open2: async (file) => !(TEST_HOME || await shell.openPath(file)),
+  });
+  for (const [name, fn] of Object.entries(ai.calls)) handle(`ai:${name}`, fn);
+  ai.start().catch((e) => console.error('AI apps can’t connect', e && e.message));
+}
 const midPath = (file) => path.join(app.getPath('userData'), 'board-pictures', `${path.basename(file)}.webp`);
 // The gallery is sent the whole library once (when it asks, or after a
 // library switch), and after that only the saves that changed plus the order
@@ -1454,7 +1477,7 @@ app.whenReady().then(() => {
   mneme = new Mneme(path.join(app.getPath('userData'), 'mneme.json')); adoptNames(lib);
   // Saves didn't remember how they came in before 1.4: what the Shelf still keeps is where its page starts from.
   for (const c of mneme.clips) lib.came((c.parts || [c.id]).filter((id) => { const i = lib.data.items.find((x) => x.id === id); return i && !(i.via && i.via.shelf); }), 'shelf', c.at);
-  registerIpc(); startBoards();
+  registerIpc(); startBoards(); startAi();
   if (mac) for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => setTimeout(placeShelf, 300));
   if (mac) mac.menu({ openGallery, updates: checkForUpdatesFromTray });
   if (settings.helper !== 'none') createWidget();
@@ -1593,4 +1616,4 @@ app.on('second-instance', again);
 if (mac) app.on('activate', () => { if (gallery && !gallery.isDestroyed()) openGallery(); else if (lib) again(); });
 app.on('window-all-closed', (e) => e.preventDefault()); // live in the tray
 app.on('before-quit', () => { app.isQuitting = true; });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); try { fs.rmSync(dragDir(), { recursive: true, force: true }); } catch {} ocr.stop(); try { if (lib) lib.close(); } catch (e) { console.error('last save failed', e && e.message); } });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); try { if (ai) { askWin.close(); ai.stop(); } } catch {} try { fs.rmSync(dragDir(), { recursive: true, force: true }); } catch {} ocr.stop(); try { if (lib) lib.close(); } catch (e) { console.error('last save failed', e && e.message); } });
