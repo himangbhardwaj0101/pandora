@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('pandora', {
 
   // ---- the library base (docs/library.md): collections, undo, and what changed ----
   collections: Object.fromEntries(['list', 'create', 'update', 'add', 'move', 'remove', 'onBoards', 'reorder', 'order', 'delete', 'restore', 'purge', 'setAccess', 'shareCount', 'setCurrent', 'homesOf', 'opened'].map((k) => [k, (...a) => ipcRenderer.invoke(`collections:${k}`, ...a)])),
+  notes: Object.fromEntries(['get', 'create', 'save', 'suggestions', 'accept', 'skip', 'typing'].map((k) => [k, (...a) => ipcRenderer.invoke(`notes:${k}`, ...a)])),
   onChange: (fn) => { const h = (_e, c) => fn(c); ipcRenderer.on('library:change', h); return () => ipcRenderer.removeListener('library:change', h); },
   undo: (id) => ipcRenderer.invoke('library:undo', id),
   redo: () => ipcRenderer.invoke('library:redo'),
@@ -34,7 +35,7 @@ contextBridge.exposeInMainWorld('pandora', {
   discard: (token) => ipcRenderer.invoke('discard', token),
   quickSaveImage: (bytes, ext, collection) => ipcRenderer.invoke('quicksave:image', bytes, ext, collection),
   quickSaveLink: (text, collection) => ipcRenderer.invoke('quicksave:link', text, collection),
-  quickSaveText: (text, collection, title, masked) => ipcRenderer.invoke('quicksave:text', text, collection, title, masked),
+  quickSaveText: (text, collection, title, masked, md) => ipcRenderer.invoke('quicksave:text', text, collection, title, masked, md),
 
   addNotePicture: (bytes, ext, small) => ipcRenderer.invoke('note:picture', bytes, ext, small),
   updateItem: (id, patch) => ipcRenderer.invoke('item:update', id, patch),

@@ -169,6 +169,22 @@ module.exports = async function run(t) {
     const w = world(); await w.ai.start(); const f = path.join(tmp('mcpb'), 'p.mcpb'); w.ai.bundle(f); const z = Object.fromEntries(readZip(f).map((e) => [e.name, e.data])), m = JSON.parse(z['manifest.json']);
     assert.ok(z[m.server.entry_point].length > 100000 && z[m.icon]); assert.strictEqual(m.manifest_version, '0.3'); assert.match(w.ai.calls.setup().command, /^claude mcp add pandora/); w.close();
   });
+  await t('notes: writing, adding, asking before words of the user go, and taking it back', async () => {
+    const w = world(), { lib } = w, text = () => lib._find(w.s.plan).text, was = text();
+    const n = (await w.call('write_note', { title: 'What we saved', markdown: `## Found\n- [ ] print it\n\n![[${w.s.diary}]]\n\nFrom [[${w.s.poster}]]`, collection_id: w.c.launch, labels: ['plan'] })).data;
+    const i = lib._find(n.id); assert.strictEqual(i.unseen, true); assert.strictEqual(i.addedBy, w.app.key); assert.deepStrictEqual(i.tags, ['plan']); assert.ok(!i.text.includes(w.s.diary) && i.text.includes(w.s.poster)); assert.strictEqual(n.warnings.length, 1);
+    assert.strictEqual((await w.call('write_note', { title: 'What we saved', markdown: 'again', collection_id: w.c.launch })).data.already_saved, true);
+    await fails(w.call('write_note', { title: 'x', markdown: 'y', collection_id: w.c.diary }), /^Not found\.$/); await fails(w.call('edit_note', { id: w.s.wifi, version: 1, edits: [{ op: 'append', markdown: 'x' }] }), /^Not found\.$/);
+    const read = (await w.call('get_save', { id: n.id })).data; assert.strictEqual(read.version, n.version); const e = (await w.call('edit_note', { id: n.id, version: n.version, edits: [{ op: 'tick', item: 'print it', done: true }, { op: 'rename', title: 'Ours' }] })).data;
+    assert.strictEqual(e.status, 'done'); assert.strictEqual(lib._find(n.id).title, 'Ours'); assert.strictEqual(lib._find(n.id).version, e.version); assert.strictEqual(w.asked.length, 0);
+    assert.strictEqual((await w.call('edit_note', { id: n.id, version: n.version, edits: [{ op: 'append', markdown: 'late' }] })).data.status, 'changed');
+    const v = () => lib._find(w.s.plan).version, all1 = { op: 'replace_all', markdown: 'Mine now' }; w.answer(async () => ({ answer: 'declined' })); await fails(w.call('edit_note', { id: w.s.plan, version: v(), edits: [all1] }), /declined/); assert.strictEqual(text(), was);
+    assert.strictEqual(w.asked[0].before, was); assert.strictEqual(w.asked[0].after, 'Mine now');
+    w.answer(async () => ({ answer: 'done' })); const r = await w.call('edit_note', { id: w.s.plan, version: v(), edits: [all1] }); assert.strictEqual(text(), 'Mine now'); w.ai.calls.undo(r.did.id); assert.strictEqual(text(), was);
+    lib.setTyping(w.s.plan, true); assert.strictEqual((await w.call('edit_note', { id: w.s.plan, version: v(), edits: [{ op: 'append', markdown: 'more' }] })).data.status, 'suggested'); assert.strictEqual(text(), was);
+    const secret = (await w.call('write_note', { title: 'Keys', markdown: `Wi-Fi password: ${SECRET}`, collection_id: w.c.launch })).data; assert.ok(/hides it/.test(secret.note)); await fails(w.call('get_save', { id: secret.id }), /Not found/);
+    await assert.rejects(w.call('edit_note', { id: w.s.plan, version: v(), edits: [{ op: 'explode' }] }), (x) => x.edit === true); w.close();
+  });
   await t('10,000 saves are searched in under half a second', async () => {
     const w = world(); w.lib.change(null, () => { const q = w.lib.db; for (let n = 0; n < 10000; n++) { q.run("INSERT INTO saves (id, kind, title, body, saved_at) VALUES (?, 'note', ?, ?, '2026-01-01T00:00:00.000Z')", `s${n}`, `Save ${n}`, n % 3 ? 'orange words here' : 'blue words'); q.run('INSERT INTO collection_saves (collection_id, save_id, position) VALUES (?, ?, ?)', w.c.launch, `s${n}`, `a${n}`); } });
     for (const a of [{ words: 'orange' }, {}, { words: 'blue', collection_id: w.c.launch, no_labels: true }]) { const at = performance.now(), r = await all(w, a), ms = performance.now() - at; assert.ok(r.found > 3000); assert.ok(ms < 500, `${Math.round(ms)} ms`); console.log(`      ${r.found} found in ${Math.round(ms)} ms`); } w.close();

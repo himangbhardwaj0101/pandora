@@ -14,7 +14,9 @@ if (TEST_HOME) { app.setPath('documents', path.join(TEST_HOME, 'Documents')); ap
 if (TEST_HOME && process.env.PANDORA_TEST_NOW) require('./lib/test-clock').freezeClock(Date.parse(process.env.PANDORA_TEST_NOW));
 const { Library } = require('./lib/library');
 const { KINDS: PRIVATE, maskText, sureIn } = require('./lib/sensitive');
+const { names: noteNames } = require('./lib/marks');
 const { noteTitle, copyText, picturesIn } = require('./lib/notes');
+const { toMarkdown } = require('./lib/oldnotes');
 const { tidyPrefs } = require('./lib/noteprefs');
 const { Mneme, KEEPS } = require('./lib/mneme');
 const keys = require('./lib/keys');
@@ -837,7 +839,7 @@ function dupInfo(url) {
 }
 
 // ---- several things at once
-const wordsOf = (it) => (it.kind === 'note' ? copyText(it.text || '', it.noteKind) : it.kind === 'link' ? it.url || '' : '');
+const wordsOf = (it) => (it.kind === 'note' ? copyText(it.text || '') : it.kind === 'link' ? it.url || '' : '');
 /** Onto the clipboard together: pictures as files, words and links as text, in the order given. Each app takes what it can. */
 async function copyTogether(ids) {
   const its = (Array.isArray(ids) ? ids : []).map((id) => lib.data.items.find((i) => i.id === id)).filter(Boolean);
@@ -901,10 +903,10 @@ function registerIpc() {
 
   // Plain text pasted (not a link): it becomes a note.
   ipcMain.handle('paste:text', (_e, text) => {
-    const body = String(text || '').replace(/\r\n/g, '\n').trim();
+    const body = toMarkdown(String(text || '').trim());
     if (!body) throw new Error('Nothing to save');
     const token = newToken();
-    const meta = { kind: 'note', title: noteTitle(body), text: body, site: 'Note' };
+    const meta = { kind: 'note', title: noteTitle(body), text: body, md: true, site: 'Note' };
     pending.set(token, { buffer: null, ext: null, meta });
     const snap = lib.outline();
     const same = lib.data.items.find((i) => i.kind === 'note' && i.text === body);
@@ -995,11 +997,11 @@ function registerIpc() {
   });
 
   // A note written or pasted in the gallery (no preview step).
-  ipcMain.handle('quicksave:text', (e, text, collection, title, masked) => {
-    const body = String(text || '').replace(/\r\n/g, '\n').trim();
+  ipcMain.handle('quicksave:text', (e, text, collection, title, masked, md) => { // md: it is Markdown already, from a note's own page
+    const words = String(text || '').replace(/\r\n/g, '\n').trim(), body = md === true ? words : toMarkdown(words);
     if (!body) throw new Error('Write something first');
     const target = collection || lib.suggest(body) || null;
-    const item = lib.addItem({ kind: 'note', title: String(title || '').trim() || noteTitle(body), text: body, site: 'Note', collections: target ? [target] : [], ...(typeof masked === 'boolean' ? { masked } : {}) });
+    const item = lib.addItem({ kind: 'note', title: String(title || '').trim() || noteTitle(body), text: body, md: true, site: 'Note', collections: target ? [target] : [], ...(typeof masked === 'boolean' ? { masked } : {}) });
     byBubble(e, item); broadcast();
     return item;
   });
@@ -1023,6 +1025,12 @@ function registerIpc() {
     setAccess: (id, a) => lib.setAccess(id, a), shareCount: (id) => lib.shareCount(id), setCurrent: (id) => lib.setCurrent(id || null), homesOf: (id) => lib.homesOf(id), opened: (id) => lib.openedCollection(id)
   };
   for (const [k, fn] of Object.entries(colls)) handle(`collections:${k}`, (...a) => { const r = fn(...a); if (broadcastTimer) broadcast(); return r; });
+  // ---- notes ----
+  const notes = {
+    get: (id) => lib.noteInfo(id), create: (title, text, collection) => lib.addItem({ kind: 'note', title: String(title || ''), text: String(text || ''), md: true, site: 'Note', collections: into(collection) }),
+    save: (id, text, version, title) => lib.saveNote(id, { text, version, title }), suggestions: (id) => lib.suggestionsFor(id), accept: (id) => lib.acceptSuggestion(id), skip: (id) => lib.skipSuggestion(id), typing: (id, on) => lib.setTyping(id, on)
+  };
+  for (const [k, fn] of Object.entries(notes)) handle(`notes:${k}`, (...a) => { const r = fn(...a); if (broadcastTimer) broadcast(); return r; });
   handle('library:undo', (id) => { const d = lib.undo(id); broadcast(); return d; });
   handle('library:redo', () => { const d = lib.redo(); broadcast(); return d; });
   handle('library:lastDid', () => lib.lastDid());
@@ -1048,7 +1056,7 @@ function registerIpc() {
     if (it && it.media) { const r = await copyTogether([id]); return r && r.files ? 'file' : null; }
     if (it && it.image) { const img = nativeImage.createFromPath(lib.imagePath(it.image)); if (!img.isEmpty()) { await clip.writeImage(img); return 'image'; } }
     if (it && it.kind === 'note' && it.text) {
-      const words = copyText(it.text, it.noteKind);
+      const words = copyText(it.text);
       if (words) { await clip.writeText(words); return 'text'; }
       const pic = picturesIn(it.text)[0], img = pic && nativeImage.createFromPath(lib.notePath(pic)); // a note that is only a picture
       if (img && !img.isEmpty()) { await clip.writeImage(img); return 'image'; }
@@ -1549,6 +1557,8 @@ function adoptNames(l) { const to = l.db.meta('movedNames') || {}; if (mneme.cat
 function openLibrary(root) {
   const l = new Library(root, app.getPath('userData'));
   l.collectHours = settings.collectHours;
+  // What a source chip in a note says (lib/marks.js).
+  noteNames((id) => { const i = (l._find(id) || l.data.trash.find((x) => x.id === id) || l.data.boards.find((x) => x.id === id)); return i && (i.masked ? maskText(i.title) : i.title); });
   // Every window hears what changed (docs/library.md), and the ones that keep a copy of the saves get them a moment later.
   l.onChange = (c) => { if (l !== lib) return; for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('library:change', c); broadcastSoon(60); };
   l.onWriteError = (e) => { if (e && gallery && !gallery.isDestroyed()) gallery.webContents.send('library:notice', e.code === 'ENOSPC' ? 'full' : 'error'); };

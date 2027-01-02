@@ -71,6 +71,25 @@ but are in `lib.data.boards`, never in `items`.
 Kept for the other parts: `window.pandora.boards.*`, `window.pandora.notes.*`, `window.pandora.ai.*`.
 In `main.js`, `handle(channel, fn)` checks who is asking.
 
+## Notes
+
+A note is Markdown in `saves.body` (`lib/notes.js` says what each piece looks like, `lib/marks.js` the signs in the words).
+Notes from 1.4 are turned into it when a library opens, once; `extra.md` says it is done. Words somebody pastes as a note go
+through the same door (`toMarkdown` in `lib/oldnotes.js`), so they read back as they were; `addItem({ md: true })` is for text
+that is Markdown already.
+
+| For AI apps (`lib/notedesk.js`) | |
+| --- | --- |
+| `lib.noteForAi(id)` | The Markdown an AI app reads. No path in it: a picture is `picture:<file>`. |
+| `lib.writeNote({ title, markdown, collectionId, labels, by, appName, sees })` | `{ id, version, warnings, again?, back }` |
+| `lib.editNote(id, { version, edits, by, appName, sees, yes })` | `{ status, version, warnings, … }`: `applied`, `suggested`, `ask` (with `before`, `after`, and `title` when it changes), `changed` (with `markdown`), `not_found` |
+| `EDIT_SCHEMA`, `EditError` | What `edits` looks like, and mistakes worded for the AI app (`err.edit`). |
+
+Who may see a note is checked before these are called (`lib/access.js`).
+
+Windows: `window.pandora.notes.*` (type `Notes` in `renderer/src/api.ts`). `{ type: 'suggestions', id }` is sent when what waits
+for a note changes.
+
 ## Differences from the written docs
 
 - The live database is in the app's settings folder as the docs say, with a finished copy in the library folder (see above).
