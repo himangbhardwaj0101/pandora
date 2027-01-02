@@ -119,7 +119,46 @@ export type UpdateState = {
   percent?: number; error?: string | null; during?: 'check' | 'download';
 };
 
+// ---------------- boards (lib/boards.js) ----------------
+/** What is on a board and where. A `save` is only pointed at: everything done to it here is in `extra`. */
+export type Placement = { id: string; board_id: string; type: 'save' | 'text' | 'arrow' | 'frame'; save_id: string | null; frame_id: string | null; x: number; y: number; w: number; h: number; layer: string; extra: PlaceExtra | null };
+export type PlaceExtra = {
+  /** the part that shows, as [left, top, width, height] out of 1 */ crop?: [number, number, number, number]; flip?: boolean; grey?: boolean; /** how much of it shows, 0.1 to 1 */ fade?: number;
+  /** a long screenshot, whole */ all?: boolean; mute?: boolean; /** from and to, in seconds */ loop?: [number, number] | true; /** how a colour is written */ code?: 'HEX' | 'RGB' | 'HSL'; /** only a note's title */ folded?: boolean; /** a note somebody made taller or shorter */ tall?: boolean;
+  /** of a text, and beside an arrow */ words?: string; size?: 's' | 'm' | 'l' | 'xl'; colour?: string; /** a frame's */ name?: string; /** moves together with the others that have it */ group?: string;
+  from?: string; to?: string; curve?: boolean; ends?: 'none' | 'one' | 'both';
+};
+export type PlacePatch = { id?: string; /** its name inside this call */ ref?: string; type?: Placement['type']; save_id?: string; frame_id?: string | null; x?: number; y?: number; w?: number; h?: number; layer?: 'front' | 'back'; extra?: { [K in keyof PlaceExtra]: PlaceExtra[K] | null } };
+export type BoardCard = 'picture' | 'video' | 'sound' | 'link' | 'colour' | 'note';
+export type BoardSum = { id: string; name: string; collection: string; createdAt: string; changedAt: string; /** saves on it */ count: number };
+export type BoardPeek = BoardSum & { peek: { type: Placement['type']; x: number; y: number; w: number; h: number; card: BoardCard | null; thumb: string | null }[] };
+export type BoardData = { board: BoardSum & { view: { x: number; y: number; zoom: number } | null; trashed: boolean }; placements: Placement[]; /** null = no longer in the library */ saves: Record<string, (Item & { deletedAt?: string }) | null>; unplaced: number; undo: number; redo: number };
+export type PinMode = 'off' | 'top' | 'through';
+export type PinState = { mode: PinMode; visible: number };
+export type BoardChange = { type: 'board'; id: string } | { type: 'saves'; ids: string[] } | ({ type: 'pin'; id: string } & PinState);
+export type ExportJob = { id: string; ids: string[] | null; frame: string | null; pages: boolean };
+export type Boards = {
+  /** Without a collection: all of them. */
+  list(collection?: string): Promise<BoardPeek[]>;
+  get(id: string): Promise<BoardData | null>;
+  create(collection: string, o?: { name?: string; /** the newest 300 saves, tidied */ fill?: boolean }): Promise<BoardSum>;
+  rename(id: string, name: string): Promise<BoardSum>; trash(id: string, on?: boolean): Promise<void>; view(id: string, v: { x: number; y: number; zoom: number }): Promise<void>;
+  /** Changes what is there and adds what isn't, as one undo step. joined: saves that came into the collection with it. */
+  place(id: string, list: PlacePatch[]): Promise<{ ids: string[]; joined: string[] }>;
+  takeOff(id: string, ids: string[]): Promise<boolean>;
+  addText(id: string, p: PlacePatch): Promise<string>; addFrame(id: string, p: PlacePatch): Promise<string>; addArrow(id: string, from: string, to: string, extra?: PlaceExtra): Promise<string | undefined>;
+  tidy(id: string, o?: { by?: 'order' | 'colour'; ids?: string[]; frame?: string; sizes?: Record<string, [number, number]> }): Promise<boolean>;
+  undo(id: string): Promise<boolean>; redo(id: string): Promise<boolean>; unplaced(id: string): Promise<Item[]>;
+  pin(id: string, mode: PinMode, visible?: number): Promise<PinState>; pinned(id: string): Promise<PinState>; /** every board that lets clicks through, back to normal */ unlock(): Promise<number>; locked(): Promise<number>;
+  /** null: cancelled. scale: what it became, less than asked for when the board is too large for one picture. */
+  export(id: string, o: { as: 'copy' | 'png' | 'pdf'; scale?: number; ids?: string[] | null; frame?: string | null }): Promise<{ path?: string; scale: number } | null>;
+  /** Gets a link's picture and title again. */ refresh(saveId: string): Promise<void>;
+  job(): Promise<ExportJob | null>; drawn(size: { w: number; h: number }): void; keepMid(file: string, bytes: Uint8Array): Promise<void>;
+  onChange(fn: (c: BoardChange) => void): () => void; onLocked(fn: (n: number) => void): () => void;
+};
+
 type Api = {
+  boards: Boards;
   collections: Collections;
   onChange(fn: (c: Change) => void): () => void;
   /** Gives back what was undone or done again, or null when there is nothing. */

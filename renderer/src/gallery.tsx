@@ -10,8 +10,7 @@ import { createRoot } from 'react-dom/client';
 import { warmUp } from './warm';
 import { kymaRing } from './kyma';
 import { AddCard, type AddNews } from './AddCard';
-import { BoardsTab } from './BoardsTab';
-import { boardsIn, collectInto, CollectionLine, CollectionParts, CollectionSwitches, CollMarks, CollSign, moveHint, RenameField, whenCollShown, type Part as CollPart } from './CollectionBar';
+import { collectInto, CollectionLine, CollectionParts, CollectionSwitches, CollMarks, CollSign, moveHint, RenameField, whenCollShown, type Part as CollPart } from './CollectionBar';
 import { didNow, GapLine, gapAt, undoIt, useMoves, type Gap } from './Moves';
 import { collTreeKeys } from './collTree';
 import {
@@ -23,6 +22,7 @@ import { api, applyLibraryUpdate, canHold, chainOf, collDot, currentColl, FROM_A
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
 import { Face } from './ShelfClip';
+import { BoardsTab, useBoards } from './board/BoardsTab';
 import { Crumbs, GRID_GAP, SideEdge, STRIP_W, Strip, useSidebar, type Place as PageName } from './shell';
 import { HeatTick, HeatCross, HeatSpinner, NoMatch, HeatDownload } from './HeatIcons';
 import { SourceMark } from './SourceMark';
@@ -131,6 +131,7 @@ const setupBackend: SetupBackend = {
   win: (a) => api.win(a),
 };
 
+const Board = React.lazy(() => import('./board/Board').then((m) => ({ default: m.Board }))); // only fetched when one is opened
 function Gallery() {
   const [lib, setLib] = React.useState<Library>({ collections: [], widgetHidden: [], items: [], lastCollection: '' });
   const [loaded, setLoaded] = React.useState(false);
@@ -173,6 +174,7 @@ function Gallery() {
   const [selected, setSelected] = React.useState<string[]>([]);
   const selAnchor = React.useRef<string | null>(null);
   const [ctx, setCtx] = React.useState<{ id: string; x: number; y: number } | null>(null);
+  const [boardAt, setBoardAt] = React.useState<string | null>(null); // the board that is open
   const [noteNew, setNoteNew] = React.useState(false); // the page for a note that isn't saved yet
   const [rowMenu, setRowMenu] = React.useState<{ name: string; x: number; y: number; open: boolean } | null>(null);
   const [customOpen, setCustomOpen] = React.useState(false);
@@ -314,6 +316,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     if (dir === 'back' && settingsAt) { setSettingsAt(null); return; }
     if (dir === 'back' && (openId || noteNew)) { closePage(); return; }
     if (dir === 'back' && searchOpen) { closeSearch(); return; }
+    if (dir === 'back' && boardAt) { setBoardAt(null); return; }
     let to = dir === 'back' ? n.back.pop() : n.fwd.pop();
     while (to && alike(to, n.cur)) to = dir === 'back' ? n.back.pop() : n.fwd.pop();
     if (!to) return;
@@ -578,7 +581,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     const typing = () => { const el = document.activeElement as HTMLElement | null; return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable); };
     const onKey = (e: KeyboardEvent) => {
       if (setup) return; // first-run setup has the keyboard
-      const paged = !!openId || noteNew;
+      const paged = !!openId || noteNew || !!boardAt;
       const busy = paged || searchOpen || !!settingsAt || customOpen || keysOpen || tourStep !== null || !!folderAsk;
       const does = (id: string) => hits(e, id, typing()), go = (fn: () => void) => { e.preventDefault(); fn(); };
       const stage = !searchOpen && !customOpen && !keysOpen && tourStep === null && !folderAsk && !document.querySelector('[role=dialog],[role=alertdialog],[role=menu],[role=listbox]'); // a page, with nothing in front of it
@@ -618,7 +621,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
       if (e.key === 'Escape') { if (ctx) setCtx(null); else if (side.narrow && side.open) side.setOpen(false); else if (selected.length || choosing) { setSelected([]); setChoosing(false); } else if (sortOpen) setSortOpen(false); else if (filtersOpen) setFiltersOpen(false); else if (batch && !openId) closeBatch(); }
     };
     const onPaste = (e: ClipboardEvent) => {
-      if (openId || noteNew || setup) return;
+      if (openId || noteNew || boardAt || setup) return;
       // A picture is saved wherever focus is (search box included); text only when not typing.
       const pics = [...(e.clipboardData?.files || [])].filter(keeps);
       if (pics.length > 1) { e.preventDefault(); saveFiles(pics, intoColl); return; }
@@ -837,6 +840,8 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
   // One tag and nothing else is a place, like a collection: its name is the title.
   const inTag = view === 'gallery' && f.tags.length === 1 && !f.coll && !f.note && !box && (f.browse === 'all' || onNotes) ? f.tags[0] : null;
   const inColl = view === 'gallery' && !onNotes && !box && f.coll && f.coll !== UNSORTED ? f.coll : null;
+  const boards = useBoards(inColl && !infoOf(inColl).rule ? inColl : null) /* one that fills itself can't have any */, onBoards = !!boards && f.part === 'boards';
+  React.useEffect(() => { setBoardAt(null); }, [view, f]);
   const chips: { label: string; kind?: string; hex?: string; clear: () => void }[] = [];
   if (nameQ) chips.push({ label: `“${q.trim()}”`, kind: 'Search', clear: () => setQ('') });
   // Where you are (a collection, or Screenshots / Links / Notes on its own) is in the title and the breadcrumbs, so it isn't a chip.
@@ -852,7 +857,8 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
   const here = all.filter((i) => (inTag ? tagsOf(i).includes(inTag) && (!onNotes || i.kind === 'note') : onNotes ? isBrowse(i, 'notes') && (!f.coll || memberOf(i, f.coll)) && (!f.note || isNoteKind(i, f.note)) : box ? inBox(i, box) && (!f.coll || memberOf(i, f.coll)) : f.coll ? memberOf(i, f.coll) : isBrowse(i, f.browse))).length;
 
   pasteNow.current = pasteCopied; // Alt V while this window is in front
-  const paged = !!openItem || noteNew || !!settingsAt; pageNow.current = paged;
+  const boardNow = !!boardAt && !missing; // a board stays as it is under a save opened from it
+  const paged = !!openItem || noteNew || !!settingsAt || boardNow; pageNow.current = paged;
   const firstRun = loaded && lib.items.length === 0 && saving === 0 && !onNotes;
   const newLead = (onNotes || (f.part === 'notes' && !!intoColl)) && !chips.length && !inTag; // the card that makes a note
   const emptyColl = !onNotes && !!f.coll && !f.part && !all.some((i) => memberOf(i, f.coll!)) && saving === 0;
@@ -1073,7 +1079,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
               </div>
               {inColl && <CollectionSwitches name={inColl} all={all} showToast={showToast} />}
               {inColl && lib.collections.includes(inColl) && <CollectionTools name={inColl} lib={lib} colls={colls} />}
-              {!firstRun && (
+              {!firstRun && !onBoards && (
                 <>
                   <Button variant={filtersOpen ? 'default' : 'outline'} size={extraCount ? 'lg' : 'icon-lg'} onClick={() => { setFiltersOpen(!filtersOpen); setSortOpen(false); }} aria-label={extraCount ? `Filters, ${extraCount} on` : 'Filters'} title='Filters' aria-expanded={filtersOpen} className={`rounded-full ${extraCount ? 'pr-2.5' : ''}`}>
                     <FiltersIcon data-icon={extraCount ? 'inline-start' : undefined} />
@@ -1102,7 +1108,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
               )}
             </div>
             {inColl && <CollectionLine name={inColl} />}
-            {inColl && !firstRun && <CollectionParts name={inColl} part={f.part || 'saves'} onPart={(p) => setF({ ...f, part: p === 'saves' ? undefined : p })} n={{ saves: countColl(inColl), boards: boardsIn(lib, inColl, showsInside(inColl)).length, notes: all.filter((i) => i.kind === 'note' && memberOf(i, inColl)).length }}
+            {inColl && !firstRun && <CollectionParts name={inColl} part={f.part || 'saves'} onPart={(p) => { setF({ ...f, part: p === 'saves' ? undefined : p }); setFiltersOpen(false); setSelected([]); }} n={{ saves: countColl(inColl), boards: boards?.length || 0, notes: all.filter((i) => i.kind === 'note' && memberOf(i, inColl)).length }}
               hasInside={insideOf(inColl).length > 0} deep={showsInside(inColl)} onDeep={(on) => { api.setSetting('showSmaller', on).catch((e) => showToast({ kind: 'bad', text: 'Couldn’t change that', sub: errText(e) })); }} />}
             {box && !firstRun && <BoxBar box={box} f={f} setF={setF} shelf={shelf} lib={lib} all={all} pinned={all.filter((i) => favs.has(i.id)).length} />}
 
@@ -1135,9 +1141,10 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
               </>
             )}
 
+            {onBoards ? boards && <BoardsTab collection={inColl!} boards={boards} saves={here} onOpen={setBoardAt} toast={showToast} /> : <>
             {inColl && !f.part && <SubCollections name={inColl} lib={lib} all={all} colls={colls} onOpen={openColl} />}
 
-            {f.part === 'boards' && inColl && BoardsTab ? <BoardsTab collection={inColl} boards={boardsIn(lib, inColl, showsInside(inColl))} lib={lib} showToast={showToast} /> : (visible.length > 0 || saving > 0 || newLead) && (
+            {(visible.length > 0 || saving > 0 || newLead) && (
               <Masonry cols={side.cols} left={side.left} openLeft={side.narrow ? 0 : STRIP_W + side.width}
                 lead={[...(newLead ? [{ h: 150, node: (
                   <button key='new' type='button' data-grid-cell onClick={() => setNoteNew(true)} className='flex size-full flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-foreground/20 text-sm outline-none transition-colors hover:border-foreground/35 hover:bg-foreground/[.04] focus-visible:ring-3 focus-visible:ring-ring/50'>
@@ -1198,10 +1205,19 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
                 <EmptyContent><Button size='lg' onClick={clearAll}>Clear filters</Button></EmptyContent>
               </Empty>
             )}
+            </>}
           </>
         )}
       </main>
       </div>
+      {boardNow && (() => { const away = !!openItem || noteNew || !!settingsAt; return (
+        <div key={`board ${boardAt}`} data-away={away || undefined} className={`pd-page pd-section-in absolute inset-0 flex flex-col overflow-hidden rounded-[20px] ${away ? 'pointer-events-none opacity-0' : ''}`}>
+          <React.Suspense fallback={null}>
+            <Board id={boardAt!} asleep={away} toast={showToast} onOpen={setOpenId} onGone={() => setBoardAt(null)} onCollection={() => { setBoardAt(null); goPage('collections'); }}
+              headClass={`drag flex h-14 flex-none items-center gap-3 pl-[calc(24px+var(--pd-bleed))] ${MAC ? 'pr-6' : 'pr-[136px]'}`}
+              crumbs={(name) => <Crumbs icon={<FolderIcon />} page={f.coll ? labelOf(f.coll) : 'Collections'} onPage={() => setBoardAt(null)} here={name} />} />
+          </React.Suspense>
+        </div>); })()}
       {settingsAt ? (
         <div key='settings' className='pd-page pd-section-in absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
           <header className={`drag flex h-14 flex-none items-center gap-3 ${MAC ? 'pr-6' : 'pr-[136px]'}`}>
@@ -1209,7 +1225,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
           </header>
           <SettingsView page={settingsAt} spot={spot} onPage={(p) => { setSpot(null); setSettingsAt(p); }} showToast={showToast} onTour={() => { setSettingsAt(null); setView('gallery'); side.setOpen(true, true); setTourStep(0); }} onChanged={(st) => { setTrashDays(st.trashDays || 30); setDragAdds(st.dragAdds); setKeyInfo(st); }} />
         </div>
-      ) : paged && (
+      ) : paged && !(boardNow && !openItem && !noteNew) && (
         <div key={openItem?.id && openItem.kind === 'note' ? openItem.id : noteNew ? 'new' : 'save'} className='pd-page pd-section-in absolute inset-0 flex flex-col overflow-hidden rounded-[20px]'>
           {openItem && openItem.kind !== 'note' ? (
             <SavePage it={openItem} lib={lib} all={all} from={heading === 'All saves' ? 'Gallery' : view === 'collections' ? 'Collections' : view === 'trash' ? 'Trash' : heading}

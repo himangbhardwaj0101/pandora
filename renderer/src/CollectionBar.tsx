@@ -2,7 +2,6 @@
 // (Saves, Boards, Notes), the smaller ones inside it, and the rule of one that fills itself.
 import * as React from 'react';
 import { accessOf, api, chainOf, collDot, currentColl, errText, HUES, infoOf, labelOf, takes, UNSORTED, type Access, type BoardItem, type Library, type Rule, type RuleLine } from './api';
-import { BoardsTab } from './BoardsTab';
 import { ColourPick } from './ColourPick';
 import { CollSubs } from './CollMenus';
 import { CollName, CollTile } from './CollectionPicker';
@@ -107,7 +106,7 @@ export function CollectionLine({ name }: { name: string }) {
   return <p data-fold='move' className='m-0 -mt-2 flex items-center gap-2 text-sm text-muted-foreground'>{rule && <><FunnelIcon aria-hidden className='size-4 flex-none' /><span className='min-w-0 [overflow-wrap:anywhere]'>Fills itself: {ruleText(rule)}</span></>}{by && <span>{rule ? '· ' : ''}Made by {by}</span>}</p>;
 }
 export function CollectionParts({ name, part, onPart, n, hasInside, deep, onDeep }: { name: string; part: Part; onPart: (p: Part) => void; n: Record<Part, number>; /** there are smaller ones in it */ hasInside: boolean; deep: boolean; onDeep: (on: boolean) => void }) {
-  const parts = (['saves', ...(BoardsTab && takes(name) ? ['boards' as const] : []), 'notes'] as Part[]);
+  const parts = (['saves', ...(takes(name) ? ['boards' as const] : []), 'notes'] as Part[]);
   return (
     <div data-fold='move' className='flex flex-wrap items-center gap-x-5 gap-y-2'>
       <ToggleGroup aria-label={`What of ${labelOf(name)}`} value={[part]} onValueChange={(v: string[]) => { if (v[0]) onPart(v[0] as Part); }} spacing={0} pill='rounded-full bg-background shadow-sm' className='rounded-full bg-muted p-0.5'>
@@ -117,7 +116,7 @@ export function CollectionParts({ name, part, onPart, n, hasInside, deep, onDeep
     </div>
   );
 }
-/** The boards of a collection, from the newest. The page itself is the board's own (BoardsTab.tsx). */
+/** The boards of a collection, from the newest. The page itself is the board's own (board/BoardsTab.tsx). */
 export const boardsIn = (lib: Library, name: string, deep: boolean): BoardItem[] => (lib.boards || []).filter((b) => b.collections.some((c) => (deep ? chainOf(c).includes(name) : c === name)));
 
 // ---------------- where a save is ----------------

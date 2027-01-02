@@ -11,7 +11,7 @@ import { plainWords } from './notes';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { CheckIcon, ChevronDownIcon, CloseIcon, DeleteIcon, RestoreIcon, TimerIcon, DeleteForeverIcon } from './icons';
+import { BoardIcon, CheckIcon, ChevronDownIcon, CloseIcon, DeleteIcon, RestoreIcon, TimerIcon, DeleteForeverIcon } from './icons';
 import { HeatEmpty } from './HeatIcons';
 import { spring, quick, pop } from './motion';
 import { Kyma } from './kyma';
@@ -63,10 +63,10 @@ function TrashCard({ t, order, days, selected, selecting, onSelect, onRestore, o
   return (
     <motion.article data-fold='card' layout layoutDependency={order} exit={{ opacity: 0, scale: 0.94, transition: quick }} transition={spring}
       className={`group relative aspect-[4/3] overflow-hidden rounded-2xl bg-card border ${selected ? 'pd-heat-ring border-transparent' : 'border-foreground/10'}`}>
-      <button type='button' data-grid-cell onClick={onSelect} aria-pressed={selected} aria-label={`Select ${shown(t, t.title) || 'save'}${src || t.kind === 'note' ? '' : `, ${t.site || 'Link'}`}`} className='absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50'>
+      <button type='button' data-grid-cell onClick={onSelect} aria-pressed={selected} aria-label={`Select ${shown(t, t.title) || 'save'}${src || t.kind === 'note' ? '' : `, ${(t.kind as string) === 'board' ? 'Board' : t.site || 'Link'}`}`} className='absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50'>
         {t.kind === 'note' ? <div className='flex size-full flex-col gap-1.5 overflow-hidden p-4 pt-12 text-left opacity-70 transition-opacity group-hover:opacity-100'><span className='line-clamp-5 whitespace-pre-wrap text-sm leading-5 text-foreground/85 [overflow-wrap:anywhere]'>{shown(t, plainWords(t.text || '')) || shown(t, t.title)}</span></div>
           : src ? <img src={src} alt='' loading='lazy' decoding='async' className={`size-full object-cover opacity-55 grayscale-[35%] transition-[opacity,filter] duration-300 group-hover:opacity-80 group-hover:grayscale-0 ${t.masked ? 'scale-110 blur-2xl' : ''}`} />
-          : <div className='flex size-full items-center justify-center bg-primary/10 text-sm text-muted-foreground'>{t.site || 'Link'}</div>}
+          : <div className='flex size-full items-center justify-center bg-primary/10 text-sm text-muted-foreground'>{(t.kind as string) === 'board' ? <span className='flex max-w-[85%] flex-col items-center gap-2 pt-6 text-center'><BoardIcon className='size-5' /><span className='line-clamp-2'>{t.title}</span></span> : t.site || 'Link'}</div>}
       </button>
       <span className={`pointer-events-none absolute left-2.5 top-2.5 flex h-7 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium ${soon ? 'bg-destructive/85 not-dark:bg-destructive/95 text-background' : 'bg-background/92 text-foreground'}`}>
         <TimerIcon className='size-3.5' />{ms < DAY - HOUR / 2 ? `Deletes in ${inTime(ms)}` : `${inTime(ms)} left`}

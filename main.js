@@ -104,6 +104,30 @@ function broadcast() {
   if (widget && !widget.isDestroyed()) widget.webContents.send('library:changed', forWidget());
   if (gallery && !gallery.isDestroyed()) gallery.webContents.send('library:changed', galleryUpdate());
 }
+// ---------- boards (lib/boards.js) ----------
+let boards = null, boardWins = null;
+const toBoards = (channel, data) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, data); };
+function startBoards() {
+  boards = new (require('./lib/boards').Boards)(() => lib);
+  boardWins = require('./lib/boardwin').createBoardWindows({
+    handle, boards: () => boards, say: toBoards, keys: () => { bindKeys(); refreshTray(); },
+    page: (win, query) => win.loadFile(path.join(__dirname, 'dist-renderer', 'board.html'), { query }),
+    owner: () => (gallery && !gallery.isDestroyed() ? gallery : undefined),
+    look: () => ({ backgroundColor: lightNow() ? '#FAFAFC' : '#0F0F0F', icon: appIcon() }),
+  });
+  // A link's picture and title again. The old picture only goes once there is a new one; a title someone wrote stays.
+  handle('boards:refresh', async (id) => {
+    const it = lib._find(id), l = lib; if (!it || it.kind !== 'link' || !it.url) throw new Error('This isn’t a link');
+    const r = await resolveLink(it.url, net.fetch.bind(net)); if (l !== lib || !lib._find(id)) return;
+    const s = r.image ? nativeImage.createFromBuffer(r.image.buffer) : null;
+    if (!s || s.isEmpty()) throw new Error('That page has no picture to show');
+    lib.newLook(id, { title: r.title, buffer: r.image.buffer, ext: r.image.ext, width: s.getSize().width, height: s.getSize().height, small: smallOf(s), ...analyzeImage(s) });
+    queueText(id); broadcast();
+  });
+  // A copy of each picture, 1024 wide, made by the window that first needs it: a board of large pictures doesn't hold them all whole.
+  handle('boards:mid', (file, bytes) => { const at = midPath(file); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, Buffer.from(bytes)); });
+}
+const midPath = (file) => path.join(app.getPath('userData'), 'board-pictures', `${path.basename(file)}.webp`);
 // The gallery is sent the whole library once (when it asks, or after a
 // library switch), and after that only the saves that changed plus the order
 // of ids: a comment on one save in 10,000 sends one save, not 13 MB.
@@ -499,6 +523,8 @@ const taken = {}; // held by another app
 let keysOff = false; // Settings is listening for new ones, so they must reach the page
 function bindKeys() {
   globalShortcut.unregisterAll();
+  // While a board lets clicks through, these keys always get you out of it.
+  if (boardWins && boardWins.locked().length) { try { globalShortcut.register('CommandOrControl+Alt+U', () => boardWins.unlock()); } catch {} }
   if (keysOff) return;
   const map = keys.keymap(settings);
   for (const k of Object.keys(RUN)) taken[k] = false;
@@ -555,6 +581,7 @@ function refreshTray() {
     settings.helper === 'mneme' ? { label: 'Open Shelf', ...(settings.mnemeShortcut ? { accelerator: settings.mnemeShortcut } : {}), click: toggleMneme }
       : settings.helper === 'none' ? null : { label: widget && widget.isVisible() ? 'Hide Bubble' : 'Show Bubble', ...(settings.shortcut ? { accelerator: settings.shortcut } : {}), click: toggleWidget },
     { label: 'Save what I copied', ...(settings.saveShortcut ? { accelerator: settings.saveShortcut } : {}), click: saveCopied },
+    boardWins && boardWins.locked().length ? { label: 'Unlock the board', accelerator: 'CommandOrControl+Alt+U', click: () => boardWins.unlock() } : null,
     { type: 'separator' },
     settings.helper !== 'pyxis' ? null : { label: 'Keep Bubble on top' /* the Shelf always is */, type: 'checkbox', checked: settings.alwaysOnTop, click: (m) => setOnTop(m.checked) },
     { label: mac ? 'Open at login' : 'Start with Windows', type: 'checkbox', checked: login, click: (m) => { startup.set(m.checked); refreshTray(); } },
@@ -620,16 +647,15 @@ function trimThumb(file) { // one made before that
   } catch (e) { console.error('thumbnail not trimmed', e && e.message); }
 }
 
+function smallOf(whole) { const img = middle(whole); return (img.getSize().width > 520 ? img.resize({ width: 520, quality: 'good' }) : img).toJPEG(82); }
 function makeThumb(it) {
   if (!it || !it.image) return;
   if (tooBig(lib.imagePath(it.image))) return;
   try {
     const whole = nativeImage.createFromPath(lib.imagePath(it.image));
     if (whole.isEmpty()) return;
-    const img = middle(whole), { width } = img.getSize();
-    const small = width > 520 ? img.resize({ width: 520, quality: 'good' }) : img;
     const file = it.id + '.jpg';
-    fs.writeFileSync(lib.thumbPath(file), small.toJPEG(82));
+    fs.writeFileSync(lib.thumbPath(file), smallOf(whole));
     lib.setMeta(it.id, { thumb: file });
   } catch (e) { console.error('thumbnail failed', it.id, e && e.message); }
 }
@@ -812,10 +838,10 @@ async function copiedPictures() {
 const dragDir = () => { const d = path.join(app.getPath('temp'), 'Pandora drag'); fs.mkdirSync(d, { recursive: true }); return d; };
 
 // ---------- IPC ----------
-// For the newer calls: only Pandora's own pages may ask.
+// For the newer calls: only Pandora's own pages may ask. `this` in fn is the event.
 const OURS = pathToFileURL(path.join(__dirname, 'dist-renderer')).toString();
 function handle(channel, fn) {
-  ipcMain.handle(channel, (e, ...args) => { if (!e.senderFrame || !e.senderFrame.url.startsWith(`${OURS}/`)) throw new Error('Blocked sender'); return fn(...args); });
+  ipcMain.handle(channel, (e, ...args) => { if (!e.senderFrame || !e.senderFrame.url.startsWith(`${OURS}/`)) throw new Error('Blocked sender'); return fn.apply(e, args); });
 }
 
 function registerIpc() {
@@ -1402,6 +1428,7 @@ app.whenReady().then(() => {
     const name = decodeURIComponent(u.pathname.replace(/^\//, ''));
     if (u.host === 'pending') { const p = pending.get(name.replace(/\.\w+$/, '')); return p && p.file ? media.serve(p.file, req.headers.get('range')) : new Response(null, { status: 404 }); }
     if (u.host === 'img' && media.mediaOf(name)) return media.serve(lib.imagePath(name), req.headers.get('range'));
+    if (u.host === 'mid') { const at = midPath(name); if (!fs.existsSync(at)) return new Response(null, { status: 204 }); return net.fetch(pathToFileURL(at).toString()); }
     const small = u.host === 'notethumb' && lib.notePath(name, true);
     const file = small ? (fs.existsSync(small) ? small : lib.notePath(name)) : u.host === 'note' ? lib.notePath(name) : u.host === 'thumb' ? lib.thumbPath(name) : u.host === 'cover' ? lib.coverPath(name) : lib.imagePath(name);
     // CORS so Kyma (distortion-waves) can picture saves: it fetches images to draw the pill.
@@ -1433,7 +1460,7 @@ app.whenReady().then(() => {
   mneme = new Mneme(path.join(app.getPath('userData'), 'mneme.json')); adoptNames(lib);
   // Saves didn't remember how they came in before 1.4: what the Shelf still keeps is where its page starts from.
   for (const c of mneme.clips) lib.came((c.parts || [c.id]).filter((id) => { const i = lib.data.items.find((x) => x.id === id); return i && !(i.via && i.via.shelf); }), 'shelf', c.at);
-  registerIpc();
+  registerIpc(); startBoards();
   if (mac) for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => setTimeout(placeShelf, 300));
   if (mac) mac.menu({ openGallery, updates: checkForUpdatesFromTray });
   if (settings.helper !== 'none') createWidget();
