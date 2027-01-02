@@ -24,6 +24,7 @@ import { UpdatePanel } from './updates';
 import { WhatsNew } from './whatsNew';
 import { HelperCards } from './HelperClip';
 import { NoteSettings } from './NoteSettings';
+import { AiSettings } from './AiSettings';
 import { Kyma } from './kyma';
 export { UpdateBanner } from './updates';
 import { Mark } from './Mark';
@@ -143,6 +144,7 @@ export function SettingsView({ page, spot, onPage, showToast, onTour, onChanged 
             <Switch id='st-backup' checked={s.autoBackup} onCheckedChange={(v) => set('autoBackup', v)} />, 'st-backup')}
         </>)}
       </>;
+      case 'ai': return <AiSettings group={group} row={row} showToast={showToast} />;
       case 'trash': return <>
         {group(row('Empty Trash automatically', 'Deleted saves wait this long, then they’re gone.',
           <TimerPicker compact days={s.trashDays || 30} onPick={(d) => { setTrashOpen(false); set('trashDays', d).then((ok) => ok && showToast({ kind: 'ok', text: `Trash now empties after ${d} days`, ms: 2400 })); }} open={trashOpen} onOpenChange={setTrashOpen} />))}

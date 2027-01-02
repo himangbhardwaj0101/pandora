@@ -11,7 +11,7 @@ import {
   HistoryIcon as History, Tag01Icon as Tag, StarIcon as Star, NoteAddIcon as NoteAdd, ScanTextIcon as ScanText, PipetteIcon as Pipette, Alert02Icon as Alert,
   PauseIcon as PauseI, MinusSignIcon, MinusSignCircleIcon, Video01Icon, MusicNote03Icon, VolumeHighIcon, VolumeOffIcon, FullScreenIcon as FullI, HeadingIcon as Head, HighlighterIcon,
   TextBoldIcon, TextItalicIcon, TextUnderlineIcon, TextStrikethroughIcon, LeftToRightListBulletIcon, LeftToRightListNumberIcon, LeftToRightBlockQuoteIcon, CodeSquareIcon, Unlink01Icon,
-  Cursor02Icon, ArtboardToolIcon, TextFontIcon, CropIcon, FlipHorizontalIcon, TransparencyIcon, MagicWand01Icon, Redo02Icon as Redo, Presentation01Icon, RepeatIcon as Repeat, Camera01Icon, GroupItemsIcon as GroupI, UngroupItemsIcon, LayerBringToFrontIcon, LayerSendToBackIcon, ListViewIcon, FitToScreenIcon, ArrowMoveUpRightIcon, Route01Icon,
+  ConnectIcon, Cursor02Icon, ArtboardToolIcon, TextFontIcon, CropIcon, FlipHorizontalIcon, TransparencyIcon, MagicWand01Icon, Redo02Icon as Redo, Presentation01Icon, RepeatIcon as Repeat, Camera01Icon, GroupItemsIcon as GroupI, UngroupItemsIcon, LayerBringToFrontIcon, LayerSendToBackIcon, ListViewIcon, FitToScreenIcon, ArrowMoveUpRightIcon, Route01Icon,
 } from '@hugeicons/core-free-icons';
 
 type P = { className?: string; style?: React.CSSProperties };
@@ -163,4 +163,5 @@ export const ToBackIcon = make(LayerSendToBackIcon);
 export const OutlineIcon = make(ListViewIcon);
 export const FitIcon = make(FitToScreenIcon);
 export const CurveIcon = make(Route01Icon);
+export const AiIcon = make(ConnectIcon);
 export const BoardIcon = make(PaintBoardIcon);

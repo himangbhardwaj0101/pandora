@@ -3,12 +3,12 @@
 import * as React from 'react';
 import { os } from './os';
 import type { Helper } from './api';
-import { BackupIcon, ChevronLeftIcon, CloseIcon, DeleteIcon, FolderIcon, InfoIcon, KeyboardIcon, PaletteIcon, PlayIcon, PowerOnIcon, RestartIcon, SearchIcon, ShelfIcon, BubbleIcon, ClipboardIcon, NoteIcon, ThemeIcon } from './icons';
+import { BackupIcon, ChevronLeftIcon, CloseIcon, DeleteIcon, FolderIcon, InfoIcon, KeyboardIcon, PaletteIcon, PlayIcon, PowerOnIcon, RestartIcon, SearchIcon, ShelfIcon, BubbleIcon, ClipboardIcon, NoteIcon, ThemeIcon, AiIcon } from './icons';
 import { useHelper } from './helper';
 import { actionsFor } from './keymap';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 
-export type SettingsPage = 'widget' | 'shortcuts' | 'notes' | 'library' | 'backup' | 'trash' | 'look' | 'effects' | 'windows' | 'updates' | 'tour' | 'about';
+export type SettingsPage = 'widget' | 'shortcuts' | 'notes' | 'library' | 'ai' | 'backup' | 'trash' | 'look' | 'effects' | 'windows' | 'updates' | 'tour' | 'about';
 type Page = { id: SettingsPage; name: string; sub: string; icon: React.ReactNode };
 // The picture of the one you chose.
 function QuickIcon() { const h = useHelper(); return h === 'mneme' ? <ShelfIcon /> : h === 'pyxis' ? <BubbleIcon /> : <ClipboardIcon />; }
@@ -24,6 +24,9 @@ const GROUPS: [string, Page[]][] = [
     { id: 'library', name: 'Folder', sub: os('Where the box lives on this PC.'), icon: <FolderIcon /> },
     { id: 'backup', name: 'Backup', sub: 'Keep a spare box, just in case.', icon: <BackupIcon /> },
     { id: 'trash', name: 'Trash', sub: 'How long deleted saves wait.', icon: <DeleteIcon /> },
+  ]],
+  ['AI', [
+    { id: 'ai', name: 'AI apps', sub: 'Let Claude and others look in the box. You choose what they see.', icon: <AiIcon /> },
   ]],
   ['Look', [
     { id: 'look', name: 'Theme', sub: 'Light or dark, and the colours of the box.', icon: <PaletteIcon /> },
@@ -48,6 +51,7 @@ const SETTINGS: Setting[] = [
   ['library', 'Library folder', 'move change onedrive sync location'],
   ['backup', 'Backup', 'restore zip export'], ['backup', 'Back up every week', 'automatic'],
   ['trash', 'Empty Trash automatically', 'delete days'],
+  ['ai', 'Let AI apps use Pandora', 'claude cursor chatgpt mcp connect access permission'], ['ai', 'Claude', 'mcp install desktop'], ['ai', 'Claude Code', 'mcp terminal command'], ['ai', 'Cursor and others', 'mcp json settings codex'], ['ai', 'Saves in no collection', 'unsorted share ai'], ['ai', 'Shared collections', 'private access ai'], ['ai', 'Activity', 'history log undo ai'],
   ['look', 'Light or dark', 'mode night cord'], ['look', os('Match Windows'), 'system automatic mode'], ['look', 'Colours', 'theme pithos elpis aphrodite hephaestus purple green pink orange'],
   ['effects', 'More contrast', 'brighter text accessibility'], ['effects', 'Fewer effects', 'animation motion speed slow memory performance'], ['effects', 'Graphics', 'card gpu hardware'],
   ['windows', os('Start with Windows'), 'login sign in boot open'],

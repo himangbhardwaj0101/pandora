@@ -15,7 +15,8 @@ import {
 } from './icons';
 import { helperIs, helperNow, pageOf, useHelper } from './helper';
 import { actionOf, hits, said, tip, useKeys } from './keymap';
-import { api, applyLibraryUpdate, canHold, chainOf, collDot, COLOR_SWATCHES, errText, fileExt, homeOf, infoOf, insideOf, isIn, labelOf, pathOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type Clip, type ShelfOwn, type Duplicate, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
+import { api, applyLibraryUpdate, canHold, chainOf, collDot, COLOR_SWATCHES, errText, fileExt, homeOf, infoOf, insideOf, isIn, labelOf, pathOf, relTime, sourceOf, takeLibrary, thumbSrc, UNSORTED, type AiEvent, type Clip, type ShelfOwn, type Duplicate, type Item, type Library, type LibraryNotice, type UpdateState } from './api';
+import { saidUndone } from './AiSettings';
 import { HeatLogo } from './HeatLogo';
 import { WindowControls } from './titlebar';
 import { Face } from './ShelfClip';
@@ -199,6 +200,7 @@ function Gallery() {
   const deleteTimers = React.useRef<Record<string, number>>({});
 
   const have = React.useRef<Library | null>(null);
+  const aiNow = React.useRef<(e: AiEvent) => void>(() => {}), [aiRun, setAiRun] = React.useState<{ name: string; n: number } | null>(null); // a light runs through the collection an AI app put something in
   const pasteNow = React.useRef<() => void>(() => {});
   React.useEffect(() => {
     // Updates arrive as patches; one that can't be applied (out of step) asks for the whole library instead.
@@ -226,12 +228,13 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     api.mneme?.onChange((l, own) => { setClips(l); setShelf(own); });
     api.mneme?.get().then(setClips).catch(() => {}); api.mneme?.own().then(setShelf).catch(() => {});
     api.onHelper?.((h) => { helperIs(h); setKeyInfo((k) => ({ ...k, helper: h })); });
+    const offAi = api.ai.onEvent((e) => aiNow.current(e));
     api.onSaveCopied?.(() => pasteNow.current());
     api.onUpdate?.(setUpdate);
     api.getUpdate?.().then(setUpdate).catch(() => {});
     const on = () => setOffline(false), off = () => setOffline(true);
     window.addEventListener('online', on); window.addEventListener('offline', off);
-    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+    return () => { offAi(); window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, []);
   // The tour runs once, right after a new person's very first save lands.
   // Anyone who had saves before (an update) never sees it unless they ask.
@@ -765,6 +768,14 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
     if (side.narrow) side.setOpen(false);
   };
   const openColl = (name: string) => { setF({ ...NO_FILTERS, coll: name }); setView('gallery'); };
+  // What an AI app did, said here, with the way to it and the way back. Its collection lights up in its own colour.
+  aiNow.current = (e) => {
+    if (e.type !== 'did') return;
+    const o = e.open, save = o?.save && have.current?.items.find((i) => i.id === o.save), name = o?.collection || (save && save.collections[0]) || null;
+    if (name) { const n = Date.now(); setAiRun({ name, n }); window.setTimeout(() => setAiRun((r) => (r?.n === n ? null : r)), 1400); }
+    showToast({ kind: 'ok', text: `${e.name} ${e.summary[0].toLowerCase()}${e.summary.slice(1)}`, ms: 9000, action: 'Undo', act: () => void api.ai.undo(e.id).then((r) => showToast(saidUndone(r)), (x) => showToast({ kind: 'bad', text: 'Couldn’t undo that', sub: errText(x) })),
+      ...(o && { more: 'Open', onMore: () => { setSettingsAt(null); setNoteNew(false); if (o.save) { setBoardAt(null); setOpenId(o.save); } else if (o.collection) { setOpenId(null); openColl(o.collection); } else if (o.board) { setOpenId(null); void api.boards.get(o.board).then((b) => { if (b) { openColl(b.board.collection); window.setTimeout(() => setBoardAt(o.board!), 60); } }); } } }) });
+  };
   const colls = useCollections({ lib, all, showToast,
     onRenamed: (from, to) => setF((p) => (p.coll === from ? { ...p, coll: to } : p)),
     onAdded: (name) => setTwigs((t) => ({ ...t, [name]: false })),
@@ -794,6 +805,11 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
   const here = all.filter((i) => (inTag ? tagsOf(i).includes(inTag) && (!onNotes || i.kind === 'note') : onNotes ? isBrowse(i, 'notes') && (!f.coll || memberOf(i, f.coll)) && (!f.note || isNoteKind(i, f.note)) : box ? inBox(i, box) && (!f.coll || memberOf(i, f.coll)) : f.coll ? memberOf(i, f.coll) : isBrowse(i, f.browse))).length;
 
   pasteNow.current = pasteCopied; // Alt V while this window is in front
+  // Opened for the first time: the mark goes, and a link an AI app added gets its picture only now.
+  React.useEffect(() => {
+    if (!openItem?.unseen) return; void api.ai.seen(openItem.id);
+    if (openItem.kind === 'link' && !openItem.image) api.boards.refresh(openItem.id).catch(() => {});
+  }, [openItem?.id, openItem?.unseen]); // eslint-disable-line react-hooks/exhaustive-deps
   const boardNow = !!boardAt && !missing; // a board stays as it is under a save opened from it
   const paged = !!openItem || noteNew || !!settingsAt || boardNow; pageNow.current = paged;
   const firstRun = loaded && lib.items.length === 0 && saving === 0 && !onNotes;
@@ -892,7 +908,7 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
                   dragFrom.current = null;
                   addToColl(id, name);
                 }}
-                className={`flex h-8 w-full items-center gap-2.5 rounded-xl pr-2 text-sm outline-none transition-[background-color,color,transform,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${landed === name ? 'pd-land' : ''} ${tgt ? 'pd-row-lit scale-[1.03] bg-primary/20 font-medium ring-2 ring-sidebar-primary' : on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`} style={{ paddingLeft: finding ? 8 : 8 + ups.length * 18 }}
+                className={`flex h-8 w-full items-center gap-2.5 rounded-xl pr-2 text-sm outline-none transition-[background-color,color,transform,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 ${landed === name ? 'pd-land' : ''} ${aiRun?.name === name ? 'pd-ai-run' : ''} ${tgt ? 'pd-row-lit scale-[1.03] bg-primary/20 font-medium ring-2 ring-sidebar-primary' : on ? 'bg-sidebar-accent font-medium' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'}`} style={{ paddingLeft: finding ? 8 : 8 + ups.length * 18, ...(aiRun?.name === name ? { '--run': collDot(name) } : undefined) } as React.CSSProperties}
               >
                 <CollTile name={name} />
                 <span className={`flex min-w-0 flex-1 items-center gap-1.5 text-left ${kids ? 'pr-5' : ''}`}>{finding ? <CollName name={name} /> : <span className='truncate'>{label}</span>}{infoOf(name).pinned && <PinMark className='size-3!' />}</span>
@@ -1392,7 +1408,7 @@ const Card = React.memo(function Card({ it, index, width, fresh, dragging, colle
         </motion.span>
       )}
       </AnimatePresence>
-      {fresh && <Badge className={`pd-badge pointer-events-none absolute right-2.5 top-2.5 transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>New</Badge>}
+      {(fresh || it.unseen) && <Badge className={`pd-badge pointer-events-none absolute right-2.5 top-2.5 transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0'}`}>{fresh ? 'New' : 'From AI'}</Badge>}
       {(star ?? it.pinned) && !selecting && <span className={`pointer-events-none absolute bottom-2.5 right-2.5 flex size-7 items-center justify-center rounded-full bg-background/92 transition-opacity ${menu ? 'opacity-0' : 'group-hover:opacity-0 group-focus-within:opacity-0'}`}>{star ? <StarMark /> : <PinMark />}</span>}
       {/* scrim so white controls read on any image */}
       <div aria-hidden className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/10 to-black/60 transition-opacity duration-200 ${show}`} />
@@ -1499,7 +1515,7 @@ function SoundCard({ it, index, fresh, dragging, collections, selected, selectin
         </div>
       )}
       {(star ?? it.pinned) && !selecting && <span className='pointer-events-none absolute bottom-2.5 right-2.5 z-[2] flex size-7 items-center justify-center rounded-full bg-background/92'>{star ? <StarMark /> : <PinMark />}</span>}
-      {fresh && <Badge className='pd-badge pointer-events-none absolute right-2.5 top-2.5 z-[2] transition-opacity group-hover:opacity-0'>New</Badge>}
+      {(fresh || it.unseen) && <Badge className='pd-badge pointer-events-none absolute right-2.5 top-2.5 z-[2] transition-opacity group-hover:opacity-0'>{fresh ? 'New' : 'From AI'}</Badge>}
     </article>
   );
 }
@@ -1529,7 +1545,7 @@ function NoteCard({ it, index, width, fresh, dragging, collections, selected, se
         </div>
       )}
       {star && !selecting && <span className='pointer-events-none absolute bottom-2.5 right-2.5 z-[2] flex size-7 items-center justify-center rounded-full bg-background/92'><StarMark /></span>}
-      {fresh && <Badge className='pd-badge pointer-events-none absolute right-2.5 top-2.5 z-[2] transition-opacity group-hover:opacity-0'>New</Badge>}
+      {(fresh || it.unseen) && <Badge className='pd-badge pointer-events-none absolute right-2.5 top-2.5 z-[2] transition-opacity group-hover:opacity-0'>{fresh ? 'New' : 'From AI'}</Badge>}
     </article>
   );
 }
@@ -1945,6 +1961,7 @@ function ToastView({ t, depth, onClose }: { t: LiveToast; depth: number; onClose
         <span className='line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere]'>{t.text}</span>
         {t.sub && <span className='line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]'>{t.sub}</span>}
       </span>
+      {t.more && <Button variant='ghost' size='sm' className='rounded-full' onClick={() => { t.onMore?.(); onClose(); }}>{t.more}</Button>}
       {t.action && <Button variant='secondary' size='sm' className='rounded-full' onClick={t.act}>{t.action}</Button>}
       <Button variant='ghost' size='icon-sm' className='rounded-full text-muted-foreground' onClick={onClose} aria-label='Dismiss'><CloseIcon /></Button>
     </motion.li>

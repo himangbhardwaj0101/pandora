@@ -1086,3 +1086,8 @@ html[data-mode='light'] { --pd-guide: oklch(0.72 0.03 var(--pd-t-h)); }
 .pd-board .react-flow__node.pd-found-now { outline: 3px solid var(--heat-2); outline-offset: 3px; border-radius: 14px; }
 .pd-board-sound .pd-pilled { width: 100%; height: 100%; box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground), transparent 86%); }
 @media (prefers-reduced-motion: reduce) { .pd-board .react-flow__node { transition: none; } }
+
+/* An AI app put something in this collection: a light in the collection's own colour runs through its row once. */
+.pd-ai-run { background-image: linear-gradient(100deg, transparent 20%, color-mix(in oklch, var(--run) 55%, transparent) 50%, transparent 80%); background-size: 250% 100%; background-repeat: no-repeat; animation: pd-ai-run 1.3s ease-in-out both; }
+@keyframes pd-ai-run { from { background-position: 180% 0; } to { background-position: -80% 0; } }
+@media (prefers-reduced-motion: reduce) { .pd-ai-run { animation: none; background-image: none; background-color: color-mix(in oklch, var(--run) 25%, transparent); } }

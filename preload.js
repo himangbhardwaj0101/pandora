@@ -108,6 +108,13 @@ contextBridge.exposeInMainWorld('pandora', {
     onDo: (fn) => ipcRenderer.on('mneme:do', (_e, what) => fn(what)),
   },
 
+  // AI apps (lib/ai), and the window that asks before one does something
+  ai: {
+    ...Object.fromEntries(['state', 'set', 'level', 'disconnect', 'activity', 'undo', 'undoSession', 'seen', 'setup', 'claude'].map((m) => [m, (...a) => ipcRenderer.invoke(`ai:${m}`, ...a)])),
+    onEvent: (fn) => { const h = (_e, x) => fn(x); ipcRenderer.on('ai:event', h); return () => ipcRenderer.removeListener('ai:event', h); },
+  },
+  ask: Object.fromEntries(['get', 'size', 'busy', 'answer'].map((m) => [m, (...a) => ipcRenderer.invoke(`ask:${m}`, ...a)])),
+
   boards: {
     ...Object.fromEntries(['list', 'get', 'create', 'rename', 'trash', 'view', 'place', 'takeOff', 'addText', 'addFrame', 'addArrow', 'tidy', 'undo', 'redo', 'unplaced', 'pin', 'pinned', 'unlock', 'locked', 'export', 'refresh', 'job'].map((m) => [m, (...a) => ipcRenderer.invoke(`boards:${m}`, ...a)])),
     drawn: (size) => { void ipcRenderer.invoke('boards:drawn', size); },

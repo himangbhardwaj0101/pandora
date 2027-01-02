@@ -14,7 +14,7 @@ export type Item = {
   /** when it came in through the Shelf or Bubble, if it did */ via?: { shelf?: number; bubble?: number };
   /** its own tags; see tags.ts for the ones it gets from its collections */ tags?: string[];
   sensitive?: SecretKind[]; masked?: boolean; /** ids of the private things left readable in a masked note */ bare?: string[]; /** all of its words are hidden */ whole?: boolean; /** when it was pinned to the top of its list */ pinned?: string; noteKind?: 'plain' | 'link' | 'colour' | 'list';
-  /** goes up with every change of the title or the words */ version?: number; /** the AI app that made it, and whose note it still is */ addedBy?: string; owner?: string;
+  /** goes up with every change of the title or the words */ version?: number; /** the AI app that made it, and whose note it still is */ addedBy?: string; /** an AI app added it and nobody opened it yet */ unseen?: boolean; owner?: string;
 };
 /** What's pinned on the Shelf, and the collections it shows as tags. */
 export type ShelfOwn = { fav: string[]; cats: string[]; /** saves kept together, also after the card left the Shelf */ sets: { id: string; parts: string[] }[] };
@@ -114,6 +114,22 @@ export type UpdateState = {
   percent?: number; error?: string | null; during?: 'check' | 'download';
 };
 
+// ---------------- AI apps (lib/ai) ----------------
+export type AiLevel = 'look' | 'add' | 'ask';
+export type AiState = { on: boolean; /** saves in no collection are shared */ unsorted: boolean; apps: { key: string; name: string; level: AiLevel; connectedAt: string; lastUsedAt: string | null; /** it runs right now */ here: boolean }[] };
+export type AiAct = { n: number; id: string; app: string; name: string; session: string; tool: string; at: string; summary: string; items: string[]; canUndo: boolean; undone: string | null };
+type Undone = { done: number; /** left alone, because the user changed them since */ kept: { id: string; title: string }[] };
+export type AiEvent = { type: 'did'; id: string; app: string; name: string; summary: string; items: string[]; open: { save?: string; collection?: string; board?: string } | null } | { type: 'apps' } | { type: 'seen'; id: string };
+export type Ai = {
+  state(): Promise<AiState>; set(p: { on?: boolean; unsorted?: boolean }): Promise<AiState>; level(app: string, level: AiLevel): Promise<AiState>; disconnect(app: string): Promise<AiState>;
+  /** The newest first. before: the n of the last one you have. */ activity(o?: { app?: string; before?: number; limit?: number }): Promise<AiAct[]>;
+  undo(id: string): Promise<Undone>; undoSession(session: string): Promise<Undone>; /** a save was opened: its mark goes */ seen(saveId: string): Promise<void>;
+  setup(): Promise<{ json: string; command: string }>; claude(): Promise<{ file: string; opened: boolean }>; onEvent(fn: (e: AiEvent) => void): () => void;
+};
+/** What the asking window shows (lib/ai/askwin.js). */
+export type AiAsk = { kind: 'connect' | 'saves' | 'download' | 'plain' | 'note'; app: string; title: string; sub?: string; button: string; /** the button when some are unticked: verb, how many, after */ verb?: string; after?: string; keep: string; bad?: boolean; /** ms until it closes */ left: number;
+  items?: { id: string; title: string; thumb?: string | null; image?: string | null; kind?: string; colour?: string; sub?: string; address?: string }[]; lines?: string[]; before?: string; renamed?: { before: string; after: string } };
+
 // ---------------- boards (lib/boards.js) ----------------
 /** What is on a board and where. A `save` is only pointed at: everything done to it here is in `extra`. */
 export type Placement = { id: string; board_id: string; type: 'save' | 'text' | 'arrow' | 'frame'; save_id: string | null; frame_id: string | null; x: number; y: number; w: number; h: number; layer: string; extra: PlaceExtra | null };
@@ -154,6 +170,7 @@ export type Boards = {
 
 type Api = {
   boards: Boards;
+  ai: Ai; ask: { get(): Promise<AiAsk | null>; size(h: number): Promise<void>; /** gives how many ms there are again */ busy(): Promise<number>; /** null = no */ answer(ids: string[] | null): Promise<void> };
   collections: Collections;
   onChange(fn: (c: Change) => void): () => void;
   /** Gives back what was undone or done again, or null when there is nothing. */

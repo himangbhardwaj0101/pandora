@@ -10,7 +10,7 @@ import { tagsOf } from './tags';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
-export type Toast = { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; ms?: number; icon?: 'download' | 'lock' | 'keys' | 'pin' };
+export type Toast = { kind: 'ok' | 'bad' | 'info'; text: string; sub?: string; action?: string; act?: () => void; /** a second button, before that one */ more?: string; onMore?: () => void; ms?: number; icon?: 'download' | 'lock' | 'keys' | 'pin' };
 export function copyText(text: string) {
   try { navigator.clipboard.writeText(text); return; } catch { /* fall back */ }
   const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
