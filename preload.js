@@ -104,6 +104,14 @@ contextBridge.exposeInMainWorld('pandora', {
     onDo: (fn) => ipcRenderer.on('mneme:do', (_e, what) => fn(what)),
   },
 
+  boards: {
+    ...Object.fromEntries(['list', 'get', 'create', 'rename', 'trash', 'view', 'place', 'takeOff', 'addText', 'addFrame', 'addArrow', 'tidy', 'undo', 'redo', 'unplaced', 'where', 'pin', 'pinned', 'unlock', 'locked', 'export', 'refresh', 'job'].map((m) => [m, (...a) => ipcRenderer.invoke(`boards:${m}`, ...a)])),
+    drawn: (size) => ipcRenderer.send('boards:drawn', size),
+    keepMid: (file, bytes) => ipcRenderer.invoke('boards:mid', file, bytes),
+    onChange: (fn) => { const h = (_e, c) => fn(c); ipcRenderer.on('board:changed', h); return () => ipcRenderer.removeListener('board:changed', h); },
+    onLocked: (fn) => { const h = (_e, n) => fn(n); ipcRenderer.on('board:locked', h); return () => ipcRenderer.removeListener('board:locked', h); },
+  },
+
   getSettings: () => ipcRenderer.invoke('settings:get'),
   askKeys: (id, acc) => ipcRenderer.invoke('keys:ask', id, acc),
   setKeys: (changes) => ipcRenderer.invoke('keys:set', changes),
