@@ -7,7 +7,8 @@
   "author": "Himang",
   "license": "UNLICENSED",
   "scripts": {
-    "build:ui": "vite build --config renderer/vite.config.mts",
+    "build:ai": "node scripts/build-ai.js",
+    "build:ui": "node scripts/build-ai.js && vite build --config renderer/vite.config.mts",
     "dev:ui": "vite build --watch --config renderer/vite.config.mts",
     "start": "npm run build:ui && electron .",
     "test": "node test/run.js",
@@ -38,6 +39,7 @@
     "@fontsource-variable/source-serif-4": "^6.0.2",
     "@hugeicons/core-free-icons": "^4.4.0",
     "@hugeicons/react": "^1.1.10",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
@@ -48,6 +50,7 @@
     "cn": "^0.5.2",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "postcss": "^8.5.33",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -70,6 +73,7 @@
       "preload.js",
       "lib/**",
       "dist-renderer/**",
+      "dist-ai/**",
       "assets/**",
       "package.json",
       "!scripts/**",
@@ -166,6 +170,7 @@
       }
     ],
     "asarUnpack": [
+      "dist-ai/**",
       "assets/*.ico",
       "node_modules/**"
     ],
