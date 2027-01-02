@@ -40,7 +40,7 @@ export function CollSign({ name }: { name: string }) {
 // ---------------- Collect here ----------------
 export async function collectInto(name: string | null, showToast: Say) {
   try {
-    const was = currentColl(), now = await api.collections.setCurrent(name), did = (await api.lastDid())?.id, h = now?.until ? Math.round((Date.parse(now.until) - Date.now()) / 3600000) : 0;
+    const was = currentColl(), now = await api.collections.setCurrent(name), did = (await api.lastDid())?.id, h = now?.until ? (await api.getSettings()).collectHours : 0;
     if (name) showToast({ kind: 'ok', text: `Collecting into ${labelOf(name)}`, sub: `New saves go here from every app${h ? `. It stops after ${many(h, 'quiet hour')}` : ' until you stop it'}.`, action: 'Undo', act: () => { if (did) void api.undo(did); } });
     else if (was) showToast({ kind: 'info', text: `Stopped collecting into ${labelOf(was)}`, ms: 2600 });
   } catch (e) { showToast({ kind: 'bad', text: 'Couldn’t start collecting', sub: errText(e) }); }

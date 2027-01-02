@@ -21,9 +21,10 @@ export function flash(ids: string[]) {
   }
 }
 
-export function useMoves({ all, showToast }: { all: Item[]; showToast: (t: Toast) => void }) {
+export function useMoves({ all, showToast, onAsk }: { all: Item[]; showToast: (t: Toast) => void; /** while it asks */ onAsk?: (on: boolean) => void }) {
   const now = React.useRef(all); now.current = all;
   const [ask, setAsk] = React.useState<{ n: number; boards: number; go: () => void } | null>(null);
+  React.useEffect(() => { if (!ask) return; onAsk?.(true); return () => onAsk?.(false); }, [!!ask]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = (ids: string[]) => { const it = ids.length === 1 && now.current.find((i) => i.id === ids[0]); return it ? shown(it, it.title) || undefined : undefined; };
   const say = async (text: string, ids: string[]) => { const did = await didNow(); showToast({ kind: 'ok', text, sub: name(ids), action: 'Undo', act: () => undoIt(did) }); };
   const bad = (e: unknown) => showToast({ kind: 'bad', text: 'Couldn’t move that', sub: errText(e) });

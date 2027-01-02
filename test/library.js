@@ -107,6 +107,14 @@ module.exports = async function run(t) {
     lib.updateItem(it.id, { title: 'new' }); for (const k of [a, b, c]) assert.strictEqual(lib._find(lib.orderOf(k)[0]).title, 'new');
     lib.moveSaves(a, b, [it.id]); assert.deepStrictEqual(lib._find(it.id).collections, [b, c]); lib.removeFromCollection(b, [it.id]); lib.removeFromCollection(c, [it.id]); assert.deepStrictEqual(lib._find(it.id).collections, []); lib.close();
   });
+  await t('from a collection that shows its smaller ones, a save goes out of those too; Unsorted and several in a new order are one step', () => {
+    const lib = new Library(tmp()), top = lib.createCollection('Top'), sub = lib.createCollection('Sub', { parent: top }), other = lib.createCollection('Other'), its = ['a', 'b', 'c', 'd'].map((x) => lib.addItem(note(x, { collections: [sub] })).id);
+    lib.moveSaves(top, other, [its[0]], { inside: true }); assert.deepStrictEqual(lib._find(its[0]).collections, [other]); lib.undo(); assert.deepStrictEqual(lib._find(its[0]).collections, [sub]);
+    lib.moveSaves(top, sub, [its[0]], { inside: true }); assert.deepStrictEqual(lib._find(its[0]).collections, [sub]);
+    lib.removeFromCollection(top, [its[1]]); assert.deepStrictEqual(lib._find(its[1]).collections, [sub]); lib.removeFromCollection(top, [its[1]], { inside: true }); assert.deepStrictEqual(lib._find(its[1]).collections, []); lib.undo();
+    const was = lib.orderOf(sub); lib.reorderSave(sub, [was[2], was[3]], was[0]); assert.deepStrictEqual(lib.orderOf(sub), [was[2], was[3], was[0], was[1]]); lib.undo(); assert.deepStrictEqual(lib.orderOf(sub), was);
+    lib.addToCollection(other, its); lib.unsort(its); assert.ok(its.every((i) => !lib._find(i).collections.length)); lib.undo(); assert.deepStrictEqual(lib.orderOf(sub), was); assert.strictEqual(lib.orderOf(other).length, 4); lib.close();
+  });
   await t('C4 C5: deleting takes the smaller ones and their boards along; restoring brings back order, boards and all', () => {
     const d = tmp(), lib = new Library(d), top = lib.createCollection('Launch'), sub = lib.createCollection('Posters', { parent: top }), its = ['a', 'b', 'c'].map((x) => lib.addItem(note(x, { collections: [sub] })).id);
     lib.reorderSave(sub, its[2], null); const order = lib.orderOf(sub); assert.deepStrictEqual(order, [its[1], its[0], its[2]]);

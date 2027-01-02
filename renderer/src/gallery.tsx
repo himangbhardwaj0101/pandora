@@ -798,12 +798,12 @@ const plain = (k: string) => (MAC ? said(k) : k.replace(/\+/g, ' '));
   React.useEffect(() => { if (f.coll && infoOf(f.coll).fresh) void api.collections.opened(f.coll); setTitling(false); setGap(null); }, [f.coll]);
   const count = (fn: (i: Item) => boolean, skip: keyof Filters) => all.filter((i) => matches(i, skip) && fn(i)).length;
   const allNotes = React.useMemo(() => all.filter((i) => i.kind === 'note'), [all]);
+  const onNotes = view === 'gallery' && f.browse === 'notes';
   const collN = (c: string) => collCount(onNotes ? allNotes : all, c);
   const collRows = [...lib.collections, UNSORTED, ...(f.coll === FROM_AI || collN(FROM_AI) ? [FROM_AI] : [])].filter((c) => !collFind?.trim() || labelOf(c).toLowerCase().includes(collFind.trim().toLowerCase()));
   const stop = f.coll && view === 'gallery' && collRows.includes(f.coll) ? f.coll : collRows[0]; // where Tab enters the list; arrows go on from there
   // Inside a project the list starts folded, since a template brings many; elsewhere it starts open.
   const shutAt = (c: string) => twigs[c] ?? !!infoOf(chainOf(c)[0]).project;
-  const onNotes = view === 'gallery' && f.browse === 'notes';
   // The sidebar's rows, as the person arranged them (Customize sidebar).
   const sidePrefs = useSidePrefs(onNotes ? 'notes' : 'gallery');
   const libN = (b: Browse) => (b === 'all' ? all.filter((i) => matches(i, 'browse', 'coll', 'tags')).length : all.filter((i) => matches(i, 'browse', ...(box ? ['coll' as const] : [])) && isBrowse(i, b)).length);

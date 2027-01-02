@@ -268,9 +268,9 @@ const rules = rule && ready(rule); if (rule && !rules) { setErr('Fill in at leas
         <div aria-hidden className='hidden flex-col gap-3 self-start sm:flex'>
           <span className='relative block aspect-[4/3] w-full overflow-hidden rounded-2xl border border-foreground/10 bg-card'>
             <Folder color={parent && !inProject ? collArt(parent) : color} papers={cover === 'file' ? [...(src ? [{ src }] : []), ...papersOf('', own, all, undefined).slice(0, 2)] : papersOf('', own, all, cover ?? '')} />
-            {pyxis && <PyxisBadge />}
+            {pyxis && !rule && <PyxisBadge />}
           </span>
-          <Caption name={name.trim() || `Your ${noun}`} dot={parent && !inProject ? glow(collArt(parent)) : glow(color, inProject ? collArt(chainOf(parent!)[0]) : undefined)} line={`${saves(own.length)}${up ? ` · in ${up}` : ''}`} tags={tags} />
+          <Caption name={name.trim() || `Your ${noun}`} dot={parent && !inProject ? glow(collArt(parent)) : glow(color, inProject ? collArt(chainOf(parent!)[0]) : undefined)} line={`${saves(rule ? found : own.length)}${up ? ` · in ${up}` : ''}`} tags={tags} />
         </div>
         <div className='flex min-w-0 flex-col gap-5'>
           <div className='flex flex-col gap-2'>

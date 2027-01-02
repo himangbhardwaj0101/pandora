@@ -18,7 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch, SwitchLook } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import { api, errText, fileExt, homeOf, labelOf, shortDate, takeLibrary, UNSORTED, type Library, type Item, type Pending } from './api';
+import { api, collDot, currentColl, errText, fileExt, homeOf, labelOf, shortDate, takeLibrary, takes, UNSORTED, type Library, type Item, type Pending } from './api';
 import { CollTile } from './CollectionPicker';
 import { BubbleTags, TagPicker } from './BubbleTags';
 import { ButtonCount } from './tag';
@@ -166,16 +166,16 @@ function Widget() {
   };
   // Before anything is pasted the pill shows the last collection used.
   React.useEffect(() => {
-    if ((step === 'open' || step === 'drag') && !pending) setColl(lib.lastCollection && !lib.widgetHidden.includes(lib.lastCollection) && lib.collections.includes(lib.lastCollection) ? lib.lastCollection : '');
-  }, [step, lib.lastCollection]); // eslint-disable-line react-hooks/exhaustive-deps
+    if ((step === 'open' || step === 'drag') && !pending) setColl(currentColl() || (lib.lastCollection && widgetColls.includes(lib.lastCollection) ? lib.lastCollection : ''));
+  }, [step, lib.lastCollection, lib.current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const widgetColls = lib.collections.filter((c) => !lib.widgetHidden.includes(c));
+  const widgetColls = lib.collections.filter((c) => !lib.widgetHidden.includes(c) && takes(c));
   const suggestion = pending?.suggested && lib.collections.includes(pending.suggested) ? pending.suggested : null;
 
   const pickDefault = (p: Pending | null) => {
     const sug = p?.suggested && lib.collections.includes(p.suggested) ? p.suggested : null;
     const last = lib.lastCollection && widgetColls.includes(lib.lastCollection) ? lib.lastCollection : '';
-    setColl(sug || last);
+    setColl(currentColl() || sug || last); // Collect here comes before a guess
   };
 
   const discard = () => { if (pendingRef.current) api.discard(pendingRef.current.token); };
@@ -256,7 +256,7 @@ function Widget() {
   const autoColl = (p: Pending) => {
     const sug = p.suggested && lib.collections.includes(p.suggested) ? p.suggested : null;
     const last = lib.lastCollection && widgetColls.includes(lib.lastCollection) ? lib.lastCollection : '';
-    return sug || last;
+    return currentColl() || sug || last;
   };
   const commit = async (p: Pending, to: string, land?: (to: string) => Promise<void>) => {
     try {
@@ -267,7 +267,7 @@ function Widget() {
         id: item.id, ids: [item.id], to: to || UNSORTED, thumb: p.preview, kind: p.media || p.kind,
         note: savedNote(p), tags,
       });
-      if (!askMask(item)) finish('saved', () => armSaved(3200));
+      if (!askMask(item)) finish('saved', () => armSaved(6000));
     } catch (e) { setSaveError(errText(e)); finish('savefail'); }
   };
   const pasteFromStar = async () => {
@@ -316,7 +316,7 @@ function Widget() {
     if (calm()) return;
     const wait = 900 - (performance.now() - dropAt.current);
     if (wait > 0) await pause(wait);
-    setDropRun((d) => d && { ...d, phase: 'done', done: n, title: n > 1 ? `${n} in the box` : 'In the box', sub: to });
+    setDropRun((d) => d && { ...d, phase: 'done', done: n, title: n > 1 ? `${n} saved` : 'Saved', sub: labelOf(to) });
     await pause(720); // the fill completes and the embers rise, then the saved pill takes over
   };
   const dropOnStar = async (e: React.DragEvent) => {
@@ -369,7 +369,7 @@ function Widget() {
       await landDrop(n, to || UNSORTED);
       setSaved({ id: first.id, ids, to: to || UNSORTED, thumb: first.preview, kind: fileKind(files[0]) || 'image', count: n,
         note: n > 1 ? `${batchName(files.slice(0, n))}${skipped ? ` · ${skipped} already saved, skipped` : ''}` : skipped ? `${skipped} already saved, skipped` : note });
-      finish('saved', () => armSaved(3200));
+      finish('saved', () => armSaved(6000));
     } catch (err) { setSaveError(errText(err)); finish('savefail'); }
     finally { window.setTimeout(freeDropUrls, 1500); }
   };
@@ -521,12 +521,12 @@ function Widget() {
     return (
       <motion.button
         type='button'
-        aria-label='Paste into Pandora'
+        aria-label={currentColl() ? `Paste into Pandora, collecting into ${labelOf(currentColl()!)}` : 'Paste into Pandora'}
         whileTap={{ scale: 0.86 }}
         animate={{ scale: hot ? 1.14 : 1 }}
         transition={spring}
         aria-busy={grabbing}
-        title={locked ? 'Click to paste what you copied · right-click for options' : 'Click to paste what you copied · drag to move · right-click for options'}
+        title={currentColl() ? `Collecting into ${labelOf(currentColl()!)} · click to paste what you copied` : locked ? 'Click to paste what you copied · right-click for options' : 'Click to paste what you copied · drag to move · right-click for options'}
         className={`group relative flex size-14 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${hot ? 'pd-heat-field' : ''}`}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -554,6 +554,8 @@ function Widget() {
         onDrop={dropOnStar}
         onContextMenu={(e) => { e.preventDefault(); drag.current = null; setStep('menu'); }}
       >
+        {/* Collect here is on: a ring in its collection's colour */}
+        {currentColl() && <span aria-hidden data-collecting='' className='pd-pop-in pointer-events-none absolute inset-[3px] rounded-full p-[3px] [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]' style={{ background: collDot(currentColl()!) }} />}
         {grabbing ? (
           <span className='pd-heat-spinner flex size-10 items-center justify-center rounded-full'><HeatLogo size={24} busy /></span>
         ) : (
@@ -675,8 +677,8 @@ function Widget() {
         </span>
       ))}
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='truncate text-sm font-semibold'>{saved.count && saved.count > 1 ? `${saved.count} in the box` : 'In the box'}</span>
-        <span className='truncate text-xs text-muted-foreground'>{labelOf(saved.to)} · {saved.note}</span>
+        <span className='truncate text-sm font-semibold'>{saved.count && saved.count > 1 ? `${saved.count} saved to ${labelOf(saved.to)}` : `Saved to ${labelOf(saved.to)}`}</span>
+        <span className='truncate text-xs text-muted-foreground'>{saved.note}</span>
       </span>
       <Button variant='ghost' size='lg' className='rounded-full px-3' onClick={() => { window.clearTimeout(timer.current); setStep('move'); }}>Change</Button>
       <Button variant='ghost' size='icon-lg' className={`rounded-full ${saved.tags?.length ? 'text-highlight' : 'text-muted-foreground hover:text-foreground'}`} aria-label={saved.tags?.length ? `Labels: ${saved.tags.join(', ')}` : 'Add labels'} title={saved.tags?.length ? `Labels: ${saved.tags.join(', ')}` : 'Add labels'} onClick={() => { window.clearTimeout(timer.current); setStep('tag'); }}><TagIcon /></Button>
